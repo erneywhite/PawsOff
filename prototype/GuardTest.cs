@@ -1,0 +1,157 @@
+﻿// Прототип охраняемой папки на WinFsp. Только для ВМ, только тестовые файлы в C:\PawsGuard.
+// Настоящие файлы доступны одному SYSTEM, на видимом месте стоит папка, которую обслуживаем мы:
+// PID открывающего процесса известен до выдачи первого байта.
+// Собирается вместе с примером passthrough-dotnet из установленного WinFsp.
+// WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos, https://github.com/winfsp/winfsp
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Text;
+using System.Threading;
+using Fsp;
+using FspInfo = Fsp.Interop.FileInfo;
+
+class GuardedFs : passthrough.Ptfs
+{
+    readonly string allowed; readonly byte[] sd; public readonly List<string> Denied = new List<string>();
+    public GuardedFs(string real, string allowedExe, string userSid) : base(real)
+    {
+        allowed = allowedExe;
+        // Видимые права как у обычной папки пользователя: решает не ACL, а Check.
+        sd = Bytes("O:" + userSid + "G:" + userSid + "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + userSid + ")");
+    }
+    static byte[] Bytes(string sddl) { var r = new RawSecurityDescriptor(sddl); var b = new byte[r.BinaryLength]; r.GetBinaryForm(b, 0); return b; }
+
+    bool Check(string op, string file)
+    {
+        int pid = GetOperationProcessId(); string exe = Guard.ExePath(pid);
+        // shortcut: сверяем только путь; в программе нужна подпись файла и защита от подмены PID.
+        if (string.Equals(exe, allowed, StringComparison.OrdinalIgnoreCase)) return true;
+        lock (Denied) Denied.Add(op + " " + file + " <- " + pid + " " + exe);
+        return false;
+    }
+
+    public override int GetSecurityByName(string f, out uint attr, ref byte[] s)
+    {
+        bool want = s != null; byte[] none = null; int r = base.GetSecurityByName(f, out attr, ref none);
+        if (attr == 0xFFFFFFFF) return STATUS_OBJECT_NAME_NOT_FOUND;
+        if (want) s = sd; return r;
+    }
+    public override int GetSecurity(object n, object d, ref byte[] s) { s = sd; return STATUS_SUCCESS; }
+    public override int SetSecurity(object n, object d, AccessControlSections a, byte[] s) { return STATUS_SUCCESS; }
+
+    public override int Open(string f, uint o, uint g, out object n, out object d, out FspInfo i, out string nn)
+    {
+        if (Check("open", f)) return base.Open(f, o, g, out n, out d, out i, out nn);
+        n = d = null; i = default(FspInfo); nn = null; return STATUS_ACCESS_DENIED;
+    }
+    public override int Create(string f, uint o, uint g, uint a, byte[] s, ulong size, out object n, out object d, out FspInfo i, out string nn)
+    {
+        // null вместо s: настоящий файл наследует права SYSTEM, иначе его можно открыть в обход по прямому пути.
+        if (Check("create", f)) return base.Create(f, o, g, a, null, size, out n, out d, out i, out nn);
+        n = d = null; i = default(FspInfo); nn = null; return STATUS_ACCESS_DENIED;
+    }
+}
+
+static class Guard
+{
+    const string Root = @"C:\PawsGuard", Out = Root + @"\out", Real = Root + @"\real", View = Root + @"\view", Good = Root + @"\good.exe", Marker = "PAWS-TEST-SECRET";
+    static readonly string Self = Process.GetCurrentProcess().MainModule.FileName;
+    static string name = "run";
+    static void Log(string s) { File.AppendAllText(Path.Combine(Out, name + ".txt"), s + "\r\n"); }
+
+    static int Main(string[] a)
+    {
+        try
+        {
+            if (a[0] == "run") Run(); else if (a[0] == "good") GoodApp(); else if (a[0] == "thief") Thief(a[1]);
+            return 0;
+        }
+        catch (Exception e) { try { Log("EXCEPTION " + e); } catch { } return 1; }
+    }
+
+    static void Run()
+    {
+        Directory.CreateDirectory(Out); foreach (string f in Directory.GetFiles(Out)) File.Delete(f);
+        if (Directory.Exists(Real)) Directory.Delete(Real, true);
+        var only = new DirectorySecurity(); only.SetSecurityDescriptorSddlForm("O:SYG:SYD:P(A;OICI;FA;;;SY)"); Directory.CreateDirectory(Real, only);
+        Directory.CreateDirectory(Real + @"\sub"); File.WriteAllText(Real + @"\secret.txt", Marker); File.WriteAllText(Real + @"\sub\key.txt", Marker);
+        File.WriteAllBytes(Real + @"\big.bin", new byte[64 << 20]); File.Copy(Self, Good, true);
+        IntPtr user; if (!WTSQueryUserToken(WTSGetActiveConsoleSessionId(), out user)) throw new Exception("WTSQueryUserToken " + Marshal.GetLastWin32Error());
+        string sid = new System.Security.Principal.WindowsIdentity(user).User.Value;
+        IntPtr admin; int n; if (!GetTokenInformation(user, 19, out admin, IntPtr.Size, out n)) throw new Exception("нет связанного токена " + Marshal.GetLastWin32Error());
+
+        var fs = new GuardedFs(Real, Good, sid); var host = new FileSystemHost(fs);
+        int r = host.Mount(View, null, false, 0); Log("монтирование: 0x" + r.ToString("X")); if (r < 0) { Log("DONE"); return; }
+
+        Wait(Launch(user, Good, "good"), 40000);
+        Wait(Launch(user, Self, "thief medium"), 15000);
+        Wait(Launch(admin, Self, "thief admin"), 15000);
+        host.Unmount(); Log("после остановки папка на месте: " + Directory.Exists(View));
+        lock (fs.Denied) { Log("отказов записано: " + fs.Denied.Count); foreach (string s in fs.Denied.Distinct().Take(12)) Log("  " + s); }
+        Log("DONE");
+    }
+
+    // Своя программа: обычная работа с файлами.
+    static void GoodApp()
+    {
+        name = "good";
+        Log("чтение: " + (File.ReadAllText(View + @"\secret.txt") == Marker)); Log("список: " + Directory.GetFileSystemEntries(View).Length);
+        File.WriteAllText(View + @"\new.tmp", Marker); File.Delete(View + @"\new.txt"); File.Move(View + @"\new.tmp", View + @"\new.txt");
+        File.AppendAllText(View + @"\new.txt", "+"); Log("создать, переименовать, дописать: " + (File.ReadAllText(View + @"\new.txt") == Marker + "+"));
+        using (var m = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(View + @"\secret.txt")) using (var v = m.CreateViewAccessor(0, 4)) Log("отображение в память: " + (v.ReadByte(0) == (byte)'P'));
+        string plain = Out + @"\plain"; Directory.CreateDirectory(plain + @"\sub"); File.WriteAllText(plain + @"\sub\key.txt", Marker); File.WriteAllBytes(plain + @"\big.bin", new byte[64 << 20]);
+        foreach (string dir in new[] { View, plain, View, plain }) Speed(dir);
+        Directory.Delete(plain, true);
+    }
+
+    static void Speed(string dir)
+    {
+        var w = Stopwatch.StartNew(); for (int i = 0; i < 500; i++) File.ReadAllText(dir + @"\sub\key.txt"); double one = w.ElapsedMilliseconds / 500.0;
+        w.Restart(); var b = new byte[1 << 20]; long total = 0; using (var f = File.OpenRead(dir + @"\big.bin")) { int k; while ((k = f.Read(b, 0, b.Length)) > 0) total += k; }
+        Log((dir == View ? "охраняемая" : "обычная") + ": " + one.ToString("0.00") + " мс на файл, 64 МБ за " + w.ElapsedMilliseconds + " мс");
+    }
+
+    static void Thief(string tag)
+    {
+        name = "thief-" + tag; Log("права администратора: " + new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator));
+        Try("список", () => Directory.GetFileSystemEntries(View).Length + " записей");
+        Try("чтение", () => File.ReadAllText(View + @"\secret.txt").Length + " символов");
+        Try("чтение прогретого кэша", () => File.ReadAllBytes(View + @"\big.bin").Length + " байт");
+        Try("копирование", () => { File.Copy(View + @"\sub\key.txt", Out + @"\stolen.txt", true); return "скопировано"; });
+        Try("создать", () => { File.WriteAllText(View + @"\evil.txt", "x"); return "создан"; });
+        Try("удалить", () => { File.Delete(View + @"\secret.txt"); return "удалён"; });
+        Try("переименовать", () => { File.Move(View + @"\secret.txt", View + @"\s2.txt"); return "переименован"; });
+        Try("настоящая папка, список", () => Directory.GetFileSystemEntries(Real).Length + " записей");
+        Try("настоящий файл по прямому пути", () => File.ReadAllText(Real + @"\secret.txt").Length + " символов");
+        Try("новый файл по прямому пути", () => File.ReadAllText(Real + @"\new.txt").Length + " символов");
+        Log("контроль, чтение своего exe: " + File.ReadAllBytes(Self).Length + " байт");
+    }
+    static void Try(string what, Func<string> f) { string r; try { r = "УДАЛОСЬ, " + f(); } catch (Exception e) { r = "отказ, " + e.GetType().Name; } Log(what + ": " + r); }
+
+    public static string ExePath(int pid)
+    {
+        IntPtr h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) return "?";
+        try { var b = new StringBuilder(1024); int n = b.Capacity; return QueryFullProcessImageName(h, 0, b, ref n) ? b.ToString() : "?"; } finally { CloseHandle(h); }
+    }
+    static void Wait(int pid, int ms) { try { if (!Process.GetProcessById(pid).WaitForExit(ms)) Log("pid " + pid + " не завершился"); } catch { } }
+    static int Launch(IntPtr tok, string exe, string args)
+    {
+        var si = new SI(); si.cb = Marshal.SizeOf(si); si.desktop = @"winsta0\default"; PI pi;
+        if (!CreateProcessAsUser(tok, exe, "\"" + exe + "\" " + args, IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, Root, ref si, out pi)) throw new Exception("CreateProcessAsUser " + Marshal.GetLastWin32Error());
+        return pi.pid;
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct SI { public int cb; public string r, desktop, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, r2; public IntPtr r3, i, o, e; }
+    [StructLayout(LayoutKind.Sequential)] struct PI { public IntPtr p, t; public int pid, tid; }
+    [DllImport("wtsapi32", SetLastError = true)] static extern bool WTSQueryUserToken(int s, out IntPtr t);
+    [DllImport("kernel32")] static extern int WTSGetActiveConsoleSessionId();
+    [DllImport("advapi32", SetLastError = true)] static extern bool GetTokenInformation(IntPtr t, int c, out IntPtr v, int l, out int n);
+    [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessAsUser(IntPtr t, string app, string cmd, IntPtr a, IntPtr b, bool inh, int f, IntPtr env, string dir, ref SI si, out PI pi);
+    [DllImport("kernel32")] static extern IntPtr OpenProcess(int a, bool i, int pid);
+    [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int f, StringBuilder b, ref int n);
+}
