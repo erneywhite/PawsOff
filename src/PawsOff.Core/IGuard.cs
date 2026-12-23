@@ -1,0 +1,48 @@
+namespace PawsOff.Core;
+
+public sealed record GuardActionResult(bool Success, string? Error = null)
+{
+    public static readonly GuardActionResult Ok = new(true);
+}
+
+/// <summary>
+/// Настоящая охрана (WinFsp, подписи, заморозка). Отказ в доступе она выдаёт сама и не ждёт службу.
+/// События могут приходить из любого потока.
+/// </summary>
+public interface IGuard : IDisposable
+{
+    event Action<DenialAttempt>? Denied;
+    event Action<ProcessKey>? ProcessExited;
+    event Action<ProtectedProgramState>? ProgramChanged;
+
+    IReadOnlyList<ProtectedProgramState> Programs { get; }
+
+    GuardSettings Settings { get; }
+
+    void Start();
+
+    /// <summary>
+    /// Выполнить решение пользователя над замороженным процессом. Перед любым действием реализация
+    /// обязана сверить время запуска из <paramref name="process"/>: номер мог достаться другому.
+    /// Решения, открывающего доступ к данным, здесь нет.
+    /// </summary>
+    Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default);
+}
+
+/// <summary>Охрана не подключена: служба работает, но ничего не защищает и честно это сообщает.</summary>
+public sealed class NullGuard : IGuard
+{
+    public event Action<DenialAttempt>? Denied { add { } remove { } }
+    public event Action<ProcessKey>? ProcessExited { add { } remove { } }
+    public event Action<ProtectedProgramState>? ProgramChanged { add { } remove { } }
+
+    public IReadOnlyList<ProtectedProgramState> Programs => [];
+    public GuardSettings Settings { get; } = new();
+
+    public void Start() { }
+
+    public Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default) =>
+        Task.FromResult(new GuardActionResult(false, "Охрана не подключена."));
+
+    public void Dispose() { }
+}

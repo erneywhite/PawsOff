@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Без сети проверка уязвимостей пакетов не выполняется (NU1900): это не должно ронять сборку. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900</WarningsNotAsErrors>
+    <Version>0.1.0</Version>
+    <Authors>Erney White</Authors>
+    <Company>Erney White</Company>
+    <Product>Paws Off</Product>
+    <Copyright>Erney White</Copyright>
+  </PropertyGroup>
+</Project>

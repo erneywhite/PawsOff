@@ -1,0 +1,79 @@
+namespace PawsOff.Core;
+
+/// <summary>
+/// Процесс опознаётся парой «номер + время запуска»: номер Windows может выдать другому.
+/// </summary>
+public readonly record struct ProcessKey(int Pid, DateTimeOffset StartTime);
+
+/// <summary>Publisher — издатель из подписи файла, null значит «без подписи».</summary>
+public sealed record ProcessInfo(int Pid, DateTimeOffset StartTime, string ImagePath, string? Publisher)
+{
+    public ProcessKey Key => new(Pid, StartTime);
+}
+
+public enum ProgramKind { Telegram, Discord, Browser, Ssh, Other }
+
+/// <summary>Состояние охраны одной программы.</summary>
+public enum ProtectionStatus { Off, Observing, Protected, Error }
+
+public sealed record ProtectedProgramState(
+    string Id,
+    string Name,
+    ProgramKind Kind,
+    ProtectionStatus Status,
+    string DataPath,
+    string? ExpectedPublisher,
+    string? Problem);
+
+public enum UserDecision { None, Quarantine, ReleaseWithoutAccess, KeepFrozen }
+
+/// <summary>Одна попытка открыть один файл, как её сообщает охрана.</summary>
+public sealed record DenialAttempt(
+    DateTimeOffset Time,
+    ProcessInfo Process,
+    string ProgramId,
+    string FilePath,
+    DateTimeOffset FirstSeen,
+    IReadOnlyList<ProcessInfo> Ancestry,
+    bool Frozen,
+    IReadOnlyList<string> Connections);
+
+/// <summary>Все отказы одного процесса, сведённые в одно событие.</summary>
+public sealed record DenialEvent
+{
+    public required Guid Id { get; init; }
+
+    /// <summary>Время первого отказа.</summary>
+    public required DateTimeOffset Time { get; init; }
+
+    public required DateTimeOffset LastTime { get; init; }
+    public required ProcessInfo Process { get; init; }
+
+    /// <summary>Идентификаторы программ под охраной, чьи файлы процесс пытался открыть.</summary>
+    public required IReadOnlyList<string> ProgramIds { get; init; }
+
+    /// <summary>Разные файлы; список ограничен, см. <see cref="DenialAggregator.MaxFiles"/>.</summary>
+    public required IReadOnlyList<string> Files { get; init; }
+
+    public required int Attempts { get; init; }
+
+    /// <summary>Родители процесса, начиная с непосредственного.</summary>
+    public required IReadOnlyList<ProcessInfo> Ancestry { get; init; }
+
+    /// <summary>Когда служба впервые увидела этот файл программы.</summary>
+    public required DateTimeOffset FirstSeen { get; init; }
+
+    public required IReadOnlyList<string> Connections { get; init; }
+
+    /// <summary>Охрана заморозила процесс. Только такие события ждут решения пользователя.</summary>
+    public required bool Frozen { get; init; }
+
+    public bool ProcessGone { get; init; }
+    public UserDecision Decision { get; init; }
+
+    /// <summary>Ждёт решения: заморожен, и окончательного решения ещё нет.</summary>
+    public bool CanDecide => Frozen && Decision is UserDecision.None or UserDecision.KeepFrozen;
+
+    /// <summary>По этому событию надо показать окно алерта.</summary>
+    public bool NeedsAlert => Frozen && Decision == UserDecision.None;
+}
