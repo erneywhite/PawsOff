@@ -9,7 +9,7 @@
 - `prototype/`: охрана на [WinFsp](https://github.com/winfsp/winfsp), проверена в виртуалке на настоящем Telegram.
 - `src/`: служба с охраной, канал и приложение WPF. Посмотреть окна с выдуманными событиями: `dotnet run --project src/PawsOff.App -- --demo`.
 - `tests/PawsOff.VmProbe/`: проверка охраны в виртуальной машине (`run.ps1`), на своём компьютере не запускать.
-- `design/`: макеты оформления, первый круг `design/index.html`, второй `design/compare-2.html`, третий `design/compare-3.html`.
+- `design/`: макеты оформления, первый круг `design/index.html`, второй `design/compare-2.html`, третий `design/compare-3.html`, четвёртый `design/round-4.html`.
 
 WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos.
 
