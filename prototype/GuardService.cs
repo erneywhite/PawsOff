@@ -35,6 +35,8 @@ static partial class Guard
         try
         {
             name = "serve"; Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; Log(Now() + " служба стартует, pid " + Process.GetCurrentProcess().Id);
+            // Проверка медленного старта: число миллисекунд в файле рядом с exe, писать туда может только администратор.
+            string slow = Path.Combine(Path.GetDirectoryName(Self), "delay.txt"); if (File.Exists(slow)) Thread.Sleep(int.Parse(File.ReadAllText(slow)));
             TgServe(ready);
         }
         catch (Exception e) { try { Log(Now() + " EXCEPTION " + e); } catch { } }
@@ -65,6 +67,14 @@ static partial class Guard
         Log(Now() + " первая попытка " + Look(dir)); Thread.Sleep(5000); Log(Now() + " через 5 секунд " + Look(dir));
     }
     static string Look(string dir) { try { return "УДАЛОСЬ, записей " + Directory.GetFileSystemEntries(dir).Length; } catch (Exception e) { return e.GetType().Name; } }
+
+    // Цел ли вход: ключ и папка аккаунта. Содержимое не показываем, только начало хеша.
+    static void TgState()
+    {
+        name = "state"; string k = TgReal + @"\key_datas", acc = TgReal + @"\D877F783D5D3EF8C";
+        using (var h = System.Security.Cryptography.SHA256.Create())
+            Log(Now() + " ключ " + (File.Exists(k) ? BitConverter.ToString(h.ComputeHash(File.ReadAllBytes(k)), 0, 4) : "НЕТ") + ", папка аккаунта: " + (Directory.Exists(acc) ? Directory.GetFiles(acc).Length + " файлов" : "НЕТ") + ", всего " + Directory.GetFiles(TgReal, "*", SearchOption.AllDirectories).Length);
+    }
 
     // Свежая копия хранилища перед опасной проверкой. Старые копии не трогаем.
     static void TgBackupNow()

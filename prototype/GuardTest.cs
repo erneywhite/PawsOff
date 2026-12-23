@@ -67,7 +67,7 @@ static partial class Guard
     {
         try
         {
-            if (a[0] == "service") System.ServiceProcess.ServiceBase.Run(new PawsService()); else if (a[0] == "boot-probe") BootProbe(); else if (a[0] == "tg-backup") TgBackupNow();
+            if (a[0] == "service") System.ServiceProcess.ServiceBase.Run(new PawsService()); else if (a[0] == "boot-probe") BootProbe(); else if (a[0] == "tg-backup") TgBackupNow(); else if (a[0] == "tg-state") TgState();
             else if (a[0] == "run") Run(); else if (a[0] == "good") GoodApp(); else if (a[0] == "thief") Thief(a[1]);
             else if (a[0] == "sig-thief") SigThief(a[1], a.Length > 2 ? a[2] : null); else if (a[0] == "tg-quit") TgQuit(); else if (a[0] == "tg-install") TgInstall(); else if (a[0] == "tg-check") TgCheck(); else if (a[0] == "tg-thief") TgThief(a[1]);
             return 0;

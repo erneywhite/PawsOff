@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
@@ -11,7 +12,14 @@ sealed class AppRule
     public readonly string Exe, Publisher; // Publisher null: только путь, для тестовых программ без подписи
     // Помним только удачные проверки: временный сбой в начале загрузки не должен запереть программу до перезапуска.
     readonly HashSet<string> cache = new HashSet<string>();
-    public AppRule(string exe, string publisher) { Exe = exe; Publisher = publisher; }
+    // Программа, стартовавшая без охраны, не нашла своих данных и может записать поверх них пустые. Такую не пускаем
+    // до перезапуска. Проверенных до падения службы помним в файле, доступном только SYSTEM.
+    readonly string knownFile; public long GuardedSince;
+    public AppRule(string exe, string publisher, string known = null)
+    {
+        Exe = exe; Publisher = publisher; knownFile = known;
+        if (known != null && File.Exists(known)) foreach (string k in File.ReadAllLines(known).Reverse().Take(50)) cache.Add(k);
+    }
 
     // null: своя программа, иначе причина отказа.
     public string Reject(int pid, out string path)
@@ -25,7 +33,9 @@ sealed class AppRule
             // Время запуска в ключе, чтобы чужой процесс не получил ответ по старому PID.
             long start, a, b, c; if (!Native.GetProcessTimes(h, out start, out a, out b, out c)) return "нет времени запуска";
             string key = pid + ":" + start; lock (cache) if (cache.Contains(key)) return null;
-            string why = Verify(h, path); if (why == null) lock (cache) cache.Add(key);
+            string why = Verify(h, path); if (why != null) return why;
+            if (start < GuardedSince) return "запущена раньше охраны, нужен перезапуск";
+            lock (cache) if (cache.Add(key) && knownFile != null) File.AppendAllText(knownFile, key + "\r\n");
             return why;
         }
         finally { Native.CloseHandle(h); }

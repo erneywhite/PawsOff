@@ -75,8 +75,9 @@ static partial class Guard
     static void TgServe(ManualResetEvent ready)
     {
         string[] c = File.ReadAllLines(Config); string tdata = c[1] + @"\tdata";
-        var fs = new GuardedFs(TgReal, new AppRule(c[1] + @"\Telegram.exe", "Telegram FZ-LLC"), c[0]); 
-        int r = Protect(fs, "telegram", tdata); Log(Now() + " охрана включена: 0x" + r.ToString("X")); if (r < 0) return; ready.Set();
+        var rule = new AppRule(c[1] + @"\Telegram.exe", "Telegram FZ-LLC", Store + @"\known.txt"); rule.GuardedSince = DateTime.UtcNow.ToFileTimeUtc() + 100000000;
+        var fs = new GuardedFs(TgReal, rule, c[0]); 
+        int r = Protect(fs, "telegram", tdata); rule.GuardedSince = DateTime.UtcNow.ToFileTimeUtc(); Log(Now() + " охрана включена: 0x" + r.ToString("X")); if (r < 0) return; ready.Set();
         var seen = new HashSet<string>();
         while (true)
         {
