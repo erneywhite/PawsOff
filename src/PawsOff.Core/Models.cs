@@ -25,6 +25,9 @@ public sealed record ProtectedProgramState(
     string? ExpectedPublisher,
     string? Problem);
 
+/// <summary>Почему отказали. Порядок не менять: значения лежат в журнале.</summary>
+public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule }
+
 public enum UserDecision { None, Quarantine, ReleaseWithoutAccess, KeepFrozen }
 
 /// <summary>Одна попытка открыть один файл, как её сообщает охрана.</summary>
@@ -36,7 +39,13 @@ public sealed record DenialAttempt(
     DateTimeOffset FirstSeen,
     IReadOnlyList<ProcessInfo> Ancestry,
     bool Frozen,
-    IReadOnlyList<string> Connections);
+    IReadOnlyList<string> Connections)
+{
+    public DenialReason Reason { get; init; }
+
+    /// <summary>Уточнение к причине: путь к чужой DLL, что не так с подписью.</summary>
+    public string? Detail { get; init; }
+}
 
 /// <summary>Все отказы одного процесса, сведённые в одно событие.</summary>
 public sealed record DenialEvent
@@ -68,6 +77,8 @@ public sealed record DenialEvent
     /// <summary>Охрана заморозила процесс. Только такие события ждут решения пользователя.</summary>
     public required bool Frozen { get; init; }
 
+    public DenialReason Reason { get; init; }
+    public string? Detail { get; init; }
     public bool ProcessGone { get; init; }
     public UserDecision Decision { get; init; }
 

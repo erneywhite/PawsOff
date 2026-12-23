@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos, https://github.com/winfsp/winfsp -->
+    <PackageReference Include="winfsp.net" Version="2.2.26323" />
+    <InternalsVisibleTo Include="PawsOff.Tests" />
+    <ProjectReference Include="..\PawsOff.Core\PawsOff.Core.csproj" />
+  </ItemGroup>
+</Project>

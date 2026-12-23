@@ -88,4 +88,9 @@
   <data name="Tray_TooltipAlert" xml:space="preserve"><value>Paws Off: unresolved events</value></data>
   <data name="Tray_Denied" xml:space="preserve"><value>Access denied: {0}</value></data>
   <data name="Report_Title" xml:space="preserve"><value>Paws Off report</value></data>
+  <data name="Field_Reason" xml:space="preserve"><value>Why denied</value></data>
+  <data name="Reason_OtherProgram" xml:space="preserve"><value>Not the program these files belong to</value></data>
+  <data name="Reason_BadSignature" xml:space="preserve"><value>Unexpected signature</value></data>
+  <data name="Reason_StartedBeforeGuard" xml:space="preserve"><value>The program started before the guard, restart it</value></data>
+  <data name="Reason_ForeignModule" xml:space="preserve"><value>Foreign module inside the program</value></data>
 </root>

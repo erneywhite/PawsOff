@@ -1,5 +1,6 @@
 using PawsOff.Core;
 using PawsOff.Ipc;
+using PawsOff.Protection;
 using PawsOff.Service;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -12,8 +13,7 @@ if (options.Error is not null)
 
 if (!options.Console)
 {
-    // Настоящей охраны ещё нет: под видом службы выдуманные события не показываем.
-    var ran = WindowsService.Run("PawsOff", ct => RunAsync(new NullGuard(), options, ct));
+    var ran = WindowsService.Run("PawsOff", ct => GuardAsync(options, ct));
     if (!ran)
         Console.Error.WriteLine("Запуск не из диспетчера служб. Для отладки: PawsOff.Service --console");
     return ran ? 0 : 1;
@@ -57,15 +57,41 @@ commands.Start();
 await server;
 return 0;
 
-static async Task RunAsync(IGuard guard, ServiceOptions options, CancellationToken ct)
+static async Task GuardAsync(ServiceOptions options, CancellationToken ct)
 {
-    // shortcut: права на папку данных не выставляются; установщик должен закрыть её от записи всем, кроме SYSTEM.
+    // Охрана должна подняться раньше программ из автозапуска.
+    System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High;
+    SystemFolders.EnsurePrivate(options.DataDirectory);
+    var log = new ServiceLog(Path.Combine(options.DataDirectory, "service.log"));
+    try
+    {
+        log.Write("служба стартует");
+        var config = GuardConfig.Load(Path.Combine(options.DataDirectory, "guard.json"));
+        await RunAsync(new WinFspGuard(config, options.DataDirectory, options.MountDirectory, log.Write), options, ct, log.Write);
+        log.Write("служба остановлена");
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        log.Write(ex.ToString());
+        throw;
+    }
+}
+
+static async Task RunAsync(IGuard guard, ServiceOptions options, CancellationToken ct, Action<string>? log = null)
+{
+    log ??= Console.WriteLine;
     var journal = new Journal(Path.Combine(options.DataDirectory, "journal.jsonl"));
     using var host = new GuardHost(guard, journal);
-    host.Faulted += ex => Console.Error.WriteLine("Журнал не записан: " + ex.Message);
-    host.EventChanged += e => Console.WriteLine(
+    host.Faulted += ex => log("Журнал не записан: " + ex.Message);
+    host.EventChanged += e => log(
         $"{e.Time:HH:mm:ss} {e.Process.ImagePath} (pid {e.Process.Pid}), попыток {e.Attempts}, {e.Decision}");
-    host.Start();
-    var server = new PipeServer(host, new ExePathClientVerifier(options.AppPath), options.PipeName, Console.WriteLine);
+    // «Запущена» докладываем после включения охраны: вход в Windows не должен её обогнать. Но зависшая
+    // охрана не должна и запереть компьютер, поэтому ждём не дольше 15 секунд: данные при этом закрыты.
+    var started = Task.Run(host.Start, CancellationToken.None);
+    if (started.Wait(TimeSpan.FromSeconds(15), CancellationToken.None))
+        await started;
+    else
+        log("охрана поднимается дольше 15 секунд");
+    var server = new PipeServer(host, new ExePathClientVerifier(options.AppPath), options.PipeName, log);
     await server.RunAsync(ct);
 }

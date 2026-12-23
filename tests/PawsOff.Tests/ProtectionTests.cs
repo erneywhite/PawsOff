@@ -1,0 +1,118 @@
+using PawsOff.Core;
+using PawsOff.Protection;
+
+namespace PawsOff.Tests;
+
+// Том WinFsp, заморозка и карантин проверяются в виртуальной машине: tests/PawsOff.VmProbe.
+public sealed class ProtectionTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("pawsoff-").FullName;
+
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    private static VaultConfig Vault(string id = "telegram") => new()
+    {
+        Id = id, Name = "Telegram", RealPath = @"C:\data\t", ViewPath = @"C:\u\tdata", Exe = @"C:\u\Telegram.exe",
+        Publisher = "Telegram FZ-LLC", UserSid = "S-1-5-21-1",
+    };
+
+    private GuardConfig RoundTrip(params VaultConfig[] vaults)
+    {
+        var path = Path.Combine(_dir, "guard.json");
+        new GuardConfig { Vaults = vaults }.Save(path);
+        return GuardConfig.Load(path);
+    }
+
+    [Fact]
+    public void Config_survives_save() => Assert.Equal(Vault(), Assert.Single(RoundTrip(Vault()).Vaults));
+
+    [Fact]
+    public void Config_rejects_dangerous_values()
+    {
+        Assert.Throws<InvalidDataException>(() => RoundTrip(Vault(@"..\x")));
+        Assert.Throws<InvalidDataException>(() => RoundTrip(Vault() with { Publisher = null }));
+        Assert.Throws<InvalidDataException>(() => RoundTrip(Vault() with { Exe = "Telegram.exe" }));
+        Assert.Throws<InvalidDataException>(() => RoundTrip(Vault(), Vault("TELEGRAM")));
+        Assert.Single(RoundTrip(Vault() with { Publisher = null, AllowUnsigned = true }).Vaults);
+    }
+
+    [Fact]
+    public void Broken_config_is_an_error()
+    {
+        var path = Path.Combine(_dir, "guard.json");
+        File.WriteAllText(path, "{");
+        Assert.ThrowsAny<Exception>(() => GuardConfig.Load(path));
+    }
+
+    [Fact]
+    public void First_seen_is_remembered_until_the_file_changes()
+    {
+        var store = Path.Combine(_dir, "seen.txt");
+        var exe = Path.Combine(_dir, "a.exe");
+        File.WriteAllText(exe, "1");
+        var first = new FirstSeen(store).Note(exe);
+        Assert.Equal(first, new FirstSeen(store).Note(exe));
+        File.WriteAllText(exe, "22");
+        Assert.True(new FirstSeen(store).Note(exe) > first);
+    }
+
+    [Fact]
+    public void Link_leads_to_target_and_cannot_be_removed_while_held()
+    {
+        var (target, link) = (Path.Combine(_dir, "target"), Path.Combine(_dir, "link"));
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, "x"), "1");
+        SystemFolders.CreateLink(link, target);
+        Assert.Equal(target, SystemFolders.LinkTarget(link));
+        Assert.Null(SystemFolders.LinkTarget(target));
+        Assert.True(File.Exists(Path.Combine(link, "x")));
+        using (SystemFolders.HoldLink(link))
+        {
+            Assert.ThrowsAny<IOException>(() => Directory.Move(link, link + "2"));
+            Assert.ThrowsAny<IOException>(() => Directory.Delete(link));
+        }
+
+        Directory.Delete(link);
+        Assert.True(File.Exists(Path.Combine(target, "x")));
+    }
+
+    [Fact]
+    public void Folder_made_by_ordinary_user_is_not_trusted()
+    {
+        if (Environment.IsPrivilegedProcess)
+            return; // папку создал бы администратор, а ему верим
+        Assert.Throws<UnauthorizedAccessException>(() => SystemFolders.EnsurePrivate(_dir));
+    }
+
+    [Fact]
+    public void Publisher_is_found_in_catalog_and_missing_for_unsigned()
+    {
+        Assert.StartsWith("Microsoft", Signatures.Publisher(Path.Combine(Environment.SystemDirectory, "cmd.exe")));
+        var copy = Path.Combine(_dir, "x.exe");
+        File.WriteAllText(copy, "not signed");
+        Assert.Null(Signatures.Publisher(copy));
+    }
+
+    [Fact]
+    public void Identity_accepts_own_process_and_rejects_other_path()
+    {
+        var self = Environment.ProcessPath!;
+        var other = new ProgramIdentity(@"C:\nope.exe", null);
+        Assert.Equal(DenialReason.OtherProgram, other.Check(Environment.ProcessId)!.Reason);
+
+        var identity = new ProgramIdentity(self, null);
+        Assert.Equal(DenialReason.StartedBeforeGuard, identity.Check(Environment.ProcessId)!.Reason);
+        identity.GuardedFrom(DateTimeOffset.Now.AddDays(-30));
+        Assert.NotEqual(DenialReason.StartedBeforeGuard, identity.Check(Environment.ProcessId)?.Reason);
+
+        var signed = new ProgramIdentity(self, "Nobody");
+        Assert.Equal(DenialReason.BadSignature, signed.Check(Environment.ProcessId)!.Reason);
+    }
+
+    [Fact]
+    public void Ancestry_and_connections_do_not_fail()
+    {
+        Assert.All(Processes.Ancestry(Environment.ProcessId), p => Assert.NotEmpty(p.ImagePath));
+        Assert.NotNull(Processes.Connections(Environment.ProcessId));
+    }
+}

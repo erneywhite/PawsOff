@@ -37,6 +37,7 @@ public sealed class EventText(Func<string, ProtectedProgramState?> findProgram)
         [
             new(Loc.T("Field_Program"), Programs(e)),
             new(Loc.T("Field_Process"), Describe(e.Process)),
+            new(Loc.T("Field_Reason"), Loc.T("Reason_" + e.Reason) + (e.Detail is null ? "" : ": " + e.Detail)),
             new(Loc.T("Field_Path"), e.Process.ImagePath),
             new(Loc.T("Field_Publisher"), e.Process.Publisher ?? Loc.T("Field_Unsigned")),
             new(Loc.T("Field_FirstSeen"), Date(e.FirstSeen)),

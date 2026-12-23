@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="..\PawsOff.Core\PawsOff.Core.csproj" />
     <ProjectReference Include="..\PawsOff.Ipc\PawsOff.Ipc.csproj" />
+    <ProjectReference Include="..\PawsOff.Protection\PawsOff.Protection.csproj" />
   </ItemGroup>
 </Project>

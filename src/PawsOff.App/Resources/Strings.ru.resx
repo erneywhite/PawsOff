@@ -88,4 +88,9 @@
   <data name="Tray_TooltipAlert" xml:space="preserve"><value>Paws Off: есть события без решения</value></data>
   <data name="Tray_Denied" xml:space="preserve"><value>Отказано в доступе: {0}</value></data>
   <data name="Report_Title" xml:space="preserve"><value>Отчёт Paws Off</value></data>
+  <data name="Field_Reason" xml:space="preserve"><value>Почему отказано</value></data>
+  <data name="Reason_OtherProgram" xml:space="preserve"><value>Посторонняя программа</value></data>
+  <data name="Reason_BadSignature" xml:space="preserve"><value>Подпись не та, что должна быть</value></data>
+  <data name="Reason_StartedBeforeGuard" xml:space="preserve"><value>Программа запущена раньше охраны, перезапусти её</value></data>
+  <data name="Reason_ForeignModule" xml:space="preserve"><value>Внутри программы чужой модуль</value></data>
 </root>

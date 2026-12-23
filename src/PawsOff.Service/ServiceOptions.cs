@@ -7,6 +7,9 @@ public sealed record ServiceOptions
     public string PipeName { get; init; } = Ipc.PipeNames.Default;
     public required string AppPath { get; init; }
     public required string DataDirectory { get; init; }
+    /// <summary>Тома охраны. Отдельно от данных: сюда обычные программы заходят.</summary>
+    public string MountDirectory { get; init; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PawsOffMnt");
     public TimeSpan? DemoInterval { get; init; }
     public string? Error { get; init; }
 

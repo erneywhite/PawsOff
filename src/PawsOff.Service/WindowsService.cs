@@ -44,7 +44,7 @@ public static class WindowsService
                 State = state,
                 Accepted = state == Running ? AcceptStop | AcceptShutdown : 0,
                 ExitCode = exitCode,
-                WaitHint = state is StartPending or StopPending ? 10_000u : 0,
+                WaitHint = state is StartPending or StopPending ? 20_000u : 0,
             };
             SetServiceStatus(handle, ref status);
         }

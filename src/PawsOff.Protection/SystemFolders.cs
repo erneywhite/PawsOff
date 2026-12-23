@@ -1,0 +1,98 @@
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace PawsOff.Protection;
+
+/// <summary>Папки, которыми распоряжается только SYSTEM, и ссылки на них из профиля пользователя.</summary>
+public static class SystemFolders
+{
+    private const string SystemOnly = "O:SYG:SYD:P(A;OICI;FA;;;SY)";
+    private const string UsersCanRead = "O:SYG:SYD:P(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)";
+
+    public static void EnsurePrivate(string path) => Ensure(path, SystemOnly);
+
+    internal static void EnsureReadable(string path) => Ensure(path, UsersCanRead);
+
+    // В ProgramData папку может создать любой: подложенную заранее своей не считаем.
+    private static void Ensure(string path, string sddl)
+    {
+        var security = new DirectorySecurity();
+        security.SetSecurityDescriptorSddlForm(sddl);
+        var info = new DirectoryInfo(path);
+        if (!info.Exists)
+        {
+            FileSystemAclExtensions.CreateDirectory(security, path);
+            info.Refresh();
+        }
+
+        if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException($"Вместо папки ссылка: {path}");
+        var owner = (SecurityIdentifier?)info.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
+        if (owner is null || !(owner.IsWellKnown(WellKnownSidType.LocalSystemSid) || owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid)))
+            throw new UnauthorizedAccessException($"Папку создал не администратор: {path}");
+
+        // Без нужды права не трогаем: Windows раздаёт их всем вложенным файлам и зашла бы в работающие тома.
+        if (Rules(info.GetAccessControl(AccessControlSections.Access)) != Rules(security))
+            info.SetAccessControl(security);
+
+        static string Rules(DirectorySecurity s)
+        {
+            var text = s.GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+            return s.AreAccessRulesProtected + text[text.IndexOf('(')..];
+        }
+    }
+
+    /// <summary>Куда ведёт junction; null — это не он или пути нет.</summary>
+    internal static string? LinkTarget(string path)
+    {
+        const uint getReparsePoint = 0x900A8, mountPoint = 0xA0000003;
+        using var handle = OpenLink(path, 0x80, Native.ShareAll);
+        var data = new byte[16384];
+        if (handle.IsInvalid || !Native.DeviceIoControl(handle, getReparsePoint, null, 0, data, data.Length, out _, IntPtr.Zero)
+            || BitConverter.ToUInt32(data) != mountPoint)
+            return null;
+        var target = Encoding.Unicode.GetString(data, 16 + BitConverter.ToUInt16(data, 8), BitConverter.ToUInt16(data, 10));
+        return target.StartsWith(@"\??\", StringComparison.Ordinal) ? target[4..] : target;
+    }
+
+    internal static void CreateLink(string path, string target)
+    {
+        const uint setReparsePoint = 0x900A4, mountPoint = 0xA0000003;
+        Directory.CreateDirectory(path);
+        var substitute = Encoding.Unicode.GetBytes(@"\??\" + target);
+        var print = Encoding.Unicode.GetBytes(target);
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream))
+        {
+            writer.Write(mountPoint);
+            writer.Write((ushort)(8 + substitute.Length + 2 + print.Length + 2));
+            writer.Write((ushort)0);
+            writer.Write((ushort)0);
+            writer.Write((ushort)substitute.Length);
+            writer.Write((ushort)(substitute.Length + 2));
+            writer.Write((ushort)print.Length);
+            writer.Write(substitute);
+            writer.Write((ushort)0);
+            writer.Write(print);
+            writer.Write((ushort)0);
+        }
+
+        var data = stream.ToArray();
+        using var handle = OpenLink(path, 0x40000000, Native.ShareRead | Native.ShareWrite);
+        if (handle.IsInvalid || !Native.DeviceIoControl(handle, setReparsePoint, data, data.Length, null, 0, out _, IntPtr.Zero))
+            throw new IOException($"Ссылка не создалась: {path}", Native.LastError());
+    }
+
+    /// <summary>Пока описатель открыт, ссылку нельзя ни удалить, ни переименовать.</summary>
+    internal static SafeFileHandle HoldLink(string path)
+    {
+        var handle = OpenLink(path, 1, Native.ShareRead | Native.ShareWrite);
+        return handle.IsInvalid ? throw new IOException($"Ссылка не удержана: {path}", Native.LastError()) : handle;
+    }
+
+    private static SafeFileHandle OpenLink(string path, uint access, uint share) =>
+        Native.CreateFile(path, access, share, IntPtr.Zero, Native.OpenExisting, Native.BackupSemantics | Native.OpenReparsePoint, IntPtr.Zero);
+}

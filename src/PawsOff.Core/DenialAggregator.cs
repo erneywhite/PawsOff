@@ -42,6 +42,8 @@ public sealed class DenialAggregator
                     FirstSeen = attempt.FirstSeen,
                     Connections = attempt.Connections.Take(MaxList).Select(Clip).ToArray(),
                     Frozen = attempt.Frozen,
+                    Reason = attempt.Reason,
+                    Detail = attempt.Detail is null ? null : Clip(attempt.Detail),
                 },
             };
             state.Seen.Add(file);
