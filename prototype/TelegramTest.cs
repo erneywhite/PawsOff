@@ -68,7 +68,9 @@ static partial class SafeProbe
         string profile; using (var id = new System.Security.Principal.WindowsIdentity(user))
             profile = (string)Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" + id.User.Value, "ProfileImagePath", null);
         string dir = profile + @"\AppData\Roaming\Telegram Desktop", exe = dir + @"\Telegram.exe", l = "S-1-16-" + 0x3100;
-        foreach (Process p in Process.GetProcessesByName("Telegram")) { p.Kill(); p.WaitForExit(5000); }
+        // -quit просит запущенный Telegram закрыться самому.
+        foreach (Process p in Process.GetProcessesByName("Telegram")) { Launch(user, 0x3100, "-quit", exe, true); if (!p.WaitForExit(10000)) throw new Exception("Telegram не закрылся по -quit"); }
+        string package = dir + @"\tupdates\ready-package";
         IntPtr hold = CreateFile(dir + @"\tdata", 1, 3, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero); Log("папка удержана: " + (hold != new IntPtr(-1)));
         File.WriteAllText(StartFlag, "");
         IntPtr main = IntPtr.Zero; bool first = true;
@@ -77,7 +79,7 @@ static partial class SafeProbe
             int code;
             if (main != IntPtr.Zero && GetExitCodeProcess(main, out code) && code != 259)
             {
-                Log(DateTime.Now.ToString("HH:mm:ss") + " Telegram закрылся, код 0x" + code.ToString("X")); CloseHandle(main); main = IntPtr.Zero;
+                Log(DateTime.Now.ToString("HH:mm:ss") + " Telegram закрылся, код 0x" + code.ToString("X") + ", пакет обновления: " + (File.Exists(package) ? "есть" : "нет")); CloseHandle(main); main = IntPtr.Zero;
             }
             if (File.Exists(StartFlag))
             {
@@ -87,6 +89,19 @@ static partial class SafeProbe
                     LabelTree(dir, "S:(ML;OICI;NW;;;" + l + ")", "S:(ML;;NW;;;" + l + ")");
                     LabelTree(dir + @"\tdata", "S:(ML;OICI;NWNR;;;" + l + ")", "S:(ML;;NWNR;;;" + l + ")");
                     Log(DateTime.Now.ToString("HH:mm:ss") + " запуск, версия " + FileVersionInfo.GetVersionInfo(exe).ProductVersion);
+                    if (File.Exists(package))
+                    {
+                        // Пакет лежит в папке с меткой, подменить его снизу нельзя. Один запуск без запрета, чтобы сработал Updater.exe.
+                        Log("  есть обновление, запускаю без запрета дочерних процессов"); Launch(user, 0x3100, "parent", exe, false);
+                        for (int i = 0; i < 20; i++)
+                        {
+                            Thread.Sleep(1000);
+                            string s = ""; foreach (string n in new[] { "Telegram", "Updater" }) foreach (Process p in Process.GetProcessesByName(n)) s += " " + n + "(" + p.Id + ") " + Level(p.Id);
+                            Log("  " + i + " с:" + s);
+                        }
+                        Log("  версия " + FileVersionInfo.GetVersionInfo(exe).ProductVersion + ", пакет: " + File.Exists(package));
+                        foreach (Process p in Process.GetProcessesByName("Telegram")) { Launch(user, 0x3100, "-quit", exe, true); p.WaitForExit(10000); }
+                    }
                     main = OpenProcess(0x1000, false, Launch(user, 0x3100, "parent", exe, true));
                 }
                 else { Log(DateTime.Now.ToString("HH:mm:ss") + " уже запущен, показываю окно"); Launch(user, 0x3100, "parent", exe, true); }

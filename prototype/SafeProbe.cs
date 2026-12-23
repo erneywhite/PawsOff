@@ -32,6 +32,13 @@ static partial class SafeProbe
             else if (a[0] == "telegram-matrix") TelegramMatrix();
             else if (a[0] == "telegram-hold") TelegramHold();
             else if (a[0] == "start") File.WriteAllText(StartFlag, "");
+            else if (a[0] == "clip") ClipRun();
+            else if (a[0] == "drag") DragRun();
+            else if (a[0] == "drag-target") DragTarget(a[1]);
+            else if (a[0] == "drag-source") DragSource(a[1]);
+            else if (a[0] == "drag-mouse") DragMouse(a[1], int.Parse(a[2]), int.Parse(a[3]));
+            else if (a[0] == "clip-set") ClipSet(a[1]);
+            else if (a[0] == "clip-get") ClipGet(a[1], a[2]);
             else if (a[0] == "thief") Thief(a[1], a[2], int.Parse(a[3]));
             else if (a[0] == "shot") Shot(a[1]);
             else if (a[0] == "open") Process.Start(a[1]);
@@ -107,7 +114,7 @@ static partial class SafeProbe
             if (!UpdateProcThreadAttribute(six.list, 0, (IntPtr)0x2000E, v, (IntPtr)4, IntPtr.Zero, IntPtr.Zero)) throw new Exception("child policy " + Marshal.GetLastWin32Error());
         }
         PI pi; IntPtr env; CreateEnvironmentBlock(out env, tok, false);
-        if (!CreateProcessAsUser(tok, exe ?? Self, exe == null ? "\"" + Self + "\" " + args : "\"" + exe + "\"", IntPtr.Zero, IntPtr.Zero, false, restrict ? 0x08080400u : 0x08000400u, env, exe == null ? Root : Path.GetDirectoryName(exe), ref six, out pi))
+        if (!CreateProcessAsUser(tok, exe ?? Self, exe == null ? "\"" + Self + "\" " + args : "\"" + exe + "\"" + (args == "parent" ? "" : " " + args), IntPtr.Zero, IntPtr.Zero, false, restrict ? 0x08080400u : 0x08000400u, env, exe == null ? Root : Path.GetDirectoryName(exe), ref six, out pi))
             throw new Exception("CreateProcessAsUser " + Marshal.GetLastWin32Error());
         Log("start " + args + " pid=" + pi.pid + " level=" + Level(pi.pid));
         return pi.pid;
