@@ -48,7 +48,7 @@ public sealed record DenialAttempt(
 }
 
 /// <summary>Все отказы одного процесса, сведённые в одно событие.</summary>
-public sealed record DenialEvent
+public sealed record DenialEvent : IJournalEntry
 {
     public required Guid Id { get; init; }
 

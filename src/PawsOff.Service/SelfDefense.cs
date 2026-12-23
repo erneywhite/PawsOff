@@ -1,0 +1,158 @@
+using System.Security.AccessControl;
+using Microsoft.Win32;
+
+namespace PawsOff.Service;
+
+/// <summary>
+/// Не даёт администратору убрать сторожа в обход PIN: остановить или перенастроить службу, подменить
+/// файлы программы. Включается, только когда есть ключ восстановления, иначе программу было бы нечем
+/// снять. На время выключения по PIN всё открыто: так ставятся обновления.
+/// shortcut: администратор всё ещё может убить процесс или забрать права через SeTakeOwnership и
+/// SeRestore, полностью это закрывает только драйвер или PPL. Убитую службу Windows поднимает сама.
+/// </summary>
+public sealed class SelfDefense(string service, string programFolder) : IDisposable
+{
+    // SYSTEM нужен полный доступ явно: обычно он получает его как администратор.
+    private const string SystemFull = "(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)";
+    private const string Others = "(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+    private const string LockedService = "D:" + SystemFull + "(A;;CCLCSWRPLOCRRC;;;BA)" + Others;
+    private const string OpenService = "D:" + SystemFull + "(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)" + Others;
+
+    // OW ограничивает владельца файла: иначе администратор, который их ставил, вернул бы себе права.
+    private const string LockedFolder = "D:P(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BA)(A;OICI;0x1200a9;;;BU)(A;OICI;0x1200a9;;;OW)";
+    private const string OpenFolder = "D:";
+
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, FileStream> _held = [];
+    private bool? _applied;
+    private volatile bool _locked;
+
+    public Action<string> Log { get; set; } = _ => { };
+    public Action? LockedChanged { get; set; }
+
+    /// <summary>Решает сразу, права на диске догоняют в <see cref="Apply"/>.</summary>
+    public bool Locked
+    {
+        get => _locked;
+        set
+        {
+            if (_locked == value)
+                return;
+            _locked = value;
+            LockedChanged?.Invoke();
+        }
+    }
+
+    public void Apply()
+    {
+        lock (_gate)
+        {
+            var locked = _locked;
+            if (_applied == locked)
+                return;
+            var ok = Try("права на службу", () => ServiceRecovery.SetAccess(service, locked ? LockedService : OpenService));
+            ok &= Try("права на папку программы", () => SetFolder(locked ? LockedFolder : OpenFolder));
+            _applied = ok ? locked : null;
+            if (ok)
+                Log(locked ? "самозащита включена" : "самозащита снята");
+        }
+    }
+
+    /// <summary>Пока файл открыт, его не удалить и не подменить даже с правом восстановления.</summary>
+    public void Hold(IEnumerable<string> files)
+    {
+        lock (_gate)
+        {
+            foreach (var path in files)
+            {
+                if (!_held.ContainsKey(path) && File.Exists(path))
+                    Try("удержать " + path, () => _held[path] = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1));
+            }
+        }
+    }
+
+    public void HoldProgram() => Hold(Directory.EnumerateFiles(programFolder, "*", SearchOption.AllDirectories));
+
+    public void Release(string path)
+    {
+        lock (_gate)
+        {
+            if (_held.Remove(path, out var file))
+                file.Dispose();
+        }
+    }
+
+    private void SetFolder(string sddl)
+    {
+        var info = new DirectoryInfo(programFolder);
+        var wanted = new DirectorySecurity();
+        wanted.SetSecurityDescriptorSddlForm(sddl, AccessControlSections.Access);
+        if (sddl == OpenFolder && !info.GetAccessControl(AccessControlSections.Access).AreAccessRulesProtected)
+            return;
+        info.SetAccessControl(wanted);
+    }
+
+    private bool Try(string what, Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log($"{what}: {ex.Message}");
+            return false;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            foreach (var file in _held.Values)
+                file.Dispose();
+            _held.Clear();
+        }
+    }
+}
+
+public enum PreviousRun { Finished, Killed, Crashed }
+
+/// <summary>
+/// Метка «служба работает» во временном ключе реестра: Windows сама стирает его при перезагрузке.
+/// Осталась с прошлого раза, значит, служба кончила не по-хорошему, а не просто выключили компьютер.
+/// </summary>
+public static class RunMarker
+{
+    private const string Parent = @"SOFTWARE\PawsOff", Name = "Running", Started = "Started", Crashed = "Crashed";
+
+    /// <summary>Поставить метку и узнать, чем кончился прошлый запуск.</summary>
+    public static PreviousRun Set(string exe)
+    {
+        using var parent = Registry.LocalMachine.CreateSubKey(Parent);
+        var previous = PreviousRun.Finished;
+        using (var old = parent.OpenSubKey(Name))
+        {
+            if (old is not null)
+            {
+                var since = old.GetValue(Started) is long ticks ? new DateTimeOffset(ticks, TimeSpan.Zero) : DateTimeOffset.UtcNow.AddMinutes(-1);
+                previous = old.GetValue(Crashed) is not null || CrashRecord.Exists(exe, since) ? PreviousRun.Crashed : PreviousRun.Killed;
+            }
+        }
+
+        parent.DeleteSubKey(Name, throwOnMissingSubKey: false);
+        using var marker = parent.CreateSubKey(Name, RegistryKeyPermissionCheck.Default, RegistryOptions.Volatile);
+        marker.SetValue(Started, DateTimeOffset.UtcNow.Ticks, RegistryValueKind.QWord);
+        return previous;
+    }
+
+    /// <summary>Служба сама видит, что падает.</summary>
+    public static void Crash()
+    {
+        using var marker = Registry.LocalMachine.OpenSubKey($@"{Parent}\{Name}", writable: true);
+        marker?.SetValue(Crashed, 1);
+    }
+
+    public static void Clear() => Registry.LocalMachine.DeleteSubKey($@"{Parent}\{Name}", throwOnMissingSubKey: false);
+}

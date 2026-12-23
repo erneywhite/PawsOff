@@ -23,7 +23,10 @@ public sealed class PipeServer(
     {
         void OnEvent(DenialEvent e) => Broadcast(new EventChanged(e));
         void OnProgram(ProtectedProgramState p) => Broadcast(new ProgramChanged(p));
+        void OnSelf(SelfEvent e) => Broadcast(new SelfChanged(e));
         host.EventChanged += OnEvent;
+        if (host.Self is not null)
+            host.Self.Changed += OnSelf;
         host.ProgramChanged += OnProgram;
         NamedPipeServerStream? listener = null;
         var connections = new List<Task>();
@@ -60,6 +63,8 @@ public sealed class PipeServer(
         finally
         {
             host.EventChanged -= OnEvent;
+            if (host.Self is not null)
+                host.Self.Changed -= OnSelf;
             host.ProgramChanged -= OnProgram;
             listener?.Dispose();
             await Task.WhenAll(connections).ConfigureAwait(false);
@@ -107,6 +112,11 @@ public sealed class PipeServer(
                 {
                     case GetSnapshot:
                         Send(queue, new Snapshot(host.Programs, host.Settings, State()));
+                        host.Self?.Visit(events =>
+                        {
+                            foreach (var e in events)
+                                Send(queue, new SelfChanged(e));
+                        });
                         host.VisitEvents(events =>
                         {
                             foreach (var e in events)

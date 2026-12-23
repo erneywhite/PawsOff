@@ -37,6 +37,7 @@ public class ResourceTests
         var english = Strings(CultureInfo.InvariantCulture);
         var keys = Enum.GetNames<ProtectionStatus>().Select(n => "Protection_" + n)
             .Concat(Enum.GetNames<ProgramKind>().Select(n => "Risk_" + n))
+            .Concat(Enum.GetNames<SelfEventKind>().SelectMany(n => new[] { "Self_" + n, "SelfAnswer_" + n }))
             .Concat(Enum.GetNames<UserDecision>().Select(n => "Decision_" + n));
 
         Assert.All(keys, key => Assert.Contains(key, english.Keys));
@@ -109,6 +110,15 @@ public class WindowTests
         tabs.SelectedIndex = 1;
         main.Selected = main.Journal[1];
         Render(mainWindow, "journal-few");
+
+        foreach (var kind in Enum.GetValues<SelfEventKind>())
+            main.UpdateSelf(new SelfEvent { Id = Guid.NewGuid(), Time = Samples.Start.AddMinutes((int)kind), LastTime = Samples.Start.AddMinutes((int)kind), Kind = kind, Count = 1 + (int)kind % 4 });
+        Assert.Equal(Loc.T("Self_WindowCrashed"), main.Self[0].What);
+        var again = new SelfEvent { Id = main.Self[^1].Id, Time = Samples.Start, LastTime = Samples.Start.AddHours(1), Kind = SelfEventKind.WrongPin, Count = 2 };
+        main.UpdateSelf(again);
+        Assert.Equal((again.Id, "2", Enum.GetValues<SelfEventKind>().Length), (main.Self[0].Id, main.Self[0].Count, main.Self.Count));
+        main.JournalView = MainViewModel.SelfView;
+        Render(mainWindow, "journal-self");
 
         var one = new ProtectedProgramState("telegram", "Telegram", ProgramKind.Telegram, ProtectionStatus.Protected, @"C:\data", null, null);
         var two = one with { Id = "discord", Name = "Discord", Status = ProtectionStatus.Off };
@@ -204,6 +214,7 @@ public class WindowTests
         public event Action<DenialEvent>? EventChanged { add { } remove { } }
         public event Action<ProtectedProgramState>? ProgramChanged { add { } remove { } }
         public event Action<AccessState>? AccessChanged { add { } remove { } }
+        public event Action<SelfEvent>? SelfChanged { add { } remove { } }
         public void Start() { }
         public void Dispose() { }
         public Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision) => Task.FromResult(GuardActionResult.Ok);

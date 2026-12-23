@@ -14,6 +14,7 @@ public interface IGuardClient : IDisposable
     event Action<DenialEvent>? EventChanged;
     event Action<ProtectedProgramState>? ProgramChanged;
     event Action<AccessState>? AccessChanged;
+    event Action<SelfEvent>? SelfChanged;
 
     void Start();
 

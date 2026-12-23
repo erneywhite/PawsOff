@@ -119,6 +119,27 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <DataTemplate x:Key="SelfCells">
+            <Grid Height="31" Margin="16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="156" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="74" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Cell}" FontSize="13"><Run Text="{Binding When, Mode=OneWay}" /><Run
+                    Foreground="{DynamicResource Look.Muted}" Text="{Binding Milliseconds, Mode=OneWay}" /></TextBlock>
+                <TextBlock x:Name="What" Grid.Column="1" Style="{StaticResource Cell}" Margin="0,0,12,0" Text="{Binding What}" ToolTip="{Binding What}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Margin="0,0,16,0" TextAlignment="Right" Text="{Binding Count}" />
+                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Foreground="{DynamicResource Look.Text2}" Text="{Binding Answer}" ToolTip="{Binding Answer}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsAttack}" Value="True">
+                    <Setter TargetName="What" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <ControlTemplate x:Key="JournalHead" TargetType="ContentControl">
             <Border Height="28" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
                 <Grid Margin="16,0">
@@ -321,7 +342,13 @@
                 </TabItem>
 
                 <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Journal}">
-                    <Grid>
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Height="44" Padding="12,0" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                            <ListBox HorizontalAlignment="Left" Style="{StaticResource Look.Segments}" ItemsSource="{Binding JournalViews}"
+                                     SelectedValue="{Binding JournalView}" AutomationProperties.Name="{app:T Tab_Journal}" />
+                        </Border>
+                        <Grid>
+                    <Grid Visibility="{Binding IsFilesView, Mode=OneWay, Converter={StaticResource Visible}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="28" />
                             <RowDefinition MinHeight="96" />
@@ -447,6 +474,31 @@
                             </DockPanel>
                         </StackPanel>
                     </Grid>
+                    <Grid Visibility="{Binding IsSelfView, Mode=OneWay, Converter={StaticResource Visible}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="28" />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                            <Grid Margin="16,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="156" />
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="74" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Head}" Text="{app:T Col_When}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource Head}" Text="{app:T Col_SelfWhat}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Head}" Margin="0,0,16,0" TextAlignment="Right" Text="{app:T Col_SelfCount}" />
+                                <TextBlock Grid.Column="3" Style="{StaticResource Head}" Text="{app:T Col_SelfAnswer}" />
+                            </Grid>
+                        </Border>
+                        <ListBox Grid.Row="1" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource SelfCells}" ItemsSource="{Binding Self}" />
+                        <TextBlock Grid.Row="1" Margin="16,12" Foreground="{DynamicResource Look.Text2}" Text="{app:T Self_Empty}"
+                                   Visibility="{Binding IsSelfEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
+                    </Grid>
+                        </Grid>
+                    </DockPanel>
                 </TabItem>
 
                 <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Settings}">

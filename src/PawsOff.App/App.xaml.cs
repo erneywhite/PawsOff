@@ -84,6 +84,7 @@ public partial class App : Application
             UpdateTray();
         });
         _client.EventChanged += entry => Post(() => OnEvent(entry));
+        _client.SelfChanged += entry => Post(() => OnSelf(entry));
         _client.Start();
         // После выхода по PIN служба замечает эту копию, включает охрану и открывает своё окно, а копию
         // закрывает. Если за три секунды не закрыла, службы нет: показываем окно, чтобы это было видно.
@@ -175,6 +176,15 @@ public partial class App : Application
         // Отказ без заморозки окна не открывает: хватит всплывающей подсказки.
         if (_announced.Add(entry.Id) && !entry.Frozen && entry.Time >= _startedAt && _main.TrayBalloons)
             _tray!.ShowBalloon(Loc.F("Tray_Denied", EventText.FileName(entry.Process.ImagePath)));
+    }
+
+    private void OnSelf(SelfEvent entry)
+    {
+        _main!.UpdateSelf(entry);
+        // О неверном PIN человек знает сам. Запас в минуту: после убийства службы окно открывается позже записи.
+        if (_announced.Add(entry.Id) && entry.IsAttack && entry.Kind != SelfEventKind.WrongPin
+            && entry.Time >= _startedAt.AddMinutes(-1) && _main.TrayBalloons)
+            _tray!.ShowBalloon(Loc.T("Self_" + entry.Kind));
     }
 
     private void UpdateTray() => _tray!.SetState(_main!.HasPending, _main.TrayText);

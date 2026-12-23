@@ -262,4 +262,36 @@
   <data name="Key_Wrong" xml:space="preserve"><value>Ключ не совпал. Вставь все 7 групп или вернись назад и сохрани его ещё раз.</value></data>
   <data name="Allowed_None" xml:space="preserve"><value>никому</value></data>
   <data name="Key_Lost" xml:space="preserve"><value>Служба перезапустилась и забыла этот ключ. Закрой окно и создай новый.</value></data>
+  <data name="Journal_ViewFiles" xml:space="preserve"><value>Доступ к файлам</value></data>
+  <data name="Journal_ViewSelf" xml:space="preserve"><value>Сам сторож</value></data>
+  <data name="Col_SelfWhat" xml:space="preserve"><value>Что случилось</value></data>
+  <data name="Col_SelfCount" xml:space="preserve"><value>Раз</value></data>
+  <data name="Col_SelfAnswer" xml:space="preserve"><value>Что я сделал</value></data>
+  <data name="Self_Empty" xml:space="preserve"><value>Меня пока никто не трогал.</value></data>
+  <data name="Self_WrongPin" xml:space="preserve"><value>Ввели неверный PIN</value></data>
+  <data name="SelfAnswer_WrongPin" xml:space="preserve"><value>Не принял</value></data>
+  <data name="Self_PinLocked" xml:space="preserve"><value>Три неверных PIN подряд</value></data>
+  <data name="SelfAnswer_PinLocked" xml:space="preserve"><value>15 минут не принимал PIN</value></data>
+  <data name="Self_WrongKey" xml:space="preserve"><value>В аварийную команду ввели неверный ключ</value></data>
+  <data name="SelfAnswer_WrongKey" xml:space="preserve"><value>Ничего не выключил</value></data>
+  <data name="Self_Killed" xml:space="preserve"><value>Мою службу закрыли силой</value></data>
+  <data name="SelfAnswer_Killed" xml:space="preserve"><value>Запустился заново и включил охрану</value></data>
+  <data name="Self_WindowKilled" xml:space="preserve"><value>Моё окно закрыли силой</value></data>
+  <data name="SelfAnswer_WindowKilled" xml:space="preserve"><value>Открыл заново</value></data>
+  <data name="Self_Paused" xml:space="preserve"><value>Охрану выключили по PIN</value></data>
+  <data name="SelfAnswer_Paused" xml:space="preserve"><value>Пускал к файлам всех</value></data>
+  <data name="Self_Resumed" xml:space="preserve"><value>Охрана снова включена</value></data>
+  <data name="SelfAnswer_Resumed" xml:space="preserve"><value>Чужих к файлам не пускаю</value></data>
+  <data name="Self_PinSet" xml:space="preserve"><value>Созданы PIN и ключ восстановления</value></data>
+  <data name="SelfAnswer_PinSet" xml:space="preserve"><value>Без PIN остановить себя не дам</value></data>
+  <data name="Self_PinChanged" xml:space="preserve"><value>Сменили PIN</value></data>
+  <data name="SelfAnswer_PinChanged" xml:space="preserve"><value>Старый больше не подходит</value></data>
+  <data name="Self_KeyChanged" xml:space="preserve"><value>Сменили ключ восстановления</value></data>
+  <data name="SelfAnswer_KeyChanged" xml:space="preserve"><value>Прежний больше не подходит</value></data>
+  <data name="Self_Emergency" xml:space="preserve"><value>Аварийный выход по ключу</value></data>
+  <data name="SelfAnswer_Emergency" xml:space="preserve"><value>Выключил охрану и вернул файлы на место</value></data>
+  <data name="Self_Crashed" xml:space="preserve"><value>Моя служба упала из-за ошибки</value></data>
+  <data name="SelfAnswer_Crashed" xml:space="preserve"><value>Запустился заново и включил охрану</value></data>
+  <data name="Self_WindowCrashed" xml:space="preserve"><value>Моё окно упало из-за ошибки</value></data>
+  <data name="SelfAnswer_WindowCrashed" xml:space="preserve"><value>Открыл заново</value></data>
 </root>

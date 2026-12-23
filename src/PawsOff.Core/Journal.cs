@@ -4,12 +4,21 @@ using System.Text.Json.Serialization;
 
 namespace PawsOff.Core;
 
+public interface IJournalEntry
+{
+    Guid Id { get; }
+    DateTimeOffset Time { get; }
+}
+
+public sealed class Journal(string path, bool hold = false) : JournalFile<DenialEvent>(path, hold);
+
 /// <summary>
 /// Журнал в JSON Lines. Строки только дописываются: изменившееся событие пишется ещё раз с тем же
 /// Id, при чтении берётся последняя запись. Битые строки (обрыв при выключении питания) пропускаются.
+/// С hold файл всё время открыт, и посторонний его не допишет и не удалит.
 /// shortcut: файл растёт без ограничения, ротацию сделать до первого выпуска.
 /// </summary>
-public sealed class Journal(string path)
+public class JournalFile<T>(string path, bool hold = false) : IDisposable where T : class, IJournalEntry
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -18,36 +27,72 @@ public sealed class Journal(string path)
     };
 
     private readonly Lock _gate = new();
+    private FileStream? _held;
 
     public string Path { get; } = path;
 
-    public void Append(DenialEvent entry)
+    public void Append(T entry)
     {
         var line = JsonSerializer.Serialize(entry, Options) + "\n";
         lock (_gate)
         {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
-            using var stream = new FileStream(Path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
-            // Обрезанная последняя строка не должна склеиться с новой.
-            if (stream.Length > 0)
+            var stream = _held ?? Open();
+            try
             {
-                stream.Seek(-1, SeekOrigin.End);
-                if (stream.ReadByte() != '\n')
-                    line = "\n" + line;
+                Write(stream, line);
+                if (hold)
+                    _held = stream;
+            }
+            catch
+            {
+                _held = null;
+                stream.Dispose();
+                throw;
             }
 
-            stream.Seek(0, SeekOrigin.End);
-            stream.Write(Encoding.UTF8.GetBytes(line));
-            stream.Flush(flushToDisk: true);
+            if (!hold)
+                stream.Dispose();
+        }
+    }
+
+    private FileStream Open()
+    {
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
+        return new FileStream(Path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+    }
+
+    private static void Write(FileStream stream, string line)
+    {
+        // Обрезанная последняя строка не должна склеиться с новой.
+        if (stream.Length > 0)
+        {
+            stream.Seek(-1, SeekOrigin.End);
+            if (stream.ReadByte() != '\n')
+                line = "\n" + line;
+        }
+
+        stream.Seek(0, SeekOrigin.End);
+        stream.Write(Encoding.UTF8.GetBytes(line));
+        stream.Flush(flushToDisk: true);
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _held?.Dispose();
+            _held = null;
         }
     }
 
     /// <summary>Последние <paramref name="max"/> событий, старые впереди.</summary>
-    public IReadOnlyList<DenialEvent> Read(int max = int.MaxValue)
+    public IReadOnlyList<T> Read(int max = int.MaxValue)
     {
-        var byId = new Dictionary<Guid, DenialEvent>();
+        var byId = new Dictionary<Guid, T>();
         lock (_gate)
         {
+            if (hold)
+                _held ??= Open();
             if (!File.Exists(Path))
                 return [];
             using var stream = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -56,7 +101,7 @@ public sealed class Journal(string path)
             {
                 try
                 {
-                    if (JsonSerializer.Deserialize<DenialEvent>(line, Options) is { } entry)
+                    if (JsonSerializer.Deserialize<T>(line, Options) is { } entry)
                         byId[entry.Id] = entry;
                 }
                 catch (JsonException)

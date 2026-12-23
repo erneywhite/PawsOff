@@ -83,7 +83,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnAllJournal(object sender, RoutedEventArgs e) => Tabs.SelectedIndex = JournalTab;
+    private void OnAllJournal(object sender, RoutedEventArgs e)
+    {
+        _model.JournalView = MainViewModel.FilesView;
+        Tabs.SelectedIndex = JournalTab;
+    }
 
     private void OnRecent(object sender, SelectionChangedEventArgs e)
     {
@@ -93,6 +97,7 @@ public partial class MainWindow : Window
             return;
         list.SelectedItem = null;
         _model.Selected = row;
+        _model.JournalView = MainViewModel.FilesView;
         Tabs.SelectedIndex = JournalTab;
         JournalList.ScrollIntoView(row);
     }

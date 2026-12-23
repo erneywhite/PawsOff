@@ -21,6 +21,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     public event Action<DenialEvent>? EventChanged;
     public event Action<ProtectedProgramState>? ProgramChanged;
     public event Action<AccessState>? AccessChanged;
+    public event Action<SelfEvent>? SelfChanged;
 
     public void Start() => _ = Task.Run(RunAsync);
 
@@ -69,6 +70,9 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
                 break;
             case EventChanged e:
                 EventChanged?.Invoke(e.Event);
+                break;
+            case SelfChanged e:
+                SelfChanged?.Invoke(e.Event);
                 break;
             case ProgramChanged p:
                 ProgramChanged?.Invoke(p.Program);

@@ -20,6 +20,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(Snapshot), "snapshot")]
 [JsonDerivedType(typeof(SnapshotEnd), "snapshotEnd")]
 [JsonDerivedType(typeof(EventChanged), "event")]
+[JsonDerivedType(typeof(SelfChanged), "self")]
 [JsonDerivedType(typeof(ProgramChanged), "program")]
 [JsonDerivedType(typeof(DecisionResult), "decisionResult")]
 [JsonDerivedType(typeof(Error), "error")]
@@ -40,6 +41,8 @@ public sealed record Welcome : IpcMessage;
 public sealed record Snapshot(IReadOnlyList<ProtectedProgramState> Programs, GuardSettings Settings, AccessState Access) : IpcMessage;
 public sealed record SnapshotEnd : IpcMessage;
 public sealed record EventChanged(DenialEvent Event) : IpcMessage;
+/// <summary>Запись о самом стороже: неверный PIN, попытка остановить службу.</summary>
+public sealed record SelfChanged(SelfEvent Event) : IpcMessage;
 public sealed record ProgramChanged(ProtectedProgramState Program) : IpcMessage;
 public sealed record DecisionResult(int RequestId, bool Success, string? Message) : IpcMessage;
 public sealed record PinAnswer(int RequestId, PinResult Result, AccessState Access) : IpcMessage;

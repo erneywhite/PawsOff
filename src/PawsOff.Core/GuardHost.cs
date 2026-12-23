@@ -32,9 +32,10 @@ public sealed class GuardHost : IDisposable
 
     public event Action<bool>? PausedChanged;
 
-    public GuardHost(IGuard guard, Journal journal, TimeProvider? time = null, TimeSpan? flushEvery = null, AccessGate? access = null)
+    public GuardHost(IGuard guard, Journal journal, TimeProvider? time = null, TimeSpan? flushEvery = null, AccessGate? access = null, SelfJournal? self = null)
     {
         Access = access;
+        Self = self;
         _guard = guard;
         _journal = journal;
         _time = time ?? TimeProvider.System;
@@ -47,6 +48,12 @@ public sealed class GuardHost : IDisposable
     /// <summary>Без него выключить охрану нельзя совсем.</summary>
     public AccessGate? Access { get; }
 
+    /// <summary>Журнал о самом стороже.</summary>
+    public SelfJournal? Self { get; }
+
+    /// <summary>Наше ли это окно: диалог «Сохранить» в нём заглядывает в чужие папки, отказы ему в журнал не нужны.</summary>
+    public Func<int, bool>? IsOwnWindow { get; set; }
+
     /// <summary>Выключить охрану до перезагрузки или до следующего запуска программы.</summary>
     public PinResult Pause(string pin)
     {
@@ -54,6 +61,7 @@ public sealed class GuardHost : IDisposable
         if (result.Outcome == PinOutcome.Ok)
         {
             _guard.SetPaused(true);
+            Self?.Add(SelfEventKind.Paused);
             PausedChanged?.Invoke(true);
         }
 
@@ -64,6 +72,7 @@ public sealed class GuardHost : IDisposable
     public void Resume()
     {
         _guard.SetPaused(false);
+        Self?.Add(SelfEventKind.Resumed);
         PausedChanged?.Invoke(false);
     }
 
@@ -76,6 +85,9 @@ public sealed class GuardHost : IDisposable
                 _events[old.Id] = old with { Frozen = false, ProcessGone = true };
         }
 
+        Self?.CloseOldPause();
+        if (Access is not null && Self is not null)
+            Access.Happened += Self.Add;
         _guard.Denied += OnDenied;
         _guard.ProcessExited += OnExited;
         _guard.ProgramChanged += OnProgramChanged;
@@ -98,6 +110,7 @@ public sealed class GuardHost : IDisposable
 
     public void Flush()
     {
+        Self?.Flush();
         lock (_gate)
         {
             var changed = _dirty.Where(_events.ContainsKey).Select(id => _events[id]).ToArray();
@@ -158,6 +171,8 @@ public sealed class GuardHost : IDisposable
 
     private void OnDenied(DenialAttempt attempt)
     {
+        if (!attempt.Frozen && IsOwnWindow?.Invoke(attempt.Process.Pid) == true)
+            return;
         lock (_gate)
         {
             var (entry, isNew) = _aggregator.Add(attempt);
@@ -222,6 +237,8 @@ public sealed class GuardHost : IDisposable
     public void Dispose()
     {
         _timer?.Dispose();
+        if (Access is not null && Self is not null)
+            Access.Happened -= Self.Add;
         _guard.Denied -= OnDenied;
         _guard.ProcessExited -= OnExited;
         _guard.ProgramChanged -= OnProgramChanged;

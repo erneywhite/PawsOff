@@ -66,6 +66,26 @@ public static class ServiceRecovery
             throw new Win32Exception(error);
     }
 
+    /// <summary>Кто и что может делать со службой.</summary>
+    public static void SetAccess(string service, string sddl)
+    {
+        const uint writeDac = 0x40000, dacl = 4;
+        var manager = OpenSCManager(null, null, Connect);
+        var handle = OpenService(manager, service, writeDac);
+        var error = Marshal.GetLastPInvokeError();
+        CloseServiceHandle(manager);
+        if (handle == IntPtr.Zero)
+            throw new Win32Exception(error);
+        var descriptor = new System.Security.AccessControl.RawSecurityDescriptor(sddl);
+        var bytes = new byte[descriptor.BinaryLength];
+        descriptor.GetBinaryForm(bytes, 0);
+        var set = SetServiceObjectSecurity(handle, dacl, bytes);
+        error = Marshal.GetLastPInvokeError();
+        CloseServiceHandle(handle);
+        if (!set)
+            throw new Win32Exception(error);
+    }
+
     public static void Ensure(string service)
     {
         var manager = OpenSCManager(null, null, Connect);
@@ -119,6 +139,10 @@ public static class ServiceRecovery
     private static extern bool ChangeServiceConfig(
         IntPtr service, uint type, uint start, uint errorControl, string? path, string? group, IntPtr tag,
         string? dependencies, string? account, string? password, string? displayName);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetServiceObjectSecurity(IntPtr service, uint information, byte[] descriptor);
 
     [DllImport("advapi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

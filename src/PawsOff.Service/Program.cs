@@ -16,7 +16,8 @@ if (options.Error is not null)
 
 if (!options.Console)
 {
-    var ran = WindowsService.Run("PawsOff", (arguments, ct) => GuardAsync(options, arguments, ct));
+    using var defense = new SelfDefense("PawsOff", AppContext.BaseDirectory);
+    var ran = WindowsService.Run("PawsOff", (arguments, ct) => GuardAsync(options, arguments, defense, ct), defense);
     if (!ran)
         Console.Error.WriteLine("Запуск не из диспетчера служб. Для отладки: PawsOff.Service --console");
     return ran ? 0 : 1;
@@ -60,7 +61,7 @@ commands.Start();
 await server;
 return 0;
 
-static async Task GuardAsync(ServiceOptions options, string[] arguments, CancellationToken ct)
+static async Task GuardAsync(ServiceOptions options, string[] arguments, SelfDefense defense, CancellationToken ct)
 {
     // Охрана должна подняться раньше программ из автозапуска.
     System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High;
@@ -69,6 +70,12 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, Cancell
     try
     {
         log.Write("служба стартует");
+        defense.Log = log.Write;
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            RunMarker.Crash();
+            log.Write("служба падает: " + e.ExceptionObject);
+        };
         try
         {
             ServiceRecovery.Ensure("PawsOff");
@@ -80,9 +87,22 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, Cancell
 
         var configPath = Path.Combine(options.DataDirectory, "guard.json");
         var config = GuardConfig.Load(configPath);
-        var access = new AccessGate(Path.Combine(options.DataDirectory, "access.json"));
+        using var access = new AccessGate(Path.Combine(options.DataDirectory, "access.json"), hold: true);
+        // Раньше всего долгого: до этой строки службу можно остановить.
+        defense.Locked = access.State.HasRecoveryKey;
+        defense.Hold([configPath]);
+        using var selfFile = new JournalFile<SelfEvent>(Path.Combine(options.DataDirectory, "self.jsonl"), hold: true);
+        var self = new SelfJournal(selfFile);
+        self.Faulted += ex => log.Write("Журнал сторожа не записан: " + ex.Message);
         var guard = new WinFspGuard(config, options.DataDirectory, options.MountDirectory, log.Write);
-        var recovery = new RecoveryServer(access, () => [.. Dismantle(guard, config, configPath), .. StopForGood()], log.Write);
+        var recovery = new RecoveryServer(access, () =>
+        {
+            self.Add(SelfEventKind.Emergency);
+            defense.Release(configPath);
+            defense.Locked = false;
+            defense.Apply();
+            return [.. Dismantle(guard, config, configPath), .. StopForGood()];
+        }, log.Write);
         if (arguments.Contains(ServiceRecovery.RecoverArgument))
         {
             log.Write("охрана не включается: ждём ключ восстановления");
@@ -98,6 +118,13 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, Cancell
             return;
         }
 
+        var previous = RunMarker.Set(Environment.ProcessPath!);
+        if (previous != PreviousRun.Finished)
+        {
+            log.Write(previous == PreviousRun.Crashed ? "прошлый раз служба упала" : "прошлый раз службу закрыли силой");
+            self.Add(previous == PreviousRun.Crashed ? SelfEventKind.Crashed : SelfEventKind.Killed);
+        }
+
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var recovered = false;
         var emergency = Task.Run(async () =>
@@ -107,14 +134,16 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, Cancell
             recovered = true;
             stop.Cancel();
         }, CancellationToken.None);
-        await RunAsync(guard, options, stop.Token, log.Write, access, () => recovered);
+        await RunAsync(guard, options, stop.Token, log.Write, access, () => recovered, self, defense);
         stop.Cancel();
         await emergency;
+        RunMarker.Clear();
         log.Write("служба остановлена");
     }
     catch (Exception ex) when (ex is not OperationCanceledException)
     {
         log.Write(ex.ToString());
+        RunMarker.Crash();
         throw;
     }
 }
@@ -153,11 +182,13 @@ static IEnumerable<string> StopForGood()
 
 static async Task RunAsync(
     IGuard guard, ServiceOptions options, CancellationToken ct, Action<string>? log = null,
-    AccessGate? access = null, Func<bool>? closeWindows = null)
+    AccessGate? access = null, Func<bool>? closeWindows = null,
+    SelfJournal? self = null, SelfDefense? defense = null)
 {
     log ??= Console.WriteLine;
-    var journal = new Journal(Path.Combine(options.DataDirectory, "journal.jsonl"));
-    using var host = new GuardHost(guard, journal, access: access ?? new AccessGate(Path.Combine(options.DataDirectory, "access.json")));
+    using var journal = new Journal(Path.Combine(options.DataDirectory, "journal.jsonl"), hold: !options.Console);
+    access ??= new AccessGate(Path.Combine(options.DataDirectory, "access.json"));
+    using var host = new GuardHost(guard, journal, access: access, self: self);
     host.Faulted += ex => log("Журнал не записан: " + ex.Message);
     host.EventChanged += e => log(
         $"{e.Time:HH:mm:ss} {e.Process.ImagePath} (pid {e.Process.Pid}), попыток {e.Attempts}, {e.Decision}");
@@ -169,9 +200,38 @@ static async Task RunAsync(
     else
         log("охрана поднимается дольше 15 секунд");
     // В консольном режиме окно запускает разработчик, служба за ним не следит.
-    using var keeper = options.Console ? null : new AppKeeper(options.AppPath, log, host.Resume);
+    using var keeper = options.Console ? null : new AppKeeper(
+        options.AppPath, log, host.Resume, crashed => self?.Add(crashed ? SelfEventKind.WindowCrashed : SelfEventKind.WindowKilled));
     if (keeper is not null)
+    {
         host.PausedChanged += keeper.SetPaused;
+        host.IsOwnWindow = keeper.OwnsQuick;
+    }
+
+    if (defense is not null)
+    {
+        var paused = false;
+        void Refresh()
+        {
+            defense.Locked = access.State.HasRecoveryKey && !paused;
+            // Права на сотни файлов меняются не мгновенно, а ответа на PIN ждёт человек.
+            ThreadPool.QueueUserWorkItem(_ => defense.Apply());
+        }
+
+        host.PausedChanged += value =>
+        {
+            paused = value;
+            Refresh();
+        };
+        access.Happened += kind =>
+        {
+            if (kind is SelfEventKind.PinSet or SelfEventKind.KeyChanged)
+                Refresh();
+        };
+        Refresh();
+        ThreadPool.QueueUserWorkItem(_ => defense.HoldProgram());
+    }
+
     var server = new PipeServer(
         host, new ExePathClientVerifier(options.AppPath, keeper is null ? null : keeper.Owns), options.PipeName, log);
     keeper?.Start();

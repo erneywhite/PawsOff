@@ -57,6 +57,33 @@ public sealed class MainViewModel : ViewModelBase
     public EventText Text { get; }
 
     public ObservableCollection<JournalRow> Journal { get; } = [];
+    public ObservableCollection<SelfRow> Self { get; } = [];
+    public bool IsSelfEmpty => Self.Count == 0;
+
+    public const string FilesView = "files", SelfView = "self";
+    private string _journalView = FilesView;
+
+    public IReadOnlyList<LanguageOption> JournalViews { get; } =
+    [
+        new(FilesView, Loc.T("Journal_ViewFiles")),
+        new(SelfView, Loc.T("Journal_ViewSelf")),
+    ];
+
+    public string JournalView
+    {
+        get => _journalView;
+        set
+        {
+            if (value is null || value == _journalView)
+                return;
+            _journalView = value;
+            foreach (var name in new[] { nameof(JournalView), nameof(IsFilesView), nameof(IsSelfView) })
+                Raise(name);
+        }
+    }
+
+    public bool IsFilesView => _journalView == FilesView;
+    public bool IsSelfView => !IsFilesView;
     public Command OpenAlertCommand { get; }
 
     /// <summary>Сколько программ помещается вместе с подробностями и последними отказами.</summary>
@@ -271,6 +298,7 @@ public sealed class MainViewModel : ViewModelBase
             _programs[program.Id] = program;
         _guardSettings = settings;
         Journal.Clear();
+        Self.Clear();
         _selected = null;
         Rebuild();
         Raise();
@@ -281,6 +309,17 @@ public sealed class MainViewModel : ViewModelBase
         _programs[program.Id] = program;
         Rebuild();
         Raise();
+    }
+
+    public void UpdateSelf(SelfEvent e)
+    {
+        var row = EventText.SelfRow(e);
+        var index = Self.TakeWhile(r => r.Id != e.Id).Count();
+        // Повторная попытка поднимает запись наверх: время в ней последнее.
+        if (index < Self.Count)
+            Self.RemoveAt(index);
+        Self.Insert(Self.TakeWhile(r => r.Time > row.Time).Count(), row);
+        Raise(nameof(IsSelfEmpty));
     }
 
     /// <summary>Добавить или обновить запись, новые сверху.</summary>

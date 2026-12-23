@@ -30,24 +30,37 @@ public static class WindowsService
     private delegate void ServiceMain(int argc, IntPtr argv);
     private delegate uint Handler(uint control, uint eventType, IntPtr eventData, IntPtr context);
 
+    /// <param name="defense">Пока закрыта, остановку служба не принимает вовсе. Принять и отказать нельзя: Windows
+    /// запоминает такую просьбу, и потом службу не остановить и после PIN. Выключению Windows это не мешает.</param>
     /// <returns>false, если процесс запущен не диспетчером служб.</returns>
-    public static bool Run(string name, Func<string[], CancellationToken, Task> body)
+    public static bool Run(string name, Func<string[], CancellationToken, Task> body, SelfDefense defense)
     {
         using var stop = new CancellationTokenSource();
         var handle = IntPtr.Zero;
+        var gate = new Lock();
+        var current = StartPending;
 
         void Report(uint state, uint exitCode = 0)
         {
+            using var _ = gate.EnterScope();
+            current = state;
             var status = new Status
             {
                 Type = OwnProcess,
                 State = state,
-                Accepted = state == Running ? AcceptStop | AcceptShutdown : 0,
+                Accepted = state != Running ? 0 : defense.Locked ? AcceptShutdown : AcceptStop | AcceptShutdown,
                 ExitCode = exitCode,
                 WaitHint = state is StartPending or StopPending ? 20_000u : 0,
             };
             SetServiceStatus(handle, ref status);
         }
+
+        defense.LockedChanged = () =>
+        {
+            using var _ = gate.EnterScope();
+            if (current == Running)
+                Report(Running);
+        };
 
         Handler handler = (control, _, _, _) =>
         {

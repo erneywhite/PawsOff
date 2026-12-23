@@ -18,7 +18,7 @@ public sealed record AccessState(bool HasPin, bool HasRecoveryKey);
 /// shortcut: PBKDF2 вместо Argon2id, которого нет в .NET; короткий PIN от перебора защищает закрытая
 /// папка и счётчик попыток. Пересмотреть, если файл начнёт покидать эту папку.
 /// </summary>
-public sealed class AccessGate
+public sealed class AccessGate : IDisposable
 {
     public const int MaxAttempts = 3;
     public const int MinPin = 4, MaxPin = 12;
@@ -43,9 +43,16 @@ public sealed class AccessGate
     private Stored _stored = new();
     private string? _pendingKey;
     private Stored? _pendingPin;
+    private readonly bool _hold;
+    private FileStream? _held;
 
-    public AccessGate(string path, TimeProvider? time = null, int iterations = DefaultIterations)
+    /// <summary>Для журнала сторожа. Вызывается под блокировкой: обработчик не должен ждать.</summary>
+    public event Action<SelfEventKind>? Happened;
+
+    /// <param name="hold">Держать файл открытым, чтобы его не удалили и не подменили.</param>
+    public AccessGate(string path, TimeProvider? time = null, int iterations = DefaultIterations, bool hold = false)
     {
+        _hold = hold;
         _path = path;
         _time = time ?? TimeProvider.System;
         _iterations = iterations;
@@ -58,6 +65,21 @@ public sealed class AccessGate
         {
             // Не «PIN не задан»: иначе достаточно испортить файл, чтобы придумать свой.
             _broken = true;
+        }
+
+        Hold();
+    }
+
+    private void Hold()
+    {
+        try
+        {
+            if (_hold && File.Exists(_path))
+                _held = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Не вышло: остаются права на папку.
         }
     }
 
@@ -95,7 +117,10 @@ public sealed class AccessGate
                 return new(PinOutcome.Ok, RecoveryKey: _pendingKey);
             }
 
-            return Save(changed) ? new(PinOutcome.Ok) : new(PinOutcome.Unavailable);
+            if (!Save(changed))
+                return new(PinOutcome.Unavailable);
+            Happened?.Invoke(SelfEventKind.PinChanged);
+            return new(PinOutcome.Ok);
         }
     }
 
@@ -121,7 +146,11 @@ public sealed class AccessGate
             if (!Save(_stored with { Failures = failures, LockedUntil = last ? now + Pause : null }))
                 return new(PinOutcome.Unavailable);
             if (!CryptographicOperations.FixedTimeEquals(hash, Hash(pin, salt, _stored.Iterations)))
+            {
+                Happened?.Invoke(last ? SelfEventKind.PinLocked : SelfEventKind.WrongPin);
                 return last ? new(PinOutcome.Locked, 0, (int)Pause.TotalSeconds) : new(PinOutcome.Wrong, MaxAttempts - failures);
+            }
+
             return Save(_stored with { Failures = 0, LockedUntil = null }) ? new(PinOutcome.Ok) : new(PinOutcome.Unavailable);
         }
     }
@@ -150,8 +179,10 @@ public sealed class AccessGate
                 return new(PinOutcome.Wrong, MaxAttempts);
             if (!Save((_pendingPin ?? _stored) with { RecoveryHash = RecoveryKey.Hash(_pendingKey) }))
                 return new(PinOutcome.Unavailable);
+            var first = _pendingPin is not null;
             _pendingKey = null;
             _pendingPin = null;
+            Happened?.Invoke(first ? SelfEventKind.PinSet : SelfEventKind.KeyChanged);
             return new(PinOutcome.Ok);
         }
     }
@@ -159,8 +190,22 @@ public sealed class AccessGate
     public bool CheckRecoveryKey(string key)
     {
         lock (_gate)
-            return _stored.RecoveryHash is { } hash && RecoveryKey.IsWellFormed(key)
+        {
+            var right = _stored.RecoveryHash is { } hash && RecoveryKey.IsWellFormed(key)
                 && CryptographicOperations.FixedTimeEquals(hash, RecoveryKey.Hash(key));
+            if (!right)
+                Happened?.Invoke(SelfEventKind.WrongKey);
+            return right;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _held?.Dispose();
+            _held = null;
+        }
     }
 
     private static byte[] Hash(string pin, byte[] salt, int iterations) =>
@@ -177,12 +222,17 @@ public sealed class AccessGate
                 stream.Flush(flushToDisk: true);
             }
 
+            _held?.Dispose();
+            _held = null;
             File.Move(_path + ".tmp", _path, overwrite: true);
+            Hold();
             _stored = value;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            if (_held is null)
+                Hold();
             return false;
         }
     }

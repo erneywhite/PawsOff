@@ -12,6 +12,12 @@ public sealed record JournalRow(
     public override string ToString() => $"{When}{Milliseconds}, {Program}, {SignsText}, {Target}, {Signature}, {Outcome}";
 }
 
+/// <summary>Строка журнала о самом стороже.</summary>
+public sealed record SelfRow(Guid Id, DateTimeOffset Time, string When, string Milliseconds, string What, string Count, string Answer, bool IsAttack)
+{
+    public override string ToString() => $"{When}{Milliseconds}, {What}, {Count}, {Answer}";
+}
+
 public sealed record SignLine(string Text, bool IsLit);
 
 public sealed record MomentLine(string Time, string Text)
@@ -29,11 +35,11 @@ public sealed partial class EventText
     {
         var signs = TheftSignsReader.Read(e);
         var count = TheftSignsReader.Count(signs);
-        var local = e.Time.ToLocalTime();
+        var (when, milliseconds) = Stamp(e.Time);
         return new(
             e,
-            $"{local.ToString(Loc.T("Format_Day"), Loc.Culture)}, {local.ToString("HH:mm:ss", CultureInfo.InvariantCulture)}",
-            local.ToString(".fff", CultureInfo.InvariantCulture),
+            when,
+            milliseconds,
             Visible(FileName(e.Process.ImagePath)),
             signs,
             count >= 3,
@@ -45,6 +51,20 @@ public sealed partial class EventText
             e.Process.Publisher is null,
             ShortOutcome(e),
             e.CanDecide);
+    }
+
+    public static SelfRow SelfRow(SelfEvent e)
+    {
+        var (when, milliseconds) = Stamp(e.LastTime);
+        return new(e.Id, e.LastTime, when, milliseconds, Loc.T("Self_" + e.Kind),
+            e.Count > 1 ? e.Count.ToString(Loc.Culture) : "", Loc.T("SelfAnswer_" + e.Kind), e.IsAttack);
+    }
+
+    private static (string When, string Milliseconds) Stamp(DateTimeOffset time)
+    {
+        var local = time.ToLocalTime();
+        return ($"{local.ToString(Loc.T("Format_Day"), Loc.Culture)}, {local.ToString("HH:mm:ss", CultureInfo.InvariantCulture)}",
+            local.ToString(".fff", CultureInfo.InvariantCulture));
     }
 
     public static string ShortOutcome(DenialEvent e) => Loc.T("Outcome_" + e.Decision switch

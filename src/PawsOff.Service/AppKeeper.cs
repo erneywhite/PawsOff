@@ -12,7 +12,7 @@ namespace PawsOff.Service;
 /// служба, поэтому у администратора оно получает полные права: обычная программа не может ни закрыть
 /// его, ни нажать в нём кнопку. Команды по каналу служба принимает только от своих окон.
 /// </summary>
-public sealed class AppKeeper(string appPath, Action<string> log, Action resume) : IDisposable
+public sealed class AppKeeper(string appPath, Action<string> log, Action resume, Action<bool> windowLost) : IDisposable
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -30,8 +30,12 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume)
     private Timer? _timer;
     private bool _paused;
     private bool _open;
+    private volatile int[] _pids = [];
 
     public void Start() => _timer = new Timer(_ => Check(), null, TimeSpan.Zero, Tick);
+
+    /// <summary>То же без блокировки: спрашивает охрана посреди обращения к файлу, ждать ей нельзя.</summary>
+    public bool OwnsQuick(int pid) => _pids.Contains(pid);
 
     /// <summary>Наше ли это окно. Копию программы, которую запустил кто-то другой, служба не слушает.</summary>
     public bool Owns(int pid)
@@ -107,6 +111,10 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume)
             GetExitCodeProcess(process, out var code);
             process.Dispose();
             window.Process = null;
+            RememberPids();
+            // 0 это обычный выход, 0x40010004 Windows ставит при завершении сеанса.
+            if (code is not (0 or 0x40010004))
+                windowLost(CrashRecord.Exists(appPath, DateTimeOffset.UtcNow.AddMilliseconds(window.StartedAt - now)));
             var delay = window.Delay.Next(TimeSpan.FromMilliseconds(now - window.StartedAt));
             window.NextStartAt = now + (long)delay.TotalMilliseconds;
             log($"окно в сеансе {session} закрылось, код 0x{code:X}, запуск через {delay.TotalSeconds:0} с");
@@ -119,6 +127,9 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume)
         window.StartedAt = now;
         log($"окно в сеансе {session} запущено, pid {window.Pid}");
     }
+
+    private void RememberPids() =>
+        _pids = [.. _windows.Values.Where(w => w.Process is not null).Select(w => w.Pid)];
 
     private List<int> Strangers()
     {
@@ -177,6 +188,7 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume)
                     throw new Win32Exception();
                 window.Process = new SafeProcessHandle(info.Process, true);
                 window.Pid = info.ProcessId;
+                RememberPids();
                 _open = false;
                 _ = ResumeThread(info.Thread);
                 CloseHandle(info.Thread);

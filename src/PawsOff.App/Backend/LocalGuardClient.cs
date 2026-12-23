@@ -10,6 +10,7 @@ public sealed class LocalGuardClient : IGuardClient
     private readonly string _journalPath;
     private readonly string _accessPath;
     private readonly AccessGate _access;
+    private readonly string _selfPath;
 
     public LocalGuardClient(string directory, TimeSpan? interval)
     {
@@ -17,7 +18,10 @@ public sealed class LocalGuardClient : IGuardClient
         _journalPath = Path.Combine(directory, $"journal-{Environment.ProcessId}.jsonl");
         _accessPath = Path.Combine(directory, $"access-{Environment.ProcessId}.json");
         _access = new AccessGate(_accessPath);
-        _host = new GuardHost(_guard, new Journal(_journalPath), access: _access);
+        _selfPath = Path.Combine(directory, $"self-{Environment.ProcessId}.jsonl");
+        var self = new SelfJournal(new JournalFile<SelfEvent>(_selfPath));
+        self.Changed += e => SelfChanged?.Invoke(e);
+        _host = new GuardHost(_guard, new Journal(_journalPath), access: _access, self: self);
         _host.EventChanged += e => EventChanged?.Invoke(e);
         _host.ProgramChanged += p => ProgramChanged?.Invoke(p);
     }
@@ -27,6 +31,7 @@ public sealed class LocalGuardClient : IGuardClient
     public event Action<DenialEvent>? EventChanged;
     public event Action<ProtectedProgramState>? ProgramChanged;
     public event Action<AccessState>? AccessChanged;
+    public event Action<SelfEvent>? SelfChanged;
 
     public void Start()
     {
@@ -60,6 +65,7 @@ public sealed class LocalGuardClient : IGuardClient
         {
             File.Delete(_journalPath);
             File.Delete(_accessPath);
+            File.Delete(_selfPath);
         }
         catch (IOException)
         {
