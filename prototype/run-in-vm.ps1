@@ -1,13 +1,14 @@
 ﻿# Запускать внутри тестовой ВМ от администратора. Собирает SafeProbe, запускает его от SYSTEM и печатает отчёты.
-param([string]$Level = '2100', [int]$NoChildren = 0)
+# Аргументы: run <уровень hex> <0|1 запрет дочерних процессов> либо telegram.
+param([Parameter(ValueFromRemainingArguments)][string[]]$Mode = @('run', '3100', '0'))
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 if ((Get-CimInstance Win32_ComputerSystem).Model -notmatch 'VMware|Virtual') { throw 'Это не виртуальная машина' }
-$bin = 'C:\PawsTestBin'; $exe = "$bin\SafeProbe.exe"
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:x64 /out:$exe "$bin\SafeProbe.cs"
+$bin = 'C:\PawsTestBin'; Get-Process SafeProbe -ErrorAction SilentlyContinue | Stop-Process -Force; $exe = "$bin\SafeProbe.exe"
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:x64 /out:$exe /r:System.Drawing.dll /r:System.Windows.Forms.dll "$bin\SafeProbe.cs" "$bin\TelegramTest.cs"
 if ($LASTEXITCODE) { exit 1 }
 $t = 'PawsTest'
-Register-ScheduledTask -TaskName $t -Force -User SYSTEM -RunLevel Highest -Action (New-ScheduledTaskAction -Execute $exe -Argument "run $Level $NoChildren") | Out-Null
+Register-ScheduledTask -TaskName $t -Force -User SYSTEM -RunLevel Highest -Action (New-ScheduledTaskAction -Execute $exe -Argument ($Mode -join ' ')) | Out-Null
 try {
     Remove-Item C:\PawsTest\out\run.txt -ErrorAction SilentlyContinue
     Start-ScheduledTask $t

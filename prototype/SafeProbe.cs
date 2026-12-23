@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-static class SafeProbe
+static partial class SafeProbe
 {
     const string Root = @"C:\PawsTest", Out = Root + @"\out", App = Root + @"\app", Safe = App + @"\safe", Dl = Root + @"\dl";
     const string Secret = Safe + @"\secret.txt", Victim = Safe + @"\victim.txt", Marker = "PAWS-TEST-SECRET";
@@ -28,6 +28,11 @@ static class SafeProbe
             else if (a[0] == "parent") Parent();
             else if (a[0] == "attack") Attack(int.Parse(a[1]), int.Parse(a[2]));
             else if (a[0] == "probe") { name = a[1]; Describe(); Reads(); if (a.Length > 2) Admin(int.Parse(a[2])); }
+            else if (a[0] == "telegram") Telegram();
+            else if (a[0] == "telegram-matrix") TelegramMatrix();
+            else if (a[0] == "thief") Thief(a[1], a[2], int.Parse(a[3]));
+            else if (a[0] == "shot") Shot(a[1]);
+            else if (a[0] == "open") Process.Start(a[1]);
             else if (a[0] == "sleep") Thread.Sleep(60000);
             return 0;
         }
@@ -83,7 +88,7 @@ static class SafeProbe
         Log(sb.ToString());
     }
 
-    static int Launch(IntPtr user, int lvl, string args)
+    static int Launch(IntPtr user, int lvl, string args, string exe = null, bool restrict = false)
     {
         IntPtr tok;
         if (!DuplicateTokenEx(user, 0x02000000, IntPtr.Zero, 2, 1, out tok)) throw new Exception("DuplicateTokenEx " + Marshal.GetLastWin32Error());
@@ -91,7 +96,7 @@ static class SafeProbe
         var l = new LABEL { Sid = sid, Attr = 0x20 };
         if (!SetTokenInformation(tok, 25, ref l, Marshal.SizeOf(l) + GetLengthSid(sid))) throw new Exception("SetTokenInformation " + Marshal.GetLastWin32Error());
         var six = new SIX(); six.si.desktop = @"winsta0\default";
-        bool restrict = noChildren && args == "parent"; six.si.cb = restrict ? Marshal.SizeOf(six) : Marshal.SizeOf(six.si);
+        restrict |= noChildren && args == "parent"; six.si.cb = restrict ? Marshal.SizeOf(six) : Marshal.SizeOf(six.si);
         if (restrict)
         {
             IntPtr size = IntPtr.Zero; InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
@@ -100,7 +105,7 @@ static class SafeProbe
             if (!UpdateProcThreadAttribute(six.list, 0, (IntPtr)0x2000E, v, (IntPtr)4, IntPtr.Zero, IntPtr.Zero)) throw new Exception("child policy " + Marshal.GetLastWin32Error());
         }
         PI pi; IntPtr env; CreateEnvironmentBlock(out env, tok, false);
-        if (!CreateProcessAsUser(tok, Self, "\"" + Self + "\" " + args, IntPtr.Zero, IntPtr.Zero, false, restrict ? 0x08080400u : 0x08000400u, env, Root, ref six, out pi))
+        if (!CreateProcessAsUser(tok, exe ?? Self, exe == null ? "\"" + Self + "\" " + args : "\"" + exe + "\"", IntPtr.Zero, IntPtr.Zero, false, restrict ? 0x08080400u : 0x08000400u, env, exe == null ? Root : Path.GetDirectoryName(exe), ref six, out pi))
             throw new Exception("CreateProcessAsUser " + Marshal.GetLastWin32Error());
         Log("start " + args + " pid=" + pi.pid + " level=" + Level(pi.pid));
         return pi.pid;
