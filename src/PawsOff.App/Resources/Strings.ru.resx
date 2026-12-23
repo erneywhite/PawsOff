@@ -5,27 +5,14 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AppName" xml:space="preserve"><value>Paws Off</value></data>
-  <data name="Tab_Status" xml:space="preserve"><value>Состояние</value></data>
   <data name="Tab_Journal" xml:space="preserve"><value>Журнал</value></data>
-  <data name="Tab_Programs" xml:space="preserve"><value>Программы</value></data>
   <data name="Tab_Settings" xml:space="preserve"><value>Настройки</value></data>
-  <data name="Status_Connected_Protected" xml:space="preserve"><value>Охрана работает: {0}.</value></data>
-  <data name="Status_Connected_Nothing" xml:space="preserve"><value>Служба подключена, но ни одна программа не защищена.</value></data>
-  <data name="Status_Disconnected" xml:space="preserve"><value>Нет связи со службой. Приложение не знает, работает ли охрана.</value></data>
-  <data name="Status_Demo" xml:space="preserve"><value>Демонстрационный режим: события выдуманы, ничего не защищается.</value></data>
-  <data name="Status_Pending" xml:space="preserve"><value>Ждут решения: {0}</value></data>
-  <data name="Status_NoPending" xml:space="preserve"><value>Нерешённых событий нет.</value></data>
-  <data name="Protection_Off" xml:space="preserve"><value>Не защищена</value></data>
-  <data name="Protection_Observing" xml:space="preserve"><value>Только наблюдение</value></data>
-  <data name="Protection_Protected" xml:space="preserve"><value>Защищена</value></data>
-  <data name="Protection_Error" xml:space="preserve"><value>Ошибка</value></data>
-  <data name="Programs_Data" xml:space="preserve"><value>Данные: {0}</value></data>
-  <data name="Programs_Publisher" xml:space="preserve"><value>Издатель: {0}</value></data>
-  <data name="Programs_Empty" xml:space="preserve"><value>Программ под охраной нет.</value></data>
+  <data name="Protection_Off" xml:space="preserve"><value>открыто</value></data>
+  <data name="Protection_Observing" xml:space="preserve"><value>наблюдение</value></data>
+  <data name="Protection_Protected" xml:space="preserve"><value>закрыто</value></data>
+  <data name="Protection_Error" xml:space="preserve"><value>ошибка</value></data>
   <data name="Journal_Empty" xml:space="preserve"><value>Отказов пока не было.</value></data>
-  <data name="Journal_Select" xml:space="preserve"><value>Выбери запись, чтобы увидеть подробности.</value></data>
-  <data name="Journal_OpenAlert" xml:space="preserve"><value>Открыть решение</value></data>
-  <data name="Journal_Attempts" xml:space="preserve"><value>Попыток: {0}</value></data>
+  <data name="Journal_OpenAlert" xml:space="preserve"><value>Решить, что делать</value></data>
   <data name="Decision_None" xml:space="preserve"><value>Решения нет</value></data>
   <data name="Decision_Pending" xml:space="preserve"><value>Заморожен, ждёт решения</value></data>
   <data name="Decision_Denied" xml:space="preserve"><value>Отказано</value></data>
@@ -75,14 +62,10 @@
   <data name="Risk_PasswordManager" xml:space="preserve"><value>Это твоё хранилище паролей. Если оно могло утечь, смени мастер-пароль, а потом важные пароли.</value></data>
   <data name="Risk_Remote" xml:space="preserve"><value>Здесь могут лежать пароли и настройки серверов, удалённого доступа или VPN. Если они могли утечь, смени пароли.</value></data>
   <data name="Risk_Developer" xml:space="preserve"><value>Ключи и токены отсюда открывают твои облака и репозитории. Если они могли утечь, отзови их и выпусти новые.</value></data>
-  <data name="Settings_App" xml:space="preserve"><value>Приложение</value></data>
-  <data name="Settings_Language" xml:space="preserve"><value>Язык (применится после перезапуска)</value></data>
   <data name="Settings_LanguageAuto" xml:space="preserve"><value>Как в Windows</value></data>
-  <data name="Settings_Balloons" xml:space="preserve"><value>Уведомлять об отказах без заморозки</value></data>
-  <data name="Settings_Guard" xml:space="preserve"><value>Охрана</value></data>
-  <data name="Settings_GuardReadOnly" xml:space="preserve"><value>Настройки охраны пока только показываются: менять их без PIN нельзя.</value></data>
+  <data name="Settings_Balloons" xml:space="preserve"><value>Уведомлять об обычных отказах</value></data>
   <data name="Settings_Observation" xml:space="preserve"><value>Режим наблюдения без запрета</value></data>
-  <data name="Settings_Freeze" xml:space="preserve"><value>Замораживать неподписанные программы</value></data>
+  <data name="Settings_Freeze" xml:space="preserve"><value>Замораживать программы без подписи</value></data>
   <data name="Settings_SilentDeny" xml:space="preserve"><value>Отказывать молча</value></data>
   <data name="Settings_SaveFailed" xml:space="preserve"><value>Настройки не сохранились.</value></data>
   <data name="Yes" xml:space="preserve"><value>да</value></data>
@@ -125,4 +108,75 @@
   <data name="Sign_FromDownloads" xml:space="preserve"><value>из Загрузок или Temp</value></data>
   <data name="Sign_LoginKey" xml:space="preserve"><value>полезла за ключом входа</value></data>
   <data name="Sign_Script" xml:space="preserve"><value>запустил скрипт</value></data>
+  <data name="Tab_Guard" xml:space="preserve"><value>Охрана</value></data>
+  <data name="Guard_Closed" xml:space="preserve"><value>Закрыто {0} из {1}</value></data>
+  <data name="Guard_Empty" xml:space="preserve"><value>Пока ничего не охраняется</value></data>
+  <data name="Guard_Open" xml:space="preserve"><value>Без защиты: {0}</value></data>
+  <data name="Guard_NoLink" xml:space="preserve"><value>Нет связи со службой</value></data>
+  <data name="Guard_NoLinkNote" xml:space="preserve"><value>Приложение не знает, работает ли охрана</value></data>
+  <data name="Col_What" xml:space="preserve"><value>Что охраняем</value></data>
+  <data name="Col_State" xml:space="preserve"><value>Состояние</value></data>
+  <data name="Col_Folder" xml:space="preserve"><value>Папка</value></data>
+  <data name="Col_Allowed" xml:space="preserve"><value>Кому можно</value></data>
+  <data name="Col_LastDenial" xml:space="preserve"><value>Последний отказ</value></data>
+  <data name="Col_When" xml:space="preserve"><value>Когда</value></data>
+  <data name="Col_Program" xml:space="preserve"><value>Программа</value></data>
+  <data name="Col_Signs" xml:space="preserve"><value>Признаки</value></data>
+  <data name="Col_Target" xml:space="preserve"><value>Куда</value></data>
+  <data name="Col_Files" xml:space="preserve"><value>Файлов</value></data>
+  <data name="Col_Signature" xml:space="preserve"><value>Подпись</value></data>
+  <data name="Col_Result" xml:space="preserve"><value>Итог</value></data>
+  <data name="Allowed_Any" xml:space="preserve"><value>любой программе</value></data>
+  <data name="Denials_NotWatched" xml:space="preserve"><value>не следим</value></data>
+  <data name="Denials_None" xml:space="preserve"><value>не было</value></data>
+  <data name="Denials_Week" xml:space="preserve"><value>{0} за последние 7 дней</value></data>
+  <data name="Day_Today" xml:space="preserve"><value>сегодня, {0}</value></data>
+  <data name="Day_Yesterday" xml:space="preserve"><value>вчера, {0}</value></data>
+  <data name="Format_Day" xml:space="preserve"><value>dd.MM</value></data>
+  <data name="Detail_Risk" xml:space="preserve"><value>Чем грозит кража</value></data>
+  <data name="Detail_Publisher" xml:space="preserve"><value>Чью подпись ждём</value></data>
+  <data name="Detail_Denials" xml:space="preserve"><value>Отказы</value></data>
+  <data name="Detail_Problem" xml:space="preserve"><value>Что не так</value></data>
+  <data name="Guard_Recent" xml:space="preserve"><value>Последние отказы</value></data>
+  <data name="Guard_AllJournal" xml:space="preserve"><value>Весь журнал</value></data>
+  <data name="SignShort_Unsigned" xml:space="preserve"><value>без подписи</value></data>
+  <data name="SignShort_JustAppeared" xml:space="preserve"><value>новая</value></data>
+  <data name="SignShort_FromDownloads" xml:space="preserve"><value>из Загрузок</value></data>
+  <data name="SignShort_LoginKey" xml:space="preserve"><value>ключ входа</value></data>
+  <data name="SignShort_Script" xml:space="preserve"><value>скрипт</value></data>
+  <data name="SignShort_None" xml:space="preserve"><value>нет</value></data>
+  <data name="Outcome_Pending" xml:space="preserve"><value>ждёт решения</value></data>
+  <data name="Outcome_Denied" xml:space="preserve"><value>доступ закрыт</value></data>
+  <data name="Outcome_Quarantine" xml:space="preserve"><value>в карантине</value></data>
+  <data name="Outcome_ReleaseWithoutAccess" xml:space="preserve"><value>отпущена</value></data>
+  <data name="Outcome_KeepFrozen" xml:space="preserve"><value>заморожена</value></data>
+  <data name="Journal_Pushed" xml:space="preserve"><value>{0} лез в {1}</value></data>
+  <data name="Journal_Refused" xml:space="preserve"><value>{0} не пустили в {1}</value></data>
+  <data name="Journal_How" xml:space="preserve"><value>Как это было</value></data>
+  <data name="Journal_Took" xml:space="preserve"><value>всё за {0}</value></data>
+  <data name="Journal_First" xml:space="preserve"><value>первый отказ, {0}</value></data>
+  <data name="Journal_Last" xml:space="preserve"><value>последний, всего попыток: {0}</value></data>
+  <data name="Journal_OpenFolder" xml:space="preserve"><value>Открыть папку программы</value></data>
+  <data name="Journal_FolderFailed" xml:space="preserve"><value>Папка не открылась.</value></data>
+  <data name="Took_Ms" xml:space="preserve"><value>{0} мс</value></data>
+  <data name="Took_Sec" xml:space="preserve"><value>{0} с</value></data>
+  <data name="Took_Min" xml:space="preserve"><value>{0} мин</value></data>
+  <data name="Bar_NoFrozen" xml:space="preserve"><value>Замороженных нет</value></data>
+  <data name="Bar_Frozen" xml:space="preserve"><value>Заморожено программ: {0}</value></data>
+  <data name="Bar_Connected" xml:space="preserve"><value>Служба на связи</value></data>
+  <data name="Bar_Demo" xml:space="preserve"><value>Демонстрация: события выдуманы</value></data>
+  <data name="Alert_Reason" xml:space="preserve"><value>Почему отказано</value></data>
+  <data name="Alert_Pid" xml:space="preserve"><value>{0}</value></data>
+  <data name="Settings_Theme" xml:space="preserve"><value>Тема</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Тёмная</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Светлая</value></data>
+  <data name="Settings_LanguageTitle" xml:space="preserve"><value>Язык</value></data>
+  <data name="Settings_LanguageNote" xml:space="preserve"><value>Поменяется после перезапуска программы</value></data>
+  <data name="Settings_BalloonsNote" xml:space="preserve"><value>Окно о заморозке появляется в любом случае</value></data>
+  <data name="Settings_GuardNote" xml:space="preserve"><value>Настройки охраны пока только показываются: без PIN их менять нельзя</value></data>
+  <data name="Window_Minimize" xml:space="preserve"><value>Свернуть</value></data>
+  <data name="Window_Maximize" xml:space="preserve"><value>Развернуть</value></data>
+  <data name="Window_Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Journal_NoSigns" xml:space="preserve"><value>Признаков кражи нет</value></data>
+  <data name="Journal_DeniedNote" xml:space="preserve"><value>Доступ закрыт, программу не трогали</value></data>
 </root>

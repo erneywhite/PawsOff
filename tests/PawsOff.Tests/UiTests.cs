@@ -76,7 +76,7 @@ public class WindowTests
     public void Windows_load_with_data() => OnStaThread(() =>
     {
         var application = Application.Current ?? new Application();
-        foreach (var name in new[] { "Theme", "Look.Dark", "Look" })
+        foreach (var name in new[] { "Look.Dark", "Look" })
             application.Resources.MergedDictionaries.Add(Dictionary(name));
         Loc.Use("ru");
 
@@ -89,17 +89,25 @@ public class WindowTests
         var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
         main.Reset(guard.Programs, guard.Settings);
         main.Update(entry);
+        guard.Emit();
+        main.Update(entry);
+        guard.Emit();
+        main.Update(entry);
         main.Selected = main.Journal[0];
         var alert = new AlertViewModel((_, _) => Task.FromResult(GuardActionResult.Ok), main.Text);
         alert.Update(entry);
 
         var mainWindow = new MainWindow(main);
-        var tabs = (System.Windows.Controls.TabControl)mainWindow.Content;
+        var tabs = (System.Windows.Controls.TabControl)mainWindow.FindName("Tabs");
         for (var i = 0; i < tabs.Items.Count; i++)
         {
             tabs.SelectedIndex = i;
             Render(mainWindow, "main" + i);
         }
+
+        tabs.SelectedIndex = 1;
+        main.Selected = main.Journal[1];
+        Render(mainWindow, "journal-few");
 
         Render(new AlertWindow(alert, () => null), "alert");
 
@@ -127,9 +135,26 @@ public class WindowTests
             Render(new AlertWindow(model, () => null) { MaxHeight = height }, name);
         }
 
-        application.Resources.MergedDictionaries.Insert(2, Dictionary("Look.Light"));
+        application.Resources.MergedDictionaries[0] = Dictionary("Look.Light");
         Loc.Use("en");
         Render(new AlertWindow(alert, () => null), "alert-light-en");
+        var english = new MainViewModel(true, new AppSettings { Theme = "light" }, _ => { }, _ => { });
+        english.Reset([.. guard.Programs, .. Enumerable.Range(1, 9).Select(i => new ProtectedProgramState(
+            "p" + i, "Program " + i, ProgramKind.Game, ProtectionStatus.Protected, @"C:\Program Files (x86)\Program " + i + @"\config", "Valve Corp.", null))], guard.Settings);
+        for (var i = 0; i < 12; i++)
+        {
+            guard.Emit();
+            english.Update(entry);
+        }
+
+        english.Selected = english.Journal[0];
+        var englishWindow = new MainWindow(english);
+        for (var i = 0; i < 3; i++)
+        {
+            ((System.Windows.Controls.TabControl)englishWindow.FindName("Tabs")).SelectedIndex = i;
+            Render(englishWindow, "main-light-en" + i);
+        }
+
         Loc.Use("ru");
     });
 
@@ -244,5 +269,53 @@ public class AlertRowsTests
         var name = PawsOff.App.ViewModels.EventText.TitleName(@"C:\svchost_update_helper_x64.exe");
         Assert.Equal(21, name.Length);
         Assert.EndsWith(".exe", name);
+    }
+}
+
+public class JournalTextTests
+{
+    private static readonly PawsOff.App.ViewModels.EventText Text = new(_ => null);
+
+    [Theory]
+    [InlineData(@"C:\Users\demo\AppData\Roaming\Telegram Desktop\tdata", @"%AppData%\Telegram Desktop\tdata")]
+    [InlineData(@"C:\Users\demo\AppData\Local\X", @"%LocalAppData%\X")]
+    [InlineData(@"D:\users\demo\.ssh", @"%UserProfile%\.ssh")]
+    [InlineData(@"C:\Program Files\Steam", @"C:\Program Files\Steam")]
+    public void Folder_is_shown_without_the_user_name(string path, string expected) =>
+        Assert.Equal(expected, PawsOff.App.ViewModels.EventText.ShortFolder(path));
+
+    [Fact]
+    public void Scale_appears_from_three_signs()
+    {
+        var thief = Samples.Event();
+        var own = thief with { FirstSeen = thief.Time.AddYears(-1), Process = thief.Process with { ImagePath = @"C:\Tools\a.exe" } };
+
+        Assert.True(Text.Row(thief).IsScale);
+        Assert.False(Text.Row(own).IsScale);
+    }
+
+    [Fact]
+    public void Process_from_before_the_restart_is_not_called_frozen()
+    {
+        var old = Samples.Event() with { Decision = UserDecision.KeepFrozen, Frozen = false, ProcessGone = true };
+        Assert.Equal(Loc.T("Outcome_Denied"), PawsOff.App.ViewModels.EventText.ShortOutcome(old));
+    }
+
+    [Fact]
+    public void Update_keeps_the_selected_row_and_program()
+    {
+        var model = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
+        ProtectedProgramState Program(string id) => new(id, id, ProgramKind.Other, ProtectionStatus.Protected, @"C:\" + id, "P", null);
+        model.Reset([Program("a"), Program("b")], new GuardSettings());
+        model.SelectedProgram = model.Programs[1];
+        var entry = Samples.Event() with { ProgramIds = ["b"] };
+        model.Update(entry);
+        model.Selected = model.Journal[0];
+
+        model.Update(entry with { Attempts = 7 });
+
+        Assert.Equal(7, model.Selected!.Event.Attempts);
+        Assert.Equal("b", model.SelectedProgram!.Id);
+        Assert.NotEqual(Loc.T("Denials_None"), model.SelectedProgram.LastDenial);
     }
 }

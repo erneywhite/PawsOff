@@ -2,113 +2,488 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="clr-namespace:PawsOff.App"
-        Style="{StaticResource Window.Base}"
+        xmlns:v="clr-namespace:PawsOff.App.Views"
+        Style="{StaticResource Look.WindowStyle}"
         Title="{app:T AppName}"
-        Width="{StaticResource Size.Main.Width}"
-        Height="{StaticResource Size.Main.Height}"
-        MinWidth="{StaticResource Size.Main.MinWidth}"
-        MinHeight="{StaticResource Size.Main.MinHeight}"
+        Width="960" Height="640" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterScreen">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="48" GlassFrameThickness="0,0,0,1" CornerRadius="0" ResizeBorderThickness="6" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Visible" />
-    </Window.Resources>
-    <TabControl Margin="{StaticResource Space.Window}">
-        <TabItem Style="{StaticResource Tab}" Header="{app:T Tab_Status}">
-            <StackPanel Margin="{StaticResource Space.Window}">
-                <TextBlock Style="{StaticResource Text.Heading}" Text="{Binding StatusText, Mode=OneWay}" />
-                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding PendingText, Mode=OneWay}" />
-            </StackPanel>
-        </TabItem>
 
-        <TabItem Style="{StaticResource Tab}" Header="{app:T Tab_Journal}">
-            <Grid Margin="{StaticResource Space.Window}">
+        <Style x:Key="Head" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="Cell" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="Lamp" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="Foreground" Value="{DynamicResource Look.Refused}" />
+        </Style>
+
+        <!-- Общая разметка столбцов: у заголовка и у строк она должна совпадать. -->
+        <DataTemplate x:Key="GuardCells">
+            <Grid Height="39" Margin="16,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{StaticResource Size.JournalList}" />
+                    <ColumnDefinition Width="176" />
+                    <ColumnDefinition Width="132" />
+                    <ColumnDefinition Width="272" />
                     <ColumnDefinition />
+                    <ColumnDefinition Width="124" />
                 </Grid.ColumnDefinitions>
-                <ListBox ItemsSource="{Binding Journal}" SelectedItem="{Binding Selected}"
-                         Margin="{StaticResource Space.Inline}"
-                         Background="{StaticResource Brush.Background}"
-                         BorderBrush="{StaticResource Brush.Border}"
-                         BorderThickness="{StaticResource Border.Thickness}"
-                         HorizontalContentAlignment="Stretch"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Title}" />
-                                <TextBlock Style="{StaticResource Text.Muted}" Text="{Binding Subtitle}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <TextBlock Style="{StaticResource Text.Muted}" Margin="{StaticResource Space.Card}"
-                           Text="{app:T Journal_Empty}"
-                           Visibility="{Binding IsJournalEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
-
-                <DockPanel Grid.Column="1">
-                    <WrapPanel DockPanel.Dock="Bottom"
-                               Visibility="{Binding HasSelection, Mode=OneWay, Converter={StaticResource Visible}}">
-                        <Button Style="{StaticResource Button.Primary}" Content="{app:T Journal_OpenAlert}"
-                                Command="{Binding OpenAlertCommand}"
-                                Visibility="{Binding CanOpenAlert, Mode=OneWay, Converter={StaticResource Visible}}" />
-                        <Button Style="{StaticResource Button.Base}" Content="{app:T Alert_Copy}" Click="OnCopy" />
-                    </WrapPanel>
-                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Text.Muted}" Text="{Binding Message}" />
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding SelectedFields, Mode=OneWay}" IsTabStop="False"
-                                      ItemTemplate="{StaticResource Template.Field}" />
-                    </ScrollViewer>
+                <DockPanel Margin="0,0,12,0">
+                    <ContentControl Style="{StaticResource Look.ProgramIcon}" Margin="0,0,10,0" />
+                    <TextBlock Style="{StaticResource Cell}" FontWeight="Medium" Text="{Binding Name}" ToolTip="{Binding Name}" />
                 </DockPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Border x:Name="Lock" Width="20" Height="20" CornerRadius="5" Margin="0,0,8,0" Background="{StaticResource Look.Mark}">
+                        <Path x:Name="Keyhole" Width="7" Height="12" Stretch="Uniform" Fill="{StaticResource Look.MarkText}"
+                              Data="M-11 24 A27.5 27.5 0 1 1 11 24 L24.5 64 Q25.5 67 22 67 H-22 Q-25.5 67 -24.5 64 Z" />
+                    </Border>
+                    <TextBlock x:Name="State" Style="{StaticResource Cell}" Text="{Binding StatusText}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Margin="0,0,12,0" FontFamily="{StaticResource Look.CodeFont}"
+                           FontSize="12.5" Text="{Binding Folder}" ToolTip="{Binding FullFolder}" />
+                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Margin="0,0,12,0" Text="{Binding Allowed}" ToolTip="{Binding Allowed}" />
+                <TextBlock Grid.Column="4" Style="{StaticResource Cell}" TextAlignment="Right" Text="{Binding LastDenial}" />
             </Grid>
-        </TabItem>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsClosed}" Value="False">
+                    <Setter TargetName="Lock" Property="Background" Value="Transparent" />
+                    <Setter TargetName="Lock" Property="BorderThickness" Value="1.5" />
+                    <Setter TargetName="Lock" Property="BorderBrush" Value="{DynamicResource Look.Refused}" />
+                    <Setter TargetName="Keyhole" Property="Fill" Value="{DynamicResource Look.Refused}" />
+                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
 
-        <TabItem Style="{StaticResource Tab}" Header="{app:T Tab_Programs}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="{StaticResource Space.Window}">
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Programs_Empty}"
-                               Visibility="{Binding HasNoPrograms, Mode=OneWay, Converter={StaticResource Visible}}" />
-                    <ItemsControl ItemsSource="{Binding Programs, Mode=OneWay}" IsTabStop="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource Card}">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource Text.Heading}" Text="{Binding Name}" />
-                                        <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Status}" />
-                                        <TextBlock Style="{StaticResource Text.Muted}" Text="{Binding Data}" />
-                                        <TextBlock Style="{StaticResource Text.Muted}" Text="{Binding Publisher}" />
-                                        <TextBlock Style="{StaticResource Text.Danger}" Text="{Binding Problem}" />
-                                    </StackPanel>
+        <DataTemplate x:Key="JournalCells">
+            <Grid x:Name="Row" Height="31" Margin="16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="156" />
+                    <ColumnDefinition Width="172" />
+                    <ColumnDefinition Width="152" />
+                    <ColumnDefinition Width="92" />
+                    <ColumnDefinition Width="74" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="116" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Cell}" FontSize="13"><Run Text="{Binding When, Mode=OneWay}" /><Run
+                    x:Name="Ms" Foreground="{DynamicResource Look.Muted}" Text="{Binding Milliseconds, Mode=OneWay}" /></TextBlock>
+                <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Margin="0,0,12,0" FontFamily="{StaticResource Look.CodeFont}"
+                           FontSize="12.5" Text="{Binding Program}" ToolTip="{Binding Event.Process.ImagePath}" />
+                <DockPanel Grid.Column="2" Margin="0,0,12,0">
+                    <Border x:Name="Tile" Width="24" Height="24" Margin="0,0,8,0" CornerRadius="5" Background="#A5170F" Visibility="Collapsed">
+                        <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="21" Signs="{Binding Signs}"
+                                    Lit="{StaticResource Look.Lit}" Dim="{StaticResource Look.DimOnAlarm}" PalmFill="{StaticResource Look.Palm}" />
+                    </Border>
+                    <TextBlock x:Name="Signs" Style="{StaticResource Cell}" FontSize="13" Text="{Binding SignsText}" ToolTip="{Binding SignsText}" />
+                </DockPanel>
+                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Margin="0,0,12,0" Text="{Binding Target}" ToolTip="{Binding Target}" />
+                <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Margin="0,0,16,0" TextAlignment="Right" Text="{Binding Files}" />
+                <TextBlock x:Name="Signature" Grid.Column="5" Style="{StaticResource Cell}" Margin="0,0,12,0"
+                           Text="{Binding Signature}" ToolTip="{Binding Signature}" />
+                <Border x:Name="NoSignature" Grid.Column="5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0"
+                        Padding="4,1" CornerRadius="4" Background="{StaticResource Look.Mark}" Visibility="Collapsed">
+                    <TextBlock Foreground="{StaticResource Look.MarkText}" Text="{Binding Signature}" />
+                </Border>
+                <TextBlock x:Name="Outcome" Grid.Column="6" Style="{StaticResource Cell}" Text="{Binding Outcome}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsScale}" Value="True">
+                    <Setter TargetName="Tile" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Signs" Property="FontSize" Value="14" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsUnsigned}" Value="True">
+                    <Setter TargetName="NoSignature" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Signature" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPending}" Value="True">
+                    <Setter TargetName="Outcome" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                </DataTrigger>
+                <!-- На вкладке «Охрана» уже есть большая лапа, вторая рядом с ней лишняя. -->
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="Recent">
+                    <Setter TargetName="Tile" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Row" Property="Height" Value="27" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="Ms" Property="Foreground" Value="{DynamicResource Look.Text2}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <ControlTemplate x:Key="JournalHead" TargetType="ContentControl">
+            <Border Height="28" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                <Grid Margin="16,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="156" />
+                        <ColumnDefinition Width="172" />
+                        <ColumnDefinition Width="152" />
+                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="74" />
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="116" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Head}" Text="{app:T Col_When}" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource Head}" Text="{app:T Col_Program}" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource Head}" Text="{app:T Col_Signs}" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource Head}" Text="{app:T Col_Target}" />
+                    <TextBlock Grid.Column="4" Style="{StaticResource Head}" Margin="0,0,16,0" TextAlignment="Right" Text="{app:T Col_Files}" />
+                    <TextBlock Grid.Column="5" Style="{StaticResource Head}" Text="{app:T Col_Signature}" />
+                    <TextBlock Grid.Column="6" Style="{StaticResource Head}" Text="{app:T Col_Result}" />
+                </Grid>
+            </Border>
+        </ControlTemplate>
+
+        <!-- Строка настроек: название, пояснение и то, чем настройку меняют. -->
+        <Style x:Key="Setting" TargetType="HeaderedContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="HeaderedContentControl">
+                        <Border MinHeight="64" Padding="16,8" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                            <DockPanel>
+                                <ContentPresenter DockPanel.Dock="Right" Margin="24,0,0,0" VerticalAlignment="Center" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{TemplateBinding Header}" FontWeight="Medium" LineHeight="20" />
+                                    <TextBlock x:Name="Note" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="13"
+                                               LineHeight="18" Foreground="{DynamicResource Look.Text2}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="{x:Null}">
+                                <Setter TargetName="Note" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <ControlTemplate x:Key="Shell" TargetType="TabControl">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="48" />
+                    <RowDefinition />
+                </Grid.RowDefinitions>
+                <DockPanel>
+                    <Border Width="22" Height="22" Margin="16,0,8,0" CornerRadius="3.5" Background="{StaticResource Look.Mark}">
+                        <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="19"
+                                    Dim="{StaticResource Look.MarkText}" PalmFill="{StaticResource Look.MarkText}" />
+                    </Border>
+                    <TextBlock Margin="0,0,20,0" VerticalAlignment="Center" FontWeight="Medium" Text="{app:T AppName}" />
+                    <TabPanel IsItemsHost="True" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                </DockPanel>
+                <!-- По этому имени WPF отдаёт содержимое вкладки программам чтения с экрана. -->
+                <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" />
+            </Grid>
+        </ControlTemplate>
+    </Window.Resources>
+
+    <Border x:Name="Frame" BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1" Background="{DynamicResource Look.Window}">
+        <DockPanel>
+            <Border DockPanel.Dock="Bottom" Height="28" Padding="16,0" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Head}" Text="{Binding ServiceText, Mode=OneWay}" />
+                    <TextBlock Text="{Binding PendingText, Mode=OneWay}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Head}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasPending, Mode=OneWay}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+
+            <Grid>
+            <TabControl x:Name="Tabs" Template="{StaticResource Shell}" Foreground="{DynamicResource Look.Text}">
+                <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Guard}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="60" />
+                            <RowDefinition Height="28" />
+                            <RowDefinition>
+                                <RowDefinition.Style>
+                                    <Style TargetType="RowDefinition">
+                                        <Setter Property="Height" Value="Auto" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasManyPrograms, Mode=OneWay}" Value="True">
+                                                <Setter Property="Height" Value="*" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </RowDefinition.Style>
+                            </RowDefinition>
+                            <RowDefinition>
+                                <RowDefinition.Style>
+                                    <Style TargetType="RowDefinition">
+                                        <Setter Property="Height" Value="*" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasManyPrograms, Mode=OneWay}" Value="True">
+                                                <Setter Property="Height" Value="0" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </RowDefinition.Style>
+                            </RowDefinition>
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Margin="16,8,16,16">
+                            <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="22"
+                                       Text="{Binding GuardTitle, Mode=OneWay}" VerticalAlignment="Center" />
+                            <TextBlock Margin="16,4,0,0" Style="{StaticResource Cell}" Foreground="{DynamicResource Look.Text2}"
+                                       Text="{Binding GuardNote, Mode=OneWay}" ToolTip="{Binding GuardNote, Mode=OneWay}" />
+                        </DockPanel>
+
+                        <Border Grid.Row="1" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                            <Grid Margin="16,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="176" />
+                                    <ColumnDefinition Width="132" />
+                                    <ColumnDefinition Width="272" />
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="124" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Head}" Text="{app:T Col_What}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource Head}" Text="{app:T Col_State}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Head}" Text="{app:T Col_Folder}" />
+                                <TextBlock Grid.Column="3" Style="{StaticResource Head}" Text="{app:T Col_Allowed}" />
+                                <TextBlock Grid.Column="4" Style="{StaticResource Head}" TextAlignment="Right" Text="{app:T Col_LastDenial}" />
+                            </Grid>
+                        </Border>
+                        <ListBox Grid.Row="2" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource GuardCells}"
+                                 ItemsSource="{Binding Programs, Mode=OneWay}" SelectedItem="{Binding SelectedProgram}" />
+
+                        <!-- Подробности выбранной программы и лапа. -->
+                        <Grid Grid.Row="3" Background="{DynamicResource Look.Sheet}" ClipToBounds="True">
+                            <StackPanel Visibility="{Binding HasFewPrograms, Mode=OneWay, Converter={StaticResource Visible}}">
+                                <Border Height="36" Padding="16,0" Background="{DynamicResource Look.Window}"
+                                        BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                                    <TextBlock Style="{StaticResource Cell}" FontWeight="Medium" Text="{Binding SelectedProgram.Name, Mode=OneWay}" />
                                 </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </ScrollViewer>
-        </TabItem>
+                                <ItemsControl ItemsSource="{Binding ProgramDetails, Mode=OneWay}" IsTabStop="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="16,6" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                                                <DockPanel>
+                                                    <TextBlock Width="172" LineHeight="20" Foreground="{DynamicResource Look.Text2}" Text="{Binding Name}" />
+                                                    <TextBlock Margin="0,0,240,0" LineHeight="20" TextWrapping="Wrap" Text="{Binding Value}" />
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <Canvas HorizontalAlignment="Right" VerticalAlignment="Top" Width="252" IsHitTestVisible="False">
+                                <v:PawScale Canvas.Top="48" Size="232" Dim="{DynamicResource Look.Paw}" PalmFill="{DynamicResource Look.Paw}" />
+                            </Canvas>
+                        </Grid>
 
-        <TabItem Style="{StaticResource Tab}" Header="{app:T Tab_Settings}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="{StaticResource Space.Window}">
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Text.Heading}" Text="{app:T Settings_App}" />
-                    <TextBlock Style="{StaticResource Text.Body}" Text="{app:T Settings_Language}" />
-                    <ComboBox ItemsSource="{Binding Languages}" DisplayMemberPath="Name" SelectedValuePath="Code"
-                              SelectedValue="{Binding Language}" HorizontalAlignment="Left"
-                              Margin="{StaticResource Space.Item}" />
-                    <CheckBox IsChecked="{Binding TrayBalloons}" Content="{app:T Settings_Balloons}"
-                              Foreground="{StaticResource Brush.Text}" Margin="{StaticResource Space.Item}" />
-                    <TextBlock Style="{StaticResource Text.Danger}" Text="{Binding Message}" />
+                        <StackPanel Grid.Row="4">
+                            <DockPanel Height="36" Margin="16,0">
+                                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Look.Link}"
+                                        Content="{app:T Guard_AllJournal}" Click="OnAllJournal" />
+                                <TextBlock Style="{StaticResource Cell}" FontWeight="Medium" Text="{app:T Guard_Recent}" />
+                            </DockPanel>
+                            <ContentControl Template="{StaticResource JournalHead}" Focusable="False" />
+                            <ListBox Tag="Recent" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource JournalCells}"
+                                     ItemsSource="{Binding Recent, Mode=OneWay}" SelectionChanged="OnRecent" />
+                            <TextBlock Margin="16,8" Foreground="{DynamicResource Look.Text2}" Text="{app:T Journal_Empty}"
+                                       Visibility="{Binding IsJournalEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
+                        </StackPanel>
+                    </Grid>
+                </TabItem>
 
-                    <TextBlock Style="{StaticResource Text.Heading}" Text="{app:T Settings_Guard}" />
-                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Settings_GuardReadOnly}" />
-                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Settings_Observation}" />
-                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding ObservationText, Mode=OneWay}" />
-                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Settings_Freeze}" />
-                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding FreezeText, Mode=OneWay}" />
-                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Settings_SilentDeny}" />
-                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding SilentDenyText, Mode=OneWay}" />
-                </StackPanel>
-            </ScrollViewer>
-        </TabItem>
-    </TabControl>
+                <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Journal}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="28" />
+                            <RowDefinition MinHeight="96" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ContentControl Template="{StaticResource JournalHead}" Focusable="False" />
+                        <ListBox x:Name="JournalList" Grid.Row="1" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource JournalCells}"
+                                 ItemsSource="{Binding Journal}" SelectedItem="{Binding Selected}" />
+                        <TextBlock Grid.Row="1" Margin="16,12" Foreground="{DynamicResource Look.Text2}" Text="{app:T Journal_Empty}"
+                                   Visibility="{Binding IsJournalEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
+
+                        <StackPanel Grid.Row="2" Visibility="{Binding HasSelection, Mode=OneWay, Converter={StaticResource Visible}}">
+                            <DockPanel Height="48" Margin="16,0,8,0">
+                                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Look.QuietButton}" Click="OnCopy">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Width="16" Height="16" Margin="0,0,8,0" StrokeThickness="1.5"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              Data="M7 5.5 H12 A1.5 1.5 0 0 1 13.5 7 V12 A1.5 1.5 0 0 1 12 13.5 H7 A1.5 1.5 0 0 1 5.5 12 V7 A1.5 1.5 0 0 1 7 5.5 Z M10.5 5.5 V4 A1.5 1.5 0 0 0 9 2.5 H4 A1.5 1.5 0 0 0 2.5 4 V9 A1.5 1.5 0 0 0 4 10.5 H5.5" />
+                                        <TextBlock Text="{app:T Alert_Copy}" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Style="{StaticResource Cell}" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium"
+                                           FontSize="15" Text="{Binding SelectedTitle, Mode=OneWay}" ToolTip="{Binding SelectedTitle, Mode=OneWay}" />
+                            </DockPanel>
+                            <Border Height="252" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1">
+                                <Grid Background="{DynamicResource Look.Sheet}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="368" />
+                                    </Grid.ColumnDefinitions>
+                                    <ScrollViewer x:Name="Details" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <ItemsControl Margin="-8,0,-8,0" ItemsSource="{Binding SelectedRows, Mode=OneWay}" IsTabStop="False"
+                                                      ItemTemplate="{StaticResource Look.Row}" />
+                                    </ScrollViewer>
+                                    <Border Grid.Column="1" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="1,0,0,0">
+                                        <StackPanel>
+                                            <!-- Три признака и больше: большая лапа и список. Меньше: лапа на тёмной плитке и слова. -->
+                                            <Border Padding="16,6" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1"
+                                                    Visibility="{Binding Selected.IsScale, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
+                                                <DockPanel>
+                                                    <Border Width="116" Height="116" CornerRadius="12" Margin="0,0,16,0">
+                                                        <Border.Background>
+                                                            <RadialGradientBrush MappingMode="Absolute" Center="58,58" GradientOrigin="58,58" RadiusX="82" RadiusY="82">
+                                                                <GradientStop Offset="0" Color="#9C150E" />
+                                                                <GradientStop Offset="0.5" Color="#AC1911" />
+                                                                <GradientStop Offset="1" Color="#C9211A" />
+                                                            </RadialGradientBrush>
+                                                        </Border.Background>
+                                                        <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="100" Glow="10"
+                                                                    Signs="{Binding Selected.Signs, Mode=OneWay}" Lit="{StaticResource Look.Lit}"
+                                                                    Dim="{StaticResource Look.DimOnAlarm}" PalmFill="{StaticResource Look.Palm}" />
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="18" LineHeight="26"
+                                                                   Text="{Binding SelectedSignsTitle, Mode=OneWay}" />
+                                                        <ItemsControl ItemsSource="{Binding SelectedSigns, Mode=OneWay}" IsTabStop="False">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,10,0" Fill="{DynamicResource Look.Unlit}" />
+                                                                        <TextBlock x:Name="Word" FontSize="13" LineHeight="19" Foreground="{DynamicResource Look.Muted}" Text="{Binding Text}" />
+                                                                    </StackPanel>
+                                                                    <DataTemplate.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsLit}" Value="True">
+                                                                            <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Look.Mark}" />
+                                                                            <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Look.Text}" />
+                                                                        </DataTrigger>
+                                                                    </DataTemplate.Triggers>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <Border Padding="16,12" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Selected.IsScale, Mode=OneWay}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <DockPanel>
+                                                    <Border Width="60" Height="60" CornerRadius="12" Margin="0,0,16,0" Background="#151417">
+                                                        <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="50"
+                                                                    Signs="{Binding Selected.Signs, Mode=OneWay}" Lit="{StaticResource Look.Lit}"
+                                                                    Dim="#5F5C67" PalmFill="{StaticResource Look.Palm}" />
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock FontWeight="Medium" LineHeight="20" TextWrapping="Wrap" Text="{Binding SelectedSignWords, Mode=OneWay}" />
+                                                        <TextBlock LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}"
+                                                                   Text="{Binding SelectedOutcome, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <DockPanel Margin="16,8,16,4">
+                                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Head}" Text="{Binding SelectedTook, Mode=OneWay}" />
+                                                <TextBlock FontWeight="Medium" Text="{app:T Journal_How}" />
+                                            </DockPanel>
+                                            <ItemsControl Margin="16,0" ItemsSource="{Binding SelectedMoments, Mode=OneWay}" IsTabStop="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel>
+                                                            <TextBlock Width="100" LineHeight="20" Foreground="{DynamicResource Look.Muted}" Text="{Binding Time}" />
+                                                            <TextBlock LineHeight="20" TextWrapping="Wrap" Text="{Binding Text}" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                            <DockPanel Margin="16,12" LastChildFill="False">
+                                <Button Style="{StaticResource Look.PrimaryButton}" Height="44" Content="{app:T Journal_OpenAlert}" Command="{Binding OpenAlertCommand}"
+                                        Visibility="{Binding CanOpenAlert, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                <Button Style="{StaticResource Look.Button}" Content="{app:T Journal_OpenFolder}" Click="OnOpenFolder"
+                                        Visibility="{Binding CanOpenFolder, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                <TextBlock Margin="16,0" Style="{StaticResource Cell}" Foreground="{DynamicResource Look.Text2}" Text="{Binding Message}"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Settings}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Height="36" Margin="16,8,16,16">
+                            <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium"
+                                       FontSize="22" Text="{app:T Tab_Settings}" />
+                            <TextBlock Margin="0,4,0,0" Style="{StaticResource Lamp}" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
+                        <Border Background="{DynamicResource Look.Sheet}" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1,0,0">
+                            <ScrollViewer Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <StackPanel>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_LanguageTitle}" Tag="{app:T Settings_LanguageNote}">
+                                        <ListBox Style="{StaticResource Look.Segments}" ItemsSource="{Binding Languages}" SelectedValue="{Binding Language}"
+                                                 AutomationProperties.Name="{app:T Settings_LanguageTitle}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Theme}">
+                                        <ListBox Style="{StaticResource Look.Segments}" ItemsSource="{Binding Themes}" SelectedValue="{Binding Theme}"
+                                                 AutomationProperties.Name="{app:T Settings_Theme}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Balloons}" Tag="{app:T Settings_BalloonsNote}">
+                                        <CheckBox Style="{StaticResource Look.Switch}" IsChecked="{Binding TrayBalloons}"
+                                                  AutomationProperties.Name="{app:T Settings_Balloons}" />
+                                    </HeaderedContentControl>
+                                    <TextBlock Margin="16,16,16,8" Foreground="{DynamicResource Look.Text2}" Text="{app:T Settings_GuardNote}" />
+                                    <Border Height="1" Background="{DynamicResource Look.Rule}" />
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Freeze}">
+                                        <TextBlock Text="{Binding FreezeText, Mode=OneWay}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Observation}">
+                                        <TextBlock Text="{Binding ObservationText, Mode=OneWay}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_SilentDeny}">
+                                        <TextBlock MaxWidth="520" TextWrapping="Wrap" TextAlignment="Right" Text="{Binding SilentDenyText, Mode=OneWay}" />
+                                    </HeaderedContentControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+            <StackPanel Height="48" HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                <Button Style="{StaticResource Look.CaptionButton}" Tag="M0 5.5 H10" Click="OnMinimize"
+                        AutomationProperties.Name="{app:T Window_Minimize}" />
+                <Button Style="{StaticResource Look.CaptionButton}" Tag="M.5 .5 H9.5 V9.5 H.5 Z" Click="OnMaximize"
+                        AutomationProperties.Name="{app:T Window_Maximize}" />
+                <Button Style="{StaticResource Look.CloseButton}" Tag="M.5 .5 L9.5 9.5 M9.5 .5 L.5 9.5" Click="OnClose"
+                        AutomationProperties.Name="{app:T Window_Close}" />
+            </StackPanel>
+            </Grid>
+        </DockPanel>
+    </Border>
 </Window>

@@ -1,19 +1,38 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
 using PawsOff.App.ViewModels;
 
 namespace PawsOff.App.Views;
 
 public partial class MainWindow : Window
 {
+    private const int JournalTab = 1;
     private readonly MainViewModel _model;
+    private Guid? _shown;
 
     public MainWindow(MainViewModel model)
     {
         _model = model;
         InitializeComponent();
         DataContext = model;
+        model.PropertyChanged += OnModelChanged;
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        NativeWindow.RoundCorners(new WindowInteropHelper(this).Handle);
+    }
+
+    // Развёрнутое окно без рамки Windows выводит за край экрана на ширину невидимой рамки.
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        Frame.Margin = new Thickness(WindowState == WindowState.Maximized ? 7 : 0);
     }
 
     // Крестик прячет окно в трей; выход через меню значка.
@@ -26,6 +45,53 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+    }
+
+    // Другую запись читают с начала, а обновление той же прокрутку не сбивает.
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.Selected) || _model.Selected?.Event.Id == _shown)
+            return;
+        _shown = _model.Selected?.Event.Id;
+        Details.ScrollToTop();
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private void OnAllJournal(object sender, RoutedEventArgs e) => Tabs.SelectedIndex = JournalTab;
+
+    private void OnRecent(object sender, SelectionChangedEventArgs e)
+    {
+        // Это событие всплывает к вкладкам, а им оно чужое.
+        e.Handled = true;
+        if (sender is not ListBox { SelectedItem: JournalRow row } list)
+            return;
+        list.SelectedItem = null;
+        _model.Selected = row;
+        Tabs.SelectedIndex = JournalTab;
+        JournalList.ScrollIntoView(row);
+    }
+
+    // Только показать файл в Проводнике: сама программа не запускается.
+    private void OnOpenFolder(object sender, RoutedEventArgs e)
+    {
+        if (_model.Selected is not { } row)
+            return;
+        try
+        {
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            Process.Start(new ProcessStartInfo(explorer, $"/select,\"{row.Event.Process.ImagePath.Replace("\"", "")}\"") { UseShellExecute = false })?.Dispose();
+            _model.Message = "";
+        }
+        catch (Win32Exception)
+        {
+            _model.Message = Loc.T("Journal_FolderFailed");
+        }
     }
 
     private void OnCopy(object sender, RoutedEventArgs e)

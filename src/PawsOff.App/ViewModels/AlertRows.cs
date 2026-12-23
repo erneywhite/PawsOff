@@ -44,6 +44,9 @@ public sealed partial class EventText
             new(Loc.T("Alert_Connections"), true, e.Connections.Count == 0
                 ? [new([new(Loc.T("Alert_NoConnections"))])]
                 : [.. e.Connections.Select(c => new AlertLine([new(c)]))]),
+            // Своя программа, которой отказали: без причины человек решит, что сломалась охрана.
+            .. e.Reason == DenialReason.OtherProgram ? Array.Empty<AlertRow>()
+                : [new(Loc.T("Alert_Reason"), false, [new([new(Loc.T("Reason_" + e.Reason) + (e.Detail is null ? "" : ": " + Visible(e.Detail)))])])],
         ];
     }
 
@@ -52,7 +55,7 @@ public sealed partial class EventText
     {
         var words = string.Join(", ", Enum.GetValues<TheftSigns>()
             .Where(s => s != TheftSigns.None && signs.HasFlag(s)).Select(s => Loc.T("Sign_" + s)));
-        return words.Length == 0 ? "" : char.ToUpper(words[0], Loc.Culture) + words[1..];
+        return Capital(words);
     }
 
     /// <summary>Имя файла для заголовка: длинное сокращается в середине, чтобы было видно расширение.</summary>
@@ -92,7 +95,7 @@ public sealed partial class EventText
             pieces.Add(new(Visible(FileName(p.ImagePath)),
                 TheftSignsReader.IsScriptHost(p.ImagePath) ? PieceKind.Mark : PieceKind.Plain));
             if (level == chain.Length - 1)
-                pieces.Add(new(" " + Loc.F(e.ProcessGone ? "Alert_PidGone" : "Alert_PidFrozen", p.Pid), PieceKind.Muted));
+                pieces.Add(new(" " + Loc.F(e.ProcessGone ? "Alert_PidGone" : e.Frozen ? "Alert_PidFrozen" : "Alert_Pid", p.Pid), PieceKind.Muted));
             return new AlertLine(pieces, level);
         })];
     }
@@ -121,7 +124,7 @@ public sealed partial class EventText
     }
 
     // Первое предложение говорит, чем грозит; советы на случай утечки остаются в журнале.
-    private string ShortRisk(string id)
+    public string ShortRisk(string id)
     {
         var text = Loc.T("Risk_" + (findProgram(id)?.Kind ?? ProgramKind.Other));
         var end = text.IndexOf(". ", StringComparison.Ordinal);

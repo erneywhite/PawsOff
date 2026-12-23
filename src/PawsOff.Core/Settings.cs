@@ -24,6 +24,9 @@ public sealed record AppSettings
     /// <summary>"auto", "ru" или "en".</summary>
     public string Language { get; init; } = "auto";
 
+    /// <summary>"dark", "light" или "auto".</summary>
+    public string Theme { get; init; } = "dark";
+
     public bool TrayBalloons { get; init; } = true;
 }
 

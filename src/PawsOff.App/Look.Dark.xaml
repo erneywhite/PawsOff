@@ -18,6 +18,11 @@
     <SolidColorBrush x:Key="Look.PrimaryText" Color="#242326" />
     <SolidColorBrush x:Key="Look.Refused" Color="#FF8F84" />
     <SolidColorBrush x:Key="Look.Off" Color="#A6A4AD" />
+    <SolidColorBrush x:Key="Look.Hover" Color="#313036" />
+    <SolidColorBrush x:Key="Look.Selected" Color="#403E46" />
+    <SolidColorBrush x:Key="Look.Paw" Color="#FFC31A" />
+    <SolidColorBrush x:Key="Look.OnRefused" Color="#2A0B08" />
+    <SolidColorBrush x:Key="Look.Unlit" Color="#56545D" />
     <SolidColorBrush x:Key="Look.Focus" Color="#8DB8FF" />
     <LinearGradientBrush x:Key="Look.Fade" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Offset="0" Color="#00222125" />

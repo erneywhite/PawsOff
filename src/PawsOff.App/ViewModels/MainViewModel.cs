@@ -4,11 +4,24 @@ using PawsOff.Core;
 
 namespace PawsOff.App.ViewModels;
 
-public sealed record JournalRow(DenialEvent Event, string Title, string Subtitle);
+/// <summary>Строка таблицы «Охрана».</summary>
+public sealed record GuardRow(
+    string Id, string Name, ProgramKind Kind, ProtectionStatus Status, string StatusText,
+    string Folder, string FullFolder, string Allowed, string LastDenial)
+{
+    public bool IsClosed => Status == ProtectionStatus.Protected;
 
-public sealed record ProgramRow(string Name, string Status, string Data, string Publisher, string Problem);
+    /// <summary>Вместо значка у программ, для которых он не нарисован.</summary>
+    public string Letter => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
 
-public sealed record LanguageOption(string Code, string Name);
+    public override string ToString() => $"{Name}, {StatusText}, {Allowed}";
+}
+
+public sealed record LanguageOption(string Code, string Name)
+{
+    // Так вариант называет программа чтения с экрана.
+    public override string ToString() => Name;
+}
 
 public sealed class MainViewModel : ViewModelBase
 {
@@ -21,6 +34,7 @@ public sealed class MainViewModel : ViewModelBase
     private GuardSettings? _guardSettings;
     private bool _connected;
     private JournalRow? _selected;
+    private string? _programId;
     private string _message = "";
 
     public MainViewModel(
@@ -45,34 +59,70 @@ public sealed class MainViewModel : ViewModelBase
     public ObservableCollection<JournalRow> Journal { get; } = [];
     public Command OpenAlertCommand { get; }
 
-    public IReadOnlyList<ProgramRow> Programs => _programs.Values.Select(p => new ProgramRow(
-        p.Name,
-        Loc.T("Protection_" + p.Status),
-        Loc.F("Programs_Data", p.DataPath),
-        p.ExpectedPublisher is null ? "" : Loc.F("Programs_Publisher", p.ExpectedPublisher),
-        p.Problem ?? "")).ToArray();
+    /// <summary>Сколько программ помещается вместе с подробностями и последними отказами.</summary>
+    private const int FewPrograms = 5;
+    private const int RecentRows = 4;
 
-    public bool HasNoPrograms => _programs.Count == 0;
+    public IReadOnlyList<GuardRow> Programs { get; private set; } = [];
+    public IReadOnlyList<JournalRow> Recent { get; private set; } = [];
 
-    public string StatusText
+    public GuardRow? SelectedProgram
     {
-        get
+        get => Programs.FirstOrDefault(p => p.Id == _programId) ?? Programs.FirstOrDefault();
+        set
         {
-            if (_demo)
-                return Loc.T("Status_Demo");
-            if (!_connected)
-                return Loc.T("Status_Disconnected");
-            var active = _programs.Values.Where(p => p.Status == ProtectionStatus.Protected)
-                .Select(p => p.Name).ToArray();
-            return active.Length == 0
-                ? Loc.T("Status_Connected_Nothing")
-                : Loc.F("Status_Connected_Protected", string.Join(", ", active));
+            // null приходит от списка, когда он меняет строки, выбор при этом терять нельзя.
+            if (value is null || value.Id == _programId)
+                return;
+            _programId = value.Id;
+            Raise(nameof(SelectedProgram));
+            Raise(nameof(ProgramDetails));
         }
     }
 
-    public int PendingCount => Journal.Count(r => r.Event.CanDecide);
+    public IReadOnlyList<Field> ProgramDetails
+    {
+        get
+        {
+            if (SelectedProgram is not { } row || !_programs.TryGetValue(row.Id, out var program))
+                return [];
+            var week = DateTimeOffset.Now.AddDays(-7);
+            var denials = Journal.Count(r => r.Event.Time > week && r.Event.ProgramIds.Contains(program.Id));
+            List<Field> fields = [new(Loc.T("Detail_Risk"), Text.ShortRisk(program.Id))];
+            if (program.ExpectedPublisher is { } publisher)
+                fields.Add(new(Loc.T("Detail_Publisher"), publisher));
+            if (program.Status != ProtectionStatus.Off)
+                fields.Add(new(Loc.T("Detail_Denials"), Loc.F("Denials_Week", denials)));
+            if (program.Problem is { } problem)
+                fields.Add(new(Loc.T("Detail_Problem"), problem));
+            return fields;
+        }
+    }
 
-    public string PendingText => PendingCount == 0 ? Loc.T("Status_NoPending") : Loc.F("Status_Pending", PendingCount);
+    public bool HasLink => _demo || _connected;
+    public bool HasFewPrograms => Programs.Count is > 0 and <= FewPrograms;
+    public bool HasManyPrograms => Programs.Count > FewPrograms;
+
+    public string GuardTitle => !HasLink ? Loc.T("Guard_NoLink")
+        : Programs.Count == 0 ? Loc.T("Guard_Empty")
+        : Loc.F("Guard_Closed", Programs.Count(p => p.IsClosed), Programs.Count);
+
+    public string GuardNote
+    {
+        get
+        {
+            if (!HasLink)
+                return Loc.T("Guard_NoLinkNote");
+            var open = Programs.Where(p => !p.IsClosed).Select(p => p.Name).ToArray();
+            return open.Length == 0 ? "" : Loc.F("Guard_Open", string.Join(", ", open));
+        }
+    }
+
+    public string ServiceText => Loc.T(_demo ? "Bar_Demo" : _connected ? "Bar_Connected" : "Guard_NoLink");
+
+    public int PendingCount => Journal.Count(r => r.Event.CanDecide);
+    public bool HasPending => PendingCount > 0;
+    public string PendingText => HasPending ? Loc.F("Bar_Frozen", PendingCount) : Loc.T("Bar_NoFrozen");
 
     public bool IsJournalEmpty => Journal.Count == 0;
 
@@ -82,19 +132,37 @@ public sealed class MainViewModel : ViewModelBase
         set
         {
             _selected = value;
-            Raise(nameof(Selected));
-            Raise(nameof(SelectedFields));
-            Raise(nameof(CanOpenAlert));
-            Raise(nameof(HasSelection));
+            Message = "";
+            RaiseSelected();
         }
     }
 
     public bool HasSelection => Selected is not null;
     public bool CanOpenAlert => Selected?.Event.CanDecide == true;
+    public bool CanOpenFolder => Selected is not null && !CanOpenAlert;
+    public string SelectedTitle => Selected is { } row ? Text.JournalTitle(row.Event) : "";
+    public IReadOnlyList<AlertRow> SelectedRows => Selected is { } row ? Text.AlertRows(row.Event) : [];
+    public IReadOnlyList<SignLine> SelectedSigns => Selected is { } row ? EventText.SignList(row.Event) : [];
+    public string SelectedSignsTitle => Selected is not { } row ? "" : Loc.F("Alert_SignsNumber", TheftSignsReader.Count(row.Signs));
+    public string SelectedSignWords => Selected is not { } row ? ""
+        : EventText.SignWords(row.Signs) is { Length: > 0 } words ? words : Loc.T("Journal_NoSigns");
+    public string SelectedOutcome => Selected is not { } row ? ""
+        : row.Event is { Decision: UserDecision.None, Frozen: false } ? Loc.T("Journal_DeniedNote") : EventText.Outcome(row.Event);
+    public IReadOnlyList<MomentLine> SelectedMoments => Selected is { } row ? Text.Moments(row.Event) : [];
+    public string SelectedTook => Selected is { } row ? EventText.Took(row.Event) : "";
 
-    public IReadOnlyList<Field> SelectedFields => Selected is { } row
-        ? [new(Loc.T("Field_Result"), EventText.Outcome(row.Event)), .. Text.Fields(row.Event)]
-        : [];
+    private void RaiseSelected()
+    {
+        foreach (var name in SelectedProperties)
+            Raise(name);
+    }
+
+    private static readonly string[] SelectedProperties =
+    [
+        nameof(Selected), nameof(HasSelection), nameof(CanOpenAlert), nameof(CanOpenFolder), nameof(SelectedTitle),
+        nameof(SelectedRows), nameof(SelectedSigns), nameof(SelectedSignsTitle), nameof(SelectedSignWords),
+        nameof(SelectedOutcome), nameof(SelectedMoments), nameof(SelectedTook),
+    ];
 
     public string? SelectedReport => Selected is { } row ? Text.Report(row.Event, _secretNames) : null;
 
@@ -114,8 +182,34 @@ public sealed class MainViewModel : ViewModelBase
     public string Language
     {
         get => _settings.Language;
-        set => Save(_settings with { Language = value });
+        set
+        {
+            if (value is not null)
+                Save(_settings with { Language = value });
+        }
     }
+
+    public IReadOnlyList<LanguageOption> Themes { get; } =
+    [
+        new("dark", Loc.T("Theme_Dark")),
+        new("light", Loc.T("Theme_Light")),
+        new("auto", Loc.T("Settings_LanguageAuto")),
+    ];
+
+    public string Theme
+    {
+        get => _settings.Theme;
+        set
+        {
+            if (value is null)
+                return;
+            Save(_settings with { Theme = value });
+            ThemeChanged?.Invoke(value);
+        }
+    }
+
+    /// <summary>Приложение меняет цвета сразу, даже если файл настроек не записался.</summary>
+    public event Action<string>? ThemeChanged;
 
     public bool TrayBalloons
     {
@@ -127,7 +221,8 @@ public sealed class MainViewModel : ViewModelBase
     public string FreezeText => YesNo(_guardSettings?.FreezeUnsignedPrograms);
 
     public string SilentDenyText => _guardSettings is null
-        ? Loc.T("Field_NoData") : string.Join(", ", _guardSettings.SilentDeny);
+        ? Loc.T("Field_NoData") : _guardSettings.SilentDeny.Count == 0
+            ? Loc.T("SignShort_None") : string.Join(", ", _guardSettings.SilentDeny);
 
     public void SetConnected(bool connected)
     {
@@ -139,6 +234,7 @@ public sealed class MainViewModel : ViewModelBase
             _guardSettings = null;
         }
 
+        Rebuild();
         Raise();
     }
 
@@ -150,23 +246,21 @@ public sealed class MainViewModel : ViewModelBase
         _guardSettings = settings;
         Journal.Clear();
         _selected = null;
+        Rebuild();
         Raise();
     }
 
     public void UpdateProgram(ProtectedProgramState program)
     {
         _programs[program.Id] = program;
+        Rebuild();
         Raise();
     }
 
     /// <summary>Добавить или обновить запись, новые сверху.</summary>
     public void Update(DenialEvent e)
     {
-        var row = new JournalRow(
-            e,
-            $"{EventText.Date(e.Time)}  {EventText.FileName(e.Process.ImagePath)} → {Text.Programs(e)}",
-            $"{EventText.Outcome(e)}. {Loc.F("Journal_Attempts", e.Attempts)}");
-
+        var row = Text.Row(e);
         var wasSelected = Selected?.Event.Id == e.Id;
         var index = 0;
         while (index < Journal.Count && Journal[index].Event.Id != e.Id)
@@ -186,9 +280,35 @@ public sealed class MainViewModel : ViewModelBase
 
         if (wasSelected)
             Selected = row;
-        Raise(nameof(PendingCount));
-        Raise(nameof(PendingText));
-        Raise(nameof(IsJournalEmpty));
+        Rebuild();
+        foreach (var name in new[] { nameof(PendingCount), nameof(HasPending), nameof(PendingText), nameof(IsJournalEmpty), nameof(ProgramDetails) })
+            Raise(name);
+    }
+
+    // Списки меняются, только если изменилось видимое: иначе на каждый отказ слетал бы выбор строки.
+    private void Rebuild()
+    {
+        var now = DateTimeOffset.Now;
+        var programs = _programs.Values.Select(p => new GuardRow(
+            p.Id, p.Name, p.Kind, p.Status, Loc.T("Protection_" + p.Status),
+            EventText.ShortFolder(p.DataPath), p.DataPath,
+            p.Status == ProtectionStatus.Protected ? p.ExpectedPublisher ?? p.Name : Loc.T("Allowed_Any"),
+            p.Status == ProtectionStatus.Off ? Loc.T("Denials_NotWatched")
+                : Journal.FirstOrDefault(r => r.Event.ProgramIds.Contains(p.Id)) is { } last
+                    ? EventText.Day(last.Event.Time, now) : Loc.T("Denials_None"))).ToArray();
+        if (!programs.SequenceEqual(Programs))
+        {
+            Programs = programs;
+            foreach (var name in new[] { nameof(Programs), nameof(SelectedProgram), nameof(HasFewPrograms), nameof(HasManyPrograms), nameof(GuardTitle), nameof(GuardNote) })
+                Raise(name);
+        }
+
+        var recent = Journal.Take(RecentRows).ToArray();
+        if (!recent.SequenceEqual(Recent))
+        {
+            Recent = recent;
+            Raise(nameof(Recent));
+        }
     }
 
     private static string YesNo(bool? value) =>

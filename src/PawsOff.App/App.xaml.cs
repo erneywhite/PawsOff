@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using PawsOff.App.Backend;
 using PawsOff.App.ViewModels;
 using PawsOff.App.Views;
@@ -38,6 +39,7 @@ public partial class App : Application
         var settingsPath = Path.Combine(directory, "app.json");
         var settings = SettingsFile.Load<AppSettings>(settingsPath);
         Loc.Use(settings.Language);
+        UseTheme(settings.Theme);
 
         _client = options.Demo
             ? new LocalGuardClient(directory, options.DemoInterval)
@@ -49,6 +51,7 @@ public partial class App : Application
             s => SettingsFile.Save(settingsPath, s),
             entry => _alerts!.Reopen(entry),
             Environment.UserName, Environment.MachineName);
+        _main.ThemeChanged += UseTheme;
         _alerts = new AlertViewModel(_client.DecideAsync, _main.Text);
         _alerts.QueueChanged += SyncAlertWindow;
 
@@ -67,6 +70,18 @@ public partial class App : Application
         _client.EventChanged += entry => Post(() => OnEvent(entry));
         _client.Start();
         ShowMainWindow();
+    }
+
+    // Цвета лежат первым словарём, окна берут их через DynamicResource и перекрашиваются сразу.
+    // shortcut: при «Как в Windows» смена темы системы подхватится после перезапуска программы.
+    private void UseTheme(string theme)
+    {
+        var light = theme == "light" || (theme == "auto" && Registry.GetValue(
+            @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 0) is 1);
+        Resources.MergedDictionaries[0] = new ResourceDictionary
+        {
+            Source = new Uri($"/PawsOff.App;component/Look.{(light ? "Light" : "Dark")}.xaml", UriKind.Relative),
+        };
     }
 
     private void Quit()

@@ -5,7 +5,6 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/PawsOff.App;component/Theme.xaml" />
                 <ResourceDictionary Source="/PawsOff.App;component/Look.Dark.xaml" />
                 <ResourceDictionary Source="/PawsOff.App;component/Look.xaml" />
             </ResourceDictionary.MergedDictionaries>

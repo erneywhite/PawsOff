@@ -5,27 +5,14 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AppName" xml:space="preserve"><value>Paws Off</value></data>
-  <data name="Tab_Status" xml:space="preserve"><value>Status</value></data>
   <data name="Tab_Journal" xml:space="preserve"><value>Journal</value></data>
-  <data name="Tab_Programs" xml:space="preserve"><value>Programs</value></data>
   <data name="Tab_Settings" xml:space="preserve"><value>Settings</value></data>
-  <data name="Status_Connected_Protected" xml:space="preserve"><value>Protection is on: {0}.</value></data>
-  <data name="Status_Connected_Nothing" xml:space="preserve"><value>The service is connected, but no program is protected.</value></data>
-  <data name="Status_Disconnected" xml:space="preserve"><value>No connection to the service. The app cannot tell whether protection is on.</value></data>
-  <data name="Status_Demo" xml:space="preserve"><value>Demo mode: events are made up, nothing is protected.</value></data>
-  <data name="Status_Pending" xml:space="preserve"><value>Waiting for a decision: {0}</value></data>
-  <data name="Status_NoPending" xml:space="preserve"><value>No unresolved events.</value></data>
-  <data name="Protection_Off" xml:space="preserve"><value>Not protected</value></data>
-  <data name="Protection_Observing" xml:space="preserve"><value>Observing only</value></data>
-  <data name="Protection_Protected" xml:space="preserve"><value>Protected</value></data>
-  <data name="Protection_Error" xml:space="preserve"><value>Error</value></data>
-  <data name="Programs_Data" xml:space="preserve"><value>Data: {0}</value></data>
-  <data name="Programs_Publisher" xml:space="preserve"><value>Publisher: {0}</value></data>
-  <data name="Programs_Empty" xml:space="preserve"><value>No programs are under protection.</value></data>
+  <data name="Protection_Off" xml:space="preserve"><value>open</value></data>
+  <data name="Protection_Observing" xml:space="preserve"><value>watch only</value></data>
+  <data name="Protection_Protected" xml:space="preserve"><value>closed</value></data>
+  <data name="Protection_Error" xml:space="preserve"><value>error</value></data>
   <data name="Journal_Empty" xml:space="preserve"><value>No access has been denied yet.</value></data>
-  <data name="Journal_Select" xml:space="preserve"><value>Select an entry to see the details.</value></data>
-  <data name="Journal_OpenAlert" xml:space="preserve"><value>Open decision</value></data>
-  <data name="Journal_Attempts" xml:space="preserve"><value>Attempts: {0}</value></data>
+  <data name="Journal_OpenAlert" xml:space="preserve"><value>Decide what to do</value></data>
   <data name="Decision_None" xml:space="preserve"><value>No decision</value></data>
   <data name="Decision_Pending" xml:space="preserve"><value>Frozen, waiting for a decision</value></data>
   <data name="Decision_Denied" xml:space="preserve"><value>Denied</value></data>
@@ -75,12 +62,8 @@
   <data name="Risk_PasswordManager" xml:space="preserve"><value>This is your password vault. If it may have leaked, change the master password and then the important passwords.</value></data>
   <data name="Risk_Remote" xml:space="preserve"><value>These files can hold passwords and settings for servers, remote desktop or VPN. If they may have leaked, change the passwords.</value></data>
   <data name="Risk_Developer" xml:space="preserve"><value>Keys and tokens here open your cloud accounts and repositories. If they may have leaked, revoke them and issue new ones.</value></data>
-  <data name="Settings_App" xml:space="preserve"><value>Application</value></data>
-  <data name="Settings_Language" xml:space="preserve"><value>Language (applies after restart)</value></data>
   <data name="Settings_LanguageAuto" xml:space="preserve"><value>Same as Windows</value></data>
-  <data name="Settings_Balloons" xml:space="preserve"><value>Notify about denials that did not freeze anything</value></data>
-  <data name="Settings_Guard" xml:space="preserve"><value>Protection</value></data>
-  <data name="Settings_GuardReadOnly" xml:space="preserve"><value>Protection settings are read-only for now: changing them requires a PIN.</value></data>
+  <data name="Settings_Balloons" xml:space="preserve"><value>Notify about ordinary denials</value></data>
   <data name="Settings_Observation" xml:space="preserve"><value>Observe only, do not deny</value></data>
   <data name="Settings_Freeze" xml:space="preserve"><value>Freeze unsigned programs</value></data>
   <data name="Settings_SilentDeny" xml:space="preserve"><value>Deny silently</value></data>
@@ -125,4 +108,75 @@
   <data name="Sign_FromDownloads" xml:space="preserve"><value>from Downloads or Temp</value></data>
   <data name="Sign_LoginKey" xml:space="preserve"><value>went for the login key</value></data>
   <data name="Sign_Script" xml:space="preserve"><value>started by a script</value></data>
+  <data name="Tab_Guard" xml:space="preserve"><value>Guard</value></data>
+  <data name="Guard_Closed" xml:space="preserve"><value>{0} of {1} closed</value></data>
+  <data name="Guard_Empty" xml:space="preserve"><value>Nothing is guarded yet</value></data>
+  <data name="Guard_Open" xml:space="preserve"><value>Unprotected: {0}</value></data>
+  <data name="Guard_NoLink" xml:space="preserve"><value>No connection to the service</value></data>
+  <data name="Guard_NoLinkNote" xml:space="preserve"><value>The app cannot tell whether the guard is running</value></data>
+  <data name="Col_What" xml:space="preserve"><value>What is guarded</value></data>
+  <data name="Col_State" xml:space="preserve"><value>State</value></data>
+  <data name="Col_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Col_Allowed" xml:space="preserve"><value>Who may read</value></data>
+  <data name="Col_LastDenial" xml:space="preserve"><value>Last denial</value></data>
+  <data name="Col_When" xml:space="preserve"><value>When</value></data>
+  <data name="Col_Program" xml:space="preserve"><value>Program</value></data>
+  <data name="Col_Signs" xml:space="preserve"><value>Signs</value></data>
+  <data name="Col_Target" xml:space="preserve"><value>Target</value></data>
+  <data name="Col_Files" xml:space="preserve"><value>Files</value></data>
+  <data name="Col_Signature" xml:space="preserve"><value>Signature</value></data>
+  <data name="Col_Result" xml:space="preserve"><value>Result</value></data>
+  <data name="Allowed_Any" xml:space="preserve"><value>any program</value></data>
+  <data name="Denials_NotWatched" xml:space="preserve"><value>not watched</value></data>
+  <data name="Denials_None" xml:space="preserve"><value>none</value></data>
+  <data name="Denials_Week" xml:space="preserve"><value>{0} in the last 7 days</value></data>
+  <data name="Day_Today" xml:space="preserve"><value>today, {0}</value></data>
+  <data name="Day_Yesterday" xml:space="preserve"><value>yesterday, {0}</value></data>
+  <data name="Format_Day" xml:space="preserve"><value>MMM d</value></data>
+  <data name="Detail_Risk" xml:space="preserve"><value>If it is stolen</value></data>
+  <data name="Detail_Publisher" xml:space="preserve"><value>Expected signature</value></data>
+  <data name="Detail_Denials" xml:space="preserve"><value>Denials</value></data>
+  <data name="Detail_Problem" xml:space="preserve"><value>Problem</value></data>
+  <data name="Guard_Recent" xml:space="preserve"><value>Latest denials</value></data>
+  <data name="Guard_AllJournal" xml:space="preserve"><value>Full journal</value></data>
+  <data name="SignShort_Unsigned" xml:space="preserve"><value>unsigned</value></data>
+  <data name="SignShort_JustAppeared" xml:space="preserve"><value>new file</value></data>
+  <data name="SignShort_FromDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="SignShort_LoginKey" xml:space="preserve"><value>login key</value></data>
+  <data name="SignShort_Script" xml:space="preserve"><value>script</value></data>
+  <data name="SignShort_None" xml:space="preserve"><value>none</value></data>
+  <data name="Outcome_Pending" xml:space="preserve"><value>undecided</value></data>
+  <data name="Outcome_Denied" xml:space="preserve"><value>denied</value></data>
+  <data name="Outcome_Quarantine" xml:space="preserve"><value>quarantined</value></data>
+  <data name="Outcome_ReleaseWithoutAccess" xml:space="preserve"><value>released</value></data>
+  <data name="Outcome_KeepFrozen" xml:space="preserve"><value>frozen</value></data>
+  <data name="Journal_Pushed" xml:space="preserve"><value>{0} went for {1}</value></data>
+  <data name="Journal_Refused" xml:space="preserve"><value>{0} was kept out of {1}</value></data>
+  <data name="Journal_How" xml:space="preserve"><value>What happened</value></data>
+  <data name="Journal_Took" xml:space="preserve"><value>took {0}</value></data>
+  <data name="Journal_First" xml:space="preserve"><value>first denial, {0}</value></data>
+  <data name="Journal_Last" xml:space="preserve"><value>last one, attempts in total: {0}</value></data>
+  <data name="Journal_OpenFolder" xml:space="preserve"><value>Open the program's folder</value></data>
+  <data name="Journal_FolderFailed" xml:space="preserve"><value>The folder did not open.</value></data>
+  <data name="Took_Ms" xml:space="preserve"><value>{0} ms</value></data>
+  <data name="Took_Sec" xml:space="preserve"><value>{0} s</value></data>
+  <data name="Took_Min" xml:space="preserve"><value>{0} min</value></data>
+  <data name="Bar_NoFrozen" xml:space="preserve"><value>Nothing is frozen</value></data>
+  <data name="Bar_Frozen" xml:space="preserve"><value>Frozen programs: {0}</value></data>
+  <data name="Bar_Connected" xml:space="preserve"><value>Service connected</value></data>
+  <data name="Bar_Demo" xml:space="preserve"><value>Demo: these events are made up</value></data>
+  <data name="Alert_Reason" xml:space="preserve"><value>Why it was denied</value></data>
+  <data name="Alert_Pid" xml:space="preserve"><value>{0}</value></data>
+  <data name="Settings_Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Settings_LanguageTitle" xml:space="preserve"><value>Language</value></data>
+  <data name="Settings_LanguageNote" xml:space="preserve"><value>Changes after you restart the app</value></data>
+  <data name="Settings_BalloonsNote" xml:space="preserve"><value>The frozen program window appears either way</value></data>
+  <data name="Settings_GuardNote" xml:space="preserve"><value>Guard settings are read-only for now: changing them needs a PIN</value></data>
+  <data name="Window_Minimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="Window_Maximize" xml:space="preserve"><value>Maximize</value></data>
+  <data name="Window_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Journal_NoSigns" xml:space="preserve"><value>No signs of theft</value></data>
+  <data name="Journal_DeniedNote" xml:space="preserve"><value>Access denied, the program was left alone</value></data>
 </root>
