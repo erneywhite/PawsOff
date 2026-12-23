@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Только ради значка в трее. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\assets\icon.ico" LogicalName="icon.ico" />
+    <EmbeddedResource Include="..\..\assets\icon-alert.ico" LogicalName="icon-alert.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PawsOff.Core\PawsOff.Core.csproj" />
+    <ProjectReference Include="..\PawsOff.Ipc\PawsOff.Ipc.csproj" />
+  </ItemGroup>
+</Project>

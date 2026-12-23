@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppName" xml:space="preserve"><value>Paws Off</value></data>
+  <data name="Tab_Status" xml:space="preserve"><value>Состояние</value></data>
+  <data name="Tab_Journal" xml:space="preserve"><value>Журнал</value></data>
+  <data name="Tab_Programs" xml:space="preserve"><value>Программы</value></data>
+  <data name="Tab_Settings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Status_Connected_Protected" xml:space="preserve"><value>Охрана работает: {0}.</value></data>
+  <data name="Status_Connected_Nothing" xml:space="preserve"><value>Служба подключена, но ни одна программа не защищена.</value></data>
+  <data name="Status_Disconnected" xml:space="preserve"><value>Нет связи со службой. Приложение не знает, работает ли охрана.</value></data>
+  <data name="Status_Demo" xml:space="preserve"><value>Демонстрационный режим: события выдуманы, ничего не защищается.</value></data>
+  <data name="Status_Pending" xml:space="preserve"><value>Ждут решения: {0}</value></data>
+  <data name="Status_NoPending" xml:space="preserve"><value>Нерешённых событий нет.</value></data>
+  <data name="Protection_Off" xml:space="preserve"><value>Не защищена</value></data>
+  <data name="Protection_Observing" xml:space="preserve"><value>Только наблюдение</value></data>
+  <data name="Protection_Protected" xml:space="preserve"><value>Защищена</value></data>
+  <data name="Protection_Error" xml:space="preserve"><value>Ошибка</value></data>
+  <data name="Programs_Data" xml:space="preserve"><value>Данные: {0}</value></data>
+  <data name="Programs_Publisher" xml:space="preserve"><value>Издатель: {0}</value></data>
+  <data name="Programs_Empty" xml:space="preserve"><value>Программ под охраной нет.</value></data>
+  <data name="Journal_Empty" xml:space="preserve"><value>Отказов пока не было.</value></data>
+  <data name="Journal_Select" xml:space="preserve"><value>Выбери запись, чтобы увидеть подробности.</value></data>
+  <data name="Journal_OpenAlert" xml:space="preserve"><value>Открыть решение</value></data>
+  <data name="Journal_Attempts" xml:space="preserve"><value>Попыток: {0}</value></data>
+  <data name="Decision_None" xml:space="preserve"><value>Решения нет</value></data>
+  <data name="Decision_Pending" xml:space="preserve"><value>Заморожен, ждёт решения</value></data>
+  <data name="Decision_Denied" xml:space="preserve"><value>Отказано</value></data>
+  <data name="Decision_Quarantine" xml:space="preserve"><value>Завершён, файл в карантине</value></data>
+  <data name="Decision_ReleaseWithoutAccess" xml:space="preserve"><value>Отпущен без доступа</value></data>
+  <data name="Decision_KeepFrozen" xml:space="preserve"><value>Оставлен замороженным</value></data>
+  <data name="Field_Time" xml:space="preserve"><value>Время</value></data>
+  <data name="Field_Program" xml:space="preserve"><value>Что защищено</value></data>
+  <data name="Field_Process" xml:space="preserve"><value>Программа</value></data>
+  <data name="Field_Path" xml:space="preserve"><value>Путь</value></data>
+  <data name="Field_Publisher" xml:space="preserve"><value>Подпись</value></data>
+  <data name="Field_Unsigned" xml:space="preserve"><value>Без подписи</value></data>
+  <data name="Field_FirstSeen" xml:space="preserve"><value>Впервые замечена</value></data>
+  <data name="Field_Files" xml:space="preserve"><value>Какие файлы</value></data>
+  <data name="Field_Attempts" xml:space="preserve"><value>Попыток</value></data>
+  <data name="Field_Ancestry" xml:space="preserve"><value>Кто запустил</value></data>
+  <data name="Field_Connections" xml:space="preserve"><value>Сетевые соединения</value></data>
+  <data name="Field_NoData" xml:space="preserve"><value>нет данных</value></data>
+  <data name="Field_Result" xml:space="preserve"><value>Итог</value></data>
+  <data name="Field_ProcessId" xml:space="preserve"><value>{0} (pid {1}, запущен {2})</value></data>
+  <data name="Alert_Title" xml:space="preserve"><value>Paws Off: доступ закрыт</value></data>
+  <data name="Alert_Heading" xml:space="preserve"><value>{0} пытается прочитать данные: {1}</value></data>
+  <data name="Alert_Explain" xml:space="preserve"><value>Доступ закрыт, программа заморожена. Она могла успеть завершиться или получить другие файлы вне охраны.</value></data>
+  <data name="Alert_Risk" xml:space="preserve"><value>Чем грозит кража</value></data>
+  <data name="Alert_Queue" xml:space="preserve"><value>Ещё в очереди: {0}</value></data>
+  <data name="Alert_Gone" xml:space="preserve"><value>Процесс уже завершился. Отказ остаётся в силе, следы всё равно можно убрать.</value></data>
+  <data name="Alert_Quarantine" xml:space="preserve"><value>Завершить и в карантин</value></data>
+  <data name="Alert_Release" xml:space="preserve"><value>Отпустить без доступа</value></data>
+  <data name="Alert_ReleaseWait" xml:space="preserve"><value>Отпустить без доступа ({0})</value></data>
+  <data name="Alert_Keep" xml:space="preserve"><value>Оставить замороженным</value></data>
+  <data name="Alert_ReleaseNote" xml:space="preserve"><value>Отпущенная программа продолжит работать. Браузеры пока не защищены: пароли и куки ей доступны.</value></data>
+  <data name="Alert_Copy" xml:space="preserve"><value>Копировать отчёт</value></data>
+  <data name="Alert_Copied" xml:space="preserve"><value>Отчёт скопирован, имя пользователя замазано.</value></data>
+  <data name="Alert_CopyFailed" xml:space="preserve"><value>Буфер обмена занят, попробуй ещё раз.</value></data>
+  <data name="Alert_CaptureVisible" xml:space="preserve"><value>Не удалось скрыть это окно от снимков экрана.</value></data>
+  <data name="Alert_DecideFailed" xml:space="preserve"><value>Решение не выполнено: {0}</value></data>
+  <data name="Error_NoConnection" xml:space="preserve"><value>нет связи со службой</value></data>
+  <data name="Error_Timeout" xml:space="preserve"><value>служба не ответила</value></data>
+  <data name="Risk_Telegram" xml:space="preserve"><value>С этими файлами можно войти в твой Telegram без кода и пароля. Если они могли утечь, заверши остальные сеансы: Настройки → Устройства.</value></data>
+  <data name="Risk_Discord" xml:space="preserve"><value>С этими файлами можно войти в твой Discord. Если они могли утечь, смени пароль: это завершит остальные сеансы.</value></data>
+  <data name="Risk_Browser" xml:space="preserve"><value>Здесь лежат сохранённые пароли и куки: можно войти на сайты от твоего имени.</value></data>
+  <data name="Risk_Ssh" xml:space="preserve"><value>Ключи SSH открывают доступ к твоим серверам и репозиториям. Если они могли утечь, замени ключи.</value></data>
+  <data name="Risk_Other" xml:space="preserve"><value>Эти файлы находятся под охраной, посторонним программам они не нужны.</value></data>
+  <data name="Settings_App" xml:space="preserve"><value>Приложение</value></data>
+  <data name="Settings_Language" xml:space="preserve"><value>Язык (применится после перезапуска)</value></data>
+  <data name="Settings_LanguageAuto" xml:space="preserve"><value>Как в Windows</value></data>
+  <data name="Settings_Balloons" xml:space="preserve"><value>Уведомлять об отказах без заморозки</value></data>
+  <data name="Settings_Guard" xml:space="preserve"><value>Охрана</value></data>
+  <data name="Settings_GuardReadOnly" xml:space="preserve"><value>Настройки охраны пока только показываются: менять их без PIN нельзя.</value></data>
+  <data name="Settings_Observation" xml:space="preserve"><value>Режим наблюдения без запрета</value></data>
+  <data name="Settings_Freeze" xml:space="preserve"><value>Замораживать неподписанные программы</value></data>
+  <data name="Settings_SilentDeny" xml:space="preserve"><value>Отказывать молча</value></data>
+  <data name="Settings_SaveFailed" xml:space="preserve"><value>Настройки не сохранились.</value></data>
+  <data name="Yes" xml:space="preserve"><value>да</value></data>
+  <data name="No" xml:space="preserve"><value>нет</value></data>
+  <data name="Tray_Open" xml:space="preserve"><value>Открыть Paws Off</value></data>
+  <data name="Tray_DemoEvent" xml:space="preserve"><value>Показать пробное событие</value></data>
+  <data name="Tray_Exit" xml:space="preserve"><value>Выйти</value></data>
+  <data name="Tray_Tooltip" xml:space="preserve"><value>Paws Off</value></data>
+  <data name="Tray_TooltipAlert" xml:space="preserve"><value>Paws Off: есть события без решения</value></data>
+  <data name="Tray_Denied" xml:space="preserve"><value>Отказано в доступе: {0}</value></data>
+  <data name="Report_Title" xml:space="preserve"><value>Отчёт Paws Off</value></data>
+</root>

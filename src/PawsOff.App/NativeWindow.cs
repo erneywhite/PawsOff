@@ -1,0 +1,93 @@
+using System.Runtime.InteropServices;
+
+namespace PawsOff.App;
+
+/// <summary>То, чего нет в WPF: запрет захвата окна и проверка, не перекрыто ли оно.</summary>
+public static class NativeWindow
+{
+    private const uint ExcludeFromCapture = 0x11;
+    private const uint Previous = 3; // GW_HWNDPREV: окно выше по порядку
+    private const int ExtendedStyle = -20;
+    private const long Layered = 0x00080000, ClickThrough = 0x00000020;
+    private const uint Cloaked = 14, FrameBounds = 9;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    public static bool HideFromCapture(IntPtr window) => SetWindowDisplayAffinity(window, ExcludeFromCapture);
+
+    /// <summary>
+    /// Есть ли поверх окна чужое видимое окно.
+    /// shortcut: прозрачные для мыши оверлеи (видеокарты, игр) не считаются, иначе кнопка не
+    /// включилась бы никогда; поддельную подсказку таким оверлеем это не ловит.
+    /// </summary>
+    public static bool IsObscured(IntPtr window)
+    {
+        if (!IsWindowVisible(window) || IsIconic(window))
+            return true;
+        var own = Bounds(window);
+        _ = GetWindowThreadProcessId(window, out var ownPid);
+
+        var above = window;
+        for (var i = 0; i < 10_000 && (above = GetWindow(above, Previous)) != IntPtr.Zero; i++)
+        {
+            if (!IsWindowVisible(above) || IsIconic(above))
+                continue;
+            _ = GetWindowThreadProcessId(above, out var pid);
+            if (pid == ownPid)
+                continue;
+            if (DwmGetWindowAttribute(above, Cloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+                continue;
+            var style = (long)GetWindowLongPtr(above, ExtendedStyle);
+            if ((style & (Layered | ClickThrough)) == (Layered | ClickThrough))
+                continue;
+            var other = Bounds(above);
+            if (other.Left < own.Right && other.Right > own.Left && other.Top < own.Bottom && other.Bottom > own.Top)
+                return true;
+        }
+
+        return false;
+    }
+
+    // Рамка без невидимых полей изменения размера, которые Windows добавляет окнам.
+    private static Rect Bounds(IntPtr window)
+    {
+        if (DwmGetWindowAttribute(window, FrameBounds, out Rect frame, Marshal.SizeOf<Rect>()) != 0)
+            GetWindowRect(window, out frame);
+        return frame;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowDisplayAffinity(IntPtr window, uint affinity);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr window, uint command);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr window, out Rect rect);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out int value, int size);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out Rect value, int size);
+}
