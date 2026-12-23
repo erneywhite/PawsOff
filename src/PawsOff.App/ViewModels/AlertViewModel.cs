@@ -18,6 +18,7 @@ public sealed class AlertViewModel : ViewModelBase
     private long? _switchedAt;
     private bool _busy;
     private string _message = "";
+    private string? _hintKey;
 
     public AlertViewModel(
         Func<Guid, UserDecision, Task<GuardActionResult>> decide, EventText text, TimeProvider? time = null)
@@ -34,18 +35,38 @@ public sealed class AlertViewModel : ViewModelBase
     public DenialEvent? Current => _queue.Count > 0 ? _queue[0] : null;
     public bool HasAlert => _queue.Count > 0;
 
-    public string Heading => Current is { } e
-        ? Loc.F("Alert_Heading", EventText.FileName(e.Process.ImagePath), _text.Programs(e)) : "";
+    public TheftSigns Signs => Current is { } e ? TheftSignsReader.Read(e) : TheftSigns.None;
 
-    public IReadOnlyList<Field> Fields => Current is { } e ? _text.Fields(e) : [];
-    public string Risk => Current is { } e ? _text.Risk(e) : "";
-    public bool IsProcessGone => Current?.ProcessGone == true;
+    /// <summary>«4 из 5», начиная с трёх признаков. Меньше трёх говорим словами.</summary>
+    public string SignsNumber => TheftSignsReader.Count(Signs) is >= 3 and var n ? Loc.F("Alert_SignsNumber", n) + "  " : "";
+
+    public string SignsText => SignsNumber.Length > 0 ? Loc.T("Alert_Signs") : EventText.SignWords(Signs);
+    public string ClockText => Current is { } e ? "    " + EventText.Clock(e.Time) : "";
+    public string FileTitle => Current is { } e ? EventText.TitleName(e.Process.ImagePath) : "";
+    public string FileTip => Current is { } e ? e.Process.ImagePath : "";
+    public string Target => Current is { } e ? Loc.F("Alert_Target", _text.Programs(e)) : "";
+    public string State => Loc.T(Current?.ProcessGone == true ? "Alert_Gone" : "Alert_Explain");
+    public IReadOnlyList<AlertRow> Rows => Current is { } e ? _text.AlertRows(e) : [];
+
+    /// <summary>Подсказка под кнопками. Пояснение к кнопке важнее сообщения: по нему решают.</summary>
+    public string Hint => _hintKey is { } key ? Loc.T(key) : Message.Length > 0 ? Message : Loc.T("Alert_Hint");
+
+    public void SetHint(string? key)
+    {
+        _hintKey = key;
+        Raise(nameof(Hint));
+    }
+
     public string QueueText => _queue.Count > 1 ? Loc.F("Alert_Queue", _queue.Count - 1) : "";
 
     public string Message
     {
         get => _message;
-        set => Set(ref _message, value);
+        set
+        {
+            Set(ref _message, value);
+            Raise(nameof(Hint));
+        }
     }
 
     public bool IsReleaseEnabled => HasAlert && !_busy && _gate.IsOpen;

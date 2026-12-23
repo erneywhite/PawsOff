@@ -76,10 +76,8 @@ public class WindowTests
     public void Windows_load_with_data() => OnStaThread(() =>
     {
         var application = Application.Current ?? new Application();
-        application.Resources.MergedDictionaries.Add(new ResourceDictionary
-        {
-            Source = new Uri("/PawsOff.App;component/Theme.xaml", UriKind.Relative),
-        });
+        foreach (var name in new[] { "Theme", "Look.Dark", "Look" })
+            application.Resources.MergedDictionaries.Add(Dictionary(name));
         Loc.Use("ru");
 
         var guard = new DemoGuard();
@@ -104,13 +102,52 @@ public class WindowTests
         }
 
         Render(new AlertWindow(alert, () => null), "alert");
+
+        // Все признаки, длинные имена и маленький экран: середина должна прокручиваться.
+        var temp = @"C:\Users\demo\AppData\Local\Temp\Photoshop 2027 v28.1 x64 Multilingual\Disable antivirus first\";
+        ProcessInfo Parent(string path) => new(10, entry.Time, path, null);
+        var full = entry with
+        {
+            Id = Guid.NewGuid(),
+            Process = entry.Process with { ImagePath = temp + "svchost_update_helper_x64.exe" },
+            Ancestry = [Parent(@"C:\Windows\powershell.exe"), Parent(temp + "crack.exe"), Parent(@"C:\WinRAR.exe"), Parent(@"C:\Windows\explorer.exe")],
+            Connections = ["203.0.113.44:443", "198.51.100.7:443", "198.51.100.23:8080"],
+        };
+        var few = entry with
+        {
+            Id = Guid.NewGuid(),
+            Process = entry.Process with { ImagePath = @"C:\Tools\helper.exe" },
+            FirstSeen = entry.Time.AddDays(-30),
+            Files = [entry.Files[^1]],
+        };
+        foreach (var (e, name, height) in new[] { (full, "alert-long", 648.0), (few, "alert-few", 900.0) })
+        {
+            var model = new AlertViewModel((_, _) => Task.FromResult(GuardActionResult.Ok), main.Text);
+            model.Update(e);
+            Render(new AlertWindow(model, () => null) { MaxHeight = height }, name);
+        }
+
+        application.Resources.MergedDictionaries.Insert(2, Dictionary("Look.Light"));
+        Loc.Use("en");
+        Render(new AlertWindow(alert, () => null), "alert-light-en");
+        Loc.Use("ru");
     });
+
+    private static ResourceDictionary Dictionary(string name) =>
+        new() { Source = new Uri($"/PawsOff.App;component/{name}.xaml", UriKind.Relative) };
 
     private static void Render(Window window, string name)
     {
         var content = (FrameworkElement)window.Content;
-        var size = new Size(window.Width, window.Height);
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+        var size = new Size(window.Width, window.Height);
+        if (double.IsNaN(size.Height))
+        {
+            // Высота по содержимому, как у настоящего окна.
+            content.Measure(new Size(size.Width, window.MaxHeight));
+            size.Height = Math.Ceiling(content.DesiredSize.Height);
+        }
+
         content.Measure(size);
         content.Arrange(new Rect(size));
         content.UpdateLayout();
@@ -125,7 +162,7 @@ public class WindowTests
                 new Rect(content.Margin.Left, content.Margin.Top, content.ActualWidth, content.ActualHeight));
         }
 
-        var bitmap = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap((int)size.Width * 2, (int)size.Height * 2, 192, 192, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
@@ -168,5 +205,44 @@ public class EventTextTests
         Assert.Contains(text.Fields(entry), f => f.Value.EndsWith(":00:00.012 – "
             + entry.LastTime.ToLocalTime().ToString("HH:mm:ss.fff"), StringComparison.Ordinal));
         Assert.Contains(text.Fields(entry with { LastTime = entry.Time }), f => f.Value.EndsWith(":00:00.012", StringComparison.Ordinal));
+    }
+}
+
+public class AlertRowsTests
+{
+    private static readonly PawsOff.App.ViewModels.EventText Text = new(_ => new ProtectedProgramState(
+        "telegram", "Telegram", ProgramKind.Telegram, ProtectionStatus.Protected, @"C:\data\tdata", null, null));
+
+    private static IEnumerable<Piece> Pieces(DenialEvent e) => Text.AlertRows(e).SelectMany(r => r.Lines).SelectMany(l => l.Pieces);
+
+    [Fact]
+    public void Marks_show_what_lit_the_fingers()
+    {
+        var entry = Samples.Event() with { Files = [@"C:\data\tdata\settingss", @"C:\data\tdata\key_datas"] };
+        var marks = Pieces(entry).Where(p => p.Kind == PieceKind.Mark).Select(p => p.Text).ToArray();
+
+        // Без подписи, только что появилась, из Загрузок, ключ входа. Скрипта в цепочке нет.
+        Assert.Equal(4, TheftSignsReader.Count(TheftSignsReader.Read(entry)));
+        Assert.Equal(4, marks.Length);
+        Assert.Contains("Downloads", marks);
+        Assert.Contains(@"tdata\key_datas", marks);
+        Assert.Contains(Text.AlertRows(entry), r => r.ToString().Contains(@"tdata\key_datas, "));
+    }
+
+    [Fact]
+    public void Hidden_characters_in_a_name_are_shown()
+    {
+        var entry = Samples.Event();
+        entry = entry with { Process = entry.Process with { ImagePath = "C:\\x\\photo\u202Etxt.exe" } };
+        Assert.DoesNotContain(Pieces(entry), p => p.Text.Contains('\u202E'));
+        Assert.DoesNotContain('\u202E', PawsOff.App.ViewModels.EventText.TitleName(entry.Process.ImagePath));
+    }
+
+    [Fact]
+    public void Long_name_keeps_its_extension()
+    {
+        var name = PawsOff.App.ViewModels.EventText.TitleName(@"C:\svchost_update_helper_x64.exe");
+        Assert.Equal(21, name.Length);
+        Assert.EndsWith(".exe", name);
     }
 }

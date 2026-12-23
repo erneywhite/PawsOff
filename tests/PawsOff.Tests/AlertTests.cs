@@ -155,7 +155,7 @@ public class AlertViewModelTests
         var entry = Samples.Event();
         model.Update(entry);
         model.Update(entry with { ProcessGone = true });
-        Assert.True(model.IsProcessGone);
+        Assert.True(model.Current!.ProcessGone);
         model.Update(entry with { Decision = UserDecision.Quarantine });
         Assert.False(model.HasAlert);
     }

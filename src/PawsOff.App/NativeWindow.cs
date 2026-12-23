@@ -19,6 +19,13 @@ public static class NativeWindow
 
     public static bool HideFromCapture(IntPtr window) => SetWindowDisplayAffinity(window, ExcludeFromCapture);
 
+    /// <summary>Скруглить углы окна без рамки. До Windows 11 ничего не делает.</summary>
+    public static void RoundCorners(IntPtr window)
+    {
+        var round = 2;
+        _ = DwmSetWindowAttribute(window, 33, ref round, sizeof(int));
+    }
+
     /// <summary>
     /// Есть ли поверх окна чужое видимое окно.
     /// shortcut: прозрачные для мыши оверлеи (видеокарты, игр) не считаются, иначе кнопка не
@@ -84,6 +91,9 @@ public static class NativeWindow
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr window, out Rect rect);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, uint attribute, ref int value, int size);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out int value, int size);

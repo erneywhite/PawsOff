@@ -38,7 +38,7 @@
   <data name="Field_Path" xml:space="preserve"><value>Path</value></data>
   <data name="Field_Publisher" xml:space="preserve"><value>Signature</value></data>
   <data name="Field_Unsigned" xml:space="preserve"><value>Not signed</value></data>
-  <data name="Field_FirstSeen" xml:space="preserve"><value>First seen</value></data>
+  <data name="Field_FirstSeen" xml:space="preserve"><value>File appeared</value></data>
   <data name="Field_Files" xml:space="preserve"><value>Files</value></data>
   <data name="Field_Attempts" xml:space="preserve"><value>Attempts</value></data>
   <data name="Field_Ancestry" xml:space="preserve"><value>Started by</value></data>
@@ -47,14 +47,13 @@
   <data name="Field_Result" xml:space="preserve"><value>Outcome</value></data>
   <data name="Field_ProcessId" xml:space="preserve"><value>{0} (pid {1}, started {2})</value></data>
   <data name="Alert_Title" xml:space="preserve"><value>Paws Off: access denied</value></data>
-  <data name="Alert_Heading" xml:space="preserve"><value>{0} is trying to read the data of {1}</value></data>
-  <data name="Alert_Explain" xml:space="preserve"><value>Access is denied and the program is frozen. It may have exited already or taken other files that are not protected.</value></data>
-  <data name="Alert_Risk" xml:space="preserve"><value>What theft would mean</value></data>
+  <data name="Alert_Explain" xml:space="preserve"><value>Access denied, process frozen</value></data>
+  <data name="Alert_Risk" xml:space="preserve"><value>What is at stake</value></data>
   <data name="Alert_Queue" xml:space="preserve"><value>More in the queue: {0}</value></data>
-  <data name="Alert_Gone" xml:space="preserve"><value>The process has already exited. The denial stands, and leftovers can still be removed.</value></data>
+  <data name="Alert_Gone" xml:space="preserve"><value>Access denied, the process has exited</value></data>
   <data name="Alert_Quarantine" xml:space="preserve"><value>Terminate and quarantine</value></data>
   <data name="Alert_Release" xml:space="preserve"><value>Release without access</value></data>
-  <data name="Alert_ReleaseWait" xml:space="preserve"><value>Release without access ({0})</value></data>
+  <data name="Alert_ReleaseWait" xml:space="preserve"><value>Release without access {0}</value></data>
   <data name="Alert_Keep" xml:space="preserve"><value>Keep frozen</value></data>
   <data name="Alert_ReleaseNote" xml:space="preserve"><value>A released program keeps running. Browsers are not protected yet: it can reach their passwords and cookies.</value></data>
   <data name="Alert_Copy" xml:space="preserve"><value>Copy report</value></data>
@@ -100,4 +99,30 @@
   <data name="Reason_BadSignature" xml:space="preserve"><value>Unexpected signature</value></data>
   <data name="Reason_StartedBeforeGuard" xml:space="preserve"><value>The program started before the guard, restart it</value></data>
   <data name="Reason_ForeignModule" xml:space="preserve"><value>Foreign module inside the program</value></data>
+  <data name="Alert_Target" xml:space="preserve"><value>went for {0}</value></data>
+  <data name="Alert_Signs" xml:space="preserve"><value>signs of theft</value></data>
+  <data name="Alert_SignsNumber" xml:space="preserve"><value>{0} of 5</value></data>
+  <data name="Alert_Hint" xml:space="preserve"><value>Glowing fingers and marked lines show what looks suspicious. Until you decide, the process stays frozen.</value></data>
+  <data name="Alert_QuarantineNote" xml:space="preserve"><value>The process and everything it started will be terminated. The program file goes to quarantine.</value></data>
+  <data name="Alert_KeepNote" xml:space="preserve"><value>The process waits for your decision in the journal. Esc does the same.</value></data>
+  <data name="Alert_File" xml:space="preserve"><value>File</value></data>
+  <data name="Alert_Signature" xml:space="preserve"><value>Signature</value></data>
+  <data name="Alert_NoSignature" xml:space="preserve"><value>none</value></data>
+  <data name="Alert_Appeared" xml:space="preserve"><value>Appeared</value></data>
+  <data name="Alert_StartedBy" xml:space="preserve"><value>Started by</value></data>
+  <data name="Alert_Wanted" xml:space="preserve"><value>Wanted</value></data>
+  <data name="Alert_Connections" xml:space="preserve"><value>Connections</value></data>
+  <data name="Alert_NoConnections" xml:space="preserve"><value>none</value></data>
+  <data name="Alert_Refused" xml:space="preserve"><value>denied</value></data>
+  <data name="Alert_MoreFiles" xml:space="preserve"><value>and more files: {0}</value></data>
+  <data name="Alert_PidFrozen" xml:space="preserve"><value>{0}, frozen</value></data>
+  <data name="Alert_PidGone" xml:space="preserve"><value>{0}, exited</value></data>
+  <data name="Ago_Now" xml:space="preserve"><value>just now</value></data>
+  <data name="Ago_Minutes" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="Ago_Hours" xml:space="preserve"><value>{0} h ago</value></data>
+  <data name="Sign_Unsigned" xml:space="preserve"><value>not signed</value></data>
+  <data name="Sign_JustAppeared" xml:space="preserve"><value>just appeared</value></data>
+  <data name="Sign_FromDownloads" xml:space="preserve"><value>from Downloads or Temp</value></data>
+  <data name="Sign_LoginKey" xml:space="preserve"><value>went for the login key</value></data>
+  <data name="Sign_Script" xml:space="preserve"><value>started by a script</value></data>
 </root>

@@ -8,6 +8,7 @@
 
 - `prototype/`: охрана на [WinFsp](https://github.com/winfsp/winfsp), проверена в виртуалке на настоящем Telegram.
 - `src/`: служба с охраной, канал и приложение WPF. Посмотреть окна с выдуманными событиями: `dotnet run --project src/PawsOff.App -- --demo`.
+- `src/PawsOff.App/Fonts/`: шрифты интерфейса, собранные из Onest, Unbounded и IBM Plex Mono под другими именами. Лицензия SIL OFL 1.1, тексты лежат рядом.
 - `tests/PawsOff.VmProbe/`: проверка охраны в виртуальной машине (`run.ps1`), на своём компьютере не запускать.
 - `design/`: макеты оформления, первый круг `design/index.html`, второй `design/compare-2.html`, третий `design/compare-3.html`, четвёртый `design/round-4.html`, итог `design/round-5.html`.
 

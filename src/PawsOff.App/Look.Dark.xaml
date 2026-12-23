@@ -1,0 +1,25 @@
+<!-- Тёмная тема, главная. Цвета из design/final-5.html. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Look.Window" Color="#2A292D" />
+    <SolidColorBrush x:Key="Look.Sheet" Color="#222125" />
+    <SolidColorBrush x:Key="Look.Pane" Color="#38373D" />
+    <SolidColorBrush x:Key="Look.Text" Color="#F1F0F3" />
+    <SolidColorBrush x:Key="Look.Text2" Color="#C0BEC6" />
+    <SolidColorBrush x:Key="Look.Muted" Color="#A19FA8" />
+    <SolidColorBrush x:Key="Look.Edge" Color="#4C4A52" />
+    <SolidColorBrush x:Key="Look.Rule" Color="#38373D" />
+    <SolidColorBrush x:Key="Look.PaneHover" Color="#45434B" />
+    <SolidColorBrush x:Key="Look.PanePress" Color="#48464E" />
+    <SolidColorBrush x:Key="Look.Primary" Color="#F1F0F3" />
+    <SolidColorBrush x:Key="Look.PrimaryHover" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Look.PrimaryPress" Color="#D5D3DA" />
+    <SolidColorBrush x:Key="Look.PrimaryText" Color="#242326" />
+    <SolidColorBrush x:Key="Look.Refused" Color="#FF8F84" />
+    <SolidColorBrush x:Key="Look.Off" Color="#A6A4AD" />
+    <SolidColorBrush x:Key="Look.Focus" Color="#8DB8FF" />
+    <LinearGradientBrush x:Key="Look.Fade" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#00222125" />
+        <GradientStop Offset="1" Color="#FF222125" />
+    </LinearGradientBrush>
+</ResourceDictionary>

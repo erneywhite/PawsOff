@@ -28,7 +28,7 @@ public sealed class DemoGuard : IGuard
 
     public IReadOnlyList<ProtectedProgramState> Programs { get; } =
     [
-        new("telegram", "Telegram Desktop", ProgramKind.Telegram, ProtectionStatus.Protected,
+        new("telegram", "Telegram", ProgramKind.Telegram, ProtectionStatus.Protected,
             Home + @"\AppData\Roaming\Telegram Desktop\tdata", "Telegram FZ-LLC", null),
         new("discord", "Discord", ProgramKind.Discord, ProtectionStatus.Observing,
             Home + @"\AppData\Roaming\discord", "Discord Inc.", null),

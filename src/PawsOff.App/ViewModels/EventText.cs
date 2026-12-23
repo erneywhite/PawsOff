@@ -7,7 +7,7 @@ namespace PawsOff.App.ViewModels;
 public sealed record Field(string Name, string Value);
 
 /// <summary>Превращает событие в текст для алерта, журнала и отчёта.</summary>
-public sealed class EventText(Func<string, ProtectedProgramState?> findProgram)
+public sealed partial class EventText(Func<string, ProtectedProgramState?> findProgram)
 {
     private const int FilesShown = 12;
 
@@ -72,7 +72,7 @@ public sealed class EventText(Func<string, ProtectedProgramState?> findProgram)
         return local.ToString("d", Loc.Culture) + " " + Clock(local);
     }
 
-    private static string Clock(DateTimeOffset time) => time.ToLocalTime().ToString(ClockFormat, CultureInfo.InvariantCulture);
+    public static string Clock(DateTimeOffset time) => time.ToLocalTime().ToString(ClockFormat, CultureInfo.InvariantCulture);
 
     // Первая и последняя попытка: видно, за сколько программа обошла файлы.
     private static string Period(DenialEvent e) =>

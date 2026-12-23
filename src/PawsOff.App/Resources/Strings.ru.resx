@@ -38,7 +38,7 @@
   <data name="Field_Path" xml:space="preserve"><value>Путь</value></data>
   <data name="Field_Publisher" xml:space="preserve"><value>Подпись</value></data>
   <data name="Field_Unsigned" xml:space="preserve"><value>Без подписи</value></data>
-  <data name="Field_FirstSeen" xml:space="preserve"><value>Впервые замечена</value></data>
+  <data name="Field_FirstSeen" xml:space="preserve"><value>Файл появился</value></data>
   <data name="Field_Files" xml:space="preserve"><value>Какие файлы</value></data>
   <data name="Field_Attempts" xml:space="preserve"><value>Попыток</value></data>
   <data name="Field_Ancestry" xml:space="preserve"><value>Кто запустил</value></data>
@@ -47,17 +47,16 @@
   <data name="Field_Result" xml:space="preserve"><value>Итог</value></data>
   <data name="Field_ProcessId" xml:space="preserve"><value>{0} (pid {1}, запущен {2})</value></data>
   <data name="Alert_Title" xml:space="preserve"><value>Paws Off: доступ закрыт</value></data>
-  <data name="Alert_Heading" xml:space="preserve"><value>{0} пытается прочитать данные: {1}</value></data>
-  <data name="Alert_Explain" xml:space="preserve"><value>Доступ закрыт, программа заморожена. Она могла успеть завершиться или получить другие файлы вне охраны.</value></data>
-  <data name="Alert_Risk" xml:space="preserve"><value>Чем грозит кража</value></data>
+  <data name="Alert_Explain" xml:space="preserve"><value>Доступ закрыт, процесс заморожен</value></data>
+  <data name="Alert_Risk" xml:space="preserve"><value>Чем грозит</value></data>
   <data name="Alert_Queue" xml:space="preserve"><value>Ещё в очереди: {0}</value></data>
-  <data name="Alert_Gone" xml:space="preserve"><value>Процесс уже завершился. Отказ остаётся в силе, следы всё равно можно убрать.</value></data>
+  <data name="Alert_Gone" xml:space="preserve"><value>Доступ закрыт, процесс уже завершился</value></data>
   <data name="Alert_Quarantine" xml:space="preserve"><value>Завершить и в карантин</value></data>
   <data name="Alert_Release" xml:space="preserve"><value>Отпустить без доступа</value></data>
-  <data name="Alert_ReleaseWait" xml:space="preserve"><value>Отпустить без доступа ({0})</value></data>
-  <data name="Alert_Keep" xml:space="preserve"><value>Оставить замороженным</value></data>
+  <data name="Alert_ReleaseWait" xml:space="preserve"><value>Отпустить без доступа {0}</value></data>
+  <data name="Alert_Keep" xml:space="preserve"><value>Оставить замороженной</value></data>
   <data name="Alert_ReleaseNote" xml:space="preserve"><value>Отпущенная программа продолжит работать. Браузеры пока не защищены: пароли и куки ей доступны.</value></data>
-  <data name="Alert_Copy" xml:space="preserve"><value>Копировать отчёт</value></data>
+  <data name="Alert_Copy" xml:space="preserve"><value>Скопировать отчёт</value></data>
   <data name="Alert_Copied" xml:space="preserve"><value>Отчёт скопирован, имя пользователя замазано.</value></data>
   <data name="Alert_CopyFailed" xml:space="preserve"><value>Буфер обмена занят, попробуй ещё раз.</value></data>
   <data name="Alert_CaptureVisible" xml:space="preserve"><value>Не удалось скрыть это окно от снимков экрана.</value></data>
@@ -100,4 +99,30 @@
   <data name="Reason_BadSignature" xml:space="preserve"><value>Подпись не та, что должна быть</value></data>
   <data name="Reason_StartedBeforeGuard" xml:space="preserve"><value>Программа запущена раньше охраны, перезапусти её</value></data>
   <data name="Reason_ForeignModule" xml:space="preserve"><value>Внутри программы чужой модуль</value></data>
+  <data name="Alert_Target" xml:space="preserve"><value>лез в {0}</value></data>
+  <data name="Alert_Signs" xml:space="preserve"><value>признаков кражи</value></data>
+  <data name="Alert_SignsNumber" xml:space="preserve"><value>{0} из 5</value></data>
+  <data name="Alert_Hint" xml:space="preserve"><value>Горящие пальцы и отмеченные строки показывают, что подозрительно. Без решения процесс остаётся замороженным.</value></data>
+  <data name="Alert_QuarantineNote" xml:space="preserve"><value>Процесс и всё, что он запустил, завершатся. Файл программы уйдёт в карантин.</value></data>
+  <data name="Alert_KeepNote" xml:space="preserve"><value>Процесс подождёт решения в журнале. То же делает Esc.</value></data>
+  <data name="Alert_File" xml:space="preserve"><value>Файл</value></data>
+  <data name="Alert_Signature" xml:space="preserve"><value>Подпись</value></data>
+  <data name="Alert_NoSignature" xml:space="preserve"><value>нет</value></data>
+  <data name="Alert_Appeared" xml:space="preserve"><value>Появился</value></data>
+  <data name="Alert_StartedBy" xml:space="preserve"><value>Кто запустил</value></data>
+  <data name="Alert_Wanted" xml:space="preserve"><value>Что хотел</value></data>
+  <data name="Alert_Connections" xml:space="preserve"><value>Соединения</value></data>
+  <data name="Alert_NoConnections" xml:space="preserve"><value>не было</value></data>
+  <data name="Alert_Refused" xml:space="preserve"><value>отказ</value></data>
+  <data name="Alert_MoreFiles" xml:space="preserve"><value>и ещё файлов: {0}</value></data>
+  <data name="Alert_PidFrozen" xml:space="preserve"><value>{0}, заморожен</value></data>
+  <data name="Alert_PidGone" xml:space="preserve"><value>{0}, завершился</value></data>
+  <data name="Ago_Now" xml:space="preserve"><value>только что</value></data>
+  <data name="Ago_Minutes" xml:space="preserve"><value>{0} мин назад</value></data>
+  <data name="Ago_Hours" xml:space="preserve"><value>{0} ч назад</value></data>
+  <data name="Sign_Unsigned" xml:space="preserve"><value>без подписи</value></data>
+  <data name="Sign_JustAppeared" xml:space="preserve"><value>только что появилась</value></data>
+  <data name="Sign_FromDownloads" xml:space="preserve"><value>из Загрузок или Temp</value></data>
+  <data name="Sign_LoginKey" xml:space="preserve"><value>полезла за ключом входа</value></data>
+  <data name="Sign_Script" xml:space="preserve"><value>запустил скрипт</value></data>
 </root>

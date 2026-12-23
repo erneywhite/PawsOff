@@ -1,0 +1,172 @@
+<!--
+  Новый вид из design/final-5.html. Цвета темы лежат в Look.Dark.xaml и Look.Light.xaml, здесь то,
+  что от темы не зависит. shortcut: главное окно пока на Theme.xaml, после его переноса Theme.xaml удалить.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:v="clr-namespace:PawsOff.App.Views">
+
+    <FontFamily x:Key="Look.Font">pack://application:,,,/PawsOff.App;component/Fonts/#Paws Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="Look.HeadFont">pack://application:,,,/PawsOff.App;component/Fonts/#Paws Head, Segoe UI</FontFamily>
+    <FontFamily x:Key="Look.CodeFont">pack://application:,,,/PawsOff.App;component/Fonts/#Paws Mono, Consolas</FontFamily>
+
+    <SolidColorBrush x:Key="Look.Alarm" Color="#DE251C" />
+    <SolidColorBrush x:Key="Look.AlarmText" Color="#FFFAEF" />
+    <SolidColorBrush x:Key="Look.Lit" Color="#FFF3D0" />
+    <SolidColorBrush x:Key="Look.Palm" Color="#FFC31A" />
+    <SolidColorBrush x:Key="Look.DimOnAlarm" Color="#5E0A06" />
+    <SolidColorBrush x:Key="Look.Mark" Color="#FFC31A" />
+    <SolidColorBrush x:Key="Look.MarkText" Color="#242326" />
+    <RadialGradientBrush x:Key="Look.AlarmShade" MappingMode="Absolute"
+                         Center="514,112" GradientOrigin="514,112" RadiusX="144" RadiusY="144">
+        <GradientStop Offset="0" Color="#9C150E" />
+        <GradientStop Offset="0.5" Color="#AC1911" />
+        <GradientStop Offset="1" Color="#DE251C" />
+    </RadialGradientBrush>
+
+    <Style x:Key="Look.WindowStyle" TargetType="Window">
+        <Setter Property="Background" Value="{DynamicResource Look.Window}" />
+        <Setter Property="Foreground" Value="{DynamicResource Look.Text}" />
+        <Setter Property="FontFamily" Value="{StaticResource Look.Font}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+    </Style>
+
+    <Style x:Key="Look.FocusVisual">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-3" RadiusX="14" RadiusY="14" StrokeThickness="2"
+                               Stroke="{DynamicResource Look.Focus}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Look.Button" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource Look.Pane}" />
+        <Setter Property="Foreground" Value="{DynamicResource Look.Text}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Look.FocusVisual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="12" Padding="16,0">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Look.PaneHover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Look.PanePress}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Look.Off}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Look.PrimaryButton" TargetType="Button" BasedOn="{StaticResource Look.Button}">
+        <Setter Property="Background" Value="{DynamicResource Look.Primary}" />
+        <Setter Property="Foreground" Value="{DynamicResource Look.PrimaryText}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Height" Value="48" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Look.PrimaryHover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Look.PrimaryPress}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Look.QuietButton" TargetType="Button" BasedOn="{StaticResource Look.Button}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="10,0">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Look.ScrollBar" TargetType="ScrollBar">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="MinWidth" Value="12" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="{DynamicResource Look.Window}">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="Transparent">
+                                                <Border Margin="3" CornerRadius="3" Background="{DynamicResource Look.Muted}" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Строка таблицы «название, значение». -->
+    <DataTemplate x:Key="Look.Row">
+        <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1" Padding="24,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="128" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Look.Text2}" LineHeight="20" />
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Lines}" IsTabStop="False">
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCode}" Value="True">
+                                    <Setter Property="FontFamily" Value="{StaticResource Look.CodeFont}" />
+                                    <Setter Property="FontSize" Value="12.5" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="{Binding Indent}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" FontSize="13" Margin="8,0,0,0"
+                                           FontFamily="{StaticResource Look.Font}"
+                                           Foreground="{DynamicResource Look.Refused}" LineHeight="20" />
+                                <v:PiecesBlock Pieces="{Binding Pieces}" TextWrapping="Wrap" LineHeight="20" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+    </DataTemplate>
+</ResourceDictionary>

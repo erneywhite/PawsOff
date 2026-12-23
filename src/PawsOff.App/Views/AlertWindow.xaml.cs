@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -21,6 +22,9 @@ public partial class AlertWindow : Window
         _model = model;
         _report = report;
         InitializeComponent();
+        // На маленьком экране прокручивается середина, кнопки остаются видны.
+        // shortcut: берём основной монитор; на втором, поменьше, окно может не влезть.
+        MaxHeight = SystemParameters.WorkArea.Height - 24;
         DataContext = model;
         _timer.Tick += (_, _) => OnTick();
         model.PropertyChanged += OnModelChanged;
@@ -29,9 +33,20 @@ public partial class AlertWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        if (!NativeWindow.HideFromCapture(new WindowInteropHelper(this).Handle))
+        var handle = new WindowInteropHelper(this).Handle;
+        NativeWindow.RoundCorners(handle);
+        if (!NativeWindow.HideFromCapture(handle))
             CaptureWarning.Visibility = Visibility.Visible;
         _timer.Start();
+    }
+
+    // Пришли новые файлы, окно выросло вниз: кнопки не должны уйти за край экрана.
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        var area = SystemParameters.WorkArea;
+        if (area.Contains(new Point(Left, Top)) && Top + ActualHeight > area.Bottom - 12)
+            Top = Math.Max(area.Top, area.Bottom - 12 - ActualHeight);
     }
 
     private void OnTick()
@@ -96,14 +111,32 @@ public partial class AlertWindow : Window
         _timer.Stop();
         _model.PropertyChanged -= OnModelChanged;
         _model.SetHover(false);
+        _model.SetHint(null);
         base.OnClosed(e);
     }
 
     private void OnQuarantine(object sender, RoutedEventArgs e) => _ = _model.QuarantineAsync();
     private void OnRelease(object sender, RoutedEventArgs e) => _ = _model.ReleaseAsync();
     private void OnKeep(object sender, RoutedEventArgs e) => _ = _model.KeepFrozenAsync();
-    private void OnReleaseEnter(object sender, MouseEventArgs e) => _model.SetHover(true);
-    private void OnReleaseLeave(object sender, MouseEventArgs e) => _model.SetHover(false);
+    private void OnReleaseEnter(object sender, MouseEventArgs e)
+    {
+        _model.SetHover(true);
+        OnHint(sender, e);
+    }
+
+    private void OnReleaseLeave(object sender, MouseEventArgs e)
+    {
+        _model.SetHover(false);
+        OnHintEnd(sender, e);
+    }
+
+    private void OnHint(object sender, MouseEventArgs e) => _model.SetHint((string)((FrameworkElement)sender).Tag);
+    private void OnHintEnd(object sender, MouseEventArgs e) => _model.SetHint(null);
+    private void OnDrag(object sender, MouseButtonEventArgs e) => DragMove();
+
+    // Затухание внизу показывает, что ниже есть ещё строки.
+    private void OnScroll(object sender, ScrollChangedEventArgs e) =>
+        Fade.Visibility = Details.VerticalOffset < Details.ScrollableHeight - 1 ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnCopy(object sender, RoutedEventArgs e)
     {
