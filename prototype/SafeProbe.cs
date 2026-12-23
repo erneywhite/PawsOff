@@ -33,6 +33,13 @@ static partial class SafeProbe
             else if (a[0] == "telegram-hold") TelegramHold();
             else if (a[0] == "start") File.WriteAllText(StartFlag, "");
             else if (a[0] == "send") { File.WriteAllText(SendFile, "Тестовый файл Paws Off"); File.WriteAllText(SendFlag, ""); }
+            else if (a[0] == "hdrop-set") HdropSet();
+            else if (a[0] == "handoff") HandoffRun();
+            else if (a[0] == "clip-url-set") ClipUrlSet();
+            else if (a[0] == "clip-url-get") ClipUrlGet(a[1]);
+            else if (a[0] == "hand-bridge") HandBridge();
+            else if (a[0] == "hand-helper") HandHelper();
+            else if (a[0] == "hand-mouse") HandMouse(int.Parse(a[1]), int.Parse(a[2]));
             else if (a[0] == "clip") ClipRun();
             else if (a[0] == "drag") DragRun();
             else if (a[0] == "drag-target") DragTarget(a[1]);

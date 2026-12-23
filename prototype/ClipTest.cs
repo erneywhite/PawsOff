@@ -69,7 +69,7 @@ static partial class SafeProbe
 
     static void DragTarget(string tag)
     {
-        name = "drag-" + tag;
+        name = "drag-" + tag; if (tag == "handoff") runMs = 9000;
         Sta(() =>
         {
             string got = "ничего не пришло"; var f = DragForm(120); f.AllowDrop = true;
@@ -81,6 +81,7 @@ static partial class SafeProbe
 
     static void DragSource(string tag)
     {
+        if (tag == "handoff") runMs = 9000;
         Sta(() =>
         {
             var f = DragForm(420);
@@ -89,7 +90,8 @@ static partial class SafeProbe
         });
     }
 
-    static void Run(Form f) { var t = new System.Windows.Forms.Timer { Interval = 4000 }; t.Tick += (s, e) => f.Close(); t.Start(); Application.Run(f); }
+    static int runMs = 4000;
+    static void Run(Form f) { var t = new System.Windows.Forms.Timer { Interval = runMs }; t.Tick += (s, e) => f.Close(); t.Start(); Application.Run(f); }
 
     static void DragMouse(string tag, int target, int source)
     {
