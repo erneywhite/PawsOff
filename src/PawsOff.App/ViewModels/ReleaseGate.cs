@@ -48,6 +48,20 @@ public sealed class ReleaseGate
         && _hoverAt is { } hover
         && _time.GetElapsedTime(hover) >= HoverDelay;
 
+    /// <summary>Заливка кнопки, пока на ней держат мышь: 0 в начале, 1 когда кнопка включится.</summary>
+    public double Progress
+    {
+        get
+        {
+            if (_obscured || _hoverAt is not { } hover)
+                return 0;
+            var held = _time.GetElapsedTime(hover);
+            var beforeHover = _time.GetElapsedTime(_shownAt, hover);
+            var needed = ShowDelay - beforeHover > HoverDelay ? ShowDelay - beforeHover : HoverDelay;
+            return Math.Clamp(held / needed, 0, 1);
+        }
+    }
+
     /// <summary>Сколько целых секунд осталось от первых трёх, для подписи кнопки.</summary>
     public int SecondsLeft => Math.Max(0, (int)Math.Ceiling((ShowDelay - _time.GetElapsedTime(_shownAt)).TotalSeconds));
 }

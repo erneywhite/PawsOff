@@ -9,6 +9,7 @@
     <SolidColorBrush x:Key="Look.Muted" Color="#66656D" />
     <SolidColorBrush x:Key="Look.Edge" Color="#B9B8C0" />
     <SolidColorBrush x:Key="Look.Rule" Color="#DEDDE3" />
+    <SolidColorBrush x:Key="Look.Fill" Color="#C6C5CF" />
     <SolidColorBrush x:Key="Look.PaneHover" Color="#DAD9E0" />
     <SolidColorBrush x:Key="Look.PanePress" Color="#CECDD6" />
     <SolidColorBrush x:Key="Look.Primary" Color="#242326" />

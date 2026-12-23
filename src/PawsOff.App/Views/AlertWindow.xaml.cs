@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using PawsOff.App.ViewModels;
 
@@ -38,6 +40,7 @@ public partial class AlertWindow : Window
         if (!NativeWindow.HideFromCapture(handle))
             CaptureWarning.Visibility = Visibility.Visible;
         _timer.Start();
+        ShowReleaseProgress();
     }
 
     // Пришли новые файлы, окно выросло вниз: кнопки не должны уйти за край экрана.
@@ -54,6 +57,26 @@ public partial class AlertWindow : Window
         var handle = new WindowInteropHelper(this).Handle;
         if (handle != IntPtr.Zero)
             _model.SetObscured(NativeWindow.IsObscured(handle));
+        ShowReleaseProgress();
+    }
+
+    // Долю считает модель, анимация только сглаживает шаги таймера.
+    private void ShowReleaseProgress()
+    {
+        ReleaseButton.ApplyTemplate();
+        if (ReleaseButton.Template.FindName("Fill", ReleaseButton) is not FrameworkElement fill)
+            return;
+        if (fill.Clip is not RectangleGeometry { IsFrozen: false } clip)
+            fill.Clip = clip = new RectangleGeometry();
+        var progress = _model.ReleaseProgress;
+        var target = new Rect(0, 0, ReleaseButton.ActualWidth * progress, ReleaseButton.ActualHeight);
+        if (progress == 0 || !SystemParameters.ClientAreaAnimation)
+        {
+            clip.BeginAnimation(RectangleGeometry.RectProperty, null);
+            clip.Rect = target;
+        }
+        else
+            clip.BeginAnimation(RectangleGeometry.RectProperty, new RectAnimation(target, _timer.Interval));
     }
 
     // Следующий алерт читают с начала.
@@ -121,12 +144,14 @@ public partial class AlertWindow : Window
     private void OnReleaseEnter(object sender, MouseEventArgs e)
     {
         _model.SetHover(true);
+        ShowReleaseProgress();
         OnHint(sender, e);
     }
 
     private void OnReleaseLeave(object sender, MouseEventArgs e)
     {
         _model.SetHover(false);
+        ShowReleaseProgress();
         OnHintEnd(sender, e);
     }
 

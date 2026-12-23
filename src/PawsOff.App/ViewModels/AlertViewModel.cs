@@ -71,6 +71,8 @@ public sealed class AlertViewModel : ViewModelBase
 
     public bool IsReleaseEnabled => HasAlert && !_busy && _gate.IsOpen;
 
+    public double ReleaseProgress => HasAlert ? _gate.Progress : 0;
+
     public string ReleaseText => _gate.SecondsLeft > 0
         ? Loc.F("Alert_ReleaseWait", _gate.SecondsLeft) : Loc.T("Alert_Release");
 

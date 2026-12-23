@@ -175,3 +175,34 @@ public class AlertViewModelTests
         Assert.Contains(@"C:\Users\***\Downloads\a.exe", report);
     }
 }
+
+public class ReleaseProgressTests
+{
+    [Fact]
+    public void Fill_reaches_the_end_exactly_when_the_gate_opens()
+    {
+        var time = new FakeTime();
+        var gate = new ReleaseGate(time);
+        time.Advance(1);
+        Assert.Equal(0, gate.Progress);
+
+        // Навели на первой секунде: до конца первых трёх остаётся ещё две.
+        gate.SetHover(true);
+        time.Advance(1);
+        Assert.Equal(0.5, gate.Progress, 3);
+        Assert.False(gate.IsOpen);
+        time.Advance(1);
+        Assert.Equal(1, gate.Progress, 3);
+        Assert.True(gate.IsOpen);
+
+        // Увели и навели снова: теперь хватает секунды.
+        gate.SetHover(false);
+        Assert.Equal(0, gate.Progress);
+        gate.SetHover(true);
+        time.Advance(0.5);
+        Assert.Equal(0.5, gate.Progress, 3);
+
+        gate.SetObscured(true);
+        Assert.Equal(0, gate.Progress);
+    }
+}

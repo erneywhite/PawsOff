@@ -87,6 +87,25 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Кнопка, которую надо подержать под мышью: заливка идёт слева направо, ведёт её окно. -->
+    <Style x:Key="Look.HoldButton" TargetType="Button" BasedOn="{StaticResource Look.Button}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="12" />
+                        <Border x:Name="Fill" Background="{DynamicResource Look.Fill}" CornerRadius="12">
+                            <Border.Clip>
+                                <RectangleGeometry />
+                            </Border.Clip>
+                        </Border>
+                        <ContentPresenter Margin="16,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="Look.QuietButton" TargetType="Button" BasedOn="{StaticResource Look.Button}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
