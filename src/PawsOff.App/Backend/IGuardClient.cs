@@ -13,8 +13,16 @@ public interface IGuardClient : IDisposable
 
     event Action<DenialEvent>? EventChanged;
     event Action<ProtectedProgramState>? ProgramChanged;
+    event Action<AccessState>? AccessChanged;
 
     void Start();
 
     Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision);
+
+    Task<PinResult> SetPinAsync(string? oldPin, string newPin);
+
+    /// <summary>Выключить охрану до перезагрузки или следующего запуска программы.</summary>
+    Task<PinResult> PauseGuardAsync(string pin);
+    Task<PinResult> NewRecoveryKeyAsync(string pin);
+    Task<PinResult> ConfirmRecoveryKeyAsync(string lastGroup);
 }

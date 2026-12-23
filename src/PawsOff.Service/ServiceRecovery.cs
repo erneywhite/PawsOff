@@ -27,6 +27,45 @@ public static class ServiceRecovery
         public uint Type, DelayMilliseconds;
     }
 
+    /// <summary>
+    /// Для аварийной команды: если служба не работает, запустить её в режиме, где охрана не
+    /// включается, а слушает только канал с ключом.
+    /// </summary>
+    public static void StartForRecovery(string service)
+    {
+        var manager = OpenSCManager(null, null, Connect);
+        if (manager == IntPtr.Zero)
+            throw new Win32Exception();
+        var handle = OpenService(manager, service, StartAccess);
+        var error = Marshal.GetLastPInvokeError();
+        CloseServiceHandle(manager);
+        if (handle == IntPtr.Zero)
+            throw new Win32Exception(error);
+        var started = StartService(handle, 1, [RecoverArgument]);
+        error = Marshal.GetLastPInvokeError();
+        CloseServiceHandle(handle);
+        const int alreadyRunning = 1056;
+        if (!started && error != alreadyRunning)
+            throw new Win32Exception(error);
+    }
+
+    public const string RecoverArgument = "recover";
+
+    /// <summary>После аварийного выхода служба сама больше не запускается.</summary>
+    public static void DisableAutostart(string service)
+    {
+        const uint noChange = 0xFFFFFFFF, manual = 3;
+        var manager = OpenSCManager(null, null, Connect);
+        var handle = OpenService(manager, service, ChangeConfig);
+        CloseServiceHandle(manager);
+        var changed = handle != IntPtr.Zero
+            && ChangeServiceConfig(handle, noChange, manual, noChange, null, null, IntPtr.Zero, null, null, null, null);
+        var error = Marshal.GetLastPInvokeError();
+        CloseServiceHandle(handle);
+        if (!changed)
+            throw new Win32Exception(error);
+    }
+
     public static void Ensure(string service)
     {
         var manager = OpenSCManager(null, null, Connect);
@@ -69,6 +108,17 @@ public static class ServiceRecovery
 
     [DllImport("advapi32.dll", EntryPoint = "OpenServiceW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr OpenService(IntPtr manager, string name, uint access);
+
+    [DllImport("advapi32.dll", EntryPoint = "StartServiceW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool StartService(
+        IntPtr service, int count, [In, MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] arguments);
+
+    [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfigW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChangeServiceConfig(
+        IntPtr service, uint type, uint start, uint errorControl, string? path, string? group, IntPtr tag,
+        string? dependencies, string? account, string? password, string? displayName);
 
     [DllImport("advapi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

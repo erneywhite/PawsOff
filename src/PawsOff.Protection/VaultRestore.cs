@@ -1,0 +1,72 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
+
+namespace PawsOff.Protection;
+
+/// <summary>Возвращает папку программы на её место, как было до охраны. Том к этому времени уже снят.</summary>
+public static class VaultRestore
+{
+    /// <returns>null, если всё на месте, иначе что помешало.</returns>
+    public static string? Run(string real, string view, string mount)
+    {
+        var linked = string.Equals(SystemFolders.LinkTarget(view), mount, StringComparison.OrdinalIgnoreCase);
+        if (!Directory.Exists(real))
+            return Directory.Exists(view) && !linked ? null : $"Нет папки с данными: {real}";
+        if (!string.Equals(Path.GetPathRoot(real), Path.GetPathRoot(view), StringComparison.OrdinalIgnoreCase))
+            return $"Данные на другом диске, перенеси вручную: {real}";
+
+        try
+        {
+            // RemoveDirectory убирает только саму ссылку. Чужую папку на этом месте отодвигаем, не удаляя.
+            if (linked)
+                Native.RemoveDirectory(view);
+            else if (Native.GetFileAttributes(view) != Native.InvalidAttributes)
+                Directory.Move(view, $"{view}.foreign-{DateTime.Now:yyyyMMdd-HHmmss}");
+            Move(real, view);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (linked && !Directory.Exists(view))
+                SystemFolders.CreateLink(view, mount);
+            return $"Папка не вернулась на место ({ex.Message}), данные лежат здесь: {real}";
+        }
+
+        try
+        {
+            Inherit(view);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return $"Папка на месте, но права на неё не вернулись ({ex.Message}): {view}";
+        }
+    }
+
+    // После снятия тома его описатели закрываются не мгновенно.
+    private static void Move(string from, string to)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(from, to);
+                return;
+            }
+            catch (IOException) when (attempt < 10)
+            {
+                Thread.Sleep(300);
+            }
+        }
+    }
+
+    // Обычные права профиля: свои правила папки убираем, Windows раздаёт родительские всему содержимому.
+    private static void Inherit(string path)
+    {
+        var info = new DirectoryInfo(path);
+        var security = info.GetAccessControl(AccessControlSections.Access);
+        security.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+        foreach (FileSystemAccessRule rule in security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier)))
+            security.RemoveAccessRuleSpecific(rule);
+        info.SetAccessControl(security);
+    }
+}

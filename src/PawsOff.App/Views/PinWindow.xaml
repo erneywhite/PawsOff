@@ -1,0 +1,82 @@
+<Window x:Class="PawsOff.App.Views.PinWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:PawsOff.App"
+        xmlns:v="clr-namespace:PawsOff.App.Views"
+        Style="{StaticResource Look.WindowStyle}"
+        Title="{app:T AppName}"
+        Width="400" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,12,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
+        </Style>
+        <ControlTemplate x:Key="Field" TargetType="Control">
+            <Border x:Name="Edge" Height="44" CornerRadius="10" BorderThickness="1" Background="{DynamicResource Look.Sheet}"
+                    BorderBrush="{DynamicResource Look.Edge}">
+                <ScrollViewer x:Name="PART_ContentHost" Margin="12,0" VerticalAlignment="Center" Focusable="False" />
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Look.Focus}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter TargetName="Edge" Property="Background" Value="{DynamicResource Look.Pane}" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <Style TargetType="PasswordBox">
+            <Setter Property="Template" Value="{StaticResource Field}" />
+            <Setter Property="Foreground" Value="{DynamicResource Look.Text}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource Look.Text}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="MaxLength" Value="12" />
+            <EventSetter Event="PreviewTextInput" Handler="OnDigitsOnly" />
+        </Style>
+    </Window.Resources>
+
+    <Border BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1" Padding="20" MouseLeftButtonDown="OnDrag">
+        <StackPanel>
+            <DockPanel>
+                <Border Width="28" Height="28" Margin="0,0,12,0" CornerRadius="4.5" Background="{StaticResource Look.Mark}" VerticalAlignment="Top">
+                    <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="24"
+                                Dim="{StaticResource Look.MarkText}" PalmFill="{StaticResource Look.MarkText}" />
+                </Border>
+                <TextBlock x:Name="Heading" VerticalAlignment="Center" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="18"
+                           LineHeight="26" TextWrapping="Wrap" />
+            </DockPanel>
+            <TextBlock x:Name="Note" Margin="0,12,0,0" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" />
+
+            <StackPanel x:Name="OldPanel">
+                <TextBlock x:Name="OldLabel" Style="{StaticResource Label}" />
+                <PasswordBox x:Name="Old" AutomationProperties.LabeledBy="{Binding ElementName=OldLabel}" />
+            </StackPanel>
+            <StackPanel x:Name="NewPanel">
+                <TextBlock x:Name="NewLabel" Style="{StaticResource Label}" Text="{app:T Pin_New}" />
+                <PasswordBox x:Name="New" AutomationProperties.LabeledBy="{Binding ElementName=NewLabel}" />
+                <TextBlock x:Name="AgainLabel" Style="{StaticResource Label}" Text="{app:T Pin_Again}" />
+                <PasswordBox x:Name="Again" AutomationProperties.LabeledBy="{Binding ElementName=AgainLabel}" />
+            </StackPanel>
+            <Border x:Name="KeyPanel" Margin="0,16,0,0" Padding="16,12" CornerRadius="10" Background="{DynamicResource Look.Sheet}"
+                    BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1">
+                <TextBlock x:Name="KeyText" HorizontalAlignment="Center" TextAlignment="Center" FontFamily="{StaticResource Look.CodeFont}"
+                           FontSize="22" LineHeight="34" />
+            </Border>
+            <StackPanel x:Name="GroupPanel">
+                <TextBlock x:Name="GroupLabel" Style="{StaticResource Label}" Text="{app:T Key_LastGroup}" />
+                <TextBox x:Name="Group" Template="{StaticResource Field}" Foreground="{DynamicResource Look.Text}" CaretBrush="{DynamicResource Look.Text}"
+                         FontFamily="{StaticResource Look.CodeFont}" FontSize="20" MaxLength="4" CharacterCasing="Upper"
+                         AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
+            </StackPanel>
+
+            <TextBlock x:Name="Problem" Margin="0,8,0,0" MinHeight="20" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Look.Refused}"
+                       AutomationProperties.LiveSetting="Assertive" />
+            <UniformGrid Rows="1" Margin="-4,8,-4,0">
+                <Button x:Name="Ok" Style="{StaticResource Look.PrimaryButton}" Margin="4,0" Height="44" FontSize="14" IsDefault="True" Click="OnOk" />
+                <Button x:Name="No" Style="{StaticResource Look.Button}" Margin="4,0" IsCancel="True" Click="OnNo" />
+            </UniformGrid>
+        </StackPanel>
+    </Border>
+</Window>

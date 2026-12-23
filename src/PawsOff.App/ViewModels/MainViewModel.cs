@@ -233,6 +233,26 @@ public sealed class MainViewModel : ViewModelBase
         ? Loc.T("Field_NoData") : _guardSettings.SilentDeny.Count == 0
             ? Loc.T("SignShort_None") : string.Join(", ", _guardSettings.SilentDeny);
 
+    private AccessState _access = new(false, false);
+
+    /// <summary>Без связи со службой PIN не создать и не сменить.</summary>
+    public bool CanSetPin => HasLink;
+    public bool CanMakeKey => HasLink && _access.HasPin;
+    public bool HasPin => _access.HasPin;
+    public string PinButton => Loc.T(_access.HasPin ? "Settings_PinChange" : "Settings_PinCreate");
+    public string KeyNote => Loc.T(_access.HasRecoveryKey ? "Settings_KeyYes" : "Settings_KeyNo");
+    public string KeyButton => Loc.T(_access.HasRecoveryKey ? "Settings_KeyNew" : "Settings_KeyCreate");
+
+    /// <summary>Кого закроет охрана: их имена нужны в вопросе о выходе.</summary>
+    public string GuardedNames => string.Join(", ", Programs.Where(p => p.IsClosed).Select(p => p.Name));
+
+    public void SetAccess(AccessState access)
+    {
+        _access = access;
+        foreach (var name in new[] { nameof(HasPin), nameof(CanSetPin), nameof(CanMakeKey), nameof(PinButton), nameof(KeyNote), nameof(KeyButton) })
+            Raise(name);
+    }
+
     public void SetConnected(bool connected)
     {
         _connected = connected;

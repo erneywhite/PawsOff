@@ -22,6 +22,11 @@ public interface IGuard : IDisposable
     void Start();
 
     /// <summary>
+    /// На паузе данные открыты всем, программы работают как без охраны. Вызывать только после верного PIN.
+    /// </summary>
+    void SetPaused(bool paused);
+
+    /// <summary>
     /// Выполнить решение пользователя над замороженным процессом. Перед любым действием реализация
     /// обязана сверить время запуска из <paramref name="process"/>: номер мог достаться другому.
     /// Решения, открывающего доступ к данным, здесь нет.
@@ -40,6 +45,7 @@ public sealed class NullGuard : IGuard
     public GuardSettings Settings { get; } = new();
 
     public void Start() { }
+    public void SetPaused(bool paused) { }
 
     public Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default) =>
         Task.FromResult(new GuardActionResult(false, "Охрана не подключена."));

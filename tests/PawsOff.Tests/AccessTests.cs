@@ -1,0 +1,152 @@
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using PawsOff.Core;
+using PawsOff.Protection;
+using PawsOff.Service;
+
+namespace PawsOff.Tests;
+
+public sealed class AccessTests : IDisposable
+{
+    private readonly FakeTime _time = new();
+    private readonly TempFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    private AccessGate Open() => new(_folder.File("access.json"), _time, iterations: 1000);
+
+    [Fact]
+    public void Three_wrong_pins_lock_even_across_a_restart()
+    {
+        Assert.Equal(PinOutcome.Ok, Open().SetPin(null, "1234").Outcome);
+        Assert.Equal(new PinResult(PinOutcome.Wrong, 2), Open().Check("0000"));
+        Assert.Equal(new PinResult(PinOutcome.Wrong, 1), Open().Check(""));
+        Assert.Equal(new PinResult(PinOutcome.Locked, 0, 900), Open().Check("0000"));
+        Assert.Equal(PinOutcome.Locked, Open().Check("1234").Outcome);
+
+        _time.Advance(16 * 60);
+        Assert.Equal(new PinResult(PinOutcome.Wrong, 2), Open().Check("0000"));
+        Assert.Equal(PinOutcome.Ok, Open().Check("1234").Outcome);
+        Assert.Equal(new PinResult(PinOutcome.Wrong, 2), Open().Check("0000"));
+    }
+
+    [Fact]
+    public void Pin_is_changed_only_with_the_old_one()
+    {
+        var gate = Open();
+        Assert.Equal(PinOutcome.BadFormat, gate.SetPin(null, "12a4").Outcome);
+        Assert.Equal(PinOutcome.BadFormat, gate.SetPin(null, "١٢٣٤").Outcome);
+        Assert.Equal(PinOutcome.Ok, gate.SetPin(null, "1234").Outcome);
+        Assert.Equal(PinOutcome.Wrong, gate.SetPin(null, "9999").Outcome);
+        Assert.Equal(PinOutcome.Ok, gate.SetPin("1234", "9999").Outcome);
+        Assert.Equal(PinOutcome.Ok, gate.Check("9999").Outcome);
+    }
+
+    [Fact]
+    public void Damaged_file_does_not_let_anyone_choose_a_new_pin()
+    {
+        File.WriteAllText(_folder.File("access.json"), "{ broken");
+        var gate = Open();
+        Assert.True(gate.State.HasPin);
+        Assert.Equal(PinOutcome.Unavailable, gate.SetPin(null, "1234").Outcome);
+        Assert.Equal(PinOutcome.Unavailable, gate.Check("1234").Outcome);
+    }
+
+    [Fact]
+    public void New_recovery_key_works_only_after_it_is_confirmed()
+    {
+        var gate = Open();
+        Assert.Equal(PinOutcome.NotSet, gate.NewRecoveryKey("1234").Outcome);
+        gate.SetPin(null, "1234");
+        var first = gate.NewRecoveryKey("1234").RecoveryKey!;
+        Assert.False(gate.CheckRecoveryKey(first));
+        Assert.Equal(PinOutcome.Wrong, gate.ConfirmRecoveryKey("!!!!").Outcome);
+        Assert.Equal(PinOutcome.Ok, gate.ConfirmRecoveryKey(first[^4..].ToLowerInvariant()).Outcome);
+
+        var second = gate.NewRecoveryKey("1234").RecoveryKey!;
+        Assert.True(Open().CheckRecoveryKey(first.Replace("-", " ").ToLowerInvariant()));
+        Assert.False(Open().CheckRecoveryKey(second));
+        Assert.DoesNotContain(first[..4], File.ReadAllText(_folder.File("access.json")));
+    }
+
+    [Fact]
+    public void Recovery_key_catches_typos()
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            var key = RecoveryKey.Create();
+            Assert.Matches("^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{4}$", key);
+            Assert.True(RecoveryKey.IsWellFormed(key));
+        }
+
+        var one = RecoveryKey.Create();
+        var typos = Enumerable.Range(0, one.Length).Where(i => one[i] != '-')
+            .Count(i => RecoveryKey.IsWellFormed(one[..i] + (one[i] == '7' ? '8' : '7') + one[(i + 1)..]));
+        Assert.InRange(typos, 0, 2);
+    }
+
+    [Fact]
+    public async Task Emergency_pipe_dismantles_only_with_the_right_key()
+    {
+        var gate = Open();
+        gate.SetPin(null, "1234");
+        var key = gate.NewRecoveryKey("1234").RecoveryKey!;
+        var calls = 0;
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var server = new RecoveryServer(gate, () => { calls++; return []; }, _ => { }).RunAsync(stop.Token);
+
+        async Task<string> Ask(string text)
+        {
+            await using var pipe = new NamedPipeClientStream(".", RecoveryServer.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(stop.Token);
+            await using var writer = new StreamWriter(pipe) { AutoFlush = true, NewLine = "\n" };
+            await writer.WriteLineAsync(text);
+            return await new StreamReader(pipe).ReadLineAsync(stop.Token) ?? "";
+        }
+
+        Assert.Equal("NOKEY", await Ask(key));
+        gate.ConfirmRecoveryKey(key[^4..]);
+        Assert.Equal("WRONG", await Ask(RecoveryKey.Create()));
+        Assert.Equal(0, calls);
+        Assert.Equal("OK", await Ask(key));
+        Assert.True(await server);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void Folder_returns_to_its_place_with_ordinary_rights()
+    {
+        var (real, view, mount) = (_folder.File("real"), _folder.File("view"), _folder.File("mount"));
+        Directory.CreateDirectory(Path.Combine(real, "inner"));
+        Directory.CreateDirectory(mount);
+        File.WriteAllText(Path.Combine(real, "inner", "a.txt"), "data");
+        var closed = new DirectorySecurity();
+        closed.SetAccessRuleProtection(true, false);
+        closed.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        new DirectoryInfo(real).SetAccessControl(closed);
+        SystemFolders.CreateLink(view, mount);
+
+        Assert.Null(VaultRestore.Run(real, view, mount));
+
+        Assert.Equal("data", File.ReadAllText(Path.Combine(view, "inner", "a.txt")));
+        Assert.False(Directory.Exists(real));
+        Assert.True(Directory.Exists(mount));
+        var rights = new DirectoryInfo(view).GetAccessControl();
+        Assert.False(rights.AreAccessRulesProtected);
+        Assert.Empty(rights.GetAccessRules(true, false, typeof(SecurityIdentifier)));
+        Assert.Null(VaultRestore.Run(real, view, mount));
+    }
+
+    [Fact]
+    public void Lost_data_folder_is_reported_and_the_link_stays()
+    {
+        var (view, mount) = (_folder.File("view"), _folder.File("mount"));
+        Directory.CreateDirectory(mount);
+        SystemFolders.CreateLink(view, mount);
+        Assert.NotNull(VaultRestore.Run(_folder.File("real"), view, mount));
+        Assert.Equal(mount, SystemFolders.LinkTarget(view));
+        Directory.Delete(view);
+    }
+}

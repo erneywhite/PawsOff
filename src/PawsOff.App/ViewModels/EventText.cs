@@ -4,7 +4,11 @@ using PawsOff.Core;
 
 namespace PawsOff.App.ViewModels;
 
-public sealed record Field(string Name, string Value);
+public sealed record Field(string Name, string Value)
+{
+    // Так строку называет программа чтения с экрана.
+    public override string ToString() => $"{Name}: {Value}";
+}
 
 /// <summary>Превращает событие в текст для алерта, журнала и отчёта.</summary>
 public sealed partial class EventText(Func<string, ProtectedProgramState?> findProgram)

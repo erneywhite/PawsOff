@@ -12,6 +12,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
 
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<int, TaskCompletionSource<GuardActionResult>> _pending = new();
+    private readonly ConcurrentDictionary<int, TaskCompletionSource<PinResult>> _pendingPins = new();
     private volatile PipeClient? _client;
     private int _requestId;
 
@@ -19,6 +20,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     public event Action<IReadOnlyList<ProtectedProgramState>, GuardSettings>? SnapshotStarted;
     public event Action<DenialEvent>? EventChanged;
     public event Action<ProtectedProgramState>? ProgramChanged;
+    public event Action<AccessState>? AccessChanged;
 
     public void Start() => _ = Task.Run(RunAsync);
 
@@ -63,12 +65,18 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
         {
             case Snapshot s:
                 SnapshotStarted?.Invoke(s.Programs, s.Settings);
+                AccessChanged?.Invoke(s.Access);
                 break;
             case EventChanged e:
                 EventChanged?.Invoke(e.Event);
                 break;
             case ProgramChanged p:
                 ProgramChanged?.Invoke(p.Program);
+                break;
+            case PinAnswer a:
+                AccessChanged?.Invoke(a.Access);
+                if (_pendingPins.TryRemove(a.RequestId, out var asked))
+                    asked.TrySetResult(a.Result);
                 break;
             case DecisionResult r:
                 if (_pending.TryRemove(r.RequestId, out var waiter))
@@ -104,8 +112,42 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
         }
     }
 
+    public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => AskAsync(id => new SetPin(id, oldPin, newPin));
+    public Task<PinResult> PauseGuardAsync(string pin) => AskAsync(id => new PauseGuard(id, pin));
+    public Task<PinResult> NewRecoveryKeyAsync(string pin) => AskAsync(id => new NewRecoveryKey(id, pin));
+    public Task<PinResult> ConfirmRecoveryKeyAsync(string lastGroup) => AskAsync(id => new ConfirmRecoveryKey(id, lastGroup));
+
+    private async Task<PinResult> AskAsync(Func<int, IpcMessage> message)
+    {
+        var unavailable = new PinResult(PinOutcome.Unavailable);
+        if (_client is not { } client)
+            return unavailable;
+        var id = Interlocked.Increment(ref _requestId);
+        var waiter = new TaskCompletionSource<PinResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingPins[id] = waiter;
+        try
+        {
+            await client.SendAsync(message(id), _stop.Token);
+            return await waiter.Task.WaitAsync(AnswerTimeout, _stop.Token);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            return unavailable;
+        }
+        finally
+        {
+            _pendingPins.TryRemove(id, out _);
+        }
+    }
+
     private void FailPending()
     {
+        foreach (var id in _pendingPins.Keys)
+        {
+            if (_pendingPins.TryRemove(id, out var asked))
+                asked.TrySetResult(new PinResult(PinOutcome.Unavailable));
+        }
+
         foreach (var id in _pending.Keys)
         {
             if (_pending.TryRemove(id, out var waiter))

@@ -221,7 +221,7 @@
             </Border>
 
             <Grid>
-            <TabControl x:Name="Tabs" Template="{StaticResource Shell}" Foreground="{DynamicResource Look.Text}">
+            <TabControl x:Name="Tabs" Template="{StaticResource Shell}" AutomationProperties.Name="{Binding StateText, Mode=OneWay}" Foreground="{DynamicResource Look.Text}">
                 <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Guard}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -470,6 +470,14 @@
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Balloons}" Tag="{app:T Settings_BalloonsNote}">
                                         <CheckBox Style="{StaticResource Look.Switch}" IsChecked="{Binding TrayBalloons}"
                                                   AutomationProperties.Name="{app:T Settings_Balloons}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Pin}" Tag="{app:T Settings_PinNote}">
+                                        <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding PinButton, Mode=OneWay}"
+                                                IsEnabled="{Binding CanSetPin, Mode=OneWay}" Click="OnPin" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Key}" Tag="{Binding KeyNote, Mode=OneWay}">
+                                        <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding KeyButton, Mode=OneWay}"
+                                                IsEnabled="{Binding CanMakeKey, Mode=OneWay}" Click="OnRecoveryKey" />
                                     </HeaderedContentControl>
                                     <TextBlock Margin="16,16,16,8" Foreground="{DynamicResource Look.Text2}" Text="{app:T Settings_GuardNote}" />
                                     <Border Height="1" Background="{DynamicResource Look.Rule}" />

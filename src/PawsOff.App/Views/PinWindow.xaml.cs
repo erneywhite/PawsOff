@@ -1,0 +1,214 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using PawsOff.App.Backend;
+using PawsOff.Core;
+
+namespace PawsOff.App.Views;
+
+/// <summary>PIN: придумать, сменить, выйти из программы; и показ ключа восстановления. Проверяет всё служба.</summary>
+public partial class PinWindow : Window
+{
+    public enum Purpose { Create, Change, Exit, NewKey }
+
+    private enum Page { Pin, Key, LastGroup }
+
+    private readonly IGuardClient _client;
+    private readonly Purpose _purpose;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private Page _page;
+    private DateTime _lockedUntil;
+    private string? _key;
+    private bool _busy;
+
+    /// <summary>Служба выполнила то, ради чего окно открывали.</summary>
+    public bool Done { get; private set; }
+
+    /// <param name="programs">Кто останется без охраны, для текста о выходе.</param>
+    public PinWindow(IGuardClient client, Purpose purpose, string programs = "")
+    {
+        _client = client;
+        _purpose = purpose;
+        InitializeComponent();
+        _timer.Tick += (_, _) => ShowLock();
+
+        var text = "Pin_" + purpose;
+        Heading.Text = Loc.T(text + "Title");
+        Note.Text = purpose != Purpose.Exit ? Loc.T(text + "Note")
+            : programs.Length > 0 ? Loc.F("Pin_ExitNote", programs) : Loc.T("Pin_ExitNoteEmpty");
+        OldLabel.Text = Loc.T(purpose == Purpose.Change ? "Pin_Old" : "Pin_Pin");
+        Ok.Content = Loc.T(text + "Button");
+        No.Content = Loc.T("Pin_Cancel");
+        OldPanel.Visibility = Show(purpose != Purpose.Create);
+        NewPanel.Visibility = Show(purpose is Purpose.Create or Purpose.Change);
+        KeyPanel.Visibility = GroupPanel.Visibility = Visibility.Collapsed;
+        Loaded += (_, _) => (purpose == Purpose.Create ? New : Old).Focus();
+        Closed += (_, _) => _timer.Stop();
+    }
+
+    private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var handle = new WindowInteropHelper(this).Handle;
+        NativeWindow.RoundCorners(handle);
+        NativeWindow.HideFromCapture(handle);
+    }
+
+    private void OnDrag(object sender, MouseButtonEventArgs e) => DragMove();
+
+    private void OnDigitsOnly(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
+
+    private void OnNo(object sender, RoutedEventArgs e) => Close();
+
+    private async void OnOk(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        Ok.IsEnabled = false;
+        try
+        {
+            await NextAsync();
+        }
+        finally
+        {
+            _busy = false;
+            Ok.IsEnabled = _lockedUntil <= DateTime.UtcNow;
+        }
+    }
+
+    private async Task NextAsync()
+    {
+        Problem.Text = "";
+        switch (_page)
+        {
+            case Page.Key:
+                ShowLastGroup();
+                return;
+            case Page.LastGroup:
+                if (await _client.ConfirmRecoveryKeyAsync(Group.Text) is { Outcome: PinOutcome.Ok })
+                {
+                    Done = true;
+                    Close();
+                }
+                else
+                {
+                    Fail(Loc.T("Key_WrongGroup"), Group);
+                }
+
+                return;
+        }
+
+        if (_purpose is Purpose.Create or Purpose.Change)
+        {
+            if (!AccessGate.IsValidPin(New.Password))
+            {
+                Fail(Loc.T("Pin_BadFormat"), New);
+                return;
+            }
+
+            if (New.Password != Again.Password)
+            {
+                Again.Clear();
+                Fail(Loc.T("Pin_Different"), Again);
+                return;
+            }
+        }
+
+        var result = _purpose switch
+        {
+            Purpose.Exit => await _client.PauseGuardAsync(Old.Password),
+            Purpose.NewKey => await _client.NewRecoveryKeyAsync(Old.Password),
+            Purpose.Change => await _client.SetPinAsync(Old.Password, New.Password),
+            _ => await _client.SetPinAsync(null, New.Password),
+        };
+        if (result.Outcome != PinOutcome.Ok)
+        {
+            Refuse(result);
+            return;
+        }
+
+        // Ключ нужен сразу: PIN, который некому сбросить, хуже, чем его отсутствие.
+        if (_purpose == Purpose.Create)
+        {
+            Done = true;
+            result = await _client.NewRecoveryKeyAsync(New.Password);
+        }
+
+        if (result.RecoveryKey is { } key)
+        {
+            _key = key;
+            ShowKey();
+            return;
+        }
+
+        Done = result.Outcome == PinOutcome.Ok || Done;
+        Close();
+    }
+
+    private void ShowKey()
+    {
+        _page = Page.Key;
+        Heading.Text = Loc.T("Key_Title");
+        Note.Text = Loc.T("Key_Note");
+        OldPanel.Visibility = NewPanel.Visibility = GroupPanel.Visibility = Visibility.Collapsed;
+        KeyPanel.Visibility = Visibility.Visible;
+        var groups = _key!.Split('-');
+        KeyText.Text = string.Join(" ", groups[..4]) + "\n" + string.Join(" ", groups[4..]);
+        Ok.Content = Loc.T("Key_Written");
+        No.Content = Loc.T("Key_Later");
+    }
+
+    private void ShowLastGroup()
+    {
+        _page = Page.LastGroup;
+        Note.Text = Loc.T("Key_CheckNote");
+        KeyPanel.Visibility = Visibility.Collapsed;
+        GroupPanel.Visibility = Visibility.Visible;
+        Ok.Content = Loc.T("Key_Done");
+        Group.Focus();
+    }
+
+    private void Refuse(PinResult result)
+    {
+        Old.Clear();
+        switch (result.Outcome)
+        {
+            case PinOutcome.Wrong:
+                Fail(Loc.T(result.AttemptsLeft == 1 ? "Pin_WrongLast" : "Pin_Wrong"), Old);
+                break;
+            case PinOutcome.Locked:
+                _lockedUntil = DateTime.UtcNow.AddSeconds(result.RetrySeconds);
+                _timer.Start();
+                ShowLock();
+                break;
+            default:
+                Fail(Loc.T("Pin_Unavailable"), Old);
+                break;
+        }
+    }
+
+    private void ShowLock()
+    {
+        var left = _lockedUntil - DateTime.UtcNow;
+        var locked = left > TimeSpan.Zero;
+        Old.IsEnabled = !locked;
+        Ok.IsEnabled = !locked && !_busy;
+        Problem.Text = locked ? Loc.F("Pin_Locked", left.ToString(@"mm\:ss")) : "";
+        if (!locked)
+        {
+            _timer.Stop();
+            Old.Focus();
+        }
+    }
+
+    private void Fail(string text, Control field)
+    {
+        Problem.Text = text;
+        field.Focus();
+    }
+}

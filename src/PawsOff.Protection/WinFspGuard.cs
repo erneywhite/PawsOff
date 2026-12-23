@@ -23,6 +23,7 @@ public sealed class WinFspGuard : IGuard
     private readonly Lock _gate = new();
     private Timer? _watch;
     private bool _stopped;
+    private volatile bool _paused;
 
     public event Action<DenialAttempt>? Denied;
     public event Action<ProcessKey>? ProcessExited;
@@ -60,8 +61,8 @@ public sealed class WinFspGuard : IGuard
 
     public IReadOnlyList<ProtectedProgramState> Programs => [.. _vaults.Select(State)];
 
-    private static ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem);
+    private ProtectedProgramState State(Vault v) =>
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem);
 
     public void Start()
     {
@@ -74,6 +75,42 @@ public sealed class WinFspGuard : IGuard
         }
 
         _watch = new Timer(_ => Watch(), null, WatchEvery, WatchEvery);
+    }
+
+    // Тома остаются на месте и пускают всех: если их снять, программы не найдут своих данных.
+    // shortcut: файл, открытый посторонним на паузе, остаётся у него открытым и после неё.
+    public void SetPaused(bool paused)
+    {
+        lock (_gate)
+        {
+            if (_paused == paused)
+                return;
+            _paused = paused;
+            _log(paused ? "охрана выключена до перезагрузки или запуска программы" : "охрана снова включена");
+            foreach (var vault in _vaults)
+                ProgramChanged?.Invoke(State(vault));
+        }
+    }
+
+    /// <summary>Снять охрану совсем и вернуть папки программ на место. Только после ключа восстановления.</summary>
+    /// <returns>Имена хранилищ, которые вернуть не удалось, с причиной.</returns>
+    public IReadOnlyDictionary<string, string> Dismantle()
+    {
+        var problems = new Dictionary<string, string>();
+        lock (_gate)
+        {
+            _stopped = true;
+            foreach (var vault in _vaults)
+            {
+                Lower(vault);
+                if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault)) is { } problem)
+                    problems[vault.Config.Id] = problem;
+                Set(vault, ProtectionStatus.Off, null);
+                _log($"{vault.Config.Id}: {problems.GetValueOrDefault(vault.Config.Id, "охрана снята, папка на месте")}");
+            }
+        }
+
+        return problems;
     }
 
     private string Mount(Vault vault) => Path.Combine(_mounts, vault.Config.Id);
@@ -134,7 +171,7 @@ public sealed class WinFspGuard : IGuard
 
     private bool Allow(Vault vault, int pid, string file)
     {
-        if (vault.Identity.Check(pid) is not { } rejection)
+        if (_paused || vault.Identity.Check(pid) is not { } rejection)
             return true;
         _incidents.Report(pid, rejection, vault.Config.Id, vault.Config.ViewPath + file);
         return false;

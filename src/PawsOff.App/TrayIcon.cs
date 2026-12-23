@@ -11,7 +11,7 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ContextMenuStrip _menu = new();
 
-    public TrayIcon(Action open, Action? demoEvent, Action? exit)
+    public TrayIcon(Action open, Action? demoEvent, Action exit)
     {
         // Когда Проводник перезапускается, он просит вернуть значки. Окну с полными правами Windows это
         // сообщение не отдаёт, если его не разрешить.
@@ -19,8 +19,7 @@ public sealed class TrayIcon : IDisposable
         _menu.Items.Add(Loc.T("Tray_Open"), null, (_, _) => open());
         if (demoEvent is not null)
             _menu.Items.Add(Loc.T("Tray_DemoEvent"), null, (_, _) => demoEvent());
-        if (exit is not null)
-            _menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => exit());
+        _menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => exit());
 
         _icon = new Forms.NotifyIcon
         {

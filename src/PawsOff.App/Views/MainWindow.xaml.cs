@@ -12,11 +12,13 @@ public partial class MainWindow : Window
 {
     private const int JournalTab = 1;
     private readonly MainViewModel _model;
+    private readonly Action<PinWindow.Purpose>? _askPin;
     private Guid? _shown;
 
-    public MainWindow(MainViewModel model)
+    public MainWindow(MainViewModel model, Action<PinWindow.Purpose>? askPin = null)
     {
         _model = model;
+        _askPin = askPin;
         InitializeComponent();
         DataContext = model;
         model.PropertyChanged += OnModelChanged;
@@ -62,6 +64,11 @@ public partial class MainWindow : Window
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private void OnPin(object sender, RoutedEventArgs e) =>
+        _askPin?.Invoke(_model.HasPin ? PinWindow.Purpose.Change : PinWindow.Purpose.Create);
+
+    private void OnRecoveryKey(object sender, RoutedEventArgs e) => _askPin?.Invoke(PinWindow.Purpose.NewKey);
 
     private void OnAllJournal(object sender, RoutedEventArgs e) => Tabs.SelectedIndex = JournalTab;
 

@@ -96,7 +96,8 @@ public sealed class PipeTests : IDisposable
 
     public PipeTests()
     {
-        _host = new GuardHost(_guard, new Journal(_folder.File("j.jsonl")), flushEvery: TimeSpan.FromHours(1));
+        _host = new GuardHost(_guard, new Journal(_folder.File("j.jsonl")), flushEvery: TimeSpan.FromHours(1),
+            access: new AccessGate(_folder.File("access.json"), iterations: 1000));
         _host.Start();
     }
 
@@ -123,6 +124,27 @@ public sealed class PipeTests : IDisposable
         var changed = Assert.IsType<EventChanged>(await client.ReadAsync(_stop.Token)).Event;
         Assert.Equal(UserDecision.Quarantine, changed.Decision);
         Assert.True(Assert.IsType<DecisionResult>(await client.ReadAsync(_stop.Token)).Success);
+    }
+
+    [Fact]
+    public async Task Guard_is_paused_only_with_the_right_pin()
+    {
+        var paused = new List<bool>();
+        _host.PausedChanged += paused.Add;
+        Serve(new Verdict(true));
+        await using var client = await Connect();
+        async Task<PinAnswer> Ask(IpcMessage message)
+        {
+            await client.SendAsync(message, _stop.Token);
+            return Assert.IsType<PinAnswer>(await client.ReadAsync(_stop.Token));
+        }
+
+        Assert.Equal(PinOutcome.NotSet, (await Ask(new PauseGuard(1, ""))).Result.Outcome);
+        Assert.Equal(new AccessState(true, false), (await Ask(new SetPin(2, null, "1234"))).Access);
+        Assert.Equal(PinOutcome.Wrong, (await Ask(new PauseGuard(3, "4321"))).Result.Outcome);
+        Assert.Empty(paused);
+        Assert.Equal(PinOutcome.Ok, (await Ask(new PauseGuard(4, "1234"))).Result.Outcome);
+        Assert.Equal([true], paused);
     }
 
     [Fact]

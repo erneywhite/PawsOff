@@ -71,6 +71,16 @@ public sealed class PipeServer(
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var queue = Channel.CreateBounded<IpcMessage>(QueueLimit);
         Task? writer = null;
+
+        AccessState State() => host.Access?.State ?? new AccessState(false, false);
+
+        void Answer(int id, string what, Func<AccessGate, PinResult> ask)
+        {
+            var result = host.Access is { } access ? ask(access) : new PinResult(PinOutcome.Unavailable);
+            log?.Invoke($"{what}: {result.Outcome}");
+            Send(queue, new PinAnswer(id, result, State()));
+        }
+
         try
         {
             if (_clients.Count >= MaxClients || !verifier.Verify(pipe))
@@ -96,7 +106,7 @@ public sealed class PipeServer(
                 switch (message)
                 {
                     case GetSnapshot:
-                        Send(queue, new Snapshot(host.Programs, host.Settings));
+                        Send(queue, new Snapshot(host.Programs, host.Settings, State()));
                         host.VisitEvents(events =>
                         {
                             foreach (var e in events)
@@ -107,6 +117,18 @@ public sealed class PipeServer(
                     case Decide decide:
                         var result = await host.DecideAsync(decide.EventId, decide.Decision, stop.Token).ConfigureAwait(false);
                         Send(queue, new DecisionResult(decide.RequestId, result.Success, result.Error));
+                        break;
+                    case SetPin set:
+                        Answer(set.RequestId, "смена PIN", a => a.SetPin(set.OldPin, set.NewPin));
+                        break;
+                    case PauseGuard pause:
+                        Answer(pause.RequestId, "выключение охраны", _ => host.Pause(pause.Pin));
+                        break;
+                    case NewRecoveryKey create:
+                        Answer(create.RequestId, "новый ключ восстановления", a => a.NewRecoveryKey(create.Pin));
+                        break;
+                    case ConfirmRecoveryKey confirm:
+                        Answer(confirm.RequestId, "ключ восстановления записан", a => a.ConfirmRecoveryKey(confirm.LastGroup));
                         break;
                     default:
                         throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение служба не принимает.");
@@ -224,7 +246,7 @@ public static class PipeNames
 /// <summary>Права на канал (приём из eBackup).</summary>
 public static class PipeAcl
 {
-    public static PipeSecurity Create()
+    public static PipeSecurity Create(bool administratorsOnly = false)
     {
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
         using var current = WindowsIdentity.GetCurrent();
@@ -240,8 +262,9 @@ public static class PipeAcl
         Add(security, system, PipeAccessRights.FullControl, AccessControlType.Allow);
         Add(security, new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), PipeAccessRights.FullControl, AccessControlType.Allow);
         // Пользователь за компьютером может подключиться, но не создать свой экземпляр канала.
-        Add(security, new SecurityIdentifier(WellKnownSidType.InteractiveSid, null),
-            PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow);
+        if (!administratorsOnly)
+            Add(security, new SecurityIdentifier(WellKnownSidType.InteractiveSid, null),
+                PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow);
         // Отладка из консоли: не-SYSTEM должен уметь создать следующий экземпляр своего канала.
         if (!isSystem && current.User is { } user)
             Add(security, user, PipeAccessRights.FullControl, AccessControlType.Allow);

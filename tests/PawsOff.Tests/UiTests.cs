@@ -105,11 +105,22 @@ public class WindowTests
             Render(mainWindow, "main" + i);
         }
 
+        Assert.Equal(main.StateText, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(tabs).GetName());
         tabs.SelectedIndex = 1;
         main.Selected = main.Journal[1];
         Render(mainWindow, "journal-few");
 
         Render(new AlertWindow(alert, () => null), "alert");
+        foreach (var purpose in Enum.GetValues<PinWindow.Purpose>())
+            Render(new PinWindow(new PinClient(), purpose, "Telegram, Discord"), "pin-" + purpose);
+        var locked = new PinWindow(new PinClient(), PinWindow.Purpose.Exit, "Telegram");
+        Press(locked);
+        Render(locked, "pin-locked");
+        var key = new PinWindow(new PinClient(), PinWindow.Purpose.NewKey);
+        Press(key);
+        Render(key, "pin-key");
+        Press(key);
+        Render(key, "pin-group");
 
         // Все признаки, длинные имена и маленький экран: середина должна прокручиваться.
         var temp = @"C:\Users\demo\AppData\Local\Temp\Photoshop 2027 v28.1 x64 Multilingual\Disable antivirus first\";
@@ -160,6 +171,25 @@ public class WindowTests
 
     private static ResourceDictionary Dictionary(string name) =>
         new() { Source = new Uri($"/PawsOff.App;component/{name}.xaml", UriKind.Relative) };
+
+    private static void Press(PinWindow window) => ((System.Windows.Controls.Button)window.FindName("Ok"))
+        .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private sealed class PinClient : PawsOff.App.Backend.IGuardClient
+    {
+        public event Action<bool>? ConnectionChanged { add { } remove { } }
+        public event Action<IReadOnlyList<ProtectedProgramState>, GuardSettings>? SnapshotStarted { add { } remove { } }
+        public event Action<DenialEvent>? EventChanged { add { } remove { } }
+        public event Action<ProtectedProgramState>? ProgramChanged { add { } remove { } }
+        public event Action<AccessState>? AccessChanged { add { } remove { } }
+        public void Start() { }
+        public void Dispose() { }
+        public Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision) => Task.FromResult(GuardActionResult.Ok);
+        public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => Task.FromResult(new PinResult(PinOutcome.Ok));
+        public Task<PinResult> PauseGuardAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Locked, 0, 900));
+        public Task<PinResult> NewRecoveryKeyAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Ok, RecoveryKey: "7K2M-9XQ4-C0TW-H8VN-3JRA-E5ZD-1BGS"));
+        public Task<PinResult> ConfirmRecoveryKeyAsync(string lastGroup) => Task.FromResult(new PinResult(PinOutcome.Ok));
+    }
 
     private static void Render(Window window, string name)
     {

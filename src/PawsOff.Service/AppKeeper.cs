@@ -12,7 +12,7 @@ namespace PawsOff.Service;
 /// служба, поэтому у администратора оно получает полные права: обычная программа не может ни закрыть
 /// его, ни нажать в нём кнопку. Команды по каналу служба принимает только от своих окон.
 /// </summary>
-public sealed class AppKeeper(string appPath, Action<string> log) : IDisposable
+public sealed class AppKeeper(string appPath, Action<string> log, Action resume) : IDisposable
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -28,6 +28,8 @@ public sealed class AppKeeper(string appPath, Action<string> log) : IDisposable
     private readonly Dictionary<int, Window> _windows = [];
     private readonly Lock _gate = new();
     private Timer? _timer;
+    private bool _paused;
+    private bool _open;
 
     public void Start() => _timer = new Timer(_ => Check(), null, TimeSpan.Zero, Tick);
 
@@ -38,12 +40,31 @@ public sealed class AppKeeper(string appPath, Action<string> log) : IDisposable
             return _windows.Values.Any(w => w.Pid == pid && w.Process is { } p && IsRunning(p));
     }
 
+    /// <summary>
+    /// После выхода по PIN окно не возвращаем, пока человек сам не откроет программу: тогда охрана
+    /// включается снова.
+    /// </summary>
+    public void SetPaused(bool paused)
+    {
+        lock (_gate)
+            _paused = paused;
+    }
+
     private void Check()
     {
         if (!_gate.TryEnter())
             return;
         try
         {
+            if (_paused)
+            {
+                if (!Strangers().Any(p => !Owns(p)))
+                    return;
+                log("программу открыли, включаю охрану");
+                _open = true;
+                resume();
+            }
+
             var sessions = ActiveSessions();
             foreach (var session in _windows.Keys.Except(sessions).ToArray())
             {
@@ -99,6 +120,21 @@ public sealed class AppKeeper(string appPath, Action<string> log) : IDisposable
         log($"окно в сеансе {session} запущено, pid {window.Pid}");
     }
 
+    private List<int> Strangers()
+    {
+        var result = new List<int>();
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(appPath)))
+        {
+            using (process)
+            {
+                if (string.Equals(ExePathClientVerifier.TryGetImagePath(process.Id), appPath, StringComparison.OrdinalIgnoreCase))
+                    result.Add(process.Id);
+            }
+        }
+
+        return result;
+    }
+
     // Чужая копия нашей программы (или окно, оставшееся от прошлого запуска службы) заняла бы место в трее.
     private void CloseStrangers(int session)
     {
@@ -136,11 +172,12 @@ public sealed class AppKeeper(string appPath, Action<string> log) : IDisposable
             {
                 var startup = new StartupInfo { Size = Marshal.SizeOf<StartupInfo>(), Desktop = @"winsta0\default" };
                 // Пока номер процесса не записан, он стоит: иначе канал отверг бы своё же окно.
-                if (!CreateProcessAsUser(token, appPath, new($"\"{appPath}\" --service\0"), IntPtr.Zero, IntPtr.Zero, false,
+                if (!CreateProcessAsUser(token, appPath, new($"\"{appPath}\" --service{(_open ? " --open" : "")}\0"), IntPtr.Zero, IntPtr.Zero, false,
                         Suspended | UnicodeEnvironment, environment, Path.GetDirectoryName(appPath)!, ref startup, out var info))
                     throw new Win32Exception();
                 window.Process = new SafeProcessHandle(info.Process, true);
                 window.Pid = info.ProcessId;
+                _open = false;
                 _ = ResumeThread(info.Thread);
                 CloseHandle(info.Thread);
             }
@@ -212,6 +249,20 @@ public sealed class AppKeeper(string appPath, Action<string> log) : IDisposable
     }
 
     private static bool IsRunning(SafeProcessHandle process) => WaitForSingleObject(process, 0) == 0x102;
+
+    /// <summary>Закрыть свои окна: после аварийного выхода они не нужны.</summary>
+    public void CloseWindows()
+    {
+        _timer?.Dispose();
+        lock (_gate)
+        {
+            foreach (var window in _windows.Values)
+            {
+                if (window.Process is { } process)
+                    TerminateProcess(process, 0);
+            }
+        }
+    }
 
     public void Dispose()
     {
@@ -292,6 +343,10 @@ public sealed class AppKeeper(string appPath, Action<string> log) : IDisposable
         SafeAccessTokenHandle token, string application, System.Text.StringBuilder commandLine, IntPtr processAttributes,
         IntPtr threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint flags, IntPtr environment,
         string directory, ref StartupInfo startup, out ProcessInformation info);
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(SafeProcessHandle process, uint code);
 
     [DllImport("kernel32.dll")]
     private static extern uint ResumeThread(IntPtr thread);

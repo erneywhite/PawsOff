@@ -20,6 +20,7 @@ public partial class App : Application
     private MainWindow? _mainWindow;
     private AlertWindow? _alertWindow;
     private TrayIcon? _tray;
+    private PinWindow? _pinWindow;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -63,8 +64,7 @@ public partial class App : Application
         _tray = new TrayIcon(
             ShowMainWindow,
             _client is LocalGuardClient demo ? () => Task.Run(demo.Emit) : null,
-            // Из окна службы выйти пока нельзя, она откроет его снова. Выход появится вместе с PIN.
-            options.FromService ? null : Quit);
+            AskToQuit);
 
         _client.ConnectionChanged += connected => Post(() =>
         {
@@ -77,6 +77,7 @@ public partial class App : Application
             _main.Reset(programs, guard);
             UpdateTray();
         });
+        _client.AccessChanged += access => Post(() => _main.SetAccess(access));
         _client.ProgramChanged += program => Post(() =>
         {
             _main.UpdateProgram(program);
@@ -84,9 +85,23 @@ public partial class App : Application
         });
         _client.EventChanged += entry => Post(() => OnEvent(entry));
         _client.Start();
+        // После выхода по PIN служба замечает эту копию, включает охрану и открывает своё окно, а копию
+        // закрывает. Если за три секунды не закрыла, службы нет: показываем окно, чтобы это было видно.
+        var waitsForService = !options.Demo && !options.FromService && options.RequireSystemServer;
+        if (waitsForService)
+        {
+            var wait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            wait.Tick += (_, _) =>
+            {
+                wait.Stop();
+                ShowMainWindow();
+            };
+            wait.Start();
+        }
+
         if (options.FromService)
             _openRequests = OpenRequest.Listen(ShowMainWindow);
-        else
+        if (options.Open || !options.FromService && !waitsForService)
             ShowMainWindow();
     }
 
@@ -100,6 +115,35 @@ public partial class App : Application
         {
             Source = new Uri($"/PawsOff.App;component/Look.{(light ? "Light" : "Dark")}.xaml", UriKind.Relative),
         };
+    }
+
+    private void AskPin(PinWindow.Purpose purpose)
+    {
+        if (_pinWindow is not null)
+        {
+            _pinWindow.Activate();
+            return;
+        }
+
+        _pinWindow = new PinWindow(_client!, purpose, _main!.GuardedNames);
+        _pinWindow.Closed += (_, _) =>
+        {
+            var done = _pinWindow.Done;
+            _pinWindow = null;
+            if (purpose == PinWindow.Purpose.Exit && done)
+                Quit();
+        };
+        _pinWindow.Show();
+        _pinWindow.Activate();
+    }
+
+    // Без связи со службой выключать нечего, а окно она всё равно откроет снова, когда поднимется.
+    private void AskToQuit()
+    {
+        if (!_main!.HasLink || (_client is LocalGuardClient && !_main.HasPin))
+            Quit();
+        else
+            AskPin(_main.HasPin ? PinWindow.Purpose.Exit : PinWindow.Purpose.Create);
     }
 
     private void Quit()
@@ -131,7 +175,7 @@ public partial class App : Application
 
     private void ShowMainWindow()
     {
-        _mainWindow ??= new MainWindow(_main!);
+        _mainWindow ??= new MainWindow(_main!, AskPin);
         if (_mainWindow.WindowState == WindowState.Minimized)
             _mainWindow.WindowState = WindowState.Normal;
         _mainWindow.Show();

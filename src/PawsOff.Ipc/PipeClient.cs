@@ -65,7 +65,7 @@ public sealed class PipeClient : IAsyncDisposable
     public static bool IsSystemOwner(IdentityReference? owner) =>
         owner is SecurityIdentifier sid && sid.IsWellKnown(WellKnownSidType.LocalSystemSid);
 
-    private static void VerifyServerIsSystem(NamedPipeClientStream stream)
+    public static void VerifyServerIsSystem(NamedPipeClientStream stream)
     {
         var owner = stream.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
         if (!IsSystemOwner(owner))

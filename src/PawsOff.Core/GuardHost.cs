@@ -30,8 +30,11 @@ public sealed class GuardHost : IDisposable
     /// <summary>Журнал не записался (диск полон и т.п.). Охрана при этом продолжает работать.</summary>
     public event Action<Exception>? Faulted;
 
-    public GuardHost(IGuard guard, Journal journal, TimeProvider? time = null, TimeSpan? flushEvery = null)
+    public event Action<bool>? PausedChanged;
+
+    public GuardHost(IGuard guard, Journal journal, TimeProvider? time = null, TimeSpan? flushEvery = null, AccessGate? access = null)
     {
+        Access = access;
         _guard = guard;
         _journal = journal;
         _time = time ?? TimeProvider.System;
@@ -40,6 +43,29 @@ public sealed class GuardHost : IDisposable
 
     public IReadOnlyList<ProtectedProgramState> Programs => _guard.Programs;
     public GuardSettings Settings => _guard.Settings;
+
+    /// <summary>Без него выключить охрану нельзя совсем.</summary>
+    public AccessGate? Access { get; }
+
+    /// <summary>Выключить охрану до перезагрузки или до следующего запуска программы.</summary>
+    public PinResult Pause(string pin)
+    {
+        var result = Access?.Check(pin) ?? new PinResult(PinOutcome.Unavailable);
+        if (result.Outcome == PinOutcome.Ok)
+        {
+            _guard.SetPaused(true);
+            PausedChanged?.Invoke(true);
+        }
+
+        return result;
+    }
+
+    /// <summary>Включить охрану может кто угодно, PIN для этого не нужен.</summary>
+    public void Resume()
+    {
+        _guard.SetPaused(false);
+        PausedChanged?.Invoke(false);
+    }
 
     public void Start()
     {

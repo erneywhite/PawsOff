@@ -31,7 +31,7 @@ public static class WindowsService
     private delegate uint Handler(uint control, uint eventType, IntPtr eventData, IntPtr context);
 
     /// <returns>false, если процесс запущен не диспетчером служб.</returns>
-    public static bool Run(string name, Func<CancellationToken, Task> body)
+    public static bool Run(string name, Func<string[], CancellationToken, Task> body)
     {
         using var stop = new CancellationTokenSource();
         var handle = IntPtr.Zero;
@@ -61,7 +61,7 @@ public static class WindowsService
             return control == ControlInterrogate ? 0u : 120u; // ERROR_CALL_NOT_IMPLEMENTED
         };
 
-        ServiceMain main = (_, _) =>
+        ServiceMain main = (argc, argv) =>
         {
             handle = RegisterServiceCtrlHandlerEx(name, handler, IntPtr.Zero);
             if (handle == IntPtr.Zero)
@@ -70,7 +70,10 @@ public static class WindowsService
             var exitCode = 0u;
             try
             {
-                var task = body(stop.Token);
+                // Первым идёт имя службы, дальше то, с чем её запустили.
+                var arguments = Enumerable.Range(1, Math.Max(0, argc - 1))
+                    .Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * IntPtr.Size)) ?? "").ToArray();
+                var task = body(arguments, stop.Token);
                 Report(Running);
                 task.GetAwaiter().GetResult();
             }
