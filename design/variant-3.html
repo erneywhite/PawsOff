@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Paws Off, вариант 3: Протокол</title>
+<style>
+/* Hallmark · route: custom (bespoke) · structure: таблицы и строка состояния, как у системной утилиты · idea: жёлтый маркер отмечает, что подозрительно
+ * display и body: IBM Plex Sans · данные: IBM Plex Mono · accent: синий для выбора и главной кнопки */
+
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url(fonts/ibm-plex-sans-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url(fonts/ibm-plex-sans-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url(fonts/ibm-plex-sans-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url(fonts/ibm-plex-sans-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url(fonts/ibm-plex-sans-cyrillic-600-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url(fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(fonts/ibm-plex-mono-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url(fonts/ibm-plex-mono-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:clip}
+body{background:var(--desk);color:var(--ink);font:400 14px/20px var(--font);-webkit-font-smoothing:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+ul,ol{list-style:none}
+svg{display:block;flex:none}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.sheet{padding:32px;display:flex;flex-direction:column;gap:56px;align-items:flex-start;width:max-content;min-width:100%}
+.sheet>header{display:flex;align-items:center;gap:24px;width:100%}
+.sheet>header h1{font:500 20px/28px var(--head);margin-right:auto}
+.sheet>header a,.sheet>header button{color:var(--ink2);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.sheet>header a:hover,.sheet>header button:hover{color:var(--ink)}
+.screen>h2{font:500 14px/20px var(--font);color:var(--ink2);margin-bottom:12px}
+.pair{display:flex;gap:32px;align-items:flex-start}
+.swap *{transition:none!important}
+.embed body{background:transparent}
+.embed .sheet{padding:0;gap:0}
+.embed .sheet>header,.embed .screen>h2,.embed .screen:not(.on){display:none}
+:focus{outline:none}
+:focus-visible,.is-focus{outline:2px solid var(--focus);outline-offset:2px}
+.win{background:var(--win);border:1px solid var(--edge);overflow:hidden;position:relative;color:var(--ink)}
+.main{width:960px;height:640px;display:flex;flex-direction:column}
+.caps{display:flex;align-self:stretch}
+.caps button{width:44px;display:grid;place-items:center;color:var(--ink2)}
+.caps button:hover{background:var(--hover);color:var(--ink)}
+.caps button:last-child:hover{background:var(--red);color:var(--onred)}
+.caps svg{width:10px;height:10px}
+.num{font-variant-numeric:tabular-nums}
+.btn{position:relative;overflow:hidden;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;transition:background-color .14s,border-color .14s,color .14s}
+.btn>*{position:relative}
+.btn:disabled,.btn[aria-disabled=true]{cursor:not-allowed}
+.btn .fill{position:absolute;inset:0;transform:scaleX(0);transform-origin:0 50%}
+.btn.holding .fill{transform:scaleX(1);transition:transform 1s linear}
+.cnt{display:inline-block;min-width:12px;text-align:right}
+.link{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ink3)}
+.link:hover{text-decoration-color:currentColor}
+.states{display:grid;grid-template-columns:104px repeat(3,auto);gap:12px 16px;align-items:center;padding:20px;background:var(--win);border:1px solid var(--edge)}
+.states span.l{color:var(--ink2);font-size:13px}
+@media (prefers-reduced-motion:reduce){.btn,.btn .fill{transition:none!important}}
+:root{--font:'IBM Plex Sans',sans-serif;--head:var(--font);--mono:'IBM Plex Mono',monospace}
+[data-theme=light]{--desk:#CDD4DD;--win:#EDF0F4;--sheet:#FFFFFF;--ink:#1A2330;--ink2:#465366;--ink3:#5C697B;--edge:#A9B4C2;--rule:#D5DBE3;--hover:#E1E7EE;--press:#CED7E2;--sel:#D3E2F4;--pri:#22558F;--prih:#1A4577;--prip:#13355D;--onpri:#FFFFFF;--red:#B8231B;--onred:#FFFFFF;--off:#5D6A7C;--mark:#FFD55F;--onmark:#242326;--focus:#22558F;--fill:#C6D3E3}
+[data-theme=dark]{--desk:#0E1319;--win:#252D38;--sheet:#1B222B;--ink:#E4E9F0;--ink2:#B1BCCA;--ink3:#93A0B1;--edge:#465262;--rule:#333E4B;--hover:#303A47;--press:#3B4757;--sel:#2A4362;--pri:#A9CBF2;--prih:#C3DBF7;--prip:#8DB6E6;--onpri:#10233A;--red:#FF9C92;--onred:#2A0B08;--off:#8F9BAB;--mark:#6B5312;--onmark:#FFE9AE;--focus:#A9CBF2;--fill:#43556B}
+.win{border-radius:4px;font-size:13px;line-height:20px}
+.mono{font-family:var(--mono);font-size:12.5px}
+mark{background:var(--mark);color:var(--onmark);padding:1px 4px;margin:0 -4px}
+.btn{height:32px;padding:0 12px;border-radius:3px;border:1px solid var(--edge);background:var(--sheet);font-size:13px;font-weight:500}
+.btn .fill{background:var(--fill)}
+.btn:hover,.btn.is-hover{background:var(--hover)}.btn:active,.btn.is-active{background:var(--press)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--onpri)}
+.btn.pri:hover,.btn.pri.is-hover{background:var(--prih)}.btn.pri:active,.btn.pri.is-active{background:var(--prip)}
+.btn:disabled,.btn[aria-disabled=true]{background:var(--win);color:var(--off);border-color:var(--rule)}
+.tb{display:flex;align-items:center;gap:8px;height:32px;padding-left:12px;flex:none}
+.tb .caps{margin-left:auto}
+/* алерт */
+.alert{width:620px}
+.alert .hd{padding:8px 20px 16px;display:grid;grid-template-columns:48px 1fr;gap:0 16px;align-items:center}
+.alert h3{font:600 19px/26px var(--head)}
+.alert .hd p{font-size:15px;line-height:22px}
+.prot{background:var(--sheet);border-block:1px solid var(--rule);width:100%;border-collapse:collapse}
+.prot th{font-weight:400;color:var(--ink2);text-align:left;vertical-align:top;width:148px;padding:6px 0 6px 20px}
+.prot td{padding:6px 20px 6px 0;vertical-align:top}
+.prot tr+tr>*{border-top:1px solid var(--rule)}
+.tree li{display:flex;gap:8px}
+.tree li:nth-child(2){padding-left:16px}.tree li:nth-child(3){padding-left:32px}
+.tree i{font-style:normal;color:var(--ink3)}
+.files{display:grid;grid-template-columns:1fr auto}
+.files span:nth-child(even){color:var(--red);font-family:var(--font);font-size:13px}
+.acts{display:flex;gap:8px;padding:16px 20px 0}
+.hint{padding:10px 20px 14px;min-height:44px;color:var(--ink2)}
+/* окно */
+.tabs{display:flex;padding:0 8px;border-bottom:1px solid var(--edge);flex:none}
+.tabs button{height:32px;padding:0 14px;border:1px solid transparent;border-bottom:0;margin-bottom:-1px;color:var(--ink2)}
+.tabs button:hover{background:var(--hover)}
+.tabs .on{background:var(--sheet);border-color:var(--edge);color:var(--ink);font-weight:500}
+.tabs :focus-visible{outline-offset:-3px}
+.tbl{width:100%;border-collapse:collapse;background:var(--sheet);table-layout:fixed}
+.tbl th{font-weight:400;color:var(--ink2);text-align:left;height:28px;border-bottom:1px solid var(--rule);background:var(--win)}
+.tbl th,.tbl td{padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl td{height:28px}
+.tbl tbody tr:hover,.tbl .is-hover{background:var(--hover)}
+.tbl tbody tr.on{background:var(--sel)}
+.tbl .mono{padding-bottom:2px}
+.fillp .prot{border:0}.fillp .prot th{padding-left:12px;width:168px}
+.tbl .r{text-align:right}
+.tbl.big td{height:44px;border-bottom:1px solid var(--rule)}
+.tbl .app{display:flex;gap:10px;align-items:center;font-weight:500}
+.bad{color:var(--red)}
+.fillp{background:var(--sheet);flex:1;min-height:0}
+.sec{display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 12px;border-top:1px solid var(--edge);font-weight:500;flex:none}
+.stat{display:flex;gap:24px;height:28px;align-items:center;padding:0 12px;border-top:1px solid var(--edge);color:var(--ink2);flex:none}
+.stat span:last-child{margin-left:auto}
+.note{background:var(--sheet);padding:12px;color:var(--ink2);border-bottom:1px solid var(--rule)}
+.det{flex:1;min-height:0;display:grid;grid-template-columns:1fr 372px;background:var(--sheet)}
+.det .prot{border:0;align-self:start}
+.det .prot th{width:120px;padding-left:12px}
+.det .col{border-left:1px solid var(--rule);padding:8px 16px 0}
+.det h4{font:500 13px/20px var(--font);margin-bottom:4px}
+.ev li{display:grid;grid-template-columns:76px 1fr;padding:2px 0}
+.ev time{color:var(--ink3)}
+.foot{display:flex;align-items:center;gap:8px;padding:12px;border-top:1px solid var(--rule);flex:none}
+.foot p{margin-left:auto;color:var(--ink2)}
+/* трей */
+.tray{width:276px;padding:4px;background:var(--win)}
+.tray .st{padding:8px 12px}
+.tray .st b{font-weight:600;display:block}
+.tray .st span{color:var(--ink2)}
+.tray hr{border:0;border-top:1px solid var(--rule);margin:4px 0}
+.tray button,.tray .it{display:flex;align-items:center;width:100%;height:28px;padding:0 12px;gap:10px;border-radius:2px}
+.tray button:hover,.tray button.is-hover{background:var(--sel)}
+.tray button :last-child:not(:first-child),.tray .it span{margin-left:auto;color:var(--ink2)}
+.tray .it .bad{color:var(--red)}
+.tray button.df{font-weight:600}
+.states{border-radius:4px}
+</style></head><body>
+<svg class="sprite" aria-hidden="true"><defs>
+<g id="pawshape"><path transform="translate(0 -5)" d="M237 48 C249 48 250 65 252 83 C255 106 262 131 257 164 C253 193 247 214 232 214 C214 214 207 178 207 147 C207 127 211 117 217 95 C222 76 223 48 237 48 Z"/><path transform="translate(-5 -10)" d="M150 102 C165 101 161 125 169 143 C178 164 189 175 188 208 C187 229 181 239 171 239 C156 239 143 214 141 189 C140 172 141 163 137 144 C133 123 136 103 150 102 Z"/><path transform="translate(5 -9)" d="M329 106 C340 106 341 119 337 134 C331 159 330 173 321 195 C313 215 301 240 288 240 C273 240 274 210 278 191 C285 161 298 146 313 121 C319 111 323 106 329 106 Z"/><path transform="translate(-3 -13)" d="M62 206 C73 205 80 222 94 229 C111 237 122 242 129 265 C135 287 123 299 106 294 C91 290 80 277 72 262 C63 247 51 236 51 220 C51 211 56 206 62 206 Z"/><path transform="translate(4 -9)" d="M391 182 C406 183 398 202 391 217 C378 247 355 284 337 284 C323 284 323 261 331 246 C341 226 353 220 366 205 C375 195 382 182 391 182 Z"/><path fill-rule="evenodd" d="M225 229 C253 229 273 243 289 262 C302 278 322 282 332 299 C349 328 330 367 302 384 C275 401 256 384 225 384 C194 384 175 401 149 384 C123 367 106 332 122 305 C131 290 143 290 155 271 C169 249 200 229 225 229 Z M214 315 L200.5 355 Q199.500 358 203 358 H247 Q250.500 358 249.500 355 L236 315 A27.500 27.500 0 1 0 214 315 Z"/></g>
+<symbol id="paw" viewBox="45 38 356 360"><use href="#pawshape"/></symbol>
+<symbol id="logo" viewBox="0 0 409 409"><rect width="409" height="409" rx="66" fill="#FFC31A"/><g transform="translate(-20.5 -16.5)" fill="#242326"><use href="#pawshape"/></g></symbol>
+<symbol id="logoalert" viewBox="0 0 409 409"><path fill="#DE251C" d="M119.757 0H289.243L409 119.757V289.243L289.243 409H119.757L0 289.243V119.757Z"/><g transform="translate(-20.5 -16.5)" fill="#FFFAEF"><use href="#pawshape"/></g></symbol>
+<symbol id="keyhole" viewBox="-30 -30 60 100"><path d="M-11 24 A27.5 27.5 0 1 1 11 24 L24.500 64 Q25.500 67 22 67 H-22 Q-25.500 67 -24.500 64 Z"/></symbol>
+<symbol id="tg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#2A9BD6"/><path fill="#fff" d="M6.800 15.700 23.300 9.200c.9-.3 1.500.2 1.300 1.200l-2.700 12.500c-.2.900-.8 1.100-1.500.700l-4.100-3-2 1.900c-.4.400-.8.300-.9-.2l-.7-4.200-5.800-1.200c-.7-.2-.8-.8-.1-1.200Zm6.900 2.600.5 2.500.4-2 6.200-6.100-7.100 5.600Z"/></symbol>
+<symbol id="dc" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#5865F2"/><path fill="#fff" fill-rule="evenodd" d="M12.600 9.600c-1.500.300-2.800.800-3.800 1.400C7 14 6.400 17 6.600 20.300c1.500 1.200 3 1.900 4.600 2.300l1-1.700c2.500.700 5.100.700 7.600 0l1 1.700c1.600-.400 3.100-1.100 4.600-2.300.3-3.600-.6-6.600-2.200-9.300-1-.6-2.300-1.100-3.800-1.400l-.6 1.200c-1.900-.3-3.700-.3-5.600 0ZM12.800 15a1.700 1.900 0 1 1 0 3.800 1.700 1.900 0 0 1 0-3.800Zm6.400 0a1.700 1.900 0 1 1 0 3.800 1.700 1.900 0 0 1 0-3.800Z"/></symbol>
+<symbol id="web" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="14"/><ellipse cx="16" cy="16" rx="6" ry="14"/><path d="M2.500 12h27M2.500 20h27"/></g></symbol>
+<symbol id="exe" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="26" height="22" rx="2"/><path d="M3 12h26M7 8.600h2M12 8.600h2"/></g></symbol>
+<symbol id="rar" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="24" height="24" rx="2"/><path d="M16 4v4m-2 0h4m-4 4h4m-2-4v8m-3 0h6v6h-6z"/></g></symbol>
+<symbol id="i-min" viewBox="0 0 10 10"><path stroke="currentColor" d="M0 5.500h10"/></symbol>
+<symbol id="i-max" viewBox="0 0 10 10"><path fill="none" stroke="currentColor" d="M.5.5h9v9h-9z"/></symbol>
+<symbol id="i-x" viewBox="0 0 10 10"><path stroke="currentColor" d="m.5.5 9 9m0-9-9 9"/></symbol>
+</defs></svg>
+<div class="sheet">
+<header><h1>Вариант 3: Протокол</h1><button data-restart>Отсчёт заново</button><button data-toggle-theme>Тёмная тема</button><a href="index.html">Все варианты</a></header>
+<section class="screen" id="alert"><h2>Окно алерта</h2>
+<div class="win alert" role="alertdialog" aria-label="Попытка чтения Telegram">
+ <div class="tb"><svg width="16" height="16" aria-hidden="true"><use href="#logoalert"/></svg>Paws Off<div style="margin-left:auto;padding-right:20px;color:var(--ink2)" class="num">21:47:03</div></div>
+ <div class="hd"><svg width="48" height="48" aria-hidden="true"><use href="#logoalert"/></svg><div><h3>setup_crack.exe пытался прочитать Telegram</h3><p>Доступ закрыт, процесс заморожен</p></div></div>
+ <table class="prot">
+  <tr><th>Файл</th><td class="mono">C:\Users\demo\<mark>Downloads</mark>\setup_crack\setup_crack.exe</td></tr>
+  <tr><th>Подпись</th><td><mark>нет</mark></td></tr>
+  <tr><th>Впервые замечен</th><td><mark>2 минуты назад</mark></td></tr>
+  <tr><th>Кто запустил</th><td class="mono"><ul class="tree"><li>explorer.exe</li><li><i>└</i>WinRAR.exe</li><li><i>└</i>setup_crack.exe <i>14208, заморожен</i></li></ul></td></tr>
+  <tr><th>Что хотел</th><td class="mono"><div class="files"><span><mark>tdata\key_datas</mark></span><span>отказ</span><span>tdata\D877F783D5D3EF8C\maps</span><span>отказ</span><span>ещё 39 файлов</span><span>отказ</span></div></td></tr>
+  <tr><th>Чем грозит</th><td>С этими файлами в Telegram входят без пароля и кода</td></tr>
+  <tr><th>Соединения</th><td class="mono">203.0.113.44:443, открыто в 21:46:41</td></tr>
+ </table>
+ <div class="acts">
+  <button class="btn pri" data-name="Завершить и в карантин" data-say="Процесс и его потомки завершатся. Файл уйдёт в карантин, оттуда его можно вернуть.">Завершить и в карантин</button>
+  <button class="btn" data-release aria-disabled="true" data-name="Отпустить без доступа" data-say="Программа заработает дальше, Telegram для неё закрыт. Браузеры пока не защищены."><i class="fill"></i><span>Отпустить без доступа</span><span class="cnt num">3</span></button>
+  <button class="btn" data-name="Оставить замороженной" data-say="Процесс ждёт решения в журнале. То же делает Esc.">Оставить замороженной</button>
+ </div>
+ <p class="hint" data-hint aria-live="polite">Жёлтым отмечено подозрительное. Без решения процесс остаётся замороженным.</p>
+</div></section>
+
+<section class="screen" id="main"><h2>Главное окно</h2>
+<div class="win main">
+ <div class="tb"><svg width="16" height="16" aria-hidden="true"><use href="#logo"/></svg>Paws Off<div class="caps"><button aria-label="Свернуть"><svg><use href="#i-min"/></svg></button><button aria-label="Развернуть"><svg><use href="#i-max"/></svg></button><button aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div></div>
+ <nav class="tabs"><button class="on">Охрана</button><button>Журнал</button><button>Карантин</button><button>Настройки</button></nav>
+ <table class="tbl big"><colgroup><col style="width:168px"><col style="width:128px"><col style="width:270px"><col><col style="width:140px"></colgroup>
+  <thead><tr><th>Что охраняем</th><th>Состояние</th><th>Папка</th><th>Кому можно</th><th class="r">Последний отказ</th></tr></thead><tbody>
+  <tr class="on"><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#tg"/></svg>Telegram</span></td><td>закрыт</td><td class="mono">%AppData%\Telegram Desktop\tdata</td><td>Telegram.exe, Telegram FZ-LLC</td><td class="r num">вчера, 23:10</td></tr>
+  <tr><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#dc"/></svg>Discord</span></td><td>закрыт</td><td class="mono">%AppData%\discord</td><td>Discord.exe, Discord Inc.</td><td class="r num">сегодня, 18:05</td></tr>
+  <tr><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg>Браузеры</span></td><td class="bad">не защищены</td><td>пароли и куки</td><td>любой программе</td><td class="r">не следим</td></tr></tbody></table>
+ <div class="sec" style="border-top:0;border-bottom:1px solid var(--rule)">Telegram</div>
+ <div class="fillp"><table class="prot">
+  <tr><th>Что внутри</th><td>Ключ входа в аккаунт и кэш переписки</td></tr>
+  <tr><th>Чем грозит кража</th><td>С этими файлами в Telegram входят без пароля и кода</td></tr>
+  <tr><th>Подпись Telegram.exe</th><td class="num">Telegram FZ-LLC, проверена сегодня в 08:14</td></tr>
+  <tr><th>Отказы</th><td class="num">2 за неделю, оба 22.12</td></tr></table></div>
+ <div class="sec">Последние отказы<button class="link" style="font-weight:400">Весь журнал</button></div>
+ <table class="tbl" style="border-top:1px solid var(--rule)"><colgroup><col style="width:168px"><col style="width:200px"><col style="width:128px"><col style="width:100px"><col><col style="width:140px"></colgroup>
+  <thead><tr><th>Когда</th><th>Программа</th><th>Куда</th><th class="r">Файлов</th><th>Подпись</th><th>Итог</th></tr></thead><tbody class="num">
+  <tr><td>23.12, 18:05:37</td><td class="mono">python.exe</td><td>Discord</td><td class="r">3</td><td>Python Software Foundation</td><td>отказ</td></tr>
+  <tr><td>22.12, 23:10:12</td><td class="mono">robocopy.exe</td><td>Telegram</td><td class="r">212</td><td>Microsoft Windows</td><td>отказ</td></tr>
+  <tr><td>22.12, 14:32:50</td><td class="mono">FreeFileSync.exe</td><td>Telegram</td><td class="r">212</td><td>есть</td><td>отказ</td></tr>
+  <tr><td>20.12, 16:08:21</td><td class="mono">launcher_update.exe</td><td>Discord</td><td class="r">7</td><td><mark>нет</mark></td><td>в карантине</td></tr></tbody></table>
+ <div class="stat"><span>Закрыто: Telegram, Discord</span><span>Замороженных нет</span><span class="num">Служба работает с 08:12, до входа в Windows</span></div>
+</div></section>
+
+<section class="screen" id="log"><h2>Журнал</h2>
+<div class="win main">
+ <div class="tb"><svg width="16" height="16" aria-hidden="true"><use href="#logo"/></svg>Paws Off<div class="caps"><button aria-label="Свернуть"><svg><use href="#i-min"/></svg></button><button aria-label="Развернуть"><svg><use href="#i-max"/></svg></button><button aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div></div>
+ <nav class="tabs"><button>Охрана</button><button class="on">Журнал</button><button>Карантин</button><button>Настройки</button></nav>
+ <table class="tbl"><colgroup><col style="width:168px"><col style="width:200px"><col style="width:128px"><col style="width:100px"><col><col style="width:140px"></colgroup>
+  <thead><tr><th>Когда</th><th>Программа</th><th>Куда</th><th class="r">Файлов</th><th>Подпись</th><th>Итог</th></tr></thead><tbody class="num">
+  <tr class="on"><td>23.12, 21:47:03</td><td class="mono">setup_crack.exe</td><td>Telegram</td><td class="r">41</td><td><mark>нет</mark></td><td class="bad">ждёт решения</td></tr>
+  <tr><td>23.12, 18:05:37</td><td class="mono">python.exe</td><td>Discord</td><td class="r">3</td><td>Python Software Foundation</td><td>отказ</td></tr>
+  <tr><td>22.12, 23:10:12</td><td class="mono">robocopy.exe</td><td>Telegram</td><td class="r">212</td><td>Microsoft Windows</td><td>отказ</td></tr>
+  <tr><td>22.12, 14:32:50</td><td class="mono">FreeFileSync.exe</td><td>Telegram</td><td class="r">212</td><td>есть</td><td>отказ</td></tr>
+  <tr><td>20.12, 16:08:21</td><td class="mono">launcher_update.exe</td><td>Discord</td><td class="r">7</td><td><mark>нет</mark></td><td>в карантине</td></tr></tbody></table>
+ <div class="sec" style="border-bottom:1px solid var(--rule)"><span class="mono" style="font-size:14px">setup_crack.exe</span><button class="link" style="font-weight:400">Скопировать отчёт</button></div>
+ <div class="det"><table class="prot">
+  <tr><th>Файл</th><td class="mono" style="overflow-wrap:anywhere">C:\Users\demo\<mark>Downloads</mark>\setup_crack\setup_crack.exe</td></tr>
+  <tr><th>Подпись</th><td><mark>нет</mark></td></tr>
+  <tr><th>Кто запустил</th><td class="mono">WinRAR.exe</td></tr>
+  <tr><th>Что хотел</th><td class="mono"><mark>tdata\key_datas</mark> и ещё 40 файлов</td></tr>
+  <tr><th>Чем грозит</th><td>С этими файлами в Telegram входят без пароля и кода</td></tr></table>
+  <div class="col"><h4>По секундам</h4><ol class="ev num"><li><time>21:45:02</time>первый запуск</li><li><time>21:46:41</time>соединение с 203.0.113.44:443</li><li><time>21:47:03</time>tdata\key_datas, отказ</li><li><time>21:47:03</time>ещё 40 файлов, отказ</li><li><time>21:47:04</time>процесс 14208 заморожен</li></ol></div></div>
+ <div class="foot"><button class="btn pri">Завершить и в карантин</button><button class="btn">Отпустить без доступа</button><p>Своя программа? <button class="link">Дать доступ</button>, нужен PIN</p></div>
+ <div class="stat"><span>Закрыто: Telegram, Discord</span><span class="bad">Заморожена 1 программа</span><span class="num">Служба работает с 08:12, до входа в Windows</span></div>
+</div></section>
+
+<section class="screen" id="tray"><h2>Меню у часов</h2>
+<div class="win tray"><div class="st"><b>Охрана включена</b><span>Последний отказ сегодня в 18:05</span></div><hr>
+ <div class="it"><svg width="16" height="16" aria-hidden="true"><use href="#tg"/></svg>Telegram<span>закрыт</span></div><div class="it"><svg width="16" height="16" aria-hidden="true"><use href="#dc"/></svg>Discord<span>закрыт</span></div><div class="it"><svg width="16" height="16" aria-hidden="true"><use href="#web"/></svg>Браузеры<span class="bad">не защищены</span></div><hr>
+ <button class="df">Открыть Paws Off</button><button>Журнал</button><button>Карантин</button><hr><button><span>Выключить охрану</span><span>нужен PIN</span></button></div></section>
+
+<section class="screen" id="states"><h2>Состояния кнопок</h2><div class="states">
+<span class="l">Обычная</span><button class="btn pri">Завершить и в карантин</button><button class="btn">Отпустить без доступа</button><button class="btn">Оставить замороженной</button>
+<span class="l">Наведение</span><button class="btn pri is-hover">Завершить и в карантин</button><button class="btn is-hover">Отпустить без доступа</button><button class="btn is-hover">Оставить замороженной</button>
+<span class="l">Нажатие</span><button class="btn pri is-active">Завершить и в карантин</button><button class="btn is-active">Отпустить без доступа</button><button class="btn is-active">Оставить замороженной</button>
+<span class="l">Фокус</span><button class="btn pri is-focus">Завершить и в карантин</button><button class="btn is-focus">Отпустить без доступа</button><button class="btn is-focus">Оставить замороженной</button>
+<span class="l">Неактивна</span><button class="btn pri" disabled>Завершить и в карантин</button><button class="btn" disabled>Отпустить без доступа&nbsp;<span class="num">3</span></button><button class="btn" disabled>Оставить замороженной</button>
+</div></section>
+</div>
+<script>
+(()=>{
+const q=new URLSearchParams(location.search),root=document.documentElement;
+const setTheme=t=>{root.classList.add('swap');root.dataset.theme=t;getComputedStyle(document.body).color;requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('swap')));document.querySelectorAll('[data-toggle-theme]').forEach(b=>b.textContent=t==='dark'?'Светлая тема':'Тёмная тема')};
+setTheme(q.get('theme')||'light');
+addEventListener('message',e=>{if(e.data&&e.data.theme)setTheme(e.data.theme);if(e.data&&e.data.restart)start()});
+document.querySelectorAll('[data-toggle-theme]').forEach(b=>b.onclick=()=>setTheme(root.dataset.theme==='dark'?'light':'dark'));
+if(q.get('screen')){root.classList.add('embed');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===q.get('screen')))}
+// Отсчёт 3 секунды, потом ещё секунда наведения или фокуса: так решено в design.md
+const a=document.querySelector('.alert'),rel=a.querySelector('[data-release]'),cnt=rel.querySelector('.cnt'),hint=a.querySelector('[data-hint]'),base=hint.textContent;
+let timer,hold,armed=false;
+const ready=()=>{rel.removeAttribute('aria-disabled');cnt.style.visibility='hidden';cnt.textContent='';if(rel.matches(':hover,:focus'))arm()};
+function start(){clearInterval(timer);clearTimeout(hold);armed=false;rel.classList.remove('holding');rel.setAttribute('aria-disabled','true');cnt.style.visibility='';let n=3;cnt.textContent=n;
+ if(q.has('hold'))return;if(q.has('ready'))return ready();
+ timer=setInterval(()=>{if(--n>0)cnt.textContent=n;else{clearInterval(timer);ready()}},1000)}
+function arm(){if(rel.getAttribute('aria-disabled')||armed)return;clearTimeout(hold);rel.classList.add('holding');hold=setTimeout(()=>armed=true,1000)}
+function disarm(){clearTimeout(hold);armed=false;rel.classList.remove('holding')}
+rel.addEventListener('pointerenter',arm);rel.addEventListener('focus',arm);rel.addEventListener('pointerleave',disarm);rel.addEventListener('blur',disarm);
+a.querySelectorAll('[data-say]').forEach(b=>{const on=()=>hint.textContent=b.dataset.say,off=()=>hint.textContent=base;
+ b.addEventListener('pointerenter',on);b.addEventListener('focus',on);b.addEventListener('pointerleave',off);b.addEventListener('blur',off);
+ b.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+ b.addEventListener('click',()=>{if(b===rel&&!armed)return;hint.textContent='Макет: выбрано «'+b.dataset.name+'»'})});
+addEventListener('keydown',e=>{if(e.key==='Escape')hint.textContent='Макет: выбрано «Оставить замороженной»'});
+document.querySelectorAll('[data-restart]').forEach(b=>b.onclick=start);
+document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',!o);b.nextElementSibling.hidden=o});
+start();
+})();
+</script></body></html>
