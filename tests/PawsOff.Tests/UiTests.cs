@@ -153,3 +153,20 @@ public class WindowTests
         failure?.Throw();
     }
 }
+
+public class EventTextTests
+{
+    [Fact]
+    public void Time_shows_milliseconds_of_first_and_last_attempt()
+    {
+        var text = new PawsOff.App.ViewModels.EventText(_ => null);
+        var entry = Samples.Event() with
+        {
+            Time = Samples.Start.AddMilliseconds(12),
+            LastTime = Samples.Start.AddMilliseconds(375),
+        };
+        Assert.Contains(text.Fields(entry), f => f.Value.EndsWith(":00:00.012 – "
+            + entry.LastTime.ToLocalTime().ToString("HH:mm:ss.fff"), StringComparison.Ordinal));
+        Assert.Contains(text.Fields(entry with { LastTime = entry.Time }), f => f.Value.EndsWith(":00:00.012", StringComparison.Ordinal));
+    }
+}

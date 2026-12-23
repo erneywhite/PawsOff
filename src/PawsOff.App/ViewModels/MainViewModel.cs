@@ -164,7 +164,7 @@ public sealed class MainViewModel : ViewModelBase
     {
         var row = new JournalRow(
             e,
-            $"{e.Time.ToLocalTime().ToString("g", Loc.Culture)}  {EventText.FileName(e.Process.ImagePath)} → {Text.Programs(e)}",
+            $"{EventText.Date(e.Time)}  {EventText.FileName(e.Process.ImagePath)} → {Text.Programs(e)}",
             $"{EventText.Outcome(e)}. {Loc.F("Journal_Attempts", e.Attempts)}");
 
         var wasSelected = Selected?.Event.Id == e.Id;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using PawsOff.Core;
 
@@ -41,7 +42,7 @@ public sealed class EventText(Func<string, ProtectedProgramState?> findProgram)
             new(Loc.T("Field_Path"), e.Process.ImagePath),
             new(Loc.T("Field_Publisher"), e.Process.Publisher ?? Loc.T("Field_Unsigned")),
             new(Loc.T("Field_FirstSeen"), Date(e.FirstSeen)),
-            new(Loc.T("Field_Time"), Date(e.Time)),
+            new(Loc.T("Field_Time"), Period(e)),
             new(Loc.T("Field_Attempts"), e.Attempts.ToString(Loc.Culture)),
             new(Loc.T("Field_Files"), files),
             new(Loc.T("Field_Ancestry"), e.Ancestry.Count == 0
@@ -62,8 +63,23 @@ public sealed class EventText(Func<string, ProtectedProgramState?> findProgram)
         return Redactor.Redact(report.ToString(), secretNames);
     }
 
-    private static string Date(DateTimeOffset time) => time.ToLocalTime().ToString("g", Loc.Culture);
+    // С миллисекундами: скрипт успевает обойти сотни файлов за доли секунды.
+    private const string ClockFormat = "HH:mm:ss.fff";
+
+    public static string Date(DateTimeOffset time)
+    {
+        var local = time.ToLocalTime();
+        return local.ToString("d", Loc.Culture) + " " + Clock(local);
+    }
+
+    private static string Clock(DateTimeOffset time) => time.ToLocalTime().ToString(ClockFormat, CultureInfo.InvariantCulture);
+
+    // Первая и последняя попытка: видно, за сколько программа обошла файлы.
+    private static string Period(DenialEvent e) =>
+        e.LastTime == e.Time ? Date(e.Time)
+        : e.LastTime.ToLocalTime().Date == e.Time.ToLocalTime().Date ? $"{Date(e.Time)} – {Clock(e.LastTime)}"
+        : $"{Date(e.Time)} – {Date(e.LastTime)}";
 
     private static string Describe(ProcessInfo p) =>
-        Loc.F("Field_ProcessId", FileName(p.ImagePath), p.Pid, p.StartTime.ToLocalTime().ToString("T", Loc.Culture));
+        Loc.F("Field_ProcessId", FileName(p.ImagePath), p.Pid, Clock(p.StartTime));
 }
