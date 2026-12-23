@@ -176,7 +176,8 @@
                 </Grid.RowDefinitions>
                 <DockPanel>
                     <v:StateMark Margin="16,0,10,0" VerticalAlignment="Center" State="{Binding State, Mode=OneWay}" />
-                    <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
+                    <!-- Ширина по самой длинной надписи: вкладки не должны ездить при смене состояния. -->
+                    <StackPanel Width="152" Margin="0,0,12,0" VerticalAlignment="Center">
                         <TextBlock LineHeight="17" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" Text="{app:T AppName}" />
                         <TextBlock x:Name="StateLabel" Style="{StaticResource Head}" FontSize="12" LineHeight="15" LineStackingStrategy="BlockLineHeight"
                                    Text="{Binding StateText, Mode=OneWay}" />

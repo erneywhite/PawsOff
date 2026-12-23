@@ -121,6 +121,13 @@ public class WindowTests
             live.Reset(programs, guard.Settings);
             Assert.Equal(state, live.State);
             Render(liveWindow, "state-" + state);
+            foreach (var language in new[] { "en", "ru" })
+            {
+                Loc.Use(language);
+                var label = new System.Windows.Controls.TextBlock { FontFamily = (FontFamily)application.FindResource("Look.Font"), FontSize = 12, Text = live.StateText };
+                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Assert.True(label.DesiredSize.Width <= 152, $"Надпись не влезает в шапку: {label.Text}, {label.DesiredSize.Width:0}");
+            }
         }
 
         Render(new AlertWindow(alert, () => null), "alert");

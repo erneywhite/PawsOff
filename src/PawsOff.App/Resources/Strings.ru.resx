@@ -76,7 +76,7 @@
   <data name="State_On" xml:space="preserve"><value>сторож активен</value></data>
   <data name="State_Partial" xml:space="preserve"><value>сторож активен не везде</value></data>
   <data name="State_Off" xml:space="preserve"><value>сторож не работает</value></data>
-  <data name="State_Empty" xml:space="preserve"><value>сторожу пока нечего охранять</value></data>
+  <data name="State_Empty" xml:space="preserve"><value>охранять пока нечего</value></data>
   <data name="State_NoLink" xml:space="preserve"><value>сторож не отвечает</value></data>
   <data name="State_Pending" xml:space="preserve"><value>сторож ждёт твоего решения</value></data>
   <data name="Tray_Denied" xml:space="preserve"><value>Отказано в доступе: {0}</value></data>
