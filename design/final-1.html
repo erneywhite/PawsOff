@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark" data-n="3"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Paws Off, финал 1: Пять пальцев и трей «Заметно»</title>
+<style>
+@font-face{font-family:'Onest';font-weight:400;src:url(fonts/onest-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Onest';font-weight:400;src:url(fonts/onest-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'Onest';font-weight:500;src:url(fonts/onest-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Onest';font-weight:500;src:url(fonts/onest-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'Onest';font-weight:600;src:url(fonts/onest-cyrillic-600-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Onest';font-weight:600;src:url(fonts/onest-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'Unbounded';font-weight:200 900;src:url(fonts/unbounded-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Unbounded';font-weight:200 900;src:url(fonts/unbounded-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(fonts/ibm-plex-mono-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url(fonts/ibm-plex-mono-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:clip}
+body{background:var(--desk);color:var(--ink);font:400 14px/20px var(--font);-webkit-font-smoothing:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+ul,ol{list-style:none}
+svg{display:block;flex:none}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.sheet{padding:32px;display:flex;flex-direction:column;gap:56px;align-items:flex-start;width:max-content;min-width:100%}
+.sheet>header{display:flex;align-items:center;gap:24px;width:100%}
+.sheet>header h1{font:500 20px/28px var(--head);margin-right:auto}
+.sheet>header a,.sheet>header button{color:var(--ink2);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.sheet>header a:hover,.sheet>header button:hover{color:var(--ink)}
+.screen>h2{font:500 14px/20px var(--font);color:var(--ink2);margin-bottom:12px}
+.pair{display:flex;gap:32px;align-items:flex-start}
+.swap *{transition:none!important}
+.embed body{background:transparent}
+.embed .sheet{padding:0;gap:0}
+.embed .sheet>header,.embed .screen>h2,.embed .screen:not(.on){display:none}
+:focus{outline:none}
+:focus-visible,.is-focus{outline:2px solid var(--focus);outline-offset:2px}
+.win{background:var(--win);border:1px solid var(--edge);overflow:hidden;position:relative;color:var(--ink)}
+.main{width:960px;height:640px;display:flex;flex-direction:column}
+.caps{display:flex;align-self:stretch}
+.caps button{width:44px;display:grid;place-items:center;color:var(--ink2)}
+.caps button:hover{background:var(--hover);color:var(--ink)}
+.caps button:last-child:hover{background:var(--red);color:var(--onred)}
+.caps svg{width:10px;height:10px}
+.num{font-variant-numeric:tabular-nums}
+.btn{position:relative;overflow:hidden;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;transition:background-color .14s,border-color .14s,color .14s}
+.btn>*{position:relative}
+.btn:disabled,.btn[aria-disabled=true]{cursor:not-allowed}
+.btn .fill{position:absolute;inset:0;transform:scaleX(0);transform-origin:0 50%}
+.btn.holding .fill{transform:scaleX(1);transition:transform 1s linear}
+.cnt{display:inline-block;min-width:12px;text-align:right}
+.link{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ink3)}
+.link:hover{text-decoration-color:currentColor}
+.states{display:grid;grid-template-columns:104px repeat(3,auto);gap:12px 16px;align-items:center;padding:20px;background:var(--win);border:1px solid var(--edge)}
+.states span.l{color:var(--ink2);font-size:13px}
+@media (prefers-reduced-motion:reduce){.btn,.btn .fill{transition:none!important}}
+:root{--font:'Onest',sans-serif;--head:'Unbounded',sans-serif;--mono:'IBM Plex Mono',monospace;--yellow:#FFC31A;--onyellow:#242326;--alarm:#DE251C;--onalarm:#FFFAEF;--alarmoff:#A3150E}
+[data-theme=dark]{--desk:#111013;--win:#2A292D;--sheet:#222125;--pane:#38373D;--ink:#F1F0F3;--ink2:#C0BEC6;--ink3:#A19FA8;--edge:#4C4A52;--rule:#38373D;--hover:#313036;--press:#48464E;--bhover:#45434B;--sel:#403E46;--pri:#F1F0F3;--prih:#FFFFFF;--prip:#D5D3DA;--onpri:#242326;--red:#FF8F84;--onred:#2A0B08;--off:#A6A4AD;--focus:#8DB8FF;--fill:#5B5963;--mark:#FFC31A;--onmark:#242326;--paw:#FFC31A;--fon:#FFC31A;--foff:#56545D;--palm:#C0BEC6;--trayhd:#38373D;--ontray:#F1F0F3}
+[data-theme=light]{--desk:#D5D5DA;--win:#F4F4F6;--sheet:#FFFFFF;--pane:#E6E6EA;--ink:#242326;--ink2:#54535A;--ink3:#66656D;--edge:#B9B8C0;--rule:#DEDDE3;--hover:#F0F0F3;--press:#CECDD6;--bhover:#DAD9E0;--sel:#E3E2E8;--pri:#242326;--prih:#3B3A3F;--prip:#111012;--onpri:#FBFBFC;--red:#C01D15;--onred:#FFFFFF;--off:#67666E;--focus:#1F5FBF;--fill:#C6C5CF;--mark:#FFD55F;--onmark:#242326;--paw:#242326;--fon:#F2B000;--foff:#D0CFD6;--palm:#242326;--trayhd:#FFC31A;--ontray:#242326}
+[hidden]{display:none!important}
+.win{border-radius:12px;font-size:14px;line-height:20px}
+.mono{font-family:var(--mono);font-size:12.5px}
+mark{background:var(--mark);color:var(--onmark);padding:1px 4px;margin:0 -1px;border-radius:4px}
+.btn{height:44px;padding:0 16px;border-radius:12px;background:var(--pane);font-weight:500}
+.btn .fill{background:var(--fill)}
+.btn:hover,.btn.is-hover{background:var(--bhover)}.btn:active,.btn.is-active{background:var(--press)}
+.btn.pri{background:var(--pri);color:var(--onpri)}
+.btn.pri:hover,.btn.pri.is-hover{background:var(--prih)}.btn.pri:active,.btn.pri.is-active{background:var(--prip)}
+.btn:disabled,.btn[aria-disabled=true]{background:var(--pane);color:var(--off)}
+.states{border-radius:12px}
+.quiet{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px;color:var(--ink2);white-space:nowrap}
+.quiet:hover,.quiet.is-hover{background:var(--pane);color:var(--ink)}
+.sheet>header{flex-wrap:wrap}
+[data-n="3"] .n12,[data-n="12"] .n3{display:none!important}
+.lock{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:5px;background:var(--yellow);color:var(--onyellow);flex:none}
+.lock svg{fill:currentColor}
+.lock.no{background:none;box-shadow:inset 0 0 0 1.5px var(--red)}
+.bad{color:var(--red)}
+.fp{fill:var(--foff);overflow:visible}.fp .on{fill:var(--fon)}.fp .palm{fill:var(--palm)}
+/* алерт */
+.alert{width:640px}
+.field{background:var(--alarm);color:var(--onalarm);position:relative;overflow:hidden}
+.field h3{font-family:var(--head);font-weight:500;overflow-wrap:anywhere}
+.field p{font-size:16px;line-height:24px;font-weight:500}
+.field .paw{position:absolute;fill:currentColor}
+.field .by{font-size:13px;line-height:20px;font-weight:500}
+.prot{width:100%;border-collapse:collapse;background:var(--sheet)}
+.prot th{font-weight:400;color:var(--ink2);text-align:left;vertical-align:top;width:152px;padding:6px 0 6px 24px;white-space:nowrap}
+.prot td{padding:6px 24px 6px 0;vertical-align:top;overflow-wrap:anywhere}
+.prot tr+tr>*{border-top:1px solid var(--rule)}
+.alert .prot{border-bottom:1px solid var(--rule)}
+.tree li{display:flex;gap:8px}.tree i{font-style:normal;color:var(--ink3)}
+.tree{max-height:130px;overflow-y:auto}
+.tree button{color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-family:var(--font);font-size:13px}
+.files{display:grid;grid-template-columns:1fr auto}
+.files span:nth-child(even){color:var(--red);font-family:var(--font);font-size:13px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 24px 0}
+.acts .pri{grid-column:1/-1;height:48px;font-size:15px}
+.under{display:flex;align-items:center;gap:16px;padding:8px 14px 12px 24px;min-height:60px}
+.hint{flex:1;font-size:13px;line-height:18px;color:var(--ink2)}
+/* тихий отказ */
+.notice{width:464px;padding:16px 20px 16px}
+.notice .t{display:flex;gap:12px;align-items:flex-start}
+.notice h3{font:500 16px/22px var(--font)}
+.notice p{color:var(--ink2)}
+.notice time{margin-left:auto;color:var(--ink3);font-size:13px}
+.notice dl{display:grid;grid-template-columns:72px 1fr;gap:4px 12px;margin:12px 0 16px;font-size:13px}
+.notice dt{color:var(--ink2)}
+.notice .b{display:flex;gap:8px}.notice .btn{height:40px}
+/* окно */
+.bar{display:flex;align-items:center;height:48px;padding-left:16px;flex:none}
+.bar .name{display:flex;align-items:center;gap:8px;font-weight:500;margin-right:20px}
+.tabs{display:flex;gap:4px;margin-right:auto}
+.tabs button{height:32px;padding:0 12px;border-radius:8px;color:var(--ink2)}
+.tabs button:hover{background:var(--hover);color:var(--ink)}
+.tabs .on{background:var(--pane);color:var(--ink);font-weight:500}
+.ttl{display:flex;align-items:baseline;gap:16px;padding:8px 16px 16px;height:60px;flex:none;position:relative}
+.ttl h3{font:500 20px/32px var(--head)}
+.ttl p{color:var(--ink2)}
+.tbl{width:100%;border-collapse:collapse;background:var(--sheet);table-layout:fixed;flex:none}
+.tbl th{font-weight:400;font-size:13px;color:var(--ink2);text-align:left;height:28px;background:var(--win);border-bottom:1px solid var(--rule)}
+.tbl th,.tbl td{padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl th:first-child,.tbl td:first-child{padding-left:16px}.tbl th:last-child,.tbl td:last-child{padding-right:16px}
+.tbl td{height:32px;border-bottom:1px solid var(--rule)}
+.tbl.big td{height:40px}
+.tbl.sm td{height:28px;border:0}
+.tbl .r{text-align:right}
+.tbl tbody tr:hover,.tbl tr.is-hover{background:var(--hover)}
+.tbl tbody tr.on{background:var(--sel)}
+.app,.lk{display:flex;align-items:center;gap:10px}
+.app{font-weight:500}
+.lk{gap:8px}
+.let{width:20px;height:20px;border-radius:5px;background:var(--pane);display:grid;place-items:center;font:500 11px/1 var(--font);flex:none}
+.sec{display:flex;align-items:center;justify-content:space-between;height:36px;padding:0 16px;font-weight:500;flex:none}
+.fillp{background:var(--sheet);flex:1;min-height:0;position:relative;overflow:hidden}
+.fillp .prot th,.det .prot th{padding-left:16px;width:188px}
+.fillp .prot,.det .prot{position:relative;background:none}
+.strip{display:flex;gap:16px;align-items:center;height:44px;padding:0 16px;flex:none;color:var(--ink2)}
+.rest{flex:1;min-height:0}
+.stat{display:flex;gap:24px;height:28px;align-items:center;padding:0 16px;border-top:1px solid var(--rule);color:var(--ink2);font-size:13px;flex:none}
+.stat span:last-child{margin-left:auto}
+.rh{display:flex;align-items:center;height:48px;padding:0 8px 0 16px;flex:none}
+.rh h3{font:500 15px/24px var(--head);margin-right:auto}
+.det{flex:1;min-height:0;display:grid;grid-template-columns:1fr 368px;background:var(--sheet);position:relative;overflow:hidden}
+.det .prot{align-self:start}.det .prot th{width:148px}
+.det .col{border-left:1px solid var(--rule);padding:8px 16px;position:relative;overflow:hidden}
+.det h4{font:500 14px/20px var(--font);margin-bottom:4px}
+.ev li{display:grid;grid-template-columns:76px 1fr;padding:2px 0;position:relative}
+.ev time{color:var(--ink3)}
+.foot{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--rule);flex:none}
+.foot p{margin-left:auto;color:var(--ink2)}
+/* трей */
+.tray{width:336px}
+.tray .hd{position:relative;overflow:hidden;padding:16px 20px;height:80px}
+.tray .hd h3{font:500 16px/24px var(--head)}
+.tray .hd p{font-size:13px}
+.tray .hd .paw{position:absolute}
+.tray ul{background:var(--sheet);padding:8px 20px}
+.tray li{display:flex;align-items:center;gap:10px;height:36px}
+.tray li>span:last-child{margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--ink2);font-size:13px}
+.tray li>span.bad:last-child{color:var(--red)}
+.tray .lastx{padding:8px 20px 0;font-size:13px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+.tray .go{padding:12px 20px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tray .off{padding:12px 20px 16px;font-size:13px;color:var(--ink2)}
+.tray .way i{flex:0 0 36px;border-top:2px solid var(--ink3);margin-right:-10px}
+.tray .way i.x{flex-basis:18px;border-top-style:dashed;border-color:var(--edge);margin:0 0 0 -10px}
+.tray .way i.o{flex-basis:82px;border-color:var(--red);margin:0}
+.tray .way .lock{width:28px;height:28px;border-radius:7px}
+/* выбор при установке */
+.ttl .link{margin-left:auto}
+.pick{width:720px;display:flex;flex-direction:column}
+.ph{position:relative;padding:8px 24px 16px;overflow:hidden}
+.ph h3{font:500 22px/32px var(--head)}
+.ph p{color:var(--ink2)}
+.pl{background:var(--sheet);padding:4px 0 8px;border-top:1px solid var(--rule)}
+.pl h4{font:500 13px/20px var(--font);color:var(--ink2);padding:8px 24px 4px}
+.pl hr{border:0;border-top:1px solid var(--rule);margin:8px 24px}
+.pk{display:grid;grid-template-columns:20px 20px 120px 1fr 232px;gap:0 12px;align-items:center;height:32px;padding:0 24px;cursor:pointer}
+.pk:hover{background:var(--hover)}.pk b{font-weight:500}
+.pk>span:last-child{color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk.no{cursor:default;color:var(--ink2)}.pk.no:hover{background:none}
+.pk input{appearance:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--ink3);display:grid;place-items:center;cursor:pointer}
+.pk input:checked{background:var(--cb,var(--yellow));border-color:var(--cb,var(--yellow))}
+.pk input:checked::after{content:"";width:10px;height:5px;border:solid var(--cbi,var(--onyellow));border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.pick .foot{padding:12px 24px}
+/* смело: пять пальцев лапы показывают пять признаков кражи */
+.field{padding:16px 24px 16px 180px;min-height:148px;display:flex;flex-direction:column}
+.field h3{font-size:22px;line-height:30px;margin-top:6px}
+.field .fp{position:absolute;left:18px;top:16px;--foff:var(--alarmoff);--fon:var(--yellow);--palm:var(--onalarm)}
+.field .by{display:flex;justify-content:space-between}
+.sg{display:flex;align-items:center;gap:8px}
+.ttl h3{font-size:22px}
+.signs{display:grid;grid-template-columns:96px 1fr;gap:20px;align-items:center;padding:8px 0;margin:0 -16px 6px;padding-inline:16px;border-bottom:1px solid var(--rule)}
+.det .ev li{padding:0}
+.signs li{padding:0;color:var(--ink3)}.signs li.on{color:var(--ink)}
+.signs li.on::before{background:var(--fon)}
+.signs li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--foff);margin-right:10px}
+.det .col{padding:0 16px}
+.tray .hd{background:var(--win)}
+.tray .hd p{color:var(--ink2)}
+.notice .fp{width:40px;height:40px}
+.pick .pk{grid-template-columns:20px 20px 120px 1fr 20px 232px}.pick .pk.no>span:last-child{grid-column:6}
+.pk .will{visibility:hidden}.pk input:checked~.will{visibility:visible}
+.pick{--cb:var(--pri);--cbi:var(--onpri)}
+/* Лапа-шкала: ладонь другого цвета, чем пальцы, рядом подпись. Жёлтая лапа одним цветом только украшает.
+   В одном окне бывает что-то одно. */
+[data-theme=light]{--trayhd:#E6E6EA}
+.ms{color:var(--ink3)}.jr td:first-child{font-size:13px;text-overflow:clip}
+.jr th,.jr td{padding-inline:10px}
+.few{font-size:13px}.jr tr.on .ms{color:var(--ink2)}
+.alert{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
+.alert>*{flex:none}
+.alert .mid{flex:0 1 auto;min-height:120px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--ink3) transparent;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.alert .prot{border:0}.tree{max-height:none}
+.alert .under{border:0}
+.fillp .paw{position:absolute;right:20px;top:12px;width:232px;height:232px;fill:var(--paw);z-index:1}
+.rest{position:relative;clip-path:inset(-40px 0 0 0)}
+.rest .paw{position:absolute;right:16px;top:-36px;width:132px;height:132px;fill:var(--paw)}
+.stat{position:relative;background:var(--win)}
+.tray .hd{background:var(--trayhd);color:var(--ink)}
+.tray .hd .paw{width:128px;height:128px;right:-18px;top:14px;fill:var(--paw)}
+.ph .paw{position:absolute;right:20px;top:-4px;width:128px;height:128px;fill:var(--paw)}
+.pick .pk{grid-template-columns:20px 20px 120px 1fr 232px}.pick .pk.no>span:last-child{grid-column:auto}
+.pick{--cb:var(--yellow);--cbi:var(--onyellow)}
+.ev li{grid-template-columns:100px 1fr}
+.how{display:flex;justify-content:space-between}.how span{font-weight:400;font-size:13px;color:var(--ink2)}
+.one{margin:0 -16px 8px;padding:12px 16px;border-bottom:1px solid var(--rule)}.one p{color:var(--ink2)}
+/* карантин */
+.main{position:relative}
+.qt td{height:48px}.qa{display:flex;gap:8px;justify-content:flex-end}
+.qa .btn,.st .btn{height:32px;padding:0 12px;border-radius:8px;font-size:13px}
+.veil{position:absolute;inset:0;display:grid;place-items:center;background:rgb(17 16 19/.6);z-index:3}
+/* PIN */
+.pins{display:grid;grid-template-columns:repeat(3,304px);gap:16px;align-items:start}
+.pin{width:304px;padding:20px}
+.pt{display:flex;gap:12px;align-items:center}.pt h3{font:500 16px/24px var(--head)}
+.pin>p{margin:12px 0;color:var(--ink2)}
+.pin label{display:block;font-size:13px;color:var(--ink2);margin-top:8px}
+.pin input{display:block;width:100%;height:44px;margin-top:4px;padding:0 14px;border:1px solid var(--ink3);border-radius:10px;background:var(--sheet);color:var(--ink);font:500 20px/1 var(--font);letter-spacing:.2em}
+.pin input[aria-invalid]{border:1.5px solid var(--red)}
+.pin>p.err{color:var(--red);font-size:13px;margin:4px 0 8px;min-height:20px}
+.pb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* настройки */
+.sl{flex:1;background:var(--sheet);border-top:1px solid var(--rule)}
+.st{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:64px;padding:8px 16px;border-bottom:1px solid var(--rule)}
+.st b{font-weight:500}.st p{color:var(--ink2);font-size:13px}
+.st select{height:32px;padding:0 8px;border:1px solid var(--ink3);border-radius:8px;background:var(--sheet);color:var(--ink);font:inherit;min-width:136px}
+.seg{display:flex;gap:2px;padding:2px;background:var(--pane);border-radius:10px}
+.seg button{height:28px;padding:0 12px;border-radius:8px;color:var(--ink2)}.seg button[aria-pressed=true]{background:var(--pri);color:var(--onpri);font-weight:500}
+.sw{position:relative;cursor:pointer;flex:none}.sw input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.sw i{display:block;width:44px;height:24px;border-radius:12px;border:1.5px solid var(--ink3);position:relative}
+.sw i::after{content:"";position:absolute;left:4px;top:3.5px;width:14px;height:14px;border-radius:7px;background:var(--ink3);transition:transform .14s}
+.sw input:checked+i{background:var(--yellow);border-color:var(--yellow)}.sw input:checked+i::after{transform:translateX(20px);background:var(--onyellow)}
+.sw input:focus-visible+i{outline:2px solid var(--focus);outline-offset:2px}
+.pin input::-ms-reveal{display:none}
+</style></head><body>
+<svg class="sprite" aria-hidden="true"><defs>
+<g id="pawshape"><path transform="translate(0 -5)" d="M237 48 C249 48 250 65 252 83 C255 106 262 131 257 164 C253 193 247 214 232 214 C214 214 207 178 207 147 C207 127 211 117 217 95 C222 76 223 48 237 48 Z"/><path transform="translate(-5 -10)" d="M150 102 C165 101 161 125 169 143 C178 164 189 175 188 208 C187 229 181 239 171 239 C156 239 143 214 141 189 C140 172 141 163 137 144 C133 123 136 103 150 102 Z"/><path transform="translate(5 -9)" d="M329 106 C340 106 341 119 337 134 C331 159 330 173 321 195 C313 215 301 240 288 240 C273 240 274 210 278 191 C285 161 298 146 313 121 C319 111 323 106 329 106 Z"/><path transform="translate(-3 -13)" d="M62 206 C73 205 80 222 94 229 C111 237 122 242 129 265 C135 287 123 299 106 294 C91 290 80 277 72 262 C63 247 51 236 51 220 C51 211 56 206 62 206 Z"/><path transform="translate(4 -9)" d="M391 182 C406 183 398 202 391 217 C378 247 355 284 337 284 C323 284 323 261 331 246 C341 226 353 220 366 205 C375 195 382 182 391 182 Z"/><path fill-rule="evenodd" d="M225 229 C253 229 273 243 289 262 C302 278 322 282 332 299 C349 328 330 367 302 384 C275 401 256 384 225 384 C194 384 175 401 149 384 C123 367 106 332 122 305 C131 290 143 290 155 271 C169 249 200 229 225 229 Z M214 315 L200.5 355 Q199.500 358 203 358 H247 Q250.500 358 249.500 355 L236 315 A27.500 27.500 0 1 0 214 315 Z"/></g>
+<symbol id="paw" viewBox="45 38 356 360"><use href="#pawshape"/></symbol>
+<symbol id="logo" viewBox="0 0 409 409"><rect width="409" height="409" rx="66" fill="#FFC31A"/><g transform="translate(-20.5 -16.5)" fill="#242326"><use href="#pawshape"/></g></symbol>
+<symbol id="logoalert" viewBox="0 0 409 409"><path fill="#DE251C" d="M119.757 0H289.243L409 119.757V289.243L289.243 409H119.757L0 289.243V119.757Z"/><g transform="translate(-20.5 -16.5)" fill="#FFFAEF"><use href="#pawshape"/></g></symbol>
+<symbol id="keyhole" viewBox="-30 -30 60 100"><path d="M-11 24 A27.5 27.5 0 1 1 11 24 L24.500 64 Q25.500 67 22 67 H-22 Q-25.500 67 -24.500 64 Z"/></symbol>
+<symbol id="tg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#2A9BD6"/><path fill="#fff" d="M6.800 15.700 23.300 9.200c.9-.3 1.500.2 1.300 1.200l-2.700 12.500c-.2.900-.8 1.100-1.500.700l-4.100-3-2 1.900c-.4.400-.8.300-.9-.2l-.7-4.200-5.800-1.200c-.7-.2-.8-.8-.1-1.200Zm6.900 2.600.5 2.500.4-2 6.200-6.100-7.100 5.600Z"/></symbol>
+<symbol id="dc" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#5865F2"/><path fill="#fff" fill-rule="evenodd" d="M12.600 9.600c-1.500.300-2.800.800-3.800 1.400C7 14 6.400 17 6.600 20.300c1.500 1.200 3 1.900 4.600 2.300l1-1.700c2.500.700 5.100.700 7.600 0l1 1.700c1.600-.400 3.100-1.100 4.600-2.300.3-3.600-.6-6.600-2.200-9.300-1-.6-2.300-1.100-3.800-1.400l-.6 1.200c-1.900-.3-3.700-.3-5.600 0ZM12.800 15a1.700 1.900 0 1 1 0 3.800 1.700 1.900 0 0 1 0-3.800Zm6.400 0a1.700 1.900 0 1 1 0 3.800 1.700 1.900 0 0 1 0-3.800Z"/></symbol>
+<symbol id="web" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="14"/><ellipse cx="16" cy="16" rx="6" ry="14"/><path d="M2.500 12h27M2.500 20h27"/></g></symbol>
+<symbol id="exe" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="26" height="22" rx="2"/><path d="M3 12h26M7 8.600h2M12 8.600h2"/></g></symbol>
+<symbol id="rar" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="24" height="24" rx="2"/><path d="M16 4v4m-2 0h4m-4 4h4m-2-4v8m-3 0h6v6h-6z"/></g></symbol>
+<symbol id="i-min" viewBox="0 0 10 10"><path stroke="currentColor" d="M0 5.500h10"/></symbol>
+<symbol id="i-max" viewBox="0 0 10 10"><path fill="none" stroke="currentColor" d="M.5.5h9v9h-9z"/></symbol>
+<symbol id="i-x" viewBox="0 0 10 10"><path stroke="currentColor" d="m.5.5 9 9m0-9-9 9"/></symbol>
+<g id="f1"><path transform="translate(-3 -13)" d="M62 206 C73 205 80 222 94 229 C111 237 122 242 129 265 C135 287 123 299 106 294 C91 290 80 277 72 262 C63 247 51 236 51 220 C51 211 56 206 62 206 Z"/></g><g id="f2"><path transform="translate(-5 -10)" d="M150 102 C165 101 161 125 169 143 C178 164 189 175 188 208 C187 229 181 239 171 239 C156 239 143 214 141 189 C140 172 141 163 137 144 C133 123 136 103 150 102 Z"/></g><g id="f3"><path transform="translate(0 -5)" d="M237 48 C249 48 250 65 252 83 C255 106 262 131 257 164 C253 193 247 214 232 214 C214 214 207 178 207 147 C207 127 211 117 217 95 C222 76 223 48 237 48 Z"/></g><g id="f4"><path transform="translate(5 -9)" d="M329 106 C340 106 341 119 337 134 C331 159 330 173 321 195 C313 215 301 240 288 240 C273 240 274 210 278 191 C285 161 298 146 313 121 C319 111 323 106 329 106 Z"/></g><g id="f5"><path transform="translate(4 -9)" d="M391 182 C406 183 398 202 391 217 C378 247 355 284 337 284 C323 284 323 261 331 246 C341 226 353 220 366 205 C375 195 382 182 391 182 Z"/></g><g id="palm"><path fill-rule="evenodd" d="M225 229 C253 229 273 243 289 262 C302 278 322 282 332 299 C349 328 330 367 302 384 C275 401 256 384 225 384 C194 384 175 401 149 384 C123 367 106 332 122 305 C131 290 143 290 155 271 C169 249 200 229 225 229 Z M214 315 L200.5 355 Q199.500 358 203 358 H247 Q250.500 358 249.500 355 L236 315 A27.500 27.500 0 1 0 214 315 Z"/></g><symbol id="i-copy" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.500" y="5.500" width="8" height="8" rx="1.500"/><path d="M10.500 5.500V4A1.500 1.500 0 0 0 9 2.500H4A1.500 1.500 0 0 0 2.500 4v5A1.500 1.500 0 0 0 4 10.500h1.500"/></g></symbol></defs></svg>
+<div class="sheet"><header><h1>Финал 1: Пять пальцев и трей «Заметно»</h1><button data-toggle-n>12 сейфов</button><button data-restart>Отсчёт заново</button><button data-toggle-theme>Светлая тема</button><a href="compare-3.html">Рядом</a></header>
+<section class="screen" id="alert"><h2>Алерт: программа заморожена</h2>
+<div class="win alert" role="alertdialog" aria-label="Попытка чтения Telegram"><div class="field"><svg class="fp" width="142" height="142" viewBox="45 38 356 360" role="img" aria-label="Признаков кражи: 4 из 5"><use href="#f1" class="on"/><use href="#f2" class="on"/><use href="#f3" class="on"/><use href="#f4" class="on"/><use href="#f5"/><use class="palm" href="#palm"/></svg><div class="by num"><span>Признаков кражи: 4 из 5</span><span>21:47:03.412</span></div><h3 title="setup_crack.exe">setup_crack.exe<br><span style="white-space:nowrap">лез в Telegram</span></h3><p>Доступ закрыт, процесс заморожен</p></div>
+<div class="mid" tabindex="-1"><table class="prot"><tr><th>Файл</th><td class="mono">C:\Users\demo\<mark>Downloads</mark>\setup_crack\setup_crack.exe</td></tr><tr><th>Подпись</th><td><mark>нет</mark></td></tr><tr><th>Впервые замечен</th><td><mark>2 минуты назад</mark></td></tr>
+<tr><th>Кто запустил</th><td class="mono"><ul class="tree"><li>explorer.exe</li><li style="padding-left:12px"><i>└</i>WinRAR.exe</li><li style="padding-left:24px"><i>└</i><span>setup_crack.exe <i>14208, заморожен</i></span></li></ul></td></tr>
+<tr><th>Что хотел</th><td class="mono"><div class="files"><span><mark>tdata\key_datas</mark></span><span>отказ</span><span>tdata\D877F783D5D3EF8C\maps</span><span>отказ</span><span>ещё 39 файлов</span><span>отказ</span></div></td></tr>
+<tr><th>Чем грозит</th><td>С этими файлами в Telegram входят без пароля и кода</td></tr><tr><th>Соединения</th><td class="mono">203.0.113.44:443, открыто в 21:46:41.087</td></tr></table></div>
+<div class="acts"><button class="btn pri" data-name="Завершить и в карантин" data-say="Процесс и его потомки завершатся. Файл уйдёт в карантин, оттуда его можно вернуть.">Завершить и в карантин</button>
+<button class="btn" data-release aria-disabled="true" data-name="Отпустить без доступа" data-say="Программа заработает дальше, Telegram останется для неё закрыт. Браузеры пока не защищены."><i class="fill"></i><span>Отпустить без доступа</span><span class="cnt num">3</span></button>
+<button class="btn" data-name="Оставить замороженной" data-say="Процесс ждёт решения в журнале. То же делает Esc.">Оставить замороженной</button></div>
+<div class="under"><p class="hint" data-hint aria-live="polite">Жёлтые пальцы и строки показывают, что подозрительно. Без решения процесс остаётся замороженным.</p><button class="quiet" data-copy><svg width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg>Скопировать отчёт</button></div></div></section>
+<section class="screen" id="long"><h2>Алерт: длинный путь и цепочка из 8 процессов</h2>
+<div class="win alert" role="alertdialog" aria-label="Попытка чтения Telegram"><div class="field"><svg class="fp" width="142" height="142" viewBox="45 38 356 360" role="img" aria-label="Признаков кражи: 5 из 5"><use href="#f1" class="on"/><use href="#f2" class="on"/><use href="#f3" class="on"/><use href="#f4" class="on"/><use href="#f5" class="on"/><use class="palm" href="#palm"/></svg><div class="by num"><span>Признаков кражи: 5 из 5</span><span>21:47:03.412</span></div><h3 title="svchost_update_helper_x64.exe">svchost_upd…r_x64.exe<br><span style="white-space:nowrap">лез в Telegram</span></h3><p>Доступ закрыт, процесс заморожен</p></div>
+<div class="mid" tabindex="-1"><table class="prot"><tr><th>Файл</th><td class="mono"><span title="C:\Users\demo\AppData\Local\Temp\Photoshop 2027 v28.1 x64 Multilingual\Instructions and patch\Disable antivirus first\svchost_update_helper_x64.exe">C:\Users\demo\AppData\Local\<mark>Temp</mark>\Photoshop 2027 v28.1 x64…\Disable antivirus first\svchost_update_helper_x64.exe</span></td></tr><tr><th>Подпись</th><td><mark>нет</mark></td></tr><tr><th>Впервые замечен</th><td><mark>минуту назад</mark></td></tr>
+<tr><th>Кто запустил</th><td class="mono"><ul class="tree"><li style="padding-left:0px"><span>explorer.exe</span></li><li style="padding-left:12px"><i>└</i><button data-more>ещё 5 процессов</button></li><li data-mid hidden style="padding-left:12px"><i>└</i><span>WinRAR.exe</span></li><li data-mid hidden style="padding-left:24px"><i>└</i><span>setup_crack.exe</span></li><li data-mid hidden style="padding-left:36px"><i>└</i><span>cmd.exe</span></li><li data-mid hidden style="padding-left:48px"><i>└</i><span>wscript.exe</span></li><li data-mid hidden style="padding-left:60px"><i>└</i><span>cmd.exe</span></li><li style="padding-left:24px"><i>└</i><span><mark>powershell.exe</mark></span></li><li style="padding-left:36px"><i>└</i><span>svchost_update_helper_x64.exe <i>15932, заморожен</i></span></li></ul></td></tr>
+<tr><th>Что хотел</th><td class="mono"><div class="files"><span><mark>tdata\key_datas</mark></span><span>отказ</span><span>tdata\D877F783D5D3EF8C\maps</span><span>отказ</span><span>ещё 39 файлов</span><span>отказ</span></div></td></tr>
+<tr><th>Чем грозит</th><td>С этими файлами в Telegram входят без пароля и кода</td></tr><tr><th>Соединения</th><td class="mono">203.0.113.44:443 и ещё 3 адреса</td></tr></table></div>
+<div class="acts"><button class="btn pri" data-name="Завершить и в карантин" data-say="Процесс и его потомки завершатся. Файл уйдёт в карантин, оттуда его можно вернуть.">Завершить и в карантин</button>
+<button class="btn" data-release aria-disabled="true" data-name="Отпустить без доступа" data-say="Программа заработает дальше, Telegram останется для неё закрыт. Браузеры пока не защищены."><i class="fill"></i><span>Отпустить без доступа</span><span class="cnt num">3</span></button>
+<button class="btn" data-name="Оставить замороженной" data-say="Процесс ждёт решения в журнале. То же делает Esc.">Оставить замороженной</button></div>
+<div class="under"><p class="hint" data-hint aria-live="polite">Жёлтые пальцы и строки показывают, что подозрительно. Без решения процесс остаётся замороженным.</p><button class="quiet" data-copy><svg width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg>Скопировать отчёт</button></div></div></section>
+<section class="screen" id="notice"><h2>Обычный отказ, один признак</h2>
+<div class="win notice"><div class="t"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><h3>FreeFileSync.exe не пустили в Telegram</h3><p>Доступ закрыт, программа работает дальше</p></div><time class="num">14:32</time></div>
+<dl><dt>Признак</dt><dd>полезла за ключом входа</dd><dt>Подпись</dt><dd>есть, замечена 3 недели назад</dd><dt>Хотел</dt><dd>212 файлов, среди них <mark>key_datas</mark></dd></dl><div class="b"><button class="btn">Открыть в журнале</button><button class="btn">Скрыть</button></div></div></section>
+<section class="screen" id="main"><h2>Главное окно</h2>
+<div class="win main"><div class="bar"><span class="name"><svg width="22" height="22" aria-hidden="true"><use href="#logo"/></svg>Paws Off</span><nav class="tabs"><button class=on>Охрана</button><button>Журнал</button><button>Карантин</button><button>Настройки</button></nav><div class="caps"><button aria-label="Свернуть"><svg><use href="#i-min"/></svg></button><button aria-label="Развернуть"><svg><use href="#i-max"/></svg></button><button aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div></div>
+<div class="ttl n3"><h3>Закрыто 2 из 3</h3><p>Браузеры пока не защищены</p><button class="link">Изменить список</button></div><div class="ttl n12"><h3>Закрыто 9 из 12</h3><p>Браузеры пока не защищены</p><button class="link">Изменить список</button></div>
+<div class="n3"><table class="tbl big"><colgroup><col style="width:156px"><col style="width:140px"><col style="width:276px"><col><col style="width:136px"></colgroup><thead><tr><th>Что охраняем</th><th>Состояние</th><th>Папка</th><th>Кому можно</th><th class="r">Последний отказ</th></tr></thead><tbody><tr class=on><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#tg"/></svg>Telegram</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%AppData%\Telegram Desktop\tdata">%AppData%\Telegram Desktop\tdata</td><td title="Telegram.exe, Telegram FZ-LLC">Telegram.exe, Telegram FZ-LLC</td><td class="r num">вчера, 23:10</td></tr><tr><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#dc"/></svg>Discord</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%AppData%\discord">%AppData%\discord</td><td title="Discord.exe, Discord Inc.">Discord.exe, Discord Inc.</td><td class="r num">сегодня, 18:05</td></tr><tr><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg>Браузеры</span></td><td><span class="lk bad"><span class="lock no"><svg style="fill:var(--red)" width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>не защищены</span></td><td class="" title="пароли и куки">пароли и куки</td><td title="любой программе">любой программе</td><td class="r num">не следим</td></tr></tbody></table></div><div class="n12"><table class="tbl "><colgroup><col style="width:156px"><col style="width:140px"><col style="width:276px"><col><col style="width:136px"></colgroup><thead><tr><th>Что охраняем</th><th>Состояние</th><th>Папка</th><th>Кому можно</th><th class="r">Последний отказ</th></tr></thead><tbody><tr class=on><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#tg"/></svg>Telegram</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%AppData%\Telegram Desktop\tdata">%AppData%\Telegram Desktop\tdata</td><td title="Telegram.exe, Telegram FZ-LLC">Telegram.exe, Telegram FZ-LLC</td><td class="r num">вчера, 23:10</td></tr><tr><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#dc"/></svg>Discord</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%AppData%\discord">%AppData%\discord</td><td title="Discord.exe, Discord Inc.">Discord.exe, Discord Inc.</td><td class="r num">сегодня, 18:05</td></tr><tr><td><span class="app"><span class="let">S</span>Steam</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="C:\Program Files (x86)\Steam\config">C:\Program Files (x86)\Steam\config</td><td title="steam.exe, Valve Corp.">steam.exe, Valve Corp.</td><td class="r num">19.12, 20:44</td></tr><tr><td><span class="app"><span class="let">&gt;_</span>Ключи SSH</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%UserProfile%\.ssh">%UserProfile%\.ssh</td><td title="ssh.exe, Microsoft Windows">ssh.exe, Microsoft Windows</td><td class="r num">не было</td></tr><tr><td><span class="app"><span class="let">Si</span>Signal</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%AppData%\Signal">%AppData%\Signal</td><td title="Signal.exe, Signal Messenger, LLC">Signal.exe, Signal Messenger, LLC</td><td class="r num">не было</td></tr><tr><td><span class="app"><span class="let">W</span>WhatsApp</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%LocalAppData%\Packages\5319275A.WhatsAppDesktop_cv1g1gvanyjgm\LocalState">%LocalAppData%\Packages\5319275A.WhatsAppDesktop_cv1g1gvanyjgm\LocalState</td><td title="WhatsApp.exe, WhatsApp LLC">WhatsApp.exe, WhatsApp LLC</td><td class="r num">22.12, 23:11</td></tr><tr><td><span class="app"><span class="let">E</span>Epic Games</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%LocalAppData%\EpicGamesLauncher\Saved">%LocalAppData%\EpicGamesLauncher\Saved</td><td title="EpicGamesLauncher.exe, Epic Games Inc.">EpicGamesLauncher.exe, Epic Games Inc.</td><td class="r num">не было</td></tr><tr><td><span class="app"><span class="let">B</span>Battle.net</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%AppData%\Battle.net">%AppData%\Battle.net</td><td title="Battle.net.exe, Blizzard Entertainment, Inc.">Battle.net.exe, Blizzard Entertainment, Inc.</td><td class="r num">не было</td></tr><tr><td><span class="app"><span class="let">Fz</span>FileZilla</span></td><td><span class="lk"><span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>закрыт</span></td><td class="mono" title="%AppData%\FileZilla">%AppData%\FileZilla</td><td title="filezilla.exe, Tim Kosse">filezilla.exe, Tim Kosse</td><td class="r num">не было</td></tr><tr><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg>Chrome</span></td><td><span class="lk bad"><span class="lock no"><svg style="fill:var(--red)" width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>не защищён</span></td><td class="mono" title="%LocalAppData%\Google\Chrome\User Data">%LocalAppData%\Google\Chrome\User Data</td><td title="любой программе">любой программе</td><td class="r num">не следим</td></tr><tr><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg>Edge</span></td><td><span class="lk bad"><span class="lock no"><svg style="fill:var(--red)" width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>не защищён</span></td><td class="mono" title="%LocalAppData%\Microsoft\Edge\User Data">%LocalAppData%\Microsoft\Edge\User Data</td><td title="любой программе">любой программе</td><td class="r num">не следим</td></tr><tr><td><span class="app"><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg>Firefox</span></td><td><span class="lk bad"><span class="lock no"><svg style="fill:var(--red)" width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span>не защищён</span></td><td class="mono" title="%AppData%\Mozilla\Firefox\Profiles">%AppData%\Mozilla\Firefox\Profiles</td><td title="любой программе">любой программе</td><td class="r num">не следим</td></tr></tbody></table></div>
+<div class="sec n3" style="border-bottom:1px solid var(--rule)">Telegram</div><div class="fillp n3"><svg class="paw" aria-hidden="true"><use href="#paw"/></svg><table class="prot"><tr><th>Что внутри</th><td>Ключ входа в аккаунт и кэш переписки</td></tr><tr><th>Чем грозит кража</th><td>С этими файлами в Telegram входят без пароля и кода</td></tr><tr><th>Подпись Telegram.exe</th><td class="num">Telegram FZ-LLC, проверена в 08:14</td></tr><tr><th>Отказы</th><td class="num">2 за неделю, оба 22.12</td></tr></table></div>
+<div class="sec n3">Последние отказы<button class="link" style="font-weight:400">Весь журнал</button></div><div class="n3"><table class="tbl jr sm"><colgroup><col style="width:162px"><col style="width:168px"><col style="width:144px"><col style="width:80px"><col style="width:68px"><col><col style="width:124px"></colgroup><thead><tr><th>Когда</th><th>Программа</th><th>Признаки</th><th>Куда</th><th class="r">Файлов</th><th>Подпись</th><th>Итог</th></tr></thead><tbody class="num"><tr><td>23.12, 18:05:37<span class="ms">.906</span></td><td class="mono">python.exe</td><td><span class="few">запустил скрипт</span></td><td>Discord</td><td class="r">3</td><td>Python Software Foundation</td><td>доступ закрыт</td></tr><tr><td>22.12, 23:10:12<span class="ms">.250</span></td><td class="mono">robocopy.exe</td><td><span class="few">ключ входа, скрипт</span></td><td>Telegram</td><td class="r">212</td><td>Microsoft Windows</td><td>доступ закрыт</td></tr><tr><td>22.12, 14:32:50<span class="ms">.118</span></td><td class="mono">FreeFileSync.exe</td><td><span class="few">полезла за ключом</span></td><td>Telegram</td><td class="r">212</td><td>есть</td><td>доступ закрыт</td></tr><tr><td>20.12, 16:08:21<span class="ms">.633</span></td><td class="mono">launcher_update.exe</td><td><span class="sg">3 из 5</span></td><td>Discord</td><td class="r">7</td><td><mark>нет</mark></td><td>в карантине</td></tr></tbody></table></div>
+<div class="strip n12"><span class="num">Последний отказ сегодня в 18:05, python.exe лез в Discord</span><button class="link">Весь журнал</button></div><div class="n12 rest"><svg class="paw" aria-hidden="true"><use href="#paw"/></svg></div>
+<div class="stat"><span>Замороженных нет</span><span class="num">Служба работает с 08:12, до входа в Windows</span></div></div></section>
+<section class="screen" id="log"><h2>Журнал: заморозка</h2>
+<div class="win main"><div class="bar"><span class="name"><svg width="22" height="22" aria-hidden="true"><use href="#logo"/></svg>Paws Off</span><nav class="tabs"><button>Охрана</button><button class=on>Журнал</button><button>Карантин</button><button>Настройки</button></nav><div class="caps"><button aria-label="Свернуть"><svg><use href="#i-min"/></svg></button><button aria-label="Развернуть"><svg><use href="#i-max"/></svg></button><button aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div></div><table class="tbl jr "><colgroup><col style="width:162px"><col style="width:168px"><col style="width:144px"><col style="width:80px"><col style="width:68px"><col><col style="width:124px"></colgroup><thead><tr><th>Когда</th><th>Программа</th><th>Признаки</th><th>Куда</th><th class="r">Файлов</th><th>Подпись</th><th>Итог</th></tr></thead><tbody class="num"><tr class=on><td>23.12, 21:47:03<span class="ms">.412</span></td><td class="mono">setup_crack.exe</td><td><span class="sg"><svg class="fp" width="22" height="22" viewBox="45 38 356 360" role="img" aria-label="Признаков кражи: 4 из 5"><use href="#f1" class="on"/><use href="#f2" class="on"/><use href="#f3" class="on"/><use href="#f4" class="on"/><use href="#f5"/><use class="palm" href="#palm"/></svg>4 из 5</span></td><td>Telegram</td><td class="r">41</td><td><mark>нет</mark></td><td><span class="bad">ждёт решения</span></td></tr><tr><td>23.12, 18:05:37<span class="ms">.906</span></td><td class="mono">python.exe</td><td><span class="few">запустил скрипт</span></td><td>Discord</td><td class="r">3</td><td>Python Software Foundation</td><td>доступ закрыт</td></tr><tr><td>22.12, 23:10:12<span class="ms">.250</span></td><td class="mono">robocopy.exe</td><td><span class="few">ключ входа, скрипт</span></td><td>Telegram</td><td class="r">212</td><td>Microsoft Windows</td><td>доступ закрыт</td></tr><tr><td>22.12, 14:32:50<span class="ms">.118</span></td><td class="mono">FreeFileSync.exe</td><td><span class="few">полезла за ключом</span></td><td>Telegram</td><td class="r">212</td><td>есть</td><td>доступ закрыт</td></tr><tr><td>20.12, 16:08:21<span class="ms">.633</span></td><td class="mono">launcher_update.exe</td><td><span class="sg"><svg class="fp" width="22" height="22" viewBox="45 38 356 360" role="img" aria-label="Признаков кражи: 3 из 5"><use href="#f1" class="on"/><use href="#f2" class="on"/><use href="#f3" class="on"/><use href="#f4"/><use href="#f5"/><use class="palm" href="#palm"/></svg>3 из 5</span></td><td>Discord</td><td class="r">7</td><td><mark>нет</mark></td><td>в карантине</td></tr></tbody></table>
+<div class="rh"><h3>setup_crack.exe лез в Telegram</h3><button class="quiet"><svg width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg>Скопировать отчёт</button></div>
+<div class="det" style="border-top:1px solid var(--rule)"><table class="prot"><tr><th>Файл</th><td><span class="mono">C:\Users\demo\<mark>Downloads</mark>\setup_crack\setup_crack.exe</span></td></tr><tr><th>Подпись</th><td><mark>нет</mark></td></tr><tr><th>Впервые замечен</th><td><span class="num"><mark>21:45:02.310</mark>, за две минуты до отказа</span></td></tr><tr><th>Кто запустил</th><td><span class="mono">explorer.exe, WinRAR.exe</span></td></tr><tr><th>Что хотел</th><td><span class="mono"><mark>tdata\key_datas</mark> и ещё 40 файлов</span></td></tr><tr><th>Чем грозит</th><td>В Telegram войдут без пароля и кода</td></tr><tr><th>Соединения</th><td><span class="mono">203.0.113.44:443, открыто в 21:46:41.087</span></td></tr></table><div class="col"><div class="signs"><svg class="fp" width="96" height="96" viewBox="45 38 356 360" role="img" aria-label="Признаков кражи: 4 из 5"><use href="#f1" class="on"/><use href="#f2" class="on"/><use href="#f3" class="on"/><use href="#f4" class="on"/><use href="#f5"/><use class="palm" href="#palm"/></svg><ul><li class=on>Без подписи</li><li class=on>Только что появилась</li><li class=on>Из Загрузок или Temp</li><li class=on>Полезла за ключом входа</li><li>Запустил скрипт</li></ul></div><h4 class="how">Как это было<span>35 мс до заморозки</span></h4><ol class="ev num"><li><time>21:47:03.412</time>открывает tdata\key_datas</li><li><time>21:47:03.412</time>отказ</li><li><time>21:47:03.431</time>ещё 40 файлов, отказ</li><li><time>21:47:03.447</time>процесс 14208 заморожен</li></ol></div></div>
+<div class="foot"><button class="btn pri">Завершить и в карантин</button><button class="btn">Отпустить без доступа</button><p>Своя программа? <button class="link">Дать доступ</button>, нужен PIN</p></div>
+<div class="stat"><span class="bad">Заморожена 1 программа</span><span class="num">Служба работает с 08:12, до входа в Windows</span></div></div></section>
+<section class="screen" id="few"><h2>Журнал: обычный отказ, один признак</h2>
+<div class="win main"><div class="bar"><span class="name"><svg width="22" height="22" aria-hidden="true"><use href="#logo"/></svg>Paws Off</span><nav class="tabs"><button>Охрана</button><button class=on>Журнал</button><button>Карантин</button><button>Настройки</button></nav><div class="caps"><button aria-label="Свернуть"><svg><use href="#i-min"/></svg></button><button aria-label="Развернуть"><svg><use href="#i-max"/></svg></button><button aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div></div><table class="tbl jr "><colgroup><col style="width:162px"><col style="width:168px"><col style="width:144px"><col style="width:80px"><col style="width:68px"><col><col style="width:124px"></colgroup><thead><tr><th>Когда</th><th>Программа</th><th>Признаки</th><th>Куда</th><th class="r">Файлов</th><th>Подпись</th><th>Итог</th></tr></thead><tbody class="num"><tr><td>23.12, 21:47:03<span class="ms">.412</span></td><td class="mono">setup_crack.exe</td><td><span class="sg"><svg class="fp" width="22" height="22" viewBox="45 38 356 360" role="img" aria-label="Признаков кражи: 4 из 5"><use href="#f1" class="on"/><use href="#f2" class="on"/><use href="#f3" class="on"/><use href="#f4" class="on"/><use href="#f5"/><use class="palm" href="#palm"/></svg>4 из 5</span></td><td>Telegram</td><td class="r">41</td><td><mark>нет</mark></td><td><span class="bad">ждёт решения</span></td></tr><tr><td>23.12, 18:05:37<span class="ms">.906</span></td><td class="mono">python.exe</td><td><span class="few">запустил скрипт</span></td><td>Discord</td><td class="r">3</td><td>Python Software Foundation</td><td>доступ закрыт</td></tr><tr><td>22.12, 23:10:12<span class="ms">.250</span></td><td class="mono">robocopy.exe</td><td><span class="few">ключ входа, скрипт</span></td><td>Telegram</td><td class="r">212</td><td>Microsoft Windows</td><td>доступ закрыт</td></tr><tr class=on><td>22.12, 14:32:50<span class="ms">.118</span></td><td class="mono">FreeFileSync.exe</td><td><span class="few">полезла за ключом</span></td><td>Telegram</td><td class="r">212</td><td>есть</td><td>доступ закрыт</td></tr><tr><td>20.12, 16:08:21<span class="ms">.633</span></td><td class="mono">launcher_update.exe</td><td><span class="sg"><svg class="fp" width="22" height="22" viewBox="45 38 356 360" role="img" aria-label="Признаков кражи: 3 из 5"><use href="#f1" class="on"/><use href="#f2" class="on"/><use href="#f3" class="on"/><use href="#f4"/><use href="#f5"/><use class="palm" href="#palm"/></svg>3 из 5</span></td><td>Discord</td><td class="r">7</td><td><mark>нет</mark></td><td>в карантине</td></tr></tbody></table>
+<div class="rh"><h3>FreeFileSync.exe не пустили в Telegram</h3><button class="quiet"><svg width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg>Скопировать отчёт</button></div>
+<div class="det" style="border-top:1px solid var(--rule)"><table class="prot"><tr><th>Файл</th><td><span class="mono">C:\Program Files\FreeFileSync\FreeFileSync.exe</span></td></tr><tr><th>Подпись</th><td>есть</td></tr><tr><th>Впервые замечен</th><td><span class="num">01.12, 19:20:44.075, за три недели до отказа</span></td></tr><tr><th>Кто запустил</th><td><span class="mono">explorer.exe</span></td></tr><tr><th>Что хотел</th><td><span class="mono"><mark>tdata\key_datas</mark> и ещё 211 файлов</span></td></tr><tr><th>Чем грозит</th><td>В Telegram войдут без пароля и кода</td></tr><tr><th>Соединения</th><td>не было</td></tr></table><div class="col"><div class="one"><h4>Полезла за ключом входа</h4><p>Доступ закрыт, программа работает дальше</p></div><h4 class="how">Как это было<span>всё за 46 мс</span></h4><ol class="ev num"><li><time>14:32:50.118</time>открывает папку tdata</li><li><time>14:32:50.118</time>отказ</li><li><time>14:32:50.121</time>tdata\key_datas, отказ</li><li><time>14:32:50.164</time>ещё 211 файлов, отказ</li></ol></div></div>
+<div class="foot"><button class="btn">Открыть папку программы</button><p>Своя программа? <button class="link">Дать доступ</button>, нужен PIN</p></div>
+<div class="stat"><span class="bad">Заморожена 1 программа</span><span class="num">Служба работает с 08:12, до входа в Windows</span></div></div></section>
+<section class="screen" id="quar"><h2>Карантин</h2>
+<div class="win main"><div class="bar"><span class="name"><svg width="22" height="22" aria-hidden="true"><use href="#logo"/></svg>Paws Off</span><nav class="tabs"><button>Охрана</button><button>Журнал</button><button class=on>Карантин</button><button>Настройки</button></nav><div class="caps"><button aria-label="Свернуть"><svg><use href="#i-min"/></svg></button><button aria-label="Развернуть"><svg><use href="#i-max"/></svg></button><button aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div></div><div class="ttl"><h3>В карантине 3 файла</h3><p>Отсюда они не запустятся</p></div>
+<table class="tbl qt"><colgroup><col style="width:200px"><col><col style="width:116px"><col style="width:84px"><col style="width:148px"><col style="width:204px"></colgroup><thead><tr><th>Файл</th><th>Откуда</th><th>Когда</th><th class="r">Размер</th><th>SHA-256</th><th></th></tr></thead><tbody class="num"><tr><td class="mono" title="launcher_update.exe">launcher_update.exe</td><td class="mono" title="%UserProfile%\Downloads">%UserProfile%\Downloads</td><td>20.12, 16:09</td><td class="r">4,2 МБ</td><td class="mono">9f3a41c7…e2c07e</td><td><span class="qa"><button class="btn" data-q="Вернуть" data-f="launcher_update.exe">Вернуть</button><button class="btn" data-q="Удалить" data-f="launcher_update.exe">Удалить</button></span></td></tr><tr><td class="mono" title="keygen.exe">keygen.exe</td><td class="mono" title="%Temp%\Rar$EXa8124.31406">%Temp%\Rar$EXa8124.31406</td><td>14.12, 22:51</td><td class="r">812 КБ</td><td class="mono">07bd5e90…41aa3c</td><td><span class="qa"><button class="btn" data-q="Вернуть" data-f="keygen.exe">Вернуть</button><button class="btn" data-q="Удалить" data-f="keygen.exe">Удалить</button></span></td></tr><tr><td class="mono" title="discord_nitro_free.exe">discord_nitro_free.exe</td><td class="mono" title="%UserProfile%\Downloads">%UserProfile%\Downloads</td><td>02.12, 00:17</td><td class="r">18,6 МБ</td><td class="mono">c4418f2b…0d97b5</td><td><span class="qa"><button class="btn" data-q="Вернуть" data-f="discord_nitro_free.exe">Вернуть</button><button class="btn" data-q="Удалить" data-f="discord_nitro_free.exe">Удалить</button></span></td></tr></tbody></table>
+<div class="strip"><span>Чтобы вернуть или удалить файл, нужен PIN. Если возвращённый снова полезет за данными, будет новый алерт.</span></div><div class="rest"></div>
+<div class="stat"><span class="bad">Заморожена 1 программа</span><span class="num">Служба работает с 08:12, до входа в Windows</span></div><div class="veil" hidden><div class="win pin " role="dialog" aria-label="Вернуть файл"><div class="pt"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><h3 data-pt>Вернуть файл</h3></div><p data-pp></p><label>PIN<input type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label><p class="err bad" role="status"></p><div class="pb"><button class="btn pri" data-ok>Вернуть</button><button class="btn" data-no>Отмена</button></div></div></div></div></section>
+<section class="screen" id="sett"><h2>Настройки</h2>
+<div class="win main"><div class="bar"><span class="name"><svg width="22" height="22" aria-hidden="true"><use href="#logo"/></svg>Paws Off</span><nav class="tabs"><button>Охрана</button><button>Журнал</button><button>Карантин</button><button class=on>Настройки</button></nav><div class="caps"><button aria-label="Свернуть"><svg><use href="#i-min"/></svg></button><button aria-label="Развернуть"><svg><use href="#i-max"/></svg></button><button aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div></div><div class="ttl"><h3>Настройки</h3><p>Всё, что касается охраны, меняется через PIN</p></div><div class="sl"><div class="st"><div><b>Язык</b></div><select aria-label="Язык"><option>Русский</option><option>English</option></select></div><div class="st"><div><b>Тема</b></div><span class="seg" role="group" aria-label="Тема"><button data-t="dark" aria-pressed="true">Тёмная</button><button data-t="light" aria-pressed="false">Светлая</button><button aria-pressed="false">Как в Windows</button></span></div><div class="st"><div><b>Уведомлять об обычных отказах</b><p>Окно о заморозке появляется в любом случае</p></div><label class="sw"><input type="checkbox" role="switch" aria-label="Уведомлять об обычных отказах" checked><i></i></label></div><div class="st"><div><b>Замораживать подозрительные программы</b><p>Если выключить, доступ всё равно закрыт, но программа продолжит работать</p></div><label class="sw"><input type="checkbox" role="switch" aria-label="Замораживать подозрительные программы" checked><i></i></label></div><div class="st"><div><b>Отклонять молча</b><p>Проводник, индексатор поиска, OneDrive. Отказ пишется в журнал</p></div><button class="btn">Изменить список</button></div><div class="st"><div><b>Общая база угроз</b><p>Отправляются хеш файла, подпись и что программа сделала, без имени пользователя и путей</p></div><label class="sw"><input type="checkbox" role="switch" aria-label="Общая база угроз"><i></i></label></div><div class="st"><div><b>PIN</b><p>Нужен для доступа, карантина, настроек и выключения охраны</p></div><button class="btn">Сменить PIN</button></div></div><div class="stat"><span class="bad">Заморожена 1 программа</span><span class="num">Служба работает с 08:12, до входа в Windows</span></div></div></section>
+<section class="screen" id="pin"><h2>Ввод PIN: обычный, неверный, смена</h2>
+<div class="pins"><div class="win pin " role="dialog" aria-label="Вернуть файл"><div class="pt"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><h3 data-pt>Вернуть файл</h3></div><p data-pp>launcher_update.exe вернётся в Загрузки, и его снова можно будет запустить.</p><label>PIN<input type="password" inputmode="numeric" autocomplete="off" maxlength="12" value=2580></label><p class="err bad" role="status"></p><div class="pb"><button class="btn pri" data-ok>Вернуть</button><button class="btn" data-no>Отмена</button></div></div><div class="win pin " role="dialog" aria-label="Удалить файл"><div class="pt"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><h3 data-pt>Удалить файл</h3></div><p data-pp>keygen.exe удалится навсегда.</p><label>PIN<input type="password" inputmode="numeric" autocomplete="off" maxlength="12" value=1111 aria-invalid=true></label><p class="err bad" role="status">PIN не подошёл, осталось 4 попытки</p><div class="pb"><button class="btn pri" data-ok>Удалить</button><button class="btn" data-no>Отмена</button></div></div><div class="win pin " role="dialog" aria-label="Сменить PIN"><div class="pt"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><h3 data-pt>Сменить PIN</h3></div><p data-pp>От 4 до 12 цифр.</p><label>Старый PIN<input type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label><label>Новый PIN<input type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label><label>Новый PIN ещё раз<input type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label><p class="err bad" role="status"></p><div class="pb"><button class="btn pri" data-ok>Сменить</button><button class="btn" data-no>Отмена</button></div></div></div></section>
+<section class="screen" id="tray"><h2>Окно у часов</h2>
+<div class="win tray"><div class="hd"><svg class="paw" aria-hidden="true"><use href="#paw"/></svg><h3 class="n3">Закрыто 2 из 3</h3><h3 class="n12">Закрыто 9 из 12</h3><p class="num">Служба работает с 08:12</p></div>
+<ul class="n3"><li><svg width="20" height="20" aria-hidden="true"><use href="#tg"/></svg>Telegram<span>закрыт<span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li><li><svg width="20" height="20" aria-hidden="true"><use href="#dc"/></svg>Discord<span>закрыт<span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li><li><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg>Браузеры<span class="bad">не защищены<span class="lock no"><svg style="fill:var(--red)" width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li></ul><ul class="n12"><li><svg width="20" height="20" aria-hidden="true"><use href="#tg"/></svg>Telegram<span>закрыт<span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li><li><svg width="20" height="20" aria-hidden="true"><use href="#dc"/></svg>Discord<span>закрыт<span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li><li><span class="let">S</span>Steam<span>закрыт<span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li><li><span class="let">&gt;_</span>Ключи SSH<span>закрыт<span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li><li style="color:var(--ink2)">Ещё 5<span>закрыты<span class="lock"><svg width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li><li><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg>Браузеры<span class="bad">не защищены<span class="lock no"><svg style="fill:var(--red)" width="12" height="12" aria-hidden="true"><use href="#keyhole"/></svg></span></span></li></ul><p class="lastx num"><span>Отказ в 18:05, python.exe лез в Discord</span></p><div class="go"><button class="btn pri">Открыть</button><button class="btn">Журнал</button></div><p class="off"><button class="link">Выключить охрану</button>, нужен PIN</p></div></section>
+<section class="screen" id="pick"><h2>Что будем охранять</h2>
+<div class="win pick"><div class="bar"><span class="name"><svg width="22" height="22" aria-hidden="true"><use href="#logo"/></svg>Paws Off</span><span style="margin-right:auto"></span><div class="caps"><button aria-label="Свернуть"><svg><use href="#i-min"/></svg></button><button aria-label="Развернуть"><svg><use href="#i-max"/></svg></button><button aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div></div>
+<div class="ph"><svg class="paw" aria-hidden="true"><use href="#paw"/></svg><h3>Что будем охранять</h3><p>На компьютере нашлось 12 мест, откуда крадут входы и пароли</p></div>
+<div class="pl"><h4>Советуем</h4><label class="pk"><input type="checkbox" checked><svg width="20" height="20" aria-hidden="true"><use href="#tg"/></svg><b>Telegram</b><span>вход без пароля</span><span class="mono">%AppData%\Telegram Desktop</span></label><label class="pk"><input type="checkbox" checked><svg width="20" height="20" aria-hidden="true"><use href="#dc"/></svg><b>Discord</b><span>вход без пароля</span><span class="mono">%AppData%\discord</span></label><label class="pk"><input type="checkbox" checked><span class="let">S</span><b>Steam</b><span>вход без пароля</span><span class="mono">C:\Program Files (x86)\Steam</span></label><label class="pk"><input type="checkbox" checked><span class="let">&gt;_</span><b>Папка .ssh</b><span>ключи от серверов</span><span class="mono">%UserProfile%\.ssh</span></label><label class="pk"><input type="checkbox" checked><span class="let">Fz</span><b>FileZilla</b><span>пароли от серверов</span><span class="mono">%AppData%\FileZilla</span></label><label class="pk"><input type="checkbox" checked><span class="let">T</span><b>Thunderbird</b><span>почта и пароли от неё</span><span class="mono">%AppData%\Thunderbird</span></label><h4>По желанию</h4><label class="pk"><input type="checkbox"><span class="let">E</span><b>Epic Games</b><span>вход без пароля</span><span class="mono">%LocalAppData%\EpicGamesLauncher</span></label><label class="pk"><input type="checkbox"><span class="let">K</span><b>KeePassXC</b><span>база паролей</span><span class="mono">%UserProfile%\Documents</span></label><label class="pk"><input type="checkbox"><span class="let">O</span><b>OBS</b><span>ключ трансляции</span><span class="mono">%AppData%\obs-studio</span></label><hr><div class="pk no"><span></span><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg><b>Chrome</b><span>пароли и куки</span><span>пока не умеем</span></div><div class="pk no"><span></span><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg><b>Firefox</b><span>пароли и куки</span><span>пока не умеем</span></div><div class="pk no"><span></span><svg width="20" height="20" aria-hidden="true"><use href="#web"/></svg><b>Edge</b><span>пароли и куки</span><span>пока не умеем</span></div></div><div class="foot"><button class="btn pri" data-go>Охранять выбранное: <span class="num" data-cnt style="margin-left:4px">6</span></button><button class="btn">Позже</button><p>Список открывается и из главного окна</p></div></div></section>
+<section class="screen" id="states"><h2>Состояния кнопок</h2>
+<div class="states"><span class="l">Обычная</span><button class="btn pri ">Завершить и в карантин</button><button class="btn ">Отпустить без доступа</button><button class="btn ">Оставить замороженной</button><span class="l">Наведение</span><button class="btn pri is-hover">Завершить и в карантин</button><button class="btn is-hover">Отпустить без доступа</button><button class="btn is-hover">Оставить замороженной</button><span class="l">Нажатие</span><button class="btn pri is-active">Завершить и в карантин</button><button class="btn is-active">Отпустить без доступа</button><button class="btn is-active">Оставить замороженной</button><span class="l">Фокус</span><button class="btn pri is-focus">Завершить и в карантин</button><button class="btn is-focus">Отпустить без доступа</button><button class="btn is-focus">Оставить замороженной</button><span class="l">Неактивна</span><button class="btn pri " disabled>Завершить и в карантин</button><button class="btn " disabled>Отпустить без доступа&nbsp;<span class=num>3</span></button><button class="btn " disabled>Оставить замороженной</button></div></section>
+</div>
+<script>
+(()=>{
+const q=new URLSearchParams(location.search),root=document.documentElement,$=(s,e=document)=>[...e.querySelectorAll(s)];
+const setTheme=t=>{root.classList.add('swap');root.dataset.theme=t;getComputedStyle(document.body).color;requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('swap')));$('[data-toggle-theme]').forEach(b=>b.textContent=t==='dark'?'Светлая тема':'Тёмная тема')};
+const setN=n=>{root.dataset.n=n;$('[data-toggle-n]').forEach(b=>b.textContent=n==='3'?'12 сейфов':'3 сейфа')};
+setTheme(q.get('theme')||'dark');setN(q.get('n')||'3');
+const go=document.querySelector('[data-go]'),boxes=$('.pick input');const count=()=>{const k=boxes.filter(x=>x.checked).length;go.querySelector('[data-cnt]').textContent=k;go.disabled=!k};boxes.forEach(x=>x.onchange=count);count();
+const starts=[];
+addEventListener('message',e=>{const d=e.data||{};if(d.theme)setTheme(d.theme);if(d.n)setN(d.n);if(d.restart)starts.forEach(f=>f())});
+$('[data-toggle-theme]').forEach(b=>b.onclick=()=>setTheme(root.dataset.theme==='dark'?'light':'dark'));
+$('[data-toggle-n]').forEach(b=>b.onclick=()=>setN(root.dataset.n==='3'?'12':'3'));
+if(q.get('screen')){root.classList.add('embed');$('.screen').forEach(s=>s.classList.toggle('on',s.id===q.get('screen')))}
+$('[data-more]').forEach(b=>b.onclick=()=>{const li=b.closest('li');$('[data-mid]',li.parentNode).forEach(x=>x.hidden=false);li.hidden=true;$("li:not([hidden])",li.parentNode).forEach((x,i)=>x.style.paddingLeft=i*12+"px");li.parentNode.scrollTop=999});
+// Отсчёт 3 секунды, потом секунда наведения или фокуса: так решено в design.md
+$('.alert').forEach(a=>{
+const rel=a.querySelector('[data-release]'),cnt=rel.querySelector('.cnt'),hint=a.querySelector('[data-hint]'),base=hint.textContent;let timer,hold,armed=false;
+const arm=()=>{if(rel.getAttribute('aria-disabled')||armed)return;clearTimeout(hold);rel.classList.add('holding');hold=setTimeout(()=>armed=true,1000)};
+const disarm=()=>{clearTimeout(hold);armed=false;rel.classList.remove('holding')};
+const ready=()=>{rel.removeAttribute('aria-disabled');cnt.style.visibility='hidden';if(rel.matches(':hover,:focus'))arm()};
+const start=()=>{clearInterval(timer);disarm();rel.setAttribute('aria-disabled','true');cnt.style.visibility='';let n=3;cnt.textContent=n;if(q.has('hold'))return;timer=setInterval(()=>{if(--n>0)cnt.textContent=n;else{clearInterval(timer);ready()}},1000)};
+rel.addEventListener('pointerenter',arm);rel.addEventListener('focus',arm);rel.addEventListener('pointerleave',disarm);rel.addEventListener('blur',disarm);
+$('[data-say]',a).forEach(b=>{const on=()=>hint.textContent=b.dataset.say,off=()=>hint.textContent=base;
+ b.addEventListener('pointerenter',on);b.addEventListener('focus',on);b.addEventListener('pointerleave',off);b.addEventListener('blur',off);
+ b.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+ b.addEventListener('click',()=>{if(b===rel&&!armed)return;hint.textContent='Макет: выбрано «'+b.dataset.name+'»'})});
+a.querySelector('[data-copy]').addEventListener('click',()=>hint.textContent='Макет: отчёт скопирован, имя пользователя в нём замазано');
+addEventListener('keydown',e=>{if(e.key==='Escape')hint.textContent='Макет: выбрано «Оставить замороженной»'});
+starts.push(start);start()});
+$('[data-restart]').forEach(b=>b.onclick=()=>starts.forEach(f=>f()));
+})();
+(()=>{const $=(s,e=document)=>[...e.querySelectorAll(s)];
+$('[data-more]').forEach(b=>b.addEventListener('click',()=>{const m=b.closest('.mid');if(m)m.querySelector('.tree').lastElementChild.scrollIntoView({block:'nearest'})}));
+const v=document.querySelector('.veil');let from;
+const close=()=>{if(v.hidden)return;v.hidden=true;v.querySelector('input').value='';from&&from.focus()};
+$('[data-q]').forEach(b=>b.onclick=()=>{from=b;v.hidden=false;v.querySelector('[data-pt]').textContent=b.dataset.q+' файл';v.querySelector('[data-pp]').textContent=b.dataset.f+(b.dataset.q==='Удалить'?' удалится навсегда.':' вернётся на прежнее место, и его снова можно будет запустить.');v.querySelector('[data-ok]').textContent=b.dataset.q;v.querySelector('input').focus()});
+$('[data-no],[data-ok]',v).forEach(b=>b.onclick=close);addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+const R=document.documentElement,seg=$('.seg button'),mark=b=>seg.forEach(x=>x.setAttribute('aria-pressed',x===b)),sync=()=>mark(seg.find(x=>x.dataset.t===R.dataset.theme));
+seg.forEach(b=>b.onclick=()=>{const t=b.dataset.t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');postMessage({theme:t},'*');setTimeout(()=>mark(b),60)});new MutationObserver(sync).observe(R,{attributeFilter:['data-theme']});sync();
+})();
+</script></body></html>

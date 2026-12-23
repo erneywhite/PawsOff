@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Paws Off: два финальных варианта</title>
+<style>
+@font-face{font-family:'Golos Text';font-weight:400;src:url(fonts/golos-text-cyrillic-400-normal.woff2);unicode-range:U+0400-045F,U+2116}
+@font-face{font-family:'Golos Text';font-weight:400;src:url(fonts/golos-text-latin-400-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Golos Text';font-weight:500;src:url(fonts/golos-text-cyrillic-500-normal.woff2);unicode-range:U+0400-045F,U+2116}
+@font-face{font-family:'Golos Text';font-weight:500;src:url(fonts/golos-text-latin-500-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+[data-theme=light]{--bg:#E3E5E8;--ink:#1E2226;--ink2:#4B5259;--on:#1E2226;--onink:#FFFFFF;--h:#D2D6DB}
+[data-theme=dark]{--bg:#121417;--ink:#E8EAED;--ink2:#A9AFB7;--on:#E8EAED;--onink:#1E2226;--h:#262A30}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/22px 'Golos Text',sans-serif;padding:24px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-bottom:24px}
+h1{font-weight:500;font-size:20px;line-height:28px}
+nav{flex-wrap:wrap;display:flex;gap:4px;margin-right:auto}
+button{font:inherit;color:inherit;background:none;border:0;height:36px;padding:0 14px;border-radius:6px;cursor:pointer}
+button:hover{background:var(--h)}button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+main.wide{grid-template-columns:minmax(0,1fr)}
+h2{font-weight:500;font-size:16px;line-height:24px}h2 a{color:inherit;text-underline-offset:3px}
+article p{color:var(--ink2);margin-bottom:12px;min-height:44px}
+.box{overflow:hidden}iframe{border:0;transform-origin:0 0;display:block}
+@media(max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><h1>Paws Off, финал</h1><nav id="tabs"><button data-s="alert" aria-pressed="true">Алерт</button><button data-s="long">Длинный</button><button data-s="notice">Тихий отказ</button><button data-s="pick">Что охранять</button><button data-s="main">Главное окно</button><button data-s="log">Журнал</button><button data-s="few">Один признак</button><button data-s="quar">Карантин</button><button data-s="sett">Настройки</button><button data-s="pin">PIN</button><button data-s="tray">Трей</button><button data-s="states">Кнопки</button></nav><button id="n">12 сейфов</button><button id="size">Крупно</button><button id="again">Отсчёт заново</button><button id="theme">Тёмная тема</button></header>
+<main>
+<article><h2><a href="final-1.html">1. Пять пальцев и трей «Заметно»</a></h2><p>Лапа-шкала целиком слева, цифра строкой</p><div class="box"><iframe title="Вариант 1" data-v="1"></iframe></div></article>
+<article><h2><a href="final-2.html">2. Крупная лапа считает признаки</a></h2><p>Лапа в полтора раза крупнее, уходит за край</p><div class="box"><iframe title="Вариант 2" data-v="2"></iframe></div></article>
+</main>
+<script>
+const q=new URLSearchParams(location.search),root=document.documentElement,S={alert:[640,690],long:[640,830],notice:[464,214],pick:[720,676],main:[960,640],log:[960,640],few:[960,640],quar:[960,640],sett:[960,640],pin:[944,412],tray:[336,470],states:[790,330]};
+let cur=q.get('screen')||'alert',wide=false,theme=q.get('theme')||'dark',n=q.get('n')||'3';
+const fr=[...document.querySelectorAll('iframe')];
+function fit(){const[w,h]=S[cur];fr.forEach(f=>{const k=Math.min(1,f.parentNode.clientWidth/w);f.width=w;f.height=h;f.style.transform=`scale(${k})`;f.parentNode.style.height=h*k+'px'})}
+function load(){fr.forEach(f=>f.src=`final-${f.dataset.v}.html?screen=${cur}&theme=${theme}&n=${n}`+(q.has('hold')?'&hold':''));document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===cur));fit()}
+function paint(){root.dataset.theme=theme;document.getElementById('theme').textContent=theme==='dark'?'Светлая тема':'Тёмная тема'}
+document.getElementById('tabs').onclick=e=>{if(e.target.dataset.s){cur=e.target.dataset.s;load()}};
+document.getElementById('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';paint();fr.forEach(f=>f.contentWindow.postMessage({theme},'*'))};
+document.getElementById('again').onclick=()=>fr.forEach(f=>f.contentWindow.postMessage({restart:1},'*'));
+document.getElementById('size').onclick=e=>{wide=!wide;document.querySelector('main').classList.toggle('wide',wide);e.target.textContent=wide?'Рядом':'Крупно';fit()};
+document.getElementById('n').onclick=e=>{n=n==='3'?'12':'3';e.target.textContent=n==='3'?'12 сейфов':'3 сейфа';fr.forEach(f=>f.contentWindow.postMessage({n},'*'))};
+document.getElementById('n').textContent=n==='3'?'12 сейфов':'3 сейфа';
+addEventListener('resize',fit);paint();load();
+</script></body></html>
