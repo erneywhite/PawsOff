@@ -1,0 +1,84 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+namespace PawsOff.Service;
+
+/// <summary>
+/// Просит Windows поднимать службу после падения. Служба ставит это сама при каждом запуске, поэтому
+/// настройка возвращается, даже если её сняли.
+/// </summary>
+public static class ServiceRecovery
+{
+    private const uint Connect = 1, QueryConfig = 1, ChangeConfig = 2, StartAccess = 0x10;
+    private const uint FailureActionsLevel = 2, FailureFlagLevel = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FailureActions
+    {
+        public uint ResetSeconds;
+        public IntPtr RebootMessage, Command;
+        public uint Count;
+        public IntPtr Actions;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RecoveryAction
+    {
+        public uint Type, DelayMilliseconds;
+    }
+
+    public static void Ensure(string service)
+    {
+        var manager = OpenSCManager(null, null, Connect);
+        if (manager == IntPtr.Zero)
+            throw new Win32Exception();
+        // Действие «перезапустить» требует права на запуск, одного права на настройку мало.
+        var handle = OpenService(manager, service, QueryConfig | ChangeConfig | StartAccess);
+        var error = Marshal.GetLastPInvokeError();
+        CloseServiceHandle(manager);
+        if (handle == IntPtr.Zero)
+            throw new Win32Exception(error);
+        var actions = Marshal.AllocHGlobal(3 * Marshal.SizeOf<RecoveryAction>());
+        try
+        {
+            // Последнее действие повторяется сколько угодно раз.
+            uint[] delays = [500, 1000, 5000];
+            for (var i = 0; i < delays.Length; i++)
+            {
+                Marshal.StructureToPtr(new RecoveryAction { Type = 1, DelayMilliseconds = delays[i] },
+                    actions + i * Marshal.SizeOf<RecoveryAction>(), false);
+            }
+
+            var config = new FailureActions { ResetSeconds = 3600, Count = 3, Actions = actions };
+            if (!ChangeServiceConfig2(handle, FailureActionsLevel, ref config))
+                throw new Win32Exception();
+            // И тогда, когда служба сама доложила об ошибке, а не только упала.
+            var flag = 1;
+            if (!ChangeServiceConfig2(handle, FailureFlagLevel, ref flag))
+                throw new Win32Exception();
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(actions);
+            CloseServiceHandle(handle);
+        }
+    }
+
+    [DllImport("advapi32.dll", EntryPoint = "OpenSCManagerW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr OpenSCManager(string? machine, string? database, uint access);
+
+    [DllImport("advapi32.dll", EntryPoint = "OpenServiceW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr OpenService(IntPtr manager, string name, uint access);
+
+    [DllImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseServiceHandle(IntPtr handle);
+
+    [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfig2W", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChangeServiceConfig2(IntPtr service, uint level, ref FailureActions info);
+
+    [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfig2W", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChangeServiceConfig2(IntPtr service, uint level, ref int info);
+}

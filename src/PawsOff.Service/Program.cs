@@ -66,6 +66,15 @@ static async Task GuardAsync(ServiceOptions options, CancellationToken ct)
     try
     {
         log.Write("служба стартует");
+        try
+        {
+            ServiceRecovery.Ensure("PawsOff");
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            log.Write("автоперезапуск не настроен: " + ex.Message);
+        }
+
         var config = GuardConfig.Load(Path.Combine(options.DataDirectory, "guard.json"));
         await RunAsync(new WinFspGuard(config, options.DataDirectory, options.MountDirectory, log.Write), options, ct, log.Write);
         log.Write("служба остановлена");
@@ -92,6 +101,10 @@ static async Task RunAsync(IGuard guard, ServiceOptions options, CancellationTok
         await started;
     else
         log("охрана поднимается дольше 15 секунд");
-    var server = new PipeServer(host, new ExePathClientVerifier(options.AppPath), options.PipeName, log);
+    // В консольном режиме окно запускает разработчик, служба за ним не следит.
+    using var keeper = options.Console ? null : new AppKeeper(options.AppPath, log);
+    var server = new PipeServer(
+        host, new ExePathClientVerifier(options.AppPath, keeper is null ? null : keeper.Owns), options.PipeName, log);
+    keeper?.Start();
     await server.RunAsync(ct);
 }

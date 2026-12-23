@@ -13,12 +13,11 @@ public interface IClientVerifier
 }
 
 /// <summary>
-/// Пускает только процесс, запущенный из указанного exe.
-/// shortcut: проверяется только путь. До выпуска нужны подпись издателя и образ процесса (как в
-/// prototype/Identity.cs), защита папки программы от записи и запуск окна с повышенными правами:
-/// сейчас в приложение на уровне Medium можно внедриться и отправить решение от его имени.
+/// Пускает только процесс, запущенный из указанного exe, а если задан <paramref name="isOurs"/>, то ещё
+/// и запущенный самой службой: в копию, которую открыла чужая программа, та может внедриться.
+/// shortcut: файл проверяется только по пути, подпись издателя добавить вместе с установщиком.
 /// </summary>
-public sealed partial class ExePathClientVerifier(string expectedExePath) : IClientVerifier
+public sealed partial class ExePathClientVerifier(string expectedExePath, Func<int, bool>? isOurs = null) : IClientVerifier
 {
     private const uint ProcessQueryLimitedInformation = 0x1000;
 
@@ -28,7 +27,7 @@ public sealed partial class ExePathClientVerifier(string expectedExePath) : ICli
     {
         if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid))
             return false;
-        return TryGetImagePath((int)pid) is { } image && Matches(image);
+        return TryGetImagePath((int)pid) is { } image && Matches(image) && (isOurs is null || isOurs((int)pid));
     }
 
     public bool Matches(string imagePath) =>

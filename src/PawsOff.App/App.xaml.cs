@@ -13,6 +13,7 @@ public partial class App : Application
     private readonly DateTimeOffset _startedAt = DateTimeOffset.Now;
     private readonly HashSet<Guid> _announced = [];
     private Mutex? _instance;
+    private System.Windows.Interop.HwndSource? _openRequests;
     private IGuardClient? _client;
     private MainViewModel? _main;
     private AlertViewModel? _alerts;
@@ -25,11 +26,15 @@ public partial class App : Application
         base.OnStartup(e);
         var options = AppOptions.Parse(e.Args);
 
-        _instance = new Mutex(true, options.Demo ? @"Local\PawsOff.App.Demo" : @"Local\PawsOff.App", out var first);
-        if (!first)
+        // Окно от службы на мьютекс не смотрит: его имя мог занять кто угодно, и окно не открылось бы никогда.
+        if (!options.FromService)
         {
-            Shutdown();
-            return;
+            _instance = new Mutex(true, options.Demo ? @"Local\PawsOff.App.Demo" : @"Local\PawsOff.App", out var first);
+            if (!first || (!options.Demo && OpenRequest.Send()))
+            {
+                Shutdown();
+                return;
+            }
         }
 
         // Демонстрация ничего не оставляет в профиле пользователя.
@@ -58,7 +63,8 @@ public partial class App : Application
         _tray = new TrayIcon(
             ShowMainWindow,
             _client is LocalGuardClient demo ? () => Task.Run(demo.Emit) : null,
-            Quit);
+            // Из окна службы выйти пока нельзя, она откроет его снова. Выход появится вместе с PIN.
+            options.FromService ? null : Quit);
 
         _client.ConnectionChanged += connected => Post(() => _main.SetConnected(connected));
         _client.SnapshotStarted += (programs, guard) => Post(() =>
@@ -69,7 +75,10 @@ public partial class App : Application
         _client.ProgramChanged += program => Post(() => _main.UpdateProgram(program));
         _client.EventChanged += entry => Post(() => OnEvent(entry));
         _client.Start();
-        ShowMainWindow();
+        if (options.FromService)
+            _openRequests = OpenRequest.Listen(ShowMainWindow);
+        else
+            ShowMainWindow();
     }
 
     // Цвета лежат первым словарём, окна берут их через DynamicResource и перекрашиваются сразу.

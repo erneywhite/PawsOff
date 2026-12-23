@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 using Forms = System.Windows.Forms;
 
 namespace PawsOff.App;
@@ -10,12 +11,16 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ContextMenuStrip _menu = new();
 
-    public TrayIcon(Action open, Action? demoEvent, Action exit)
+    public TrayIcon(Action open, Action? demoEvent, Action? exit)
     {
+        // Когда Проводник перезапускается, он просит вернуть значки. Окну с полными правами Windows это
+        // сообщение не отдаёт, если его не разрешить.
+        ChangeWindowMessageFilter(RegisterWindowMessage("TaskbarCreated"), 1);
         _menu.Items.Add(Loc.T("Tray_Open"), null, (_, _) => open());
         if (demoEvent is not null)
             _menu.Items.Add(Loc.T("Tray_DemoEvent"), null, (_, _) => demoEvent());
-        _menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => exit());
+        if (exit is not null)
+            _menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => exit());
 
         _icon = new Forms.NotifyIcon
         {
@@ -41,6 +46,13 @@ public sealed class TrayIcon : IDisposable
         using var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream(name)!;
         return new Icon(stream, Forms.SystemInformation.SmallIconSize);
     }
+
+    [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string name);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChangeWindowMessageFilter(uint message, uint action);
 
     public void Dispose()
     {
