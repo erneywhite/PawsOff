@@ -66,13 +66,22 @@ public partial class App : Application
             // Из окна службы выйти пока нельзя, она откроет его снова. Выход появится вместе с PIN.
             options.FromService ? null : Quit);
 
-        _client.ConnectionChanged += connected => Post(() => _main.SetConnected(connected));
+        _client.ConnectionChanged += connected => Post(() =>
+        {
+            _main.SetConnected(connected);
+            UpdateTray();
+        });
         _client.SnapshotStarted += (programs, guard) => Post(() =>
         {
             _alerts.Clear();
             _main.Reset(programs, guard);
+            UpdateTray();
         });
-        _client.ProgramChanged += program => Post(() => _main.UpdateProgram(program));
+        _client.ProgramChanged += program => Post(() =>
+        {
+            _main.UpdateProgram(program);
+            UpdateTray();
+        });
         _client.EventChanged += entry => Post(() => OnEvent(entry));
         _client.Start();
         if (options.FromService)
@@ -111,12 +120,14 @@ public partial class App : Application
     {
         _main!.Update(entry);
         _alerts!.Update(entry);
-        _tray!.SetAlert(_main.PendingCount > 0);
+        UpdateTray();
 
         // Отказ без заморозки окна не открывает: хватит всплывающей подсказки.
         if (_announced.Add(entry.Id) && !entry.Frozen && entry.Time >= _startedAt && _main.TrayBalloons)
-            _tray.ShowBalloon(Loc.F("Tray_Denied", EventText.FileName(entry.Process.ImagePath)));
+            _tray!.ShowBalloon(Loc.F("Tray_Denied", EventText.FileName(entry.Process.ImagePath)));
     }
+
+    private void UpdateTray() => _tray!.SetState(_main!.HasPending, _main.TrayText);
 
     private void ShowMainWindow()
     {

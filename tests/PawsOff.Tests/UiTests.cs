@@ -302,6 +302,24 @@ public class JournalTextTests
     }
 
     [Fact]
+    public void State_next_to_the_name_follows_the_guard()
+    {
+        var model = new MainViewModel(false, new AppSettings(), _ => { }, _ => { });
+        ProtectedProgramState Program(string id, ProtectionStatus status) => new(id, id, ProgramKind.Other, status, @"C:\" + id, "P", null);
+        Assert.Equal("NoLink", model.State);
+        model.SetConnected(true);
+        Assert.Equal("Empty", model.State);
+        model.Reset([Program("a", ProtectionStatus.Protected), Program("b", ProtectionStatus.Protected)], new GuardSettings());
+        Assert.Equal("On", model.State);
+        model.UpdateProgram(Program("b", ProtectionStatus.Error));
+        Assert.Equal("Partial", model.State);
+        model.UpdateProgram(Program("a", ProtectionStatus.Off));
+        Assert.Equal("Off", model.State);
+        model.SetConnected(false);
+        Assert.Equal("NoLink", model.State);
+    }
+
+    [Fact]
     public void Update_keeps_the_selected_row_and_program()
     {
         var model = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });

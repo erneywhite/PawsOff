@@ -25,17 +25,17 @@ public sealed class TrayIcon : IDisposable
         _icon = new Forms.NotifyIcon
         {
             Icon = _calm,
-            Text = Loc.T("Tray_Tooltip"),
+            Text = Loc.T("AppName"),
             ContextMenuStrip = _menu,
             Visible = true,
         };
         _icon.DoubleClick += (_, _) => open();
     }
 
-    public void SetAlert(bool alert)
+    public void SetState(bool alert, string text)
     {
         _icon.Icon = alert ? _alert : _calm;
-        _icon.Text = Loc.T(alert ? "Tray_TooltipAlert" : "Tray_Tooltip");
+        _icon.Text = text;
     }
 
     public void ShowBalloon(string text) =>

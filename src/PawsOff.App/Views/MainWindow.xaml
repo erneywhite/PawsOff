@@ -179,12 +179,25 @@
                         <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="19"
                                     Dim="{StaticResource Look.MarkText}" PalmFill="{StaticResource Look.MarkText}" />
                     </Border>
-                    <TextBlock Margin="0,0,20,0" VerticalAlignment="Center" FontWeight="Medium" Text="{app:T AppName}" />
+                    <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" FontWeight="Medium" Text="{app:T AppName}" />
+                    <Ellipse x:Name="StateDot" Width="8" Height="8" Margin="0,1,6,0" Fill="{DynamicResource Look.Refused}" />
+                    <TextBlock x:Name="StateLabel" Style="{StaticResource Head}" Margin="0,0,20,0" Foreground="{DynamicResource Look.Refused}"
+                               Text="{Binding StateText, Mode=OneWay}" />
                     <TabPanel IsItemsHost="True" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 </DockPanel>
                 <!-- По этому имени WPF отдаёт содержимое вкладки программам чтения с экрана. -->
                 <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" />
             </Grid>
+            <ControlTemplate.Triggers>
+                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="On">
+                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource Look.On}" />
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Text2}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Empty">
+                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource Look.Off}" />
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Text2}" />
+                </DataTrigger>
+            </ControlTemplate.Triggers>
         </ControlTemplate>
     </Window.Resources>
 

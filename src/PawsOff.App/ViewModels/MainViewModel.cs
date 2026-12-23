@@ -103,6 +103,15 @@ public sealed class MainViewModel : ViewModelBase
     public bool HasFewPrograms => Programs.Count is > 0 and <= FewPrograms;
     public bool HasManyPrograms => Programs.Count > FewPrograms;
 
+    /// <summary>Имя программы кончается на «off», поэтому рядом с ним всегда написано, работает ли охрана.</summary>
+    public string State => !HasLink ? "NoLink"
+        : Programs.Count == 0 ? "Empty"
+        : Programs.All(p => p.IsClosed) ? "On"
+        : Programs.Any(p => p.IsClosed) ? "Partial" : "Off";
+    public string StateText => Loc.T("State_" + State);
+
+    public string TrayText => $"{Loc.T("AppName")}: {(HasPending ? Loc.T("State_Pending") : StateText)}";
+
     public string GuardTitle => !HasLink ? Loc.T("Guard_NoLink")
         : Programs.Count == 0 ? Loc.T("Guard_Empty")
         : Loc.F("Guard_Closed", Programs.Count(p => p.IsClosed), Programs.Count);
@@ -299,7 +308,7 @@ public sealed class MainViewModel : ViewModelBase
         if (!programs.SequenceEqual(Programs))
         {
             Programs = programs;
-            foreach (var name in new[] { nameof(Programs), nameof(SelectedProgram), nameof(HasFewPrograms), nameof(HasManyPrograms), nameof(GuardTitle), nameof(GuardNote) })
+            foreach (var name in new[] { nameof(Programs), nameof(SelectedProgram), nameof(HasFewPrograms), nameof(HasManyPrograms), nameof(GuardTitle), nameof(GuardNote), nameof(State), nameof(StateText) })
                 Raise(name);
         }
 

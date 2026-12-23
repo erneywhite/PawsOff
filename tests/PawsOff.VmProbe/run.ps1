@@ -24,7 +24,7 @@ Remove-Item "$data\vaults\probe\*" -Recurse -Force; Remove-Item "$data\service.l
 
 if (-not (Get-Service PawsOff -ErrorAction SilentlyContinue)) {
     $driver = (Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | Where-Object { $_.PSChildName -match '^WinFsp(\+|$)' -and $_.GetValue('Type') -eq 2 }).PSChildName
-    New-Service PawsOff -BinaryPathName "`"$bin\PawsOff.Service.exe`"" -StartupType Manual -DependsOn $driver -DisplayName 'Paws Off' | Out-Null
+    New-Service PawsOff -BinaryPathName "`"$bin\PawsOff.Service.exe`"" -StartupType Manual -DependsOn $driver -DisplayName 'Pawsoff' | Out-Null
 }
 $w = [Diagnostics.Stopwatch]::StartNew(); Start-Service PawsOff; Say "служба запущена за $($w.ElapsedMilliseconds) мс, ссылка на месте: $([bool]((Get-Item $view -Force).Attributes -band 1024))"
 

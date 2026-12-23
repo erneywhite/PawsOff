@@ -4,7 +4,7 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="AppName" xml:space="preserve"><value>Paws Off</value></data>
+  <data name="AppName" xml:space="preserve"><value>Pawsoff</value></data>
   <data name="Tab_Journal" xml:space="preserve"><value>Журнал</value></data>
   <data name="Tab_Settings" xml:space="preserve"><value>Настройки</value></data>
   <data name="Protection_Off" xml:space="preserve"><value>открыто</value></data>
@@ -33,7 +33,7 @@
   <data name="Field_NoData" xml:space="preserve"><value>нет данных</value></data>
   <data name="Field_Result" xml:space="preserve"><value>Итог</value></data>
   <data name="Field_ProcessId" xml:space="preserve"><value>{0} (pid {1}, запущен {2})</value></data>
-  <data name="Alert_Title" xml:space="preserve"><value>Paws Off: доступ закрыт</value></data>
+  <data name="Alert_Title" xml:space="preserve"><value>Pawsoff: доступ закрыт</value></data>
   <data name="Alert_Explain" xml:space="preserve"><value>Доступ закрыт, процесс заморожен</value></data>
   <data name="Alert_Risk" xml:space="preserve"><value>Чем грозит</value></data>
   <data name="Alert_Queue" xml:space="preserve"><value>Ещё в очереди: {0}</value></data>
@@ -70,13 +70,17 @@
   <data name="Settings_SaveFailed" xml:space="preserve"><value>Настройки не сохранились.</value></data>
   <data name="Yes" xml:space="preserve"><value>да</value></data>
   <data name="No" xml:space="preserve"><value>нет</value></data>
-  <data name="Tray_Open" xml:space="preserve"><value>Открыть Paws Off</value></data>
+  <data name="Tray_Open" xml:space="preserve"><value>Открыть Pawsoff</value></data>
   <data name="Tray_DemoEvent" xml:space="preserve"><value>Показать пробное событие</value></data>
   <data name="Tray_Exit" xml:space="preserve"><value>Выйти</value></data>
-  <data name="Tray_Tooltip" xml:space="preserve"><value>Paws Off</value></data>
-  <data name="Tray_TooltipAlert" xml:space="preserve"><value>Paws Off: есть события без решения</value></data>
+  <data name="State_On" xml:space="preserve"><value>охрана включена</value></data>
+  <data name="State_Partial" xml:space="preserve"><value>охрана включена не везде</value></data>
+  <data name="State_Off" xml:space="preserve"><value>охрана выключена</value></data>
+  <data name="State_Empty" xml:space="preserve"><value>охранять пока нечего</value></data>
+  <data name="State_NoLink" xml:space="preserve"><value>нет связи со службой</value></data>
+  <data name="State_Pending" xml:space="preserve"><value>есть события без решения</value></data>
   <data name="Tray_Denied" xml:space="preserve"><value>Отказано в доступе: {0}</value></data>
-  <data name="Report_Title" xml:space="preserve"><value>Отчёт Paws Off</value></data>
+  <data name="Report_Title" xml:space="preserve"><value>Отчёт Pawsoff</value></data>
   <data name="Field_Reason" xml:space="preserve"><value>Почему отказано</value></data>
   <data name="Reason_OtherProgram" xml:space="preserve"><value>Посторонняя программа</value></data>
   <data name="Reason_BadSignature" xml:space="preserve"><value>Подпись не та, что должна быть</value></data>
