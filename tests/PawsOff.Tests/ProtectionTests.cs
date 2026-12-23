@@ -57,6 +57,17 @@ public sealed class ProtectionTests : IDisposable
     }
 
     [Fact]
+    public void Old_file_is_not_new_at_the_first_denial()
+    {
+        var exe = Path.Combine(_dir, "old.exe");
+        File.WriteAllText(exe, "1");
+        var year = DateTime.UtcNow.AddYears(-1);
+        File.SetCreationTimeUtc(exe, year);
+        File.SetLastWriteTimeUtc(exe, year);
+        Assert.Equal(year, new FirstSeen(Path.Combine(_dir, "seen2.txt")).Note(exe).UtcDateTime);
+    }
+
+    [Fact]
     public void Link_leads_to_target_and_cannot_be_removed_while_held()
     {
         var (target, link) = (Path.Combine(_dir, "target"), Path.Combine(_dir, "link"));

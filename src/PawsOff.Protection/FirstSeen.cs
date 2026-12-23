@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace PawsOff.Protection;
 
-/// <summary>Когда служба впервые увидела файл программы. Изменённый файл считается новым.</summary>
+/// <summary>Когда файл программы появился на компьютере. Изменённый файл считается новым.</summary>
 internal sealed class FirstSeen(string file)
 {
     private const int Limit = 5000;
@@ -18,19 +18,29 @@ internal sealed class FirstSeen(string file)
             _known ??= Load();
             if (_known.TryGetValue(key, out var time))
                 return time;
+            // Служба знает только тех, кому уже отказывала, поэтому при первой встрече верим диску.
+            // shortcut: вор может состарить свой файл сам; точнее будет журнал запусков.
             var now = DateTimeOffset.Now;
-            _known[key] = now;
+            var seen = info.Exists ? Appeared(info, now) : now;
+            _known[key] = seen;
             try
             {
-                File.AppendAllText(file, now.ToString("O", CultureInfo.InvariantCulture) + "|" + key + "\n");
+                File.AppendAllText(file, seen.ToString("O", CultureInfo.InvariantCulture) + "|" + key + "\n");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Диск полон: отказ важнее даты.
             }
 
-            return now;
+            return seen;
         }
+    }
+
+    // Скопированный файл хранит старую дату правки, правленый на месте старую дату создания: берём позднюю.
+    private static DateTimeOffset Appeared(FileInfo info, DateTimeOffset now)
+    {
+        var latest = info.CreationTimeUtc > info.LastWriteTimeUtc ? info.CreationTimeUtc : info.LastWriteTimeUtc;
+        return latest < now.UtcDateTime ? new DateTimeOffset(latest).ToLocalTime() : now;
     }
 
     private Dictionary<string, DateTimeOffset> Load()

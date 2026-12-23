@@ -167,3 +167,37 @@ public class RedactorTests
         Assert.Equal("*** on ***-PC, D:\\***\\x, skater", text);
     }
 }
+
+public class TheftSignsTests
+{
+    private static readonly DenialEvent Quiet = Samples.Event() with
+    {
+        Process = new ProcessInfo(1, Samples.Start, @"C:\Program Files\Sync\sync.exe", "Sync Ltd."),
+        FirstSeen = Samples.Start.AddDays(-90),
+        Files = [@"C:\data\settingss"],
+        Ancestry = [],
+    };
+
+    [Fact]
+    public void Old_signed_program_has_no_signs() => Assert.Equal(TheftSigns.None, TheftSignsReader.Read(Quiet));
+
+    [Fact]
+    public void Each_sign_is_read_on_its_own()
+    {
+        Assert.Equal(TheftSigns.Unsigned, TheftSignsReader.Read(Quiet with { Process = Quiet.Process with { Publisher = null } }));
+        Assert.Equal(TheftSigns.JustAppeared, TheftSignsReader.Read(Quiet with { FirstSeen = Quiet.Time.AddMinutes(-2) }));
+        Assert.Equal(TheftSigns.FromDownloads, TheftSignsReader.Read(
+            Quiet with { Process = Quiet.Process with { ImagePath = @"C:\Users\demo\AppData\Local\Temp\a\b.exe" } }));
+        Assert.Equal(TheftSigns.LoginKey, TheftSignsReader.Read(Quiet with { Files = [@"C:\tdata\key_datas"] }));
+        Assert.Equal(TheftSigns.Script, TheftSignsReader.Read(
+            Quiet with { Ancestry = [new ProcessInfo(2, Samples.Start, @"C:\Windows\System32\cmd.exe", "Microsoft Windows")] }));
+    }
+
+    [Fact]
+    public void Folder_name_must_match_whole()
+    {
+        Assert.Null(TheftSignsReader.DropFolder(@"C:\Temperature\MyDownloads\a.exe"));
+        var path = @"C:\Users\demo\downloads\a.exe";
+        Assert.Equal("downloads", path[TheftSignsReader.DropFolder(path)!.Value]);
+    }
+}
