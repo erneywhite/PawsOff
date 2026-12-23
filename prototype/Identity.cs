@@ -29,16 +29,28 @@ sealed class AppRule
         {
             path = Guard.ExePath(pid);
             if (!string.Equals(path, Exe, StringComparison.OrdinalIgnoreCase)) return "чужая программа";
-            if (Publisher == null) return null;
             // Время запуска в ключе, чтобы чужой процесс не получил ответ по старому PID.
             long start, a, b, c; if (!Native.GetProcessTimes(h, out start, out a, out b, out c)) return "нет времени запуска";
-            string key = pid + ":" + start; lock (cache) if (cache.Contains(key)) return null;
+            string key = pid + ":" + start, bad = Publisher == null ? null : Trusted(h, path, key, start); return bad ?? (CheckModules ? Loaded(pid, key) : null);
+        }
+        finally { Native.CloseHandle(h); }
+    }
+    string Trusted(IntPtr h, string path, string key, long start)
+    {
+            lock (cache) if (cache.Contains(key)) return null;
             string why = Verify(h, path); if (why != null) return why;
             if (start < GuardedSince) return "запущена раньше охраны, нужен перезапуск";
             lock (cache) if (cache.Add(key) && knownFile != null) File.AppendAllText(knownFile, key + "\r\n");
-            return why;
-        }
-        finally { Native.CloseHandle(h); }
+            return null;
+    }
+
+    // Модули проверяем при открытии файла, но не чаще раза в 250 мс: DLL могла загрузиться уже после первой проверки.
+    public bool CheckModules; sealed class Seen { public readonly HashSet<string> Files = new HashSet<string>(); public int At = Environment.TickCount - 1000; public string Bad; }
+    readonly Dictionary<string, Seen> modules = new Dictionary<string, Seen>();
+    string Loaded(int pid, string key)
+    {
+        Seen s; lock (modules) if (!modules.TryGetValue(key, out s)) modules[key] = s = new Seen();
+        lock (s) { if (s.Bad == null && Environment.TickCount - s.At > 250) { s.Bad = Modules.Check(pid, s.Files); s.At = Environment.TickCount; } return s.Bad; }
     }
 
     string Verify(IntPtr process, string path)

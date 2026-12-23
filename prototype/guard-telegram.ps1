@@ -7,7 +7,7 @@ $root = 'C:\PawsGuard'; $bin = "$env:ProgramFiles\PawsOffTest"; $fsp = 'C:\Progr
 New-Item -ItemType Directory -Force $bin, "$root\out" | Out-Null
 Get-Process SafeProbe -ErrorAction SilentlyContinue | Stop-Process -Force   # прежний сейф
 if (-not (Test-Path "$bin\winfsp-msil.dll")) { Copy-Item "$fsp\bin\winfsp-msil.dll" $bin }
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /nowarn:0649,0169,0675 /target:winexe /platform:x64 /main:Guard /out:$new "/r:$bin\winfsp-msil.dll" /r:System.ServiceProcess.dll 'C:\PawsTestBin\GuardTest.cs' 'C:\PawsTestBin\GuardTelegram.cs' 'C:\PawsTestBin\Identity.cs' 'C:\PawsTestBin\GuardService.cs' "$fsp\samples\passthrough-dotnet\Program.cs"
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /nowarn:0649,0169,0675 /target:winexe /platform:x64 /main:Guard /out:$new "/r:$bin\winfsp-msil.dll" /r:System.ServiceProcess.dll 'C:\PawsTestBin\GuardTest.cs' 'C:\PawsTestBin\GuardTelegram.cs' 'C:\PawsTestBin\Identity.cs' 'C:\PawsTestBin\GuardService.cs' 'C:\PawsTestBin\GuardModules.cs' "$fsp\samples\passthrough-dotnet\Program.cs"
 if ($LASTEXITCODE) { exit 1 }
 # Пользователю только чтение: exe запускается от SYSTEM.
 icacls $bin /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /q | Out-Null

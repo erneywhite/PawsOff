@@ -17,7 +17,7 @@ using FspInfo = Fsp.Interop.FileInfo;
 
 class GuardedFs : passthrough.Ptfs
 {
-    readonly AppRule rule; readonly byte[] sd; public readonly List<string> Denied = new List<string>();
+    readonly AppRule rule; readonly byte[] sd; public readonly List<string> Denied = new List<string>(); public Incidents Incidents;
     public GuardedFs(string real, AppRule allowed, string userSid) : base(real)
     {
         rule = allowed;
@@ -30,6 +30,7 @@ class GuardedFs : passthrough.Ptfs
     {
         int pid = GetOperationProcessId(); string exe, why = rule.Reject(pid, out exe);
         if (why == null) return true;
+        if (Incidents != null) { Incidents.Denied(pid, exe, why, file); return false; }
         lock (Denied) Denied.Add(op + " " + file + " <- " + pid + " " + exe + " (" + why + ")");
         return false;
     }
@@ -67,7 +68,8 @@ static partial class Guard
     {
         try
         {
-            if (a[0] == "service") System.ServiceProcess.ServiceBase.Run(new PawsService()); else if (a[0] == "boot-probe") BootProbe(); else if (a[0] == "tg-backup") TgBackupNow(); else if (a[0] == "tg-state") TgState();
+            if (a[0] == "service") System.ServiceProcess.ServiceBase.Run(new PawsService()); else if (a[0] == "boot-probe") BootProbe(); else if (a[0] == "tg-backup") TgBackupNow(); else if (a[0] == "tg-state") TgState(); else if (a[0] == "tg-modules") TgModules();
+            else if (a[0] == "strangers") Strangers(); else if (a[0] == "dll-host") DllHost(a[1]); else if (a[0] == "frozen-thief") FrozenThief(); else if (a[0] == "ticker") Ticker(a[1]);
             else if (a[0] == "run") Run(); else if (a[0] == "good") GoodApp(); else if (a[0] == "thief") Thief(a[1]);
             else if (a[0] == "sig-thief") SigThief(a[1], a.Length > 2 ? a[2] : null); else if (a[0] == "tg-quit") TgQuit(); else if (a[0] == "tg-install") TgInstall(); else if (a[0] == "tg-check") TgCheck(); else if (a[0] == "tg-thief") TgThief(a[1]);
             return 0;
@@ -77,7 +79,7 @@ static partial class Guard
 
     static void Run()
     {
-        Directory.CreateDirectory(Out); foreach (string f in Directory.GetFiles(Out)) File.Delete(f);
+        Directory.CreateDirectory(Out); foreach (string f in Directory.GetFiles(Out)) if (Path.GetFileName(f) != "serve.txt") File.Delete(f);
         if (Directory.Exists(Real)) Directory.Delete(Real, true);
         var only = new DirectorySecurity(); only.SetSecurityDescriptorSddlForm("O:SYG:SYD:P(A;OICI;FA;;;SY)"); Directory.CreateDirectory(Real, only);
         Directory.CreateDirectory(Real + @"\sub"); File.WriteAllText(Real + @"\secret.txt", Marker); File.WriteAllText(Real + @"\sub\key.txt", Marker);
