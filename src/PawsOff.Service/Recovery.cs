@@ -143,7 +143,7 @@ public static class RecoveryCommand
                 ".", RecoveryServer.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
             await pipe.ConnectAsync(TimeSpan.FromSeconds(20), CancellationToken.None).ConfigureAwait(false);
             PipeClient.VerifyServerIsSystem(pipe);
-            await pipe.WriteAsync(Encoding.UTF8.GetBytes(key + "\n")).ConfigureAwait(false);
+            await pipe.WriteAsync(Encoding.UTF8.GetBytes(RecoveryKey.Normalize(key) + "\n")).ConfigureAwait(false);
             using var reader = new StreamReader(pipe, Encoding.UTF8);
             using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(5));
             while (await reader.ReadLineAsync(limit.Token).ConfigureAwait(false) is { } line)

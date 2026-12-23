@@ -110,6 +110,19 @@ public class WindowTests
         main.Selected = main.Journal[1];
         Render(mainWindow, "journal-few");
 
+        var one = new ProtectedProgramState("telegram", "Telegram", ProgramKind.Telegram, ProtectionStatus.Protected, @"C:\data", null, null);
+        var two = one with { Id = "discord", Name = "Discord", Status = ProtectionStatus.Off };
+        var live = new MainViewModel(false, new AppSettings(), _ => { }, _ => { });
+        var liveWindow = new MainWindow(live);
+        foreach (var (state, programs) in new (string, ProtectedProgramState[])[]
+            { ("On", [one]), ("Partial", [one, two]), ("Off", [two]), ("Empty", []), ("NoLink", [one]) })
+        {
+            live.SetConnected(state != "NoLink");
+            live.Reset(programs, guard.Settings);
+            Assert.Equal(state, live.State);
+            Render(liveWindow, "state-" + state);
+        }
+
         Render(new AlertWindow(alert, () => null), "alert");
         foreach (var purpose in Enum.GetValues<PinWindow.Purpose>())
             Render(new PinWindow(new PinClient(), purpose), "pin-" + purpose);

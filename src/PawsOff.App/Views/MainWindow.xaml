@@ -175,14 +175,12 @@
                     <RowDefinition />
                 </Grid.RowDefinitions>
                 <DockPanel>
-                    <Border Width="22" Height="22" Margin="16,0,8,0" CornerRadius="3.5" Background="{StaticResource Look.Mark}">
-                        <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="19"
-                                    Dim="{StaticResource Look.MarkText}" PalmFill="{StaticResource Look.MarkText}" />
-                    </Border>
-                    <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" FontWeight="Medium" Text="{app:T AppName}" />
-                    <Ellipse x:Name="StateDot" Width="8" Height="8" Margin="0,1,6,0" Fill="{DynamicResource Look.Refused}" />
-                    <TextBlock x:Name="StateLabel" Style="{StaticResource Head}" Margin="0,0,20,0" Foreground="{DynamicResource Look.Refused}"
-                               Text="{Binding StateText, Mode=OneWay}" />
+                    <v:StateMark Margin="16,0,10,0" VerticalAlignment="Center" State="{Binding State, Mode=OneWay}" />
+                    <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
+                        <TextBlock LineHeight="17" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" Text="{app:T AppName}" />
+                        <TextBlock x:Name="StateLabel" Style="{StaticResource Head}" FontSize="12" LineHeight="15" LineStackingStrategy="BlockLineHeight"
+                                   Text="{Binding StateText, Mode=OneWay}" />
+                    </StackPanel>
                     <TabPanel IsItemsHost="True" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 </DockPanel>
                 <!-- По этому имени WPF отдаёт содержимое вкладки программам чтения с экрана. -->
@@ -190,12 +188,13 @@
             </Grid>
             <ControlTemplate.Triggers>
                 <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="On">
-                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource Look.On}" />
-                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Text2}" />
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.On}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Empty">
-                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource Look.Off}" />
-                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Text2}" />
+                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Partial">
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Off">
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
                 </DataTrigger>
             </ControlTemplate.Triggers>
         </ControlTemplate>

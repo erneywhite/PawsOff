@@ -29,6 +29,15 @@ public sealed class PawScale : Canvas
     public static readonly DependencyProperty DimProperty = Property<Brush>(nameof(Dim));
     public static readonly DependencyProperty PalmFillProperty = Property<Brush>(nameof(PalmFill));
 
+    public static readonly DependencyProperty PalmOnlyProperty = Property<bool>(nameof(PalmOnly));
+    public static readonly DependencyProperty OutlineProperty = Property<double>(nameof(Outline));
+
+    /// <summary>Лапа без пальцев, ладонь крупнее и по центру.</summary>
+    public bool PalmOnly { get => (bool)GetValue(PalmOnlyProperty); set => SetValue(PalmOnlyProperty, value); }
+
+    /// <summary>Толщина контура; 0 рисует заливкой.</summary>
+    public double Outline { get => (double)GetValue(OutlineProperty); set => SetValue(OutlineProperty, value); }
+
     public TheftSigns Signs { get => (TheftSigns)GetValue(SignsProperty); set => SetValue(SignsProperty, value); }
     public double Size { get => (double)GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
 
@@ -46,6 +55,23 @@ public sealed class PawScale : Canvas
     {
         Children.Clear();
         Width = Height = Size;
+        if (PalmOnly || Outline > 0)
+        {
+            var shape = new GeometryGroup { FillRule = FillRule.Nonzero };
+            foreach (var (data, x, y) in PalmOnly ? [] : Fingers)
+                shape.Children.Add(Shape(data, x, y));
+            var palm = Shape(Palm, 0, 0);
+            if (PalmOnly)
+            {
+                var s = Size / 360;
+                palm.Transform = new TransformGroup { Children = { palm.Transform, new ScaleTransform(1.25, 1.25, 182 * s, 277 * s), new TranslateTransform(0, -97 * s) } };
+            }
+
+            foreach (var data in new[] { shape, palm })
+                Children.Add(Outline > 0 ? new Path { Data = data, Stroke = PalmFill, StrokeThickness = Outline } : new Path { Data = data, Fill = PalmFill });
+            return;
+        }
+
         var lit = new GeometryGroup { FillRule = FillRule.Nonzero };
         var dim = new GeometryGroup { FillRule = FillRule.Nonzero };
         for (var i = 0; i < Fingers.Length; i++)

@@ -95,6 +95,25 @@ public sealed class AccessTests : IDisposable
         Assert.DoesNotContain(first[..4], File.ReadAllText(_folder.File("access.json")));
     }
 
+    [Theory]
+    [InlineData(" {0}")]
+    [InlineData("{0} ")]
+    [InlineData("\t{0}\r\n")]
+    [InlineData("\u200B{0}\uFEFF")]
+    [InlineData("\u00A0\"{0}\"")]
+    [InlineData("«{0}».")]
+    public void Recovery_key_survives_junk_around_it(string format)
+    {
+        var gate = Open();
+        var key = gate.SetPin(null, "1234").RecoveryKey!;
+        var pasted = string.Format(format, key.Replace("-", " \u2011 "));
+        Assert.Equal(PinOutcome.Ok, gate.ConfirmRecoveryKey(pasted).Outcome);
+        Assert.True(RecoveryKey.IsWellFormed(pasted));
+        Assert.True(gate.CheckRecoveryKey(pasted));
+        Assert.False(gate.CheckRecoveryKey(pasted + "Ж"));
+        Assert.False(gate.CheckRecoveryKey(pasted + "7"));
+    }
+
     [Fact]
     public void Recovery_key_catches_typos()
     {

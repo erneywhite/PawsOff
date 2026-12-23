@@ -216,8 +216,12 @@ public static class RecoveryKey
         return text.ToString();
     }
 
+    /// <summary>
+    /// Оставляем только буквы и цифры: при копировании к ключу прилипают пробелы, переносы, кавычки и
+    /// невидимые знаки. Чужие буквы не выбрасываем, это уже опечатка, а не мусор.
+    /// </summary>
     public static string Normalize(string text) => string.Concat(text.ToUpperInvariant()
-        .Where(c => c != '-' && !char.IsWhiteSpace(c))
+        .Where(char.IsLetterOrDigit)
         .Select(c => c switch { 'O' => '0', 'I' or 'L' => '1', _ => c }));
 
     public static bool IsWellFormed(string text)
