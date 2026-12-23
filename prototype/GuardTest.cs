@@ -17,10 +17,10 @@ using FspInfo = Fsp.Interop.FileInfo;
 
 class GuardedFs : passthrough.Ptfs
 {
-    readonly string allowed; readonly byte[] sd; public readonly List<string> Denied = new List<string>();
-    public GuardedFs(string real, string allowedExe, string userSid) : base(real)
+    readonly AppRule rule; readonly byte[] sd; public readonly List<string> Denied = new List<string>();
+    public GuardedFs(string real, AppRule allowed, string userSid) : base(real)
     {
-        allowed = allowedExe;
+        rule = allowed;
         // Видимые права как у обычной папки пользователя: решает не ACL, а Check.
         sd = Bytes("O:" + userSid + "G:" + userSid + "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + userSid + ")");
     }
@@ -28,10 +28,9 @@ class GuardedFs : passthrough.Ptfs
 
     bool Check(string op, string file)
     {
-        int pid = GetOperationProcessId(); string exe = Guard.ExePath(pid);
-        // shortcut: сверяем только путь; в программе нужна подпись файла и защита от подмены PID.
-        if (string.Equals(exe, allowed, StringComparison.OrdinalIgnoreCase)) return true;
-        lock (Denied) Denied.Add(op + " " + file + " <- " + pid + " " + exe);
+        int pid = GetOperationProcessId(); string exe, why = rule.Reject(pid, out exe);
+        if (why == null) return true;
+        lock (Denied) Denied.Add(op + " " + file + " <- " + pid + " " + exe + " (" + why + ")");
         return false;
     }
 
@@ -69,7 +68,7 @@ static partial class Guard
         try
         {
             if (a[0] == "run") Run(); else if (a[0] == "good") GoodApp(); else if (a[0] == "thief") Thief(a[1]);
-            else if (a[0] == "tg-install") TgInstall(); else if (a[0] == "tg-serve") TgServe(); else if (a[0] == "tg-check") TgCheck(); else if (a[0] == "tg-thief") TgThief(a[1]);
+            else if (a[0] == "sig-thief") SigThief(a[1], a.Length > 2 ? a[2] : null); else if (a[0] == "tg-quit") TgQuit(); else if (a[0] == "tg-install") TgInstall(); else if (a[0] == "tg-serve") TgServe(); else if (a[0] == "tg-check") TgCheck(); else if (a[0] == "tg-thief") TgThief(a[1]);
             return 0;
         }
         catch (Exception e) { try { Log("EXCEPTION " + e); } catch { } return 1; }
@@ -86,13 +85,14 @@ static partial class Guard
         string sid = new System.Security.Principal.WindowsIdentity(user).User.Value;
         IntPtr admin; int n; if (!GetTokenInformation(user, 19, out admin, IntPtr.Size, out n)) throw new Exception("нет связанного токена " + Marshal.GetLastWin32Error());
 
-        var fs = new GuardedFs(Real, Good, sid); int r = Protect(fs, "test", View); Log("монтирование: 0x" + r.ToString("X")); if (r < 0) { Log("DONE"); return; }
+        var fs = new GuardedFs(Real, new AppRule(Good, null), sid); int r = Protect(fs, "test", View); Log("монтирование: 0x" + r.ToString("X")); if (r < 0) { Log("DONE"); return; }
 
         Wait(Launch(user, Good, "good"), 40000);
         Wait(Launch(user, Self, "thief medium"), 15000);
         Wait(Launch(admin, Self, "thief admin"), 15000);
+        Signed(user, sid);
         Log("точка на месте после попыток вора: " + File.Exists(View + @"\secret.txt") + ", ссылка: " + IsLink(View));
-        FileSystemHost host = Mounted; MountLoose(Root + @"\loose", sid); Mounted = new FileSystemHost(new GuardedFs(Real, Good, sid)); Mounted.Mount(Root + @"\kept", null, false, 0);
+        FileSystemHost host = Mounted; MountLoose(Root + @"\loose", sid); Mounted = new FileSystemHost(new GuardedFs(Real, new AppRule(Good, null), sid)); Mounted.Mount(Root + @"\kept", null, false, 0);
         GC.Collect(); GC.WaitForPendingFinalizers(); Thread.Sleep(500);
         Log("после сборки мусора: без ссылки " + Directory.Exists(Root + @"\loose") + ", со ссылкой " + Directory.Exists(Root + @"\kept"));
         Mounted.Unmount(); host.Unmount(); CloseHandle(Hold); Log("служба остановлена, ссылка на месте: " + IsLink(View));
@@ -100,6 +100,30 @@ static partial class Guard
         Directory.Delete(View);
         lock (fs.Denied) { Log("отказов записано: " + fs.Denied.Count); foreach (string s in fs.Denied.Distinct().Take(12)) Log("  " + s); }
         Log("DONE");
+    }
+
+    // Подпись: таблица на файлах и две попытки обмана живым процессом.
+    static void Signed(IntPtr user, string sid)
+    {
+        string s, dir; UserToken(out s, out dir); string tg = dir + @"\Telegram.exe", fake = Root + @"\fake", app = fake + @"\Telegram.exe", flag = Out + @"\swap.flag";
+        if (Directory.Exists(fake)) Directory.Delete(fake, true); Directory.CreateDirectory(fake);
+        File.Copy(tg, fake + @"\changed.exe"); using (var f = File.OpenWrite(fake + @"\changed.exe")) { f.Position = f.Length / 2; int b = 0x5A; f.WriteByte((byte)b); f.WriteByte((byte)(b ^ 0xFF)); }
+        var w = Stopwatch.StartNew(); Log("подпись Telegram: " + AppRule.Describe(tg) + ", " + w.ElapsedMilliseconds + " мс");
+        Log("подпись Telegram с правкой двух байт: " + AppRule.Describe(fake + @"\changed.exe"));
+        Log("подпись Firefox: " + AppRule.Describe(@"C:\Program Files\Mozilla Firefox\firefox.exe")); Log("без подписи: " + AppRule.Describe(Self));
+
+        FileSystemHost keep = Mounted; var fs = new GuardedFs(Real, new AppRule(app, "Telegram FZ-LLC"), sid);
+        var host = new FileSystemHost(fs); host.Mount(Mnt + @"\signed", null, false, 0);
+        File.Copy(Self, app); Wait(Launch(user, app, "sig-thief impostor"), 10000);
+        // Вор запускается с нужным путём, потом убирает себя и кладёт на это место настоящий Telegram.
+        int pid = Launch(user, app, "sig-thief swap " + "\"" + flag + "\""); Thread.Sleep(1000);
+        File.Move(app, fake + @"\gone.exe"); File.Copy(tg, app); Log("после подмены Windows называет путь: " + ExePath(pid)); File.WriteAllText(flag, ""); Wait(pid, 10000);
+        host.Unmount(); foreach (string d in fs.Denied.Distinct()) Log("  " + d); Directory.Delete(fake, true); GC.KeepAlive(keep);
+    }
+    static void SigThief(string tag, string flag)
+    {
+        name = "sig-" + tag; if (flag != null) while (!File.Exists(flag)) Thread.Sleep(50);
+        Try("чтение", () => File.ReadAllText(Mnt + @"\signed\secret.txt").Length + " символов");
     }
 
     const string Mnt = @"C:\ProgramData\PawsOffMnt";
@@ -128,7 +152,7 @@ static partial class Guard
     // Пока на объект есть ссылка, сборщик мусора не снимет точку монтирования.
     static FileSystemHost Mounted;
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    static void MountLoose(string at, string sid) { new FileSystemHost(new GuardedFs(Real, Good, sid)).Mount(at, null, false, 0); }
+    static void MountLoose(string at, string sid) { new FileSystemHost(new GuardedFs(Real, new AppRule(Good, null), sid)).Mount(at, null, false, 0); }
 
     // Своя программа: обычная работа с файлами.
     static void GoodApp()

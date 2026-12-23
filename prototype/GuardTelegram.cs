@@ -75,7 +75,7 @@ static partial class Guard
     static void TgServe()
     {
         name = "serve"; string[] c = File.ReadAllLines(Config); string tdata = c[1] + @"\tdata";
-        var fs = new GuardedFs(TgReal, c[1] + @"\Telegram.exe", c[0]); 
+        var fs = new GuardedFs(TgReal, new AppRule(c[1] + @"\Telegram.exe", "Telegram FZ-LLC"), c[0]); 
         int r = Protect(fs, "telegram", tdata); Log(DateTime.Now.ToString("HH:mm:ss") + " охрана включена: 0x" + r.ToString("X")); if (r < 0) return;
         var seen = new HashSet<string>();
         while (true)
@@ -84,6 +84,13 @@ static partial class Guard
             Thread.Sleep(500); string[] now; lock (fs.Denied) { now = fs.Denied.ToArray(); fs.Denied.Clear(); }
             foreach (string s in now) if (seen.Add(s)) Log(DateTime.Now.ToString("HH:mm:ss") + " ОТКАЗ " + s);
         }
+    }
+
+    // Просьба закрыться, как из меню. Принудительно не завершаем.
+    static void TgQuit()
+    {
+        name = "quit"; string sid, dir; IntPtr user = UserToken(out sid, out dir);
+        foreach (Process p in Process.GetProcessesByName("Telegram")) { Launch(user, dir + @"\Telegram.exe", "-quit"); Log("Telegram закрылся: " + p.WaitForExit(12000)); }
     }
 
     static void TgCheck()
