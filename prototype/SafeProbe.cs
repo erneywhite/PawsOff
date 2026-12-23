@@ -32,6 +32,7 @@ static partial class SafeProbe
             else if (a[0] == "telegram-matrix") TelegramMatrix();
             else if (a[0] == "telegram-hold") TelegramHold();
             else if (a[0] == "start") File.WriteAllText(StartFlag, "");
+            else if (a[0] == "send") { File.WriteAllText(SendFile, "Тестовый файл Paws Off"); File.WriteAllText(SendFlag, ""); }
             else if (a[0] == "clip") ClipRun();
             else if (a[0] == "drag") DragRun();
             else if (a[0] == "drag-target") DragTarget(a[1]);

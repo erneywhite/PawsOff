@@ -108,9 +108,22 @@ static partial class SafeProbe
                 Thread.Sleep(5000); Telegrams("после запуска");
                 if (first) { Log("DONE"); first = false; }
             }
+            if (File.Exists(SendFlag))
+            {
+                File.Delete(SendFlag);
+                // shortcut: путь зашит, пока это проба. В службе путь придёт от окошка-приёмника и его надо проверять.
+                if (main == IntPtr.Zero) Log("передача файла: Telegram не запущен");
+                else
+                {
+                    int s = Launch(user, 0x3100, "-sendpath \"" + SendFile + "\"", exe, true);
+                    Thread.Sleep(4000); Telegrams("после передачи файла (вторая копия была pid " + s + ")");
+                    Log("SENT");
+                }
+            }
             Thread.Sleep(300);
         }
     }
+    const string SendFlag = Root + @"\send.flag", SendFile = Root + @"\paws-off-test.txt";
     const string StartFlag = Root + @"\start.flag", AccountFlag = Root + @"\account.flag";
 
     // Перебор: какой уровень и какой запрет переживает Telegram.
