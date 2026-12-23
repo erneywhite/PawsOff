@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" width="72" alt="">
+
 # Paws Off
 
 Утилита для Windows 11: не даёт посторонним программам читать сессии Telegram, Discord и браузеров и показывает, кто пытался.
