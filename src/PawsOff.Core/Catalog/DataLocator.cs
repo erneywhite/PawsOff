@@ -1,10 +1,10 @@
 namespace PawsOff.Core.Catalog;
 
 /// <summary>Как программе говорят, где держать данные, если не на обычном месте.</summary>
-public enum HintKind { Argument, Registry, ProfilesIni }
+public enum HintKind { Argument, Registry, ProfilesIni, Ini }
 
-/// <param name="Where">Имя параметра, ключ реестра или путь к profiles.ini.</param>
-/// <param name="Value">Имя значения в реестре.</param>
+/// <param name="Where">Имя параметра, ключ реестра или путь к ini.</param>
+/// <param name="Value">Имя значения в реестре; для Ini это «Секция/Имя».</param>
 /// <param name="Suffix">Что дописать к найденному пути, чтобы получить папку данных.</param>
 public sealed record DataHint(HintKind Kind, string Where, string? Value = null, string? Suffix = null);
 
@@ -62,6 +62,22 @@ public static class DataLocator
 
         Finish();
         return result;
+    }
+
+    /// <summary>Путь из обычного ini. OBS удваивает в нём обратные слэши.</summary>
+    public static string? IniPath(string ini, string section, string name)
+    {
+        var inside = false;
+        foreach (var raw in ini.Split('\n'))
+        {
+            var line = raw.Trim().TrimStart('\uFEFF');
+            if (line.StartsWith('['))
+                inside = line.Equals($"[{section}]", StringComparison.OrdinalIgnoreCase);
+            else if (inside && line.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))
+                return Clean(line[(name.Length + 1)..].Replace(@"\\", @"\"));
+        }
+
+        return null;
     }
 
     /// <summary>Лежит ли путь внутри папки или совпадает с ней.</summary>

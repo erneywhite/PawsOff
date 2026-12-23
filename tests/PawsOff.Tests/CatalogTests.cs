@@ -290,6 +290,26 @@ public class DataPlacesTests
         Assert.True(found.NeedsAnswer);
     }
 
+    [Theory]
+    [InlineData(@"C:\\Users\\demo\\AppData\\Roaming", FakeProfile.Roaming + @"\obs-studio\basic\profiles", FoundBy.UsualPlace, null)]
+    [InlineData(@"E:\\Стрим", @"E:\Стрим\obs-studio\basic\profiles", FoundBy.Settings, null)]
+    [InlineData(@"E:\\пусто", null, FoundBy.Settings, null)]
+    [InlineData(@"Z:\\был диск", null, FoundBy.Settings, @"Z:\был диск\obs-studio\basic\profiles")]
+    public void Obs_profiles_place_is_read_from_its_ini(string value, string? expected, FoundBy by, string? unclear)
+    {
+        var files = new FakeFileSystem().File(@"C:\Program Files\obs-studio\bin\64bit\obs64.exe").Directory(@"E:\пусто");
+        if (expected is not null)
+            files.File(expected + @"\Мой\service.json");
+        var sources = new FakeSources();
+        sources.Settings[FakeProfile.Roaming + @"\obs-studio\global.ini"] = $"[General]\r\nProfiles=x\r\n[Locations]\r\nProfiles={value}\r\n";
+
+        var found = Assert.Single(Scan(files, sources, ProgramCatalog.Load().Single(e => e.Id == "obs")).Found);
+
+        Assert.Equal(expected is null ? [] : [new FoundData(expected, by)], found.Data);
+        Assert.Equal(unclear, found.Unclear);
+        Assert.Equal(unclear is not null, found.NeedsAnswer);
+    }
+
     // Проверка на настоящем каталоге: место Steam из реестра, portable OBS, переменная окружения.
     [Fact]
     public void Real_catalog_finds_moved_data_without_false_questions()

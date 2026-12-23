@@ -1366,13 +1366,21 @@
       "%APPDATA%\\obs-studio\\basic\\profiles",
       "%EXEDIR%\\..\\..\\config\\obs-studio\\basic\\profiles"
     ],
+    "hints": [
+      {
+        "kind": "Ini",
+        "where": "%APPDATA%\\obs-studio\\global.ini",
+        "value": "Locations/Profiles",
+        "suffix": "obs-studio\\basic\\profiles"
+      }
+    ],
     "marks": [
       "*\\service.json"
     ],
     "level": "Strong",
     "support": "planned",
     "unverified": false,
-    "note": "Ключ трансляции лежит в service.json открытым текстом. Плагины работают внутри obs64.exe и получают тот же доступ. Место профилей можно поменять в global.ini, это сканер не читает.",
+    "note": "Ключ трансляции лежит в service.json открытым текстом. Плагины работают внутри obs64.exe и получают тот же доступ.",
     "source": "https://raw.githubusercontent.com/obsproject/obs-studio/master/frontend/OBSApp.cpp"
   },
   {

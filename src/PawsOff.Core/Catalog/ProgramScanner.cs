@@ -149,7 +149,8 @@ public sealed partial class ProgramScanner(
                 else if (IsLocal(full) && !place.Contains('*') && !place.Contains("${") && FindData(full, entry).ToList() is { Count: > 0 } paths)
                     paths.ForEach(p => Add(p.Path, p.IsDirectory, FoundBy.Settings, hint.Kind == HintKind.ProfilesIni));
                 // Параметр говорит точно, а в реестре и profiles.ini часто остаются следы удалённого.
-                else if (hint.Kind == HintKind.Argument)
+                // Ini тоже точен, но папка без ключа трансляции там обычное дело: спрашиваем, только если её нет совсем.
+                else if (hint.Kind == HintKind.Argument || hint.Kind == HintKind.Ini && !(IsLocal(place + "\\") && Attributes(place) is not null))
                     unclear ??= full;
             }
         }
@@ -174,6 +175,8 @@ public sealed partial class ProgramScanner(
             && profile.Expand(value.Trim().Trim('"').Replace('/', '\\').TrimEnd('\\')) is { } place ? [place] : [],
         HintKind.ProfilesIni => profile.Expand(hint.Where) is { } ini && _sources.ReadSettings(ini) is { } text
             ? DataLocator.Profiles(text, ini) : [],
+        HintKind.Ini => profile.Expand(hint.Where) is { } file && hint.Value?.Split('/') is [var section, var name]
+            && _sources.ReadSettings(file) is { } settings && DataLocator.IniPath(settings, section, name) is { } folder ? [folder] : [],
         _ => [],
     };
 
