@@ -1,0 +1,887 @@
+[
+  {
+    "id": "telegram",
+    "name": "Telegram Desktop",
+    "kind": "Telegram",
+    "publisher": "Telegram FZ-LLC",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Telegram%20FZ-LLC/",
+    "exe": [
+      "%APPDATA%\\Telegram Desktop\\Telegram.exe",
+      "%PROGRAMFILES%\\Telegram Desktop\\Telegram.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Telegram Desktop\\tdata"
+    ],
+    "recommended": true,
+    "support": "ready",
+    "unverified": false,
+    "note": "Portable-сборка держит tdata рядом с exe в произвольной папке, такую копию скан не найдёт. Версия из Microsoft Store хранит данные в другом месте.",
+    "source": "https://kb.binalyze.com/air/features/acquisition/supported-evidence/windows-collections-detail/telegram-desktop-data"
+  },
+  {
+    "id": "ayugram",
+    "name": "AyuGram",
+    "kind": "Telegram",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%APPDATA%\\AyuGram Desktop\\AyuGram.exe",
+      "%LOCALAPPDATA%\\Programs\\AyuGram\\AyuGram.exe"
+    ],
+    "data": [
+      "%APPDATA%\\AyuGram Desktop\\tdata"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Обычно это portable: tdata лежит рядом с AyuGram.exe там, куда его распаковали. Пути здесь взяты по аналогии с Telegram и не подтверждены.",
+    "source": "https://community.chocolatey.org/packages/ayugram"
+  },
+  {
+    "id": "64gram",
+    "name": "64Gram",
+    "kind": "Telegram",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%APPDATA%\\64Gram Desktop\\Telegram.exe"
+    ],
+    "data": [
+      "%APPDATA%\\64Gram Desktop\\tdata"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Подтверждена только папка установки; tdata внутри неё и имя exe взяты по аналогии с Telegram.",
+    "source": "https://advanceduninstaller.com/64Gram-Desktop-5a3f9dd50cf7d574c06c52338f80441b-application.htm"
+  },
+  {
+    "id": "kotatogram",
+    "name": "Kotatogram",
+    "kind": "Telegram",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%APPDATA%\\Kotatogram Desktop\\Kotatogram.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Kotatogram Desktop\\tdata"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Подтверждена только папка установки; tdata внутри неё и имя exe взяты по аналогии с Telegram.",
+    "source": "https://www.advanceduninstaller.com/Kotatogram-Desktop-5a3aa0676ce47bb31af689a46f2a4212-application.htm"
+  },
+  {
+    "id": "discord",
+    "name": "Discord",
+    "kind": "Discord",
+    "publisher": "Discord Inc.",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Discord%20Inc./",
+    "exe": [
+      "%LOCALAPPDATA%\\Discord\\app-*\\Discord.exe"
+    ],
+    "data": [
+      "%APPDATA%\\discord\\Local Storage",
+      "%APPDATA%\\discord\\Local State"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
+    "source": "https://isc.sans.edu/diary/26384"
+  },
+  {
+    "id": "discord-ptb",
+    "name": "Discord PTB",
+    "kind": "Discord",
+    "publisher": "Discord Inc.",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Discord%20Inc./",
+    "exe": [
+      "%LOCALAPPDATA%\\DiscordPTB\\app-*\\DiscordPTB.exe"
+    ],
+    "data": [
+      "%APPDATA%\\discordptb\\Local Storage",
+      "%APPDATA%\\discordptb\\Local State"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
+    "source": "https://isc.sans.edu/diary/26384"
+  },
+  {
+    "id": "discord-canary",
+    "name": "Discord Canary",
+    "kind": "Discord",
+    "publisher": "Discord Inc.",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Discord%20Inc./",
+    "exe": [
+      "%LOCALAPPDATA%\\DiscordCanary\\app-*\\DiscordCanary.exe"
+    ],
+    "data": [
+      "%APPDATA%\\discordcanary\\Local Storage",
+      "%APPDATA%\\discordcanary\\Local State"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
+    "source": "https://isc.sans.edu/diary/26384"
+  },
+  {
+    "id": "chrome",
+    "name": "Google Chrome",
+    "kind": "Browser",
+    "publisher": "Google LLC",
+    "publisherSource": "https://www.freefixer.com/library/file/chrome.exe-323049/",
+    "exe": [
+      "%PROGRAMFILES%\\Google\\Chrome\\Application\\chrome.exe",
+      "%PROGRAMFILES(X86)%\\Google\\Chrome\\Application\\chrome.exe",
+      "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\Google\\Chrome\\User Data"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
+    "source": "https://chromium.googlesource.com/chromium/src/+/HEAD/docs/user_data_dir.md"
+  },
+  {
+    "id": "edge",
+    "name": "Microsoft Edge",
+    "kind": "Browser",
+    "publisher": "Microsoft Corporation",
+    "publisherSource": "https://www.freefixer.com/library/file/msedge.exe-310233/",
+    "exe": [
+      "%PROGRAMFILES%\\Microsoft\\Edge\\Application\\msedge.exe",
+      "%PROGRAMFILES(X86)%\\Microsoft\\Edge\\Application\\msedge.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован. Части Windows тоже читают профиль Edge.",
+    "source": "https://learn.microsoft.com/en-us/deployedge/edge-learnmore-create-user-directory-vars"
+  },
+  {
+    "id": "firefox",
+    "name": "Mozilla Firefox",
+    "kind": "Browser",
+    "publisher": "Mozilla Corporation",
+    "publisherSource": "https://www.freefixer.com/library/file/firefox.exe-35033/",
+    "exe": [
+      "%PROGRAMFILES%\\Mozilla Firefox\\firefox.exe",
+      "%PROGRAMFILES(X86)%\\Mozilla Firefox\\firefox.exe",
+      "%LOCALAPPDATA%\\Mozilla Firefox\\firefox.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Mozilla\\Firefox\\Profiles"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Версия из Microsoft Store хранит профили в другом месте. Помимо firefox.exe к профилю ходят служебные процессы и обновление.",
+    "source": "https://support.mozilla.org/en-US/kb/profiles-where-firefox-stores-user-data"
+  },
+  {
+    "id": "brave",
+    "name": "Brave",
+    "kind": "Browser",
+    "publisher": "Brave Software, Inc.",
+    "publisherSource": "https://www.freefixer.com/library/file/brave.exe-307820/",
+    "exe": [
+      "%PROGRAMFILES%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+      "%PROGRAMFILES(X86)%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
+    "source": "https://community.brave.app/t/where-brave-browser-profiles-are-located/646708"
+  },
+  {
+    "id": "opera",
+    "name": "Opera",
+    "kind": "Browser",
+    "publisher": "Opera Norway AS",
+    "publisherSource": "https://www.freefixer.com/library/file/opera.exe-323546/",
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\Opera\\opera.exe",
+      "%LOCALAPPDATA%\\Programs\\Opera\\*\\opera.exe",
+      "%PROGRAMFILES%\\Opera\\opera.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Opera Software\\Opera Stable"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Настоящий opera.exe лежит в подпапке с номером версии. Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
+    "source": "https://forums.opera.com/post/362913"
+  },
+  {
+    "id": "opera-gx",
+    "name": "Opera GX",
+    "kind": "Browser",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\Opera GX\\opera.exe",
+      "%LOCALAPPDATA%\\Programs\\Opera GX\\*\\opera.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Opera Software\\Opera GX Stable"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Настоящий opera.exe лежит в подпапке с номером версии. Издатель у GX отдельно не проверен. Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
+    "source": "https://forums.opera.com/post/270212"
+  },
+  {
+    "id": "vivaldi",
+    "name": "Vivaldi",
+    "kind": "Browser",
+    "publisher": "Vivaldi Technologies AS",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Vivaldi%20Technologies%20AS/",
+    "exe": [
+      "%LOCALAPPDATA%\\Vivaldi\\Application\\vivaldi.exe",
+      "%PROGRAMFILES%\\Vivaldi\\Application\\vivaldi.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\Vivaldi\\User Data"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
+    "source": "https://forum.vivaldi.net/post/234985"
+  },
+  {
+    "id": "steam",
+    "name": "Steam",
+    "kind": "Game",
+    "publisher": "Valve Corp.",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Valve%20Corp.",
+    "exe": [
+      "%PROGRAMFILES%\\Steam\\steam.exe",
+      "%PROGRAMFILES(X86)%\\Steam\\steam.exe"
+    ],
+    "data": [
+      "%PROGRAMFILES(X86)%\\Steam\\config",
+      "%PROGRAMFILES%\\Steam\\config",
+      "%LOCALAPPDATA%\\Steam"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Steam можно поставить на любой диск. steamwebhelper.exe и служба тоже читают эти файлы; config трогают и сторонние программы для модов.",
+    "source": "https://steamcommunity.com/discussions/forum/1/3812910660675252610"
+  },
+  {
+    "id": "epic",
+    "name": "Epic Games Launcher",
+    "kind": "Game",
+    "publisher": "Epic Games Inc.",
+    "publisherSource": "https://www.freefixer.com/library/file/EpicGamesLauncher.exe-285613/",
+    "exe": [
+      "%PROGRAMFILES%\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe",
+      "%PROGRAMFILES(X86)%\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe",
+      "%PROGRAMFILES%\\Epic Games\\Launcher\\Portal\\Binaries\\Win32\\EpicGamesLauncher.exe",
+      "%PROGRAMFILES(X86)%\\Epic Games\\Launcher\\Portal\\Binaries\\Win32\\EpicGamesLauncher.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\EpicGamesLauncher\\Saved\\Config"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": false,
+    "note": "Кроме лаунчера данные читают его вспомогательные процессы и сами игры с EOS.",
+    "source": "https://feeds.fortinet.com/~/896046242/0/fortinet/blogs~zEus-Stealer-Distributed-via-Crafted-Minecraft-Source-Pack"
+  },
+  {
+    "id": "battlenet",
+    "name": "Battle.net",
+    "kind": "Game",
+    "publisher": "Blizzard Entertainment, Inc.",
+    "publisherSource": "https://www.freefixer.com/library/file/Battle.net%20Launcher.exe-127204/",
+    "exe": [
+      "%PROGRAMFILES%\\Battle.net\\Battle.net Launcher.exe",
+      "%PROGRAMFILES(X86)%\\Battle.net\\Battle.net Launcher.exe",
+      "%PROGRAMFILES%\\Battle.net\\Battle.net.exe",
+      "%PROGRAMFILES(X86)%\\Battle.net\\Battle.net.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Battle.net"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": false,
+    "note": "Обновляет и запускает отдельный Agent.exe, версии лежат в подпапках.",
+    "source": "https://feeds.fortinet.com/~/896046242/0/fortinet/blogs~zEus-Stealer-Distributed-via-Crafted-Minecraft-Source-Pack"
+  },
+  {
+    "id": "minecraft",
+    "name": "Minecraft Launcher",
+    "kind": "Game",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\Minecraft Launcher\\MinecraftLauncher.exe",
+      "%PROGRAMFILES(X86)%\\Minecraft Launcher\\MinecraftLauncher.exe",
+      "%PROGRAMFILES%\\Minecraft\\MinecraftLauncher.exe",
+      "%PROGRAMFILES(X86)%\\Minecraft\\MinecraftLauncher.exe"
+    ],
+    "data": [
+      "%APPDATA%\\.minecraft\\launcher_accounts.json",
+      "%APPDATA%\\.minecraft\\launcher_accounts_microsoft_store.json"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": true,
+    "note": "Файлы входа читают ещё игра (javaw.exe) и сторонние лаунчеры и моды. Текущий издатель подписи не подтверждён.",
+    "source": "https://minecraft.wiki/w/Minecraft_launcher"
+  },
+  {
+    "id": "prism",
+    "name": "Prism Launcher",
+    "kind": "Game",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\PrismLauncher\\prismlauncher.exe",
+      "%PROGRAMFILES%\\PrismLauncher\\prismlauncher.exe"
+    ],
+    "data": [
+      "%APPDATA%\\PrismLauncher\\accounts.json"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": true,
+    "note": "Portable-копия держит accounts.json у себя в папке. Путь взят из стороннего руководства.",
+    "source": "https://github.com/prismlauncher/PrismLauncher"
+  },
+  {
+    "id": "whatsapp",
+    "name": "WhatsApp",
+    "kind": "Messenger",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\WindowsApps\\5319275A.WhatsAppDesktop_*\\WhatsApp.Root.exe",
+      "%PROGRAMFILES%\\WindowsApps\\5319275A.WhatsAppDesktop_*\\WhatsApp.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\Packages\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm\\LocalState"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Приложение из Store: подписан пакет, а не сам exe, поэтому разрешать по подписи файла нельзя. Данные открывают и процессы WebView2 с подписью Microsoft.",
+    "source": "https://windowsreport.com/windows-11-whatsapp-storage-location/"
+  },
+  {
+    "id": "signal",
+    "name": "Signal",
+    "kind": "Messenger",
+    "publisher": "Signal Messenger, LLC",
+    "publisherSource": "https://www.freefixer.com/library/file/Signal.exe-314738/",
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\signal-desktop\\Signal.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Signal\\config.json",
+      "%APPDATA%\\Signal\\sql"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Electron: несколько процессов из одного exe, обновление подменяет файлы на месте.",
+    "source": "https://www.bleepingcomputer.com/news/security/signal-desktop-leaves-message-decryption-key-in-plain-sight/"
+  },
+  {
+    "id": "element",
+    "name": "Element",
+    "kind": "Messenger",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%LOCALAPPDATA%\\element-desktop\\app-*\\Element.exe",
+      "%LOCALAPPDATA%\\Programs\\Element\\Element.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Element"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": true,
+    "note": "Подтверждена папка настроек; пути установки и издатель не подтверждены.",
+    "source": "https://github.com/element-hq/element-desktop/blob/develop/README.md"
+  },
+  {
+    "id": "thunderbird",
+    "name": "Thunderbird",
+    "kind": "Mail",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\Mozilla Thunderbird\\thunderbird.exe",
+      "%PROGRAMFILES(X86)%\\Mozilla Thunderbird\\thunderbird.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Thunderbird\\Profiles"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Профиль читают антивирусы и программы резервного копирования.",
+    "source": "https://support.mozilla.org/fr/kb/profils-thunderbird-conserve-donnees-utilisateur"
+  },
+  {
+    "id": "outlook",
+    "name": "Microsoft Outlook (classic)",
+    "kind": "Mail",
+    "publisher": "Microsoft Corporation",
+    "publisherSource": "https://www.freefixer.com/library/file/OUTLOOK.EXE-39/",
+    "exe": [
+      "%PROGRAMFILES%\\Microsoft Office\\root\\Office16\\OUTLOOK.EXE",
+      "%PROGRAMFILES(X86)%\\Microsoft Office\\root\\Office16\\OUTLOOK.EXE"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\Microsoft\\Outlook",
+      "%USERPROFILE%\\Documents\\Outlook Files"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": false,
+    "note": "Пароли лежат в диспетчере учётных данных Windows, файлами их не закрыть. Ost и pst открывают индексатор поиска и другие части Office.",
+    "source": "https://kb.wisc.edu/office365/32563"
+  },
+  {
+    "id": "filezilla",
+    "name": "FileZilla",
+    "kind": "Remote",
+    "publisher": "Tim Kosse",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Tim%20Kosse/",
+    "exe": [
+      "%PROGRAMFILES%\\FileZilla FTP Client\\filezilla.exe",
+      "%PROGRAMFILES(X86)%\\FileZilla FTP Client\\filezilla.exe"
+    ],
+    "data": [
+      "%APPDATA%\\FileZilla\\sitemanager.xml",
+      "%APPDATA%\\FileZilla\\recentservers.xml",
+      "%APPDATA%\\FileZilla\\filezilla.xml"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Пароли в xml лежат без настоящего шифрования. WinSCP читает этот файл при импорте.",
+    "source": "https://winscp.net/eng/docs/ui_import"
+  },
+  {
+    "id": "winscp",
+    "name": "WinSCP",
+    "kind": "Remote",
+    "publisher": "Martin Prikryl",
+    "publisherSource": "https://www.freefixer.com/library/file/WinSCP.exe-94747",
+    "exe": [
+      "%PROGRAMFILES%\\WinSCP\\WinSCP.exe",
+      "%PROGRAMFILES(X86)%\\WinSCP\\WinSCP.exe",
+      "%LOCALAPPDATA%\\Programs\\WinSCP\\WinSCP.exe"
+    ],
+    "data": [
+      "%APPDATA%\\WinSCP.ini"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Установленная версия хранит сеансы в реестре: файловая охрана их не закроет. Защищается только ini.",
+    "source": "https://winscp.net/eng/docs/config"
+  },
+  {
+    "id": "putty",
+    "name": "PuTTY",
+    "kind": "Remote",
+    "publisher": "Simon Tatham",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Simon%20Tatham/",
+    "exe": [
+      "%PROGRAMFILES%\\PuTTY\\putty.exe",
+      "%PROGRAMFILES(X86)%\\PuTTY\\putty.exe"
+    ],
+    "data": [],
+    "recommended": false,
+    "support": "planned",
+    "unverified": false,
+    "note": "Сеансы лежат в реестре, ключи .ppk где угодно. Файловой охраной закрывать нечего, пока пользователь не укажет ключи.",
+    "source": "https://samibs.github.io/Registry-Keys-for-Open-Source-Applications-on-Windows/putty/"
+  },
+  {
+    "id": "ssh",
+    "name": "Ключи SSH (.ssh)",
+    "kind": "Ssh",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [],
+    "data": [
+      "%USERPROFILE%\\.ssh"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Ключи читают разные программы: ssh из Windows и из Git, ssh-agent, IDE, клиенты Git, rsync. Одного своего exe нет.",
+    "source": "https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-server-configuration"
+  },
+  {
+    "id": "git-credentials",
+    "name": "Git (сохранённые пароли)",
+    "kind": "Developer",
+    "publisher": "Johannes Schindelin",
+    "publisherSource": "https://app.silentinstallhq.com/installer/2b96e7854f0520f0f6b709c21041d9801b1be44d5e1a0d9fa621b2fbc40f1983",
+    "exe": [
+      "%PROGRAMFILES%\\Git\\cmd\\git.exe"
+    ],
+    "data": [
+      "%USERPROFILE%\\.git-credentials",
+      "%USERPROFILE%\\.config\\git\\credentials"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Файл читает не git.exe, а git-credential-store.exe, запущенный из разных копий Git, в том числе встроенных в IDE.",
+    "source": "https://git-scm.com/docs/git-credential-store"
+  },
+  {
+    "id": "aws",
+    "name": "AWS CLI и SDK",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\Amazon\\AWSCLIV2\\aws.exe"
+    ],
+    "data": [
+      "%USERPROFILE%\\.aws"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Файлы читает любая программа с AWS SDK (python, node, java, terraform). Список своих exe заранее не составить.",
+    "source": "https://docs.aws.amazon.com/sdkref/latest/guide/file-location.html"
+  },
+  {
+    "id": "azure",
+    "name": "Azure CLI",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\Microsoft SDKs\\Azure\\CLI2\\wbin\\az.cmd",
+      "%PROGRAMFILES(X86)%\\Microsoft SDKs\\Azure\\CLI2\\wbin\\az.cmd"
+    ],
+    "data": [
+      "%USERPROFILE%\\.azure"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "az — это cmd-файл, а читает данные python.exe. Подписи своего exe нет.",
+    "source": "https://learn.microsoft.com/en-us/cli/azure/msal-based-azure-cli"
+  },
+  {
+    "id": "gcloud",
+    "name": "Google Cloud CLI",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%LOCALAPPDATA%\\Google\\Cloud SDK\\google-cloud-sdk\\bin\\gcloud.cmd",
+      "%PROGRAMFILES%\\Google\\Cloud SDK\\google-cloud-sdk\\bin\\gcloud.cmd",
+      "%PROGRAMFILES(X86)%\\Google\\Cloud SDK\\google-cloud-sdk\\bin\\gcloud.cmd"
+    ],
+    "data": [
+      "%APPDATA%\\gcloud"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "gcloud — cmd-файл поверх python.exe, ключи читают и библиотеки Google в чужих программах.",
+    "source": "https://docs.cloud.google.com/sdk/docs/authorizing"
+  },
+  {
+    "id": "kubectl",
+    "name": "kubectl",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\Docker\\Docker\\resources\\bin\\kubectl.exe"
+    ],
+    "data": [
+      "%USERPROFILE%\\.kube"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "kubeconfig читают helm, IDE и другие клиенты; kubectl ставят куда угодно.",
+    "source": "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/"
+  },
+  {
+    "id": "docker",
+    "name": "Docker",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\Docker\\Docker\\Docker Desktop.exe",
+      "%PROGRAMFILES%\\Docker\\Docker\\resources\\bin\\docker.exe"
+    ],
+    "data": [
+      "%USERPROFILE%\\.docker\\config.json"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "config.json читают docker, compose, buildx, расширения IDE. Docker Desktop держит пароли в диспетчере учётных данных.",
+    "source": "https://docs.docker.com/reference/cli/docker/login/"
+  },
+  {
+    "id": "keepass",
+    "name": "KeePass",
+    "kind": "PasswordManager",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\KeePass Password Safe 2\\KeePass.exe",
+      "%PROGRAMFILES(X86)%\\KeePass Password Safe 2\\KeePass.exe"
+    ],
+    "data": [
+      "%APPDATA%\\KeePass"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Базы .kdbx лежат где угодно: охраняется только настройка, базы пользователь должен указать сам. Подписант — Open Source Developer, Dominik Reichl, поле O= не проверено.",
+    "source": "https://helgeklein.com/blog/changing-the-location-of-keepass-configuration-files/"
+  },
+  {
+    "id": "keepassxc",
+    "name": "KeePassXC",
+    "kind": "PasswordManager",
+    "publisher": "DroidMonkey Apps, LLC",
+    "publisherSource": "https://www.freefixer.com/library/publisher/DroidMonkey%20Apps,%20LLC/",
+    "exe": [
+      "%PROGRAMFILES%\\KeePassXC\\KeePassXC.exe",
+      "%PROGRAMFILES(X86)%\\KeePassXC\\KeePassXC.exe"
+    ],
+    "data": [
+      "%APPDATA%\\KeePassXC",
+      "%LOCALAPPDATA%\\KeePassXC"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Базы .kdbx лежат где угодно: охраняется только настройка. Браузер подключается через keepassxc-proxy.exe.",
+    "source": "https://github.com/keepassxreboot/keepassxc/issues/2574"
+  },
+  {
+    "id": "bitwarden",
+    "name": "Bitwarden",
+    "kind": "PasswordManager",
+    "publisher": "Bitwarden Inc.",
+    "publisherSource": "https://tools.malwaretips.com/file-scan/b8b932755a5de03ef41e13a0332c4cd50437dda2da10d7ec5633ed98a1ea5296",
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\Bitwarden\\Bitwarden.exe",
+      "%PROGRAMFILES%\\Bitwarden\\Bitwarden.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Bitwarden"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Electron: несколько процессов из одного exe. Расширение в браузере хранит своё хранилище в профиле браузера.",
+    "source": "https://bitwarden.com/help/data-storage/"
+  },
+  {
+    "id": "1password",
+    "name": "1Password",
+    "kind": "PasswordManager",
+    "publisher": "AgileBits Inc.",
+    "publisherSource": "https://www.freefixer.com/library/publisher/AgileBits%20Inc./",
+    "exe": [
+      "%LOCALAPPDATA%\\1Password\\app\\*\\1Password.exe",
+      "%PROGRAMFILES%\\1Password\\app\\*\\1Password.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\1Password\\data",
+      "%LOCALAPPDATA%\\1Password\\1password.sqlite"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Рядом работают помощник для браузера и служба. Папка app лежит рядом с данными.",
+    "source": "https://www.1password.community/discussions/1password/where-does-1password-store-the-secret-key-locally-on-windows/129609"
+  },
+  {
+    "id": "exodus",
+    "name": "Exodus",
+    "kind": "Wallet",
+    "publisher": "Exodus Movement, Inc.",
+    "publisherSource": "https://www.exodus.com/support/en/articles/8598686-how-can-i-verify-that-my-exodus-download-is-authentic",
+    "exe": [
+      "%LOCALAPPDATA%\\exodus\\app-*\\Exodus.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Exodus"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": false,
+    "note": "Electron, версии в папках app-<версия>.",
+    "source": "https://www.exodus.com/support/en/articles/8598644"
+  },
+  {
+    "id": "electrum",
+    "name": "Electrum",
+    "kind": "Wallet",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\Electrum\\electrum-*.exe",
+      "%PROGRAMFILES(X86)%\\Electrum\\electrum-*.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Electrum\\wallets"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Portable-копия держит кошельки в Electrum_data рядом с exe. Подпись Authenticode не подтверждена, в имени exe есть версия.",
+    "source": "https://bitcointalk.org/index.php?topic=5303132.0"
+  },
+  {
+    "id": "atomic",
+    "name": "Atomic Wallet",
+    "kind": "Wallet",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\atomic\\Atomic Wallet.exe"
+    ],
+    "data": [
+      "%APPDATA%\\atomic\\Local Storage"
+    ],
+    "recommended": true,
+    "support": "planned",
+    "unverified": true,
+    "note": "Electron. Путь к данным известен из разборов стилеров, не из документации кошелька.",
+    "source": "https://gist.github.com/RussianPanda95/c74ac42f58983d08ca50cedac960065a"
+  },
+  {
+    "id": "obs",
+    "name": "OBS Studio",
+    "kind": "Other",
+    "publisher": "OBS Project, LLC",
+    "publisherSource": "https://obsproject.com/kb/capture-hook-certificate-update",
+    "exe": [
+      "%PROGRAMFILES%\\obs-studio\\bin\\64bit\\obs64.exe",
+      "%PROGRAMFILES(X86)%\\obs-studio\\bin\\64bit\\obs64.exe"
+    ],
+    "data": [
+      "%APPDATA%\\obs-studio\\basic\\profiles"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": false,
+    "note": "Ключ трансляции лежит в service.json открытым текстом. Плагины работают внутри obs64.exe и получают тот же доступ.",
+    "source": "https://space-node.net/blog/protect-stream-key-vps-2026"
+  },
+  {
+    "id": "anydesk",
+    "name": "AnyDesk",
+    "kind": "Remote",
+    "publisher": "AnyDesk Software GmbH",
+    "publisherSource": "https://support.anydesk.com/docs/how-do-i-make-sure-i-use-anydesk-with-the-new-certificate",
+    "exe": [
+      "%PROGRAMFILES%\\AnyDesk\\AnyDesk.exe",
+      "%PROGRAMFILES(X86)%\\AnyDesk\\AnyDesk.exe"
+    ],
+    "data": [
+      "%APPDATA%\\AnyDesk",
+      "%PROGRAMDATA%\\AnyDesk"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": false,
+    "note": "Установленную версию обслуживает служба от SYSTEM. Portable-exe может лежать где угодно.",
+    "source": "https://support.anydesk.com/docs/back-up-anydesk-id-and-settings"
+  },
+  {
+    "id": "teamviewer",
+    "name": "TeamViewer",
+    "kind": "Remote",
+    "publisher": "TeamViewer Germany GmbH",
+    "publisherSource": "https://www.freefixer.com/library/publisher/TeamViewer%20Germany%20GmbH/",
+    "exe": [
+      "%PROGRAMFILES%\\TeamViewer\\TeamViewer.exe",
+      "%PROGRAMFILES(X86)%\\TeamViewer\\TeamViewer.exe"
+    ],
+    "data": [
+      "%APPDATA%\\TeamViewer"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": false,
+    "note": "Пароли и настройки в основном в реестре, их файловая охрана не закроет: в папке лежат журналы подключений.",
+    "source": "https://www.teamviewer.com/en-us/global/support/knowledge-base/teamviewer-remote/contact-support/find-your-log-files/"
+  },
+  {
+    "id": "nordvpn",
+    "name": "NordVPN",
+    "kind": "Remote",
+    "publisher": "nordvpn s.a.",
+    "publisherSource": "https://www.freefixer.com/library/publisher/nordvpn%20s.a.",
+    "exe": [
+      "%PROGRAMFILES%\\NordVPN\\NordVPN.exe",
+      "%PROGRAMFILES(X86)%\\NordVPN\\NordVPN.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\NordVPN"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": false,
+    "note": "Служба NordVPN работает отдельным процессом от SYSTEM.",
+    "source": "https://www.esentire.com/blog/cyber-stealer-analysis-when-your-malware-developer-has-fomo-about-features"
+  },
+  {
+    "id": "protonvpn",
+    "name": "Proton VPN",
+    "kind": "Remote",
+    "publisher": "Proton AG",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Proton%20AG/",
+    "exe": [
+      "%PROGRAMFILES%\\Proton\\VPN\\ProtonVPN.Launcher.exe",
+      "%PROGRAMFILES(X86)%\\Proton\\VPN\\ProtonVPN.Launcher.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\Proton\\Proton VPN",
+      "%LOCALAPPDATA%\\ProtonVPN"
+    ],
+    "recommended": false,
+    "support": "planned",
+    "unverified": true,
+    "note": "Подтверждена только папка старой версии. Версии лежат в подпапках, есть отдельная служба.",
+    "source": "https://advanceduninstaller.com/Proton-VPN-60ef3a438af3fa220dc77c5c0711ef69-application.htm"
+  }
+]
