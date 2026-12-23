@@ -1363,25 +1363,34 @@
       "%PROGRAMFILES(X86)%\\obs-studio\\bin\\64bit\\obs64.exe"
     ],
     "data": [
-      "%APPDATA%\\obs-studio\\basic\\profiles",
-      "%EXEDIR%\\..\\..\\config\\obs-studio\\basic\\profiles"
+      "%APPDATA%\\obs-studio",
+      "%EXEDIR%\\..\\..\\config\\obs-studio"
     ],
     "hints": [
       {
         "kind": "Ini",
         "where": "%APPDATA%\\obs-studio\\global.ini",
         "value": "Locations/Profiles",
-        "suffix": "obs-studio\\basic\\profiles"
+        "suffix": "obs-studio"
+      },
+      {
+        "kind": "Ini",
+        "where": "%APPDATA%\\obs-studio\\global.ini",
+        "value": "Locations/Configuration",
+        "suffix": "obs-studio"
+      },
+      {
+        "kind": "Ini",
+        "where": "%APPDATA%\\obs-studio\\global.ini",
+        "value": "Locations/SceneCollections",
+        "suffix": "obs-studio"
       }
     ],
-    "marks": [
-      "*\\service.json"
-    ],
-    "level": "Strong",
+    "level": "Must",
     "support": "planned",
     "unverified": false,
-    "note": "Ключ трансляции лежит в service.json открытым текстом. Плагины работают внутри obs64.exe и получают тот же доступ.",
-    "source": "https://raw.githubusercontent.com/obsproject/obs-studio/master/frontend/OBSApp.cpp"
+    "note": "Охранять всю папку: ключ трансляции в service.json, вход в Twitch и YouTube в basic.ini профиля, куки встроенного браузера в plugin_config\\obs-browser, ключи aitum-multistream в plugin_config, и у всего рядом копии .bak. Плагины работают внутри obs64.exe и получают тот же доступ, встроенный браузер это отдельный obs-browser-page.exe.",
+    "source": "https://raw.githubusercontent.com/obsproject/obs-studio/master/frontend/oauth/OAuth.cpp"
   },
   {
     "id": "chatterino",

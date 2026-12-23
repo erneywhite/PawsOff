@@ -53,7 +53,7 @@ public class CatalogDataTests
 
     [Theory]
     [InlineData("ssh", ProtectionLevel.Must)]
-    [InlineData("obs", ProtectionLevel.Strong)]
+    [InlineData("obs", ProtectionLevel.Must)]
     public void Levels_agreed_with_the_author(string id, ProtectionLevel level) =>
         Assert.Equal(level, Catalog.Single(e => e.Id == id).Level);
 
@@ -291,21 +291,24 @@ public class DataPlacesTests
     }
 
     [Theory]
-    [InlineData(@"C:\\Users\\demo\\AppData\\Roaming", FakeProfile.Roaming + @"\obs-studio\basic\profiles", FoundBy.UsualPlace, null)]
-    [InlineData(@"E:\\Стрим", @"E:\Стрим\obs-studio\basic\profiles", FoundBy.Settings, null)]
-    [InlineData(@"E:\\пусто", null, FoundBy.Settings, null)]
-    [InlineData(@"Z:\\был диск", null, FoundBy.Settings, @"Z:\был диск\obs-studio\basic\profiles")]
-    public void Obs_profiles_place_is_read_from_its_ini(string value, string? expected, FoundBy by, string? unclear)
+    [InlineData(@"C:\\Users\\demo\\AppData\\Roaming", null, null)]
+    [InlineData(@"E:\\Стрим", @"E:\Стрим\obs-studio", null)]
+    [InlineData(@"E:\\пусто", null, null)]
+    [InlineData(@"Z:\\был диск", null, @"Z:\был диск\obs-studio")]
+    public void Obs_profiles_place_is_read_from_its_ini(string value, string? moved, string? unclear)
     {
-        var files = new FakeFileSystem().File(@"C:\Program Files\obs-studio\bin\64bit\obs64.exe").Directory(@"E:\пусто");
-        if (expected is not null)
-            files.File(expected + @"\Мой\service.json");
+        var files = new FakeFileSystem().File(@"C:\Program Files\obs-studio\bin\64bit\obs64.exe").Directory(@"E:\пусто")
+            .File(FakeProfile.Roaming + @"\obs-studio\global.ini");
+        if (moved is not null)
+            files.File(moved + @"\basic\profiles\Мой\service.json");
         var sources = new FakeSources();
         sources.Settings[FakeProfile.Roaming + @"\obs-studio\global.ini"] = $"[General]\r\nProfiles=x\r\n[Locations]\r\nProfiles={value}\r\n";
 
         var found = Assert.Single(Scan(files, sources, ProgramCatalog.Load().Single(e => e.Id == "obs")).Found);
 
-        Assert.Equal(expected is null ? [] : [new FoundData(expected, by)], found.Data);
+        // Обычная папка остаётся под охраной всегда: ключи плагинов и вход браузера лежат в ней.
+        var usual = new FoundData(FakeProfile.Roaming + @"\obs-studio", FoundBy.UsualPlace);
+        Assert.Equal(moved is null ? [usual] : [usual, new FoundData(moved, FoundBy.Settings)], found.Data);
         Assert.Equal(unclear, found.Unclear);
         Assert.Equal(unclear is not null, found.NeedsAnswer);
     }
@@ -328,7 +331,7 @@ public class DataPlacesTests
 
         Assert.Equal(["codex", "obs", "steam"], found.Keys.Order());
         Assert.Equal([FakeProfile.Local + @"\Steam\local.vdf", @"D:\Steam\config", @"D:\Steam\ssfn123"], found["steam"].Data.Select(d => d.Path).Order());
-        Assert.Equal([new FoundData(@"D:\obs\config\obs-studio\basic\profiles", FoundBy.NearProgram)], found["obs"].Data);
+        Assert.Equal([new FoundData(@"D:\obs\config\obs-studio", FoundBy.NearProgram)], found["obs"].Data);
         Assert.Equal([new FoundData(FakeProfile.User + @"\ai\auth.json", FoundBy.Settings)], found["codex"].Data);
         Assert.All(found.Values, f => Assert.False(f.NeedsAnswer, f.Program.Id));
     }

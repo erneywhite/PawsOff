@@ -147,9 +147,9 @@ public sealed partial class ProgramScanner(
                 if (guarded?.Contains(full, StringComparer.OrdinalIgnoreCase) == true)
                     Add(full, true, FoundBy.Guarded);
                 else if (IsLocal(full) && !place.Contains('*') && !place.Contains("${") && FindData(full, entry).ToList() is { Count: > 0 } paths)
-                    paths.ForEach(p => Add(p.Path, p.IsDirectory, FoundBy.Settings, hint.Kind == HintKind.ProfilesIni));
+                    paths.ForEach(p => Add(p.Path, p.IsDirectory, FoundBy.Settings, hint.Kind is HintKind.ProfilesIni or HintKind.Ini));
                 // Параметр говорит точно, а в реестре и profiles.ini часто остаются следы удалённого.
-                // Ini тоже точен, но папка без ключа трансляции там обычное дело: спрашиваем, только если её нет совсем.
+                // Ini тоже точен, но папка без данных там обычное дело: спрашиваем, только если её нет совсем.
                 else if (hint.Kind == HintKind.Argument || hint.Kind == HintKind.Ini && !(IsLocal(place + "\\") && Attributes(place) is not null))
                     unclear ??= full;
             }
