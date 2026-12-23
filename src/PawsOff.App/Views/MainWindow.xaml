@@ -1,0 +1,114 @@
+<Window x:Class="PawsOff.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:PawsOff.App"
+        Style="{StaticResource Window.Base}"
+        Title="{app:T AppName}"
+        Width="{StaticResource Size.Main.Width}"
+        Height="{StaticResource Size.Main.Height}"
+        MinWidth="{StaticResource Size.Main.MinWidth}"
+        MinHeight="{StaticResource Size.Main.MinHeight}"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+    </Window.Resources>
+    <TabControl Margin="{StaticResource Space.Window}">
+        <TabItem Style="{StaticResource Tab}" Header="{app:T Tab_Status}">
+            <StackPanel Margin="{StaticResource Space.Window}">
+                <TextBlock Style="{StaticResource Text.Heading}" Text="{Binding StatusText, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding PendingText, Mode=OneWay}" />
+            </StackPanel>
+        </TabItem>
+
+        <TabItem Style="{StaticResource Tab}" Header="{app:T Tab_Journal}">
+            <Grid Margin="{StaticResource Space.Window}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource Size.JournalList}" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <ListBox ItemsSource="{Binding Journal}" SelectedItem="{Binding Selected}"
+                         Margin="{StaticResource Space.Inline}"
+                         Background="{StaticResource Brush.Background}"
+                         BorderBrush="{StaticResource Brush.Border}"
+                         BorderThickness="{StaticResource Border.Thickness}"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Title}" />
+                                <TextBlock Style="{StaticResource Text.Muted}" Text="{Binding Subtitle}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Style="{StaticResource Text.Muted}" Margin="{StaticResource Space.Card}"
+                           Text="{app:T Journal_Empty}"
+                           Visibility="{Binding IsJournalEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
+
+                <DockPanel Grid.Column="1">
+                    <WrapPanel DockPanel.Dock="Bottom"
+                               Visibility="{Binding HasSelection, Mode=OneWay, Converter={StaticResource Visible}}">
+                        <Button Style="{StaticResource Button.Primary}" Content="{app:T Journal_OpenAlert}"
+                                Command="{Binding OpenAlertCommand}"
+                                Visibility="{Binding CanOpenAlert, Mode=OneWay, Converter={StaticResource Visible}}" />
+                        <Button Style="{StaticResource Button.Base}" Content="{app:T Alert_Copy}" Click="OnCopy" />
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Text.Muted}" Text="{Binding Message}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding SelectedFields, Mode=OneWay}" IsTabStop="False"
+                                      ItemTemplate="{StaticResource Template.Field}" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Grid>
+        </TabItem>
+
+        <TabItem Style="{StaticResource Tab}" Header="{app:T Tab_Programs}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="{StaticResource Space.Window}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Programs_Empty}"
+                               Visibility="{Binding HasNoPrograms, Mode=OneWay, Converter={StaticResource Visible}}" />
+                    <ItemsControl ItemsSource="{Binding Programs, Mode=OneWay}" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Text.Heading}" Text="{Binding Name}" />
+                                        <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Status}" />
+                                        <TextBlock Style="{StaticResource Text.Muted}" Text="{Binding Data}" />
+                                        <TextBlock Style="{StaticResource Text.Muted}" Text="{Binding Publisher}" />
+                                        <TextBlock Style="{StaticResource Text.Danger}" Text="{Binding Problem}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <TabItem Style="{StaticResource Tab}" Header="{app:T Tab_Settings}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="{StaticResource Space.Window}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Heading}" Text="{app:T Settings_App}" />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="{app:T Settings_Language}" />
+                    <ComboBox ItemsSource="{Binding Languages}" DisplayMemberPath="Name" SelectedValuePath="Code"
+                              SelectedValue="{Binding Language}" HorizontalAlignment="Left"
+                              Margin="{StaticResource Space.Item}" />
+                    <CheckBox IsChecked="{Binding TrayBalloons}" Content="{app:T Settings_Balloons}"
+                              Foreground="{StaticResource Brush.Text}" Margin="{StaticResource Space.Item}" />
+                    <TextBlock Style="{StaticResource Text.Danger}" Text="{Binding Message}" />
+
+                    <TextBlock Style="{StaticResource Text.Heading}" Text="{app:T Settings_Guard}" />
+                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Settings_GuardReadOnly}" />
+                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Settings_Observation}" />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding ObservationText, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Settings_Freeze}" />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding FreezeText, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Settings_SilentDeny}" />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding SilentDenyText, Mode=OneWay}" />
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+    </TabControl>
+</Window>

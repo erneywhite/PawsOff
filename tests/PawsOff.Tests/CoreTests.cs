@@ -1,0 +1,169 @@
+using PawsOff.Core;
+
+namespace PawsOff.Tests;
+
+public class AggregatorTests
+{
+    [Fact]
+    public void Many_denials_of_one_process_become_one_event()
+    {
+        var aggregator = new DenialAggregator();
+        var (first, isNew) = aggregator.Add(Samples.Attempt(file: @"C:\a"));
+        aggregator.Add(Samples.Attempt(file: @"C:\A", second: 1));
+        var (last, again) = aggregator.Add(Samples.Attempt(file: @"C:\b", program: "discord", second: 2));
+
+        Assert.True(isNew);
+        Assert.False(again);
+        Assert.Equal(first.Id, last.Id);
+        Assert.Equal(3, last.Attempts);
+        Assert.Equal([@"C:\a", @"C:\b"], last.Files);
+        Assert.Equal(["telegram", "discord"], last.ProgramIds);
+        Assert.Equal(Samples.Start.AddSeconds(2), last.LastTime);
+    }
+
+    [Fact]
+    public void Reused_pid_is_another_event()
+    {
+        var aggregator = new DenialAggregator();
+        var first = aggregator.Add(Samples.Attempt(Samples.Process(100, 0))).Event;
+        var second = aggregator.Add(Samples.Attempt(Samples.Process(100, 5))).Event;
+
+        Assert.NotEqual(first.Id, second.Id);
+    }
+
+    [Fact]
+    public void File_list_is_limited_but_attempts_are_counted()
+    {
+        var aggregator = new DenialAggregator();
+        DenialEvent last = null!;
+        for (var i = 0; i < DenialAggregator.MaxFiles + 50; i++)
+            last = aggregator.Add(Samples.Attempt(file: "f" + i)).Event;
+
+        Assert.Equal(DenialAggregator.MaxFiles, last.Files.Count);
+        Assert.Equal(DenialAggregator.MaxFiles + 50, last.Attempts);
+    }
+}
+
+public class GuardHostTests
+{
+    [Fact]
+    public async Task Publishes_new_event_at_once_and_repeats_in_a_batch()
+    {
+        using var folder = new TempFolder();
+        var guard = new DemoGuard();
+        var journal = new Journal(folder.File("j.jsonl"));
+        using var host = new GuardHost(guard, journal, flushEvery: TimeSpan.FromHours(1));
+        var published = new List<DenialEvent>();
+        host.EventChanged += published.Add;
+        host.Start();
+
+        guard.Emit();
+        Assert.Equal(1, Assert.Single(published).Attempts);
+        host.Flush();
+        Assert.Equal(4, published[^1].Attempts);
+        Assert.Equal(2, published.Count);
+
+        var result = await host.DecideAsync(published[0].Id, UserDecision.ReleaseWithoutAccess);
+        Assert.True(result.Success);
+        Assert.Equal(UserDecision.ReleaseWithoutAccess, published[^1].Decision);
+        Assert.False(published[^1].Frozen);
+        Assert.Equal(UserDecision.ReleaseWithoutAccess, Assert.Single(journal.Read()).Decision);
+
+        // Второй раз решать нечего.
+        Assert.False((await host.DecideAsync(published[0].Id, UserDecision.Quarantine)).Success);
+    }
+
+    [Fact]
+    public async Task Events_from_previous_run_cannot_be_decided()
+    {
+        using var folder = new TempFolder();
+        var journal = new Journal(folder.File("j.jsonl"));
+        var old = Samples.Event();
+        journal.Append(old);
+        using var host = new GuardHost(new DemoGuard(), journal);
+        host.Start();
+
+        Assert.True(Assert.Single(host.Events()).ProcessGone);
+        Assert.False((await host.DecideAsync(old.Id, UserDecision.Quarantine)).Success);
+    }
+
+    [Fact]
+    public void Process_exit_keeps_the_event()
+    {
+        using var folder = new TempFolder();
+        var guard = new DemoGuard();
+        using var host = new GuardHost(guard, new Journal(folder.File("j.jsonl")));
+        host.Start();
+        var key = guard.Emit();
+        guard.Exit(key);
+
+        var entry = Assert.Single(host.Events());
+        Assert.True(entry.ProcessGone);
+        Assert.True(entry.CanDecide);
+    }
+}
+
+public class JournalTests
+{
+    [Fact]
+    public void Truncated_last_line_is_skipped_and_next_entry_survives()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("journal.jsonl");
+        var journal = new Journal(path);
+        var first = Samples.Event(pid: 1);
+        journal.Append(first);
+        File.AppendAllText(path, "{\"Id\":\"00000000-0000");
+
+        Assert.Equal(first.Id, Assert.Single(journal.Read()).Id);
+
+        var second = Samples.Event(pid: 2);
+        journal.Append(second);
+        Assert.Equal(new[] { first.Id, second.Id }.Order(), journal.Read().Select(e => e.Id).Order());
+    }
+
+    [Fact]
+    public void Later_line_with_same_id_wins_and_garbage_is_ignored()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("journal.jsonl");
+        var journal = new Journal(path);
+        var entry = Samples.Event();
+        journal.Append(entry);
+        File.AppendAllText(path, "мусор\n{}\nnull\n");
+        journal.Append(entry with { Decision = UserDecision.Quarantine });
+
+        Assert.Equal(UserDecision.Quarantine, Assert.Single(journal.Read()).Decision);
+    }
+
+    [Fact]
+    public void Broken_settings_give_defaults()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("app.json");
+        File.WriteAllText(path, "{ не json");
+        Assert.Equal("auto", SettingsFile.Load<AppSettings>(path).Language);
+
+        SettingsFile.Save(path, new AppSettings { Language = "en" });
+        Assert.Equal("en", SettingsFile.Load<AppSettings>(path).Language);
+    }
+}
+
+public class RedactorTests
+{
+    [Theory]
+    [InlineData(@"C:\Users\Ivan Petrov\Downloads\a.exe", @"C:\Users\***\Downloads\a.exe")]
+    [InlineData(@"c:\users\DEMOUS~1\x", @"c:\users\***\x")]
+    [InlineData(@"\\?\C:\Users\kate\x and D:/Users/bob/y", @"\\?\C:\Users\***\x and D:/Users/***/y")]
+    [InlineData(@"C:\Users\Public\tool.exe", @"C:\Users\Public\tool.exe")]
+    public void Profile_folder_is_masked(string input, string expected) =>
+        Assert.Equal(expected, Redactor.Redact(input));
+
+    [Fact]
+    public void Names_are_masked_as_whole_words_only()
+    {
+        var text = Redactor.Redact("kate on KATE-PC, D:\\kate\\x, skater", "Kate", "KATE-PC", "k");
+
+        Assert.Equal("*** on ***-PC, D:\\***\\x, skater", text);
+    }
+}

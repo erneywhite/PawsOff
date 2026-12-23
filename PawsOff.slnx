@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PawsOff.App/PawsOff.App.csproj" />
+    <Project Path="src/PawsOff.Core/PawsOff.Core.csproj" />
+    <Project Path="src/PawsOff.Ipc/PawsOff.Ipc.csproj" />
+    <Project Path="src/PawsOff.Service/PawsOff.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PawsOff.Tests/PawsOff.Tests.csproj" />
+  </Folder>
+</Solution>

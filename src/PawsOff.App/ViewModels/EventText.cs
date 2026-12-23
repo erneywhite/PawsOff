@@ -1,0 +1,68 @@
+using System.Text;
+using PawsOff.Core;
+
+namespace PawsOff.App.ViewModels;
+
+public sealed record Field(string Name, string Value);
+
+/// <summary>Превращает событие в текст для алерта, журнала и отчёта.</summary>
+public sealed class EventText(Func<string, ProtectedProgramState?> findProgram)
+{
+    private const int FilesShown = 12;
+
+    // Пути приходят с машины под Windows, разделитель всегда обратный слэш.
+    public static string FileName(string path) => path[(path.LastIndexOf('\\') + 1)..];
+
+    public string Programs(DenialEvent e) =>
+        string.Join(", ", e.ProgramIds.Select(id => findProgram(id)?.Name ?? id));
+
+    public string Risk(DenialEvent e) =>
+        string.Join(Environment.NewLine + Environment.NewLine,
+            e.ProgramIds.Select(id => Loc.T("Risk_" + (findProgram(id)?.Kind ?? ProgramKind.Other))).Distinct());
+
+    public static string Outcome(DenialEvent e) => e.Decision switch
+    {
+        UserDecision.None when e.Frozen => Loc.T("Decision_Pending"),
+        UserDecision.None => Loc.T("Decision_Denied"),
+        _ => Loc.T("Decision_" + e.Decision),
+    };
+
+    public IReadOnlyList<Field> Fields(DenialEvent e)
+    {
+        var files = string.Join(Environment.NewLine, e.Files.Take(FilesShown));
+        if (e.Files.Count > FilesShown)
+            files += Environment.NewLine + "… +" + (e.Files.Count - FilesShown);
+
+        return
+        [
+            new(Loc.T("Field_Program"), Programs(e)),
+            new(Loc.T("Field_Process"), Describe(e.Process)),
+            new(Loc.T("Field_Path"), e.Process.ImagePath),
+            new(Loc.T("Field_Publisher"), e.Process.Publisher ?? Loc.T("Field_Unsigned")),
+            new(Loc.T("Field_FirstSeen"), Date(e.FirstSeen)),
+            new(Loc.T("Field_Time"), Date(e.Time)),
+            new(Loc.T("Field_Attempts"), e.Attempts.ToString(Loc.Culture)),
+            new(Loc.T("Field_Files"), files),
+            new(Loc.T("Field_Ancestry"), e.Ancestry.Count == 0
+                ? Loc.T("Field_NoData")
+                : string.Join(Environment.NewLine, e.Ancestry.Select(p =>
+                    $"{Describe(p)}, {p.Publisher ?? Loc.T("Field_Unsigned")}{Environment.NewLine}{p.ImagePath}"))),
+            new(Loc.T("Field_Connections"), e.Connections.Count == 0
+                ? Loc.T("Field_NoData") : string.Join(", ", e.Connections)),
+        ];
+    }
+
+    /// <summary>Отчёт для копирования: имя пользователя и компьютера замазаны.</summary>
+    public string Report(DenialEvent e, params string[] secretNames)
+    {
+        var report = new StringBuilder().AppendLine(Loc.T("Report_Title"));
+        foreach (var field in Fields(e).Append(new Field(Loc.T("Field_Result"), Outcome(e))))
+            report.AppendLine().AppendLine(field.Name + ":").AppendLine(field.Value);
+        return Redactor.Redact(report.ToString(), secretNames);
+    }
+
+    private static string Date(DateTimeOffset time) => time.ToLocalTime().ToString("g", Loc.Culture);
+
+    private static string Describe(ProcessInfo p) =>
+        Loc.F("Field_ProcessId", FileName(p.ImagePath), p.Pid, p.StartTime.ToLocalTime().ToString("T", Loc.Culture));
+}

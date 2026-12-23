@@ -1,0 +1,155 @@
+using System.Collections;
+using System.Globalization;
+using System.Runtime.ExceptionServices;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using PawsOff.App;
+using PawsOff.App.ViewModels;
+using PawsOff.App.Views;
+using PawsOff.Core;
+using PawsOff.Service;
+
+namespace PawsOff.Tests;
+
+public class ResourceTests
+{
+    private static Dictionary<string, string> Strings(CultureInfo culture) =>
+        Loc.Resources.GetResourceSet(culture, createIfNotExists: true, tryParents: false)!
+            .Cast<DictionaryEntry>().ToDictionary(e => (string)e.Key, e => (string)e.Value!);
+
+    [Fact]
+    public void Russian_and_english_have_the_same_keys_and_placeholders()
+    {
+        var english = Strings(CultureInfo.InvariantCulture);
+        var russian = Strings(CultureInfo.GetCultureInfo("ru"));
+        static string Holes(string s) => string.Concat(
+            System.Text.RegularExpressions.Regex.Matches(s, @"\{\d\}").Select(m => m.Value).Order());
+
+        Assert.Equal(english.Keys.Order(), russian.Keys.Order());
+        Assert.All(english.Keys, key => Assert.Equal(Holes(english[key]), Holes(russian[key])));
+    }
+
+    [Fact]
+    public void Every_enum_shown_in_the_ui_has_a_string()
+    {
+        var english = Strings(CultureInfo.InvariantCulture);
+        var keys = Enum.GetNames<ProtectionStatus>().Select(n => "Protection_" + n)
+            .Concat(Enum.GetNames<ProgramKind>().Select(n => "Risk_" + n))
+            .Concat(Enum.GetNames<UserDecision>().Select(n => "Decision_" + n));
+
+        Assert.All(keys, key => Assert.Contains(key, english.Keys));
+    }
+}
+
+public class ServiceOptionsTests
+{
+    [Fact]
+    public void Real_service_ignores_paths_from_the_command_line()
+    {
+        var options = ServiceOptions.Parse(["--app", @"C:\evil.exe", "--data", @"C:\x"]);
+
+        Assert.EndsWith("PawsOff.App.exe", options.AppPath);
+        Assert.NotEqual(@"C:\x", options.DataDirectory);
+    }
+
+    [Fact]
+    public void Console_mode_reads_keys()
+    {
+        var options = ServiceOptions.Parse(["--console", "--demo-interval", "5", "--pipe", "p"]);
+
+        Assert.Null(options.Error);
+        Assert.Equal(TimeSpan.FromSeconds(5), options.DemoInterval);
+        Assert.Equal("p", options.PipeName);
+        Assert.NotNull(ServiceOptions.Parse(["--console", "--nope"]).Error);
+    }
+}
+
+/// <summary>
+/// Окна создаются и раскладываются без показа на экране: так ловятся ошибки разметки и ресурсов.
+/// С переменной PAWSOFF_RENDER=папка тест сохраняет их картинки.
+/// </summary>
+public class WindowTests
+{
+    [Fact]
+    public void Windows_load_with_data() => OnStaThread(() =>
+    {
+        var application = Application.Current ?? new Application();
+        application.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("/PawsOff.App;component/Theme.xaml", UriKind.Relative),
+        });
+        Loc.Use("ru");
+
+        var guard = new DemoGuard();
+        var aggregator = new DenialAggregator();
+        DenialEvent entry = null!;
+        guard.Denied += a => entry = aggregator.Add(a).Event;
+        guard.Emit();
+
+        var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
+        main.Reset(guard.Programs, guard.Settings);
+        main.Update(entry);
+        main.Selected = main.Journal[0];
+        var alert = new AlertViewModel((_, _) => Task.FromResult(GuardActionResult.Ok), main.Text);
+        alert.Update(entry);
+
+        var mainWindow = new MainWindow(main);
+        var tabs = (System.Windows.Controls.TabControl)mainWindow.Content;
+        for (var i = 0; i < tabs.Items.Count; i++)
+        {
+            tabs.SelectedIndex = i;
+            Render(mainWindow, "main" + i);
+        }
+
+        Render(new AlertWindow(alert, () => null), "alert");
+    });
+
+    private static void Render(Window window, string name)
+    {
+        var content = (FrameworkElement)window.Content;
+        var size = new Size(window.Width, window.Height);
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+        content.Measure(size);
+        content.Arrange(new Rect(size));
+        content.UpdateLayout();
+
+        if (Environment.GetEnvironmentVariable("PAWSOFF_RENDER") is not { Length: > 0 } folder)
+            return;
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            context.DrawRectangle(window.Background, null, new Rect(size));
+            context.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None }, null,
+                new Rect(content.Margin.Left, content.Margin.Top, content.ActualWidth, content.ActualHeight));
+        }
+
+        var bitmap = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var file = File.Create(Path.Combine(folder, name + ".png"));
+        encoder.Save(file);
+    }
+
+    private static void OnStaThread(Action action)
+    {
+        ExceptionDispatchInfo? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                failure = ExceptionDispatchInfo.Capture(ex);
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+    }
+}

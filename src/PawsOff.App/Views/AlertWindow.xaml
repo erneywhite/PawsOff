@@ -1,0 +1,54 @@
+<Window x:Class="PawsOff.App.Views.AlertWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:PawsOff.App"
+        Style="{StaticResource Window.Base}"
+        Title="{app:T Alert_Title}"
+        Width="{StaticResource Size.Alert.Width}"
+        Height="{StaticResource Size.Alert.Height}"
+        WindowStartupLocation="CenterScreen"
+        ShowActivated="False"
+        Topmost="True"
+        ResizeMode="NoResize">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+    </Window.Resources>
+    <DockPanel Margin="{StaticResource Space.Window}">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Style="{StaticResource Text.Heading}" Text="{Binding Heading}" />
+            <TextBlock Style="{StaticResource Text.Body}" Text="{app:T Alert_Explain}" />
+            <TextBlock Style="{StaticResource Text.Danger}" Text="{app:T Alert_Gone}"
+                       Visibility="{Binding IsProcessGone, Converter={StaticResource Visible}}" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Alert_ReleaseNote}" />
+            <TextBlock Style="{StaticResource Text.Danger}" Text="{Binding Message}" />
+            <TextBlock x:Name="CaptureWarning" Style="{StaticResource Text.Danger}"
+                       Text="{app:T Alert_CaptureVisible}" Visibility="Collapsed" />
+            <WrapPanel>
+                <Button Style="{StaticResource Button.Primary}" Content="{app:T Alert_Quarantine}"
+                        Click="OnQuarantine" />
+                <!-- Выключенная кнопка не получает событий мыши, поэтому наведение ловит обёртка. -->
+                <Border Background="Transparent" MouseEnter="OnReleaseEnter" MouseLeave="OnReleaseLeave">
+                    <Button Style="{StaticResource Button.Base}" Content="{Binding ReleaseText}"
+                            IsEnabled="{Binding IsReleaseEnabled, Mode=OneWay}" Click="OnRelease" />
+                </Border>
+                <Button Style="{StaticResource Button.Base}" Content="{app:T Alert_Keep}" Click="OnKeep" />
+                <Button Style="{StaticResource Button.Base}" Content="{app:T Alert_Copy}" Click="OnCopy" />
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Text.Muted}" Text="{Binding QueueText}" />
+        </StackPanel>
+
+        <Border Style="{StaticResource Card}">
+            <ScrollViewer x:Name="Details" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Fields}" IsTabStop="False"
+                                  ItemTemplate="{StaticResource Template.Field}" />
+                    <TextBlock Style="{StaticResource Text.Muted}" Text="{app:T Alert_Risk}" />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Risk}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</Window>

@@ -1,0 +1,117 @@
+using System.Runtime.InteropServices;
+
+namespace PawsOff.Service;
+
+/// <summary>
+/// Минимальная обвязка диспетчера служб Windows.
+/// shortcut: пакета Microsoft.Extensions.Hosting.WindowsServices нет в локальном кеше, поэтому
+/// свой P/Invoke. Когда пакет появится, заменить на него. Под настоящим диспетчером не проверено.
+/// </summary>
+public static class WindowsService
+{
+    private const uint OwnProcess = 0x10;
+    private const uint Stopped = 1, StartPending = 2, StopPending = 3, Running = 4;
+    private const uint AcceptStop = 0x1, AcceptShutdown = 0x4;
+    private const uint ControlStop = 1, ControlInterrogate = 4, ControlShutdown = 5;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Status
+    {
+        public uint Type, State, Accepted, ExitCode, SpecificCode, CheckPoint, WaitHint;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TableEntry
+    {
+        public IntPtr Name;
+        public IntPtr Main;
+    }
+
+    private delegate void ServiceMain(int argc, IntPtr argv);
+    private delegate uint Handler(uint control, uint eventType, IntPtr eventData, IntPtr context);
+
+    /// <returns>false, если процесс запущен не диспетчером служб.</returns>
+    public static bool Run(string name, Func<CancellationToken, Task> body)
+    {
+        using var stop = new CancellationTokenSource();
+        var handle = IntPtr.Zero;
+
+        void Report(uint state, uint exitCode = 0)
+        {
+            var status = new Status
+            {
+                Type = OwnProcess,
+                State = state,
+                Accepted = state == Running ? AcceptStop | AcceptShutdown : 0,
+                ExitCode = exitCode,
+                WaitHint = state is StartPending or StopPending ? 10_000u : 0,
+            };
+            SetServiceStatus(handle, ref status);
+        }
+
+        Handler handler = (control, _, _, _) =>
+        {
+            if (control is ControlStop or ControlShutdown)
+            {
+                Report(StopPending);
+                stop.Cancel();
+                return 0;
+            }
+
+            return control == ControlInterrogate ? 0u : 120u; // ERROR_CALL_NOT_IMPLEMENTED
+        };
+
+        ServiceMain main = (_, _) =>
+        {
+            handle = RegisterServiceCtrlHandlerEx(name, handler, IntPtr.Zero);
+            if (handle == IntPtr.Zero)
+                return;
+            Report(StartPending);
+            var exitCode = 0u;
+            try
+            {
+                var task = body(stop.Token);
+                Report(Running);
+                task.GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception)
+            {
+                exitCode = 1064; // ERROR_EXCEPTION_IN_SERVICE
+            }
+
+            Report(Stopped, exitCode);
+        };
+
+        var namePointer = Marshal.StringToHGlobalUni(name);
+        try
+        {
+            TableEntry[] table =
+            [
+                new() { Name = namePointer, Main = Marshal.GetFunctionPointerForDelegate(main) },
+                default,
+            ];
+            var started = StartServiceCtrlDispatcher(table);
+            GC.KeepAlive(main);
+            GC.KeepAlive(handler);
+            return started;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(namePointer);
+        }
+    }
+
+    [DllImport("advapi32.dll", EntryPoint = "StartServiceCtrlDispatcherW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool StartServiceCtrlDispatcher([In] TableEntry[] table);
+
+    [DllImport("advapi32.dll", EntryPoint = "RegisterServiceCtrlHandlerExW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr RegisterServiceCtrlHandlerEx(string name, Handler handler, IntPtr context);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetServiceStatus(IntPtr handle, ref Status status);
+}
