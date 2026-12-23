@@ -5,7 +5,7 @@ if ((Get-CimInstance Win32_ComputerSystem).Model -notmatch 'VMware|Virtual') { t
 $root = 'C:\PawsGuard'; $fsp = 'C:\Program Files (x86)\WinFsp'; $exe = "$root\PawsGuard.exe"; $t = 'PawsGuard'
 New-Item -ItemType Directory -Force "$root\out" | Out-Null
 Copy-Item "$fsp\bin\winfsp-msil.dll" $root -Force
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /nowarn:0649,0169 /platform:x64 /main:Guard /out:$exe "/r:$root\winfsp-msil.dll" 'C:\PawsTestBin\GuardTest.cs' "$fsp\samples\passthrough-dotnet\Program.cs"
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /nowarn:0649,0169 /platform:x64 /main:Guard /out:$exe "/r:$root\winfsp-msil.dll" 'C:\PawsTestBin\GuardTest.cs' 'C:\PawsTestBin\GuardTelegram.cs' "$fsp\samples\passthrough-dotnet\Program.cs"
 if ($LASTEXITCODE) { exit 1 }
 $log = "$root\out\run.txt"; Remove-Item "$root\out\*.txt"
 Register-ScheduledTask -TaskName $t -Force -User SYSTEM -RunLevel Highest -Action (New-ScheduledTaskAction -Execute $exe -Argument run) | Out-Null

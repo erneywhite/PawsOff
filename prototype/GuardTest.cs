@@ -57,7 +57,7 @@ class GuardedFs : passthrough.Ptfs
     }
 }
 
-static class Guard
+static partial class Guard
 {
     const string Root = @"C:\PawsGuard", Out = Root + @"\out", Real = Root + @"\real", View = Root + @"\view", Good = Root + @"\good.exe", Marker = "PAWS-TEST-SECRET";
     static readonly string Self = Process.GetCurrentProcess().MainModule.FileName;
@@ -69,6 +69,7 @@ static class Guard
         try
         {
             if (a[0] == "run") Run(); else if (a[0] == "good") GoodApp(); else if (a[0] == "thief") Thief(a[1]);
+            else if (a[0] == "tg-install") TgInstall(); else if (a[0] == "tg-serve") TgServe(); else if (a[0] == "tg-check") TgCheck(); else if (a[0] == "tg-thief") TgThief(a[1]);
             return 0;
         }
         catch (Exception e) { try { Log("EXCEPTION " + e); } catch { } return 1; }
@@ -85,16 +86,49 @@ static class Guard
         string sid = new System.Security.Principal.WindowsIdentity(user).User.Value;
         IntPtr admin; int n; if (!GetTokenInformation(user, 19, out admin, IntPtr.Size, out n)) throw new Exception("нет связанного токена " + Marshal.GetLastWin32Error());
 
-        var fs = new GuardedFs(Real, Good, sid); var host = new FileSystemHost(fs);
-        int r = host.Mount(View, null, false, 0); Log("монтирование: 0x" + r.ToString("X")); if (r < 0) { Log("DONE"); return; }
+        var fs = new GuardedFs(Real, Good, sid); int r = Protect(fs, "test", View); Log("монтирование: 0x" + r.ToString("X")); if (r < 0) { Log("DONE"); return; }
 
         Wait(Launch(user, Good, "good"), 40000);
         Wait(Launch(user, Self, "thief medium"), 15000);
         Wait(Launch(admin, Self, "thief admin"), 15000);
-        host.Unmount(); Log("после остановки папка на месте: " + Directory.Exists(View));
+        Log("точка на месте после попыток вора: " + File.Exists(View + @"\secret.txt") + ", ссылка: " + IsLink(View));
+        FileSystemHost host = Mounted; MountLoose(Root + @"\loose", sid); Mounted = new FileSystemHost(new GuardedFs(Real, Good, sid)); Mounted.Mount(Root + @"\kept", null, false, 0);
+        GC.Collect(); GC.WaitForPendingFinalizers(); Thread.Sleep(500);
+        Log("после сборки мусора: без ссылки " + Directory.Exists(Root + @"\loose") + ", со ссылкой " + Directory.Exists(Root + @"\kept"));
+        Mounted.Unmount(); host.Unmount(); CloseHandle(Hold); Log("служба остановлена, ссылка на месте: " + IsLink(View));
+        Try("создать пустую папку поверх ссылки", () => { Directory.CreateDirectory(View); File.WriteAllText(View + @"\x.txt", "x"); return "создана"; });
+        Directory.Delete(View);
         lock (fs.Denied) { Log("отказов записано: " + fs.Denied.Count); foreach (string s in fs.Denied.Distinct().Take(12)) Log("  " + s); }
         Log("DONE");
     }
+
+    const string Mnt = @"C:\ProgramData\PawsOffMnt";
+    static IntPtr Hold;
+
+    // Том WinFsp живёт в папке, куда пишет только SYSTEM. На видимом месте junction: служба держит его открытым
+    // без FILE_SHARE_DELETE, поэтому его не удалить и не переименовать. Если служба упадёт, junction останется.
+    static int Protect(GuardedFs fs, string id, string view)
+    {
+        var acl = new DirectorySecurity(); acl.SetSecurityDescriptorSddlForm("O:SYG:SYD:P(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)");
+        if (!Directory.Exists(Mnt)) Directory.CreateDirectory(Mnt, acl);
+        if (Directory.Exists(view) && !IsLink(view)) throw new Exception("на месте " + view + " обычная папка, не подменяю её");
+        Mounted = new FileSystemHost(fs); int r = Mounted.Mount(Mnt + "\\" + id, null, false, 0); if (r < 0) return r;
+        if (!IsLink(view))
+        {
+            var p = Process.Start(new ProcessStartInfo("cmd.exe", "/c mklink /J \"" + view + "\" \"" + Mnt + "\\" + id + "\"") { UseShellExecute = false, CreateNoWindow = true }); p.WaitForExit();
+            if (!IsLink(view)) throw new Exception("не создалась ссылка, код " + p.ExitCode);
+        }
+        Hold = CreateFile(view, 1, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero); if (Hold == new IntPtr(-1)) throw new Exception("ссылка не удержана " + Marshal.GetLastWin32Error());
+        return r;
+    }
+    static bool IsLink(string p) { uint a = GetFileAttributes(p); return a != 0xFFFFFFFF && (a & 0x400) != 0; }
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern uint GetFileAttributes(string p);
+    [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateFile(string p, uint a, uint s, IntPtr sa, uint d, uint f, IntPtr t);
+
+    // Пока на объект есть ссылка, сборщик мусора не снимет точку монтирования.
+    static FileSystemHost Mounted;
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static void MountLoose(string at, string sid) { new FileSystemHost(new GuardedFs(Real, Good, sid)).Mount(at, null, false, 0); }
 
     // Своя программа: обычная работа с файлами.
     static void GoodApp()
@@ -126,11 +160,14 @@ static class Guard
         Try("создать", () => { File.WriteAllText(View + @"\evil.txt", "x"); return "создан"; });
         Try("удалить", () => { File.Delete(View + @"\secret.txt"); return "удалён"; });
         Try("переименовать", () => { File.Move(View + @"\secret.txt", View + @"\s2.txt"); return "переименован"; });
+        Try("переименовать точку монтирования", () => { Directory.Move(View, Root + @"\view2"); return "переименована"; });
+        Try("удалить точку монтирования", () => { if (!RemoveDirectory(View)) throw new System.ComponentModel.Win32Exception(); return "удалена"; });
         Try("настоящая папка, список", () => Directory.GetFileSystemEntries(Real).Length + " записей");
         Try("настоящий файл по прямому пути", () => File.ReadAllText(Real + @"\secret.txt").Length + " символов");
         Try("новый файл по прямому пути", () => File.ReadAllText(Real + @"\new.txt").Length + " символов");
         Log("контроль, чтение своего exe: " + File.ReadAllBytes(Self).Length + " байт");
     }
+    [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool RemoveDirectory(string p);
     static void Try(string what, Func<string> f) { string r; try { r = "УДАЛОСЬ, " + f(); } catch (Exception e) { r = "отказ, " + e.GetType().Name; } Log(what + ": " + r); }
 
     public static string ExePath(int pid)
@@ -141,8 +178,8 @@ static class Guard
     static void Wait(int pid, int ms) { try { if (!Process.GetProcessById(pid).WaitForExit(ms)) Log("pid " + pid + " не завершился"); } catch { } }
     static int Launch(IntPtr tok, string exe, string args)
     {
-        var si = new SI(); si.cb = Marshal.SizeOf(si); si.desktop = @"winsta0\default"; PI pi;
-        if (!CreateProcessAsUser(tok, exe, "\"" + exe + "\" " + args, IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, Root, ref si, out pi)) throw new Exception("CreateProcessAsUser " + Marshal.GetLastWin32Error());
+        var si = new SI(); si.cb = Marshal.SizeOf(si); si.desktop = @"winsta0\default"; PI pi; IntPtr env; CreateEnvironmentBlock(out env, tok, false);
+        if (!CreateProcessAsUser(tok, exe, "\"" + exe + "\" " + args, IntPtr.Zero, IntPtr.Zero, false, 0x08000400, env, Root, ref si, out pi)) throw new Exception("CreateProcessAsUser " + Marshal.GetLastWin32Error());
         return pi.pid;
     }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct SI { public int cb; public string r, desktop, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, r2; public IntPtr r3, i, o, e; }
