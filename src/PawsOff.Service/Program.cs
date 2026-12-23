@@ -7,6 +7,9 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 if (args is ["--recover"])
     return await RecoveryCommand.RunAsync("PawsOff");
 
+if (args is ["--scan", ..])
+    return ScanCommand.Run(args.Contains("--disks"));
+
 var options = ServiceOptions.Parse(args);
 if (options.Error is not null)
 {

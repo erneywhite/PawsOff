@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using PawsOff.Core;
 using PawsOff.Core.Catalog;
 
@@ -21,8 +22,9 @@ public class CatalogDataTests
         Assert.All(Catalog.SelectMany(e => e.Exe.Concat(e.Data)), path =>
         {
             Assert.StartsWith("%", path);
-            Assert.NotNull(profile.Expand(path));
-            Assert.DoesNotContain("..", path);
+            Assert.True(path.StartsWith("%EXEDIR%\\") || profile.Expand(path) is not null, path);
+            // Подниматься выше можно только от папки программы: у OBS данные portable лежат на две папки выше exe.
+            Assert.True(path.StartsWith("%EXEDIR%\\") || !path.Contains(".."), path);
         });
         Assert.All(Catalog, e => Assert.True(e.Exe.Count + e.Data.Count > 0, e.Id));
     }
@@ -41,6 +43,21 @@ public class CatalogDataTests
     }
 
     [Fact]
+    public void Disk_search_marks_are_plain_names_and_belong_to_one_program()
+    {
+        var searchable = Catalog.Where(e => e.Searchable).ToList();
+        Assert.All(searchable, e => Assert.NotEmpty(e.Marks));
+        Assert.All(searchable.SelectMany(e => e.Marks), mark => Assert.False(mark.Contains('*') || mark.Contains('\\'), mark));
+        Assert.Equal(searchable.Count, searchable.Select(e => string.Join('|', e.Marks)).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData("ssh", ProtectionLevel.Must)]
+    [InlineData("obs", ProtectionLevel.Strong)]
+    public void Levels_agreed_with_the_author(string id, ProtectionLevel level) =>
+        Assert.Equal(level, Catalog.Single(e => e.Id == id).Level);
+
+    [Fact]
     public void Only_telegram_desktop_is_ready() =>
         Assert.Equal(["telegram"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
 }
@@ -50,35 +67,35 @@ public class ProgramScannerTests
     private const string Local = FakeProfile.Local;
     private const string Roaming = FakeProfile.Roaming;
 
-    private static CatalogEntry Entry(string id, string[]? exe = null, string[]? data = null, bool recommended = true) => new()
+    private static CatalogEntry Entry(string id, string[]? exe = null, string[]? data = null, ProtectionLevel level = ProtectionLevel.Must) => new()
     {
         Id = id,
         Name = id,
         Kind = ProgramKind.Other,
         Exe = exe ?? [],
         Data = data ?? [],
-        Recommended = recommended,
+        Level = level,
         Support = SupportState.Planned,
         Unverified = true,
         Source = "https://example.com",
     };
 
     private static IReadOnlyList<FoundProgram> Scan(FakeFileSystem files, params CatalogEntry[] catalog) =>
-        new ProgramScanner(files, FakeProfile.Environment).Scan(catalog);
+        new ProgramScanner(files, FakeProfile.Environment).Scan(catalog).Found;
 
     [Fact]
     public void Finds_exe_and_data_in_the_given_profile()
     {
         var files = new FakeFileSystem()
             .File(Roaming + @"\Telegram Desktop\Telegram.exe")
-            .Directory(Roaming + @"\Telegram Desktop\tdata");
+            .File(Roaming + @"\Telegram Desktop\tdata\key_datas");
 
-        var found = Assert.Single(new ProgramScanner(files, FakeProfile.Environment).Scan(ProgramCatalog.Load()));
+        var found = Assert.Single(new ProgramScanner(files, FakeProfile.Environment).Scan(ProgramCatalog.Load()).Found);
 
         Assert.Equal("telegram", found.Program.Id);
         Assert.Equal(Roaming + @"\Telegram Desktop\Telegram.exe", found.ExePath);
-        Assert.Equal([Roaming + @"\Telegram Desktop\tdata"], found.DataPaths);
-        Assert.True(found.Recommended);
+        Assert.Equal([new FoundData(Roaming + @"\Telegram Desktop\tdata", FoundBy.UsualPlace)], found.Data);
+        Assert.False(found.NeedsAnswer);
     }
 
     [Fact]
@@ -126,7 +143,7 @@ public class ProgramScannerTests
 
         var found = Assert.Single(Scan(files, Entry("b", data: ["%LOCALAPPDATA%\\B\\Profile *\\Cookies"])));
 
-        Assert.Equal([Local + @"\B\Profile 1\Cookies", Local + @"\B\Profile 2\Cookies"], found.DataPaths);
+        Assert.Equal([Local + @"\B\Profile 1\Cookies", Local + @"\B\Profile 2\Cookies"], found.Data.Select(d => d.Path));
     }
 
     [Fact]
@@ -140,9 +157,13 @@ public class ProgramScannerTests
             .Directory(Roaming + @"\data")
             .Link(Roaming + @"\data");
 
-        Assert.Empty(Scan(files,
+        // По ссылке не идём, но о ней говорим: иначе перенесённая через mklink папка потерялась бы молча.
+        var found = Assert.Single(Scan(files,
             Entry("a", ["%LOCALAPPDATA%\\link\\inside\\a.exe"]),
             Entry("b", ["%LOCALAPPDATA%\\app-*\\a.exe"], ["%APPDATA%\\data"])));
+        Assert.Equal("b", found.Program.Id);
+        Assert.Empty(found.Data);
+        Assert.Equal(Roaming + @"\data", found.Unclear);
     }
 
     [Fact]
@@ -161,13 +182,13 @@ public class ProgramScannerTests
     }
 
     [Fact]
-    public void Recommended_come_first_then_by_name()
+    public void Most_needed_come_first_then_by_name()
     {
         var files = new FakeFileSystem().Directory(Roaming + @"\d");
         string[] data = ["%APPDATA%\\d"];
 
         var found = Scan(files,
-            Entry("alpha", data: data, recommended: false),
+            Entry("alpha", data: data, level: ProtectionLevel.Optional),
             Entry("zulu", data: data),
             Entry("Mike", data: data));
 
@@ -185,16 +206,262 @@ public class ProgramScannerTests
             var profile = FakeProfile.Environment with { LocalAppData = root };
 
             var found = Assert.Single(new ProgramScanner(new PhysicalFileSystem(), profile)
-                .Scan([Entry("a", ["%LOCALAPPDATA%\\app-*\\a.exe"], ["%LOCALAPPDATA%\\missing\\x"])]));
+                .Scan([Entry("a", ["%LOCALAPPDATA%\\app-*\\a.exe"], ["%LOCALAPPDATA%\\missing\\x"])]).Found);
 
             Assert.Equal(Path.Combine(root, "app-1.2", "a.exe"), found.ExePath);
-            Assert.Empty(found.DataPaths);
+            Assert.Empty(found.Data.Select(d => d.Path));
         }
         finally
         {
             Directory.Delete(root, recursive: true);
         }
     }
+}
+
+public class DataPlacesTests
+{
+    private const string Signed = "Telegram FZ-LLC";
+
+    private static readonly CatalogEntry Telegram = new()
+    {
+        Id = "telegram", Name = "Telegram", Kind = ProgramKind.Telegram, Publisher = Signed,
+        Exe = [@"%APPDATA%\Telegram Desktop\Telegram.exe"],
+        Data = [@"%APPDATA%\Telegram Desktop\tdata", @"%EXEDIR%\tdata"],
+        Hints = [new(HintKind.Argument, "-workdir", Suffix: "tdata")],
+        Marks = ["key_datas"], Searchable = true,
+        Level = ProtectionLevel.Must, Support = SupportState.Ready, Unverified = false, Source = "https://example.com",
+    };
+
+    private static readonly CatalogEntry Firefox = Telegram with
+    {
+        Id = "firefox", Name = "Firefox", Publisher = "Mozilla Corporation",
+        Exe = [@"%PROGRAMFILES%\Mozilla Firefox\firefox.exe"], Data = [@"%APPDATA%\Mozilla\Firefox\Profiles\*"],
+        Hints = [new(HintKind.ProfilesIni, @"%APPDATA%\Mozilla\Firefox\profiles.ini")], Marks = ["prefs.js"],
+    };
+
+    private const string Usual = FakeProfile.Roaming + @"\Telegram Desktop\tdata";
+
+    private static FakeFileSystem Installed() => new FakeFileSystem().File(FakeProfile.Roaming + @"\Telegram Desktop\Telegram.exe");
+
+    private static ScanResult Scan(FakeFileSystem files, FakeSources sources, params CatalogEntry[] catalog) =>
+        new ProgramScanner(files, FakeProfile.Environment, sources, sources.Guarded).Scan(catalog.Length == 0 ? [Telegram] : catalog, ["Visual C++"]);
+
+    [Fact]
+    public void Portable_copy_is_found_by_its_shortcut_and_signature()
+    {
+        var files = new FakeFileSystem().File(@"D:\Tg\Telegram.exe").File(@"D:\Tg\tdata\key_datas")
+            .File(@"D:\Fake\Telegram.exe").File(@"D:\Fake\tdata\key_datas");
+        var sources = new FakeSources { Commands = [new(@"D:\Fake\Telegram.exe", []), new(@"D:\Tg\Telegram.exe", [])] };
+        sources.Signatures[@"D:\Tg\Telegram.exe"] = Signed;
+
+        var found = Assert.Single(Scan(files, sources).Found);
+
+        Assert.Equal(@"D:\Tg\Telegram.exe", found.ExePath);
+        Assert.Equal([new FoundData(@"D:\Tg\tdata", FoundBy.NearProgram)], found.Data);
+        Assert.False(found.NeedsAnswer);
+    }
+
+    [Fact]
+    public void Launch_argument_moves_the_data_and_two_places_need_an_answer()
+    {
+        var files = Installed().File(@"E:\Мои данные\tdata\key_datas");
+        var sources = new FakeSources { Commands = [new(FakeProfile.Roaming + @"\Telegram Desktop\Telegram.exe", ["-workdir", @"E:\Мои данные\"])] };
+
+        var found = Assert.Single(Scan(files, sources).Found);
+        Assert.Equal([new FoundData(@"E:\Мои данные\tdata", FoundBy.Settings)], found.Data);
+        Assert.False(found.NeedsAnswer);
+
+        files.File(Usual + @"\key_datas");
+        Assert.True(Assert.Single(Scan(files, sources).Found).NeedsAnswer);
+    }
+
+    [Theory]
+    [InlineData(@"E:\нет такой")]
+    [InlineData(@"\\server\share")]
+    [InlineData(@"C:\Windows\..\Users")]
+    public void Bad_place_in_settings_is_reported_not_guessed(string place)
+    {
+        var sources = new FakeSources { Commands = [new(FakeProfile.Roaming + @"\Telegram Desktop\Telegram.exe", ["-workdir", place])] };
+
+        var found = Assert.Single(Scan(Installed(), sources).Found);
+
+        Assert.Empty(found.Data);
+        Assert.Equal(place + @"\tdata", found.Unclear);
+        Assert.True(found.NeedsAnswer);
+    }
+
+    // Проверка на настоящем каталоге: место Steam из реестра, portable OBS, переменная окружения.
+    [Fact]
+    public void Real_catalog_finds_moved_data_without_false_questions()
+    {
+        const string obs = @"D:\obs\bin\64bit\obs64.exe";
+        var files = new FakeFileSystem()
+            .File(@"D:\Steam\config\loginusers.vdf").File(@"D:\Steam\ssfn123").File(FakeProfile.Local + @"\Steam\local.vdf")
+            .File(obs).File(@"D:\obs\config\obs-studio\basic\profiles\Мой\service.json")
+            .File(FakeProfile.User + @"\ai\auth.json");
+        var sources = new FakeSources { Commands = [new(obs, ["-p"])] };
+        sources.Signatures[obs] = "OBS Project, LLC";
+        sources.Registry[@"HKCU\Software\Valve\Steam|SteamPath"] = "D:/Steam";
+        sources.Registry[@"HKCU\Environment|CODEX_HOME"] = @"%USERPROFILE%\ai";
+
+        var found = Scan(files, sources, [.. ProgramCatalog.Load()]).Found.ToDictionary(f => f.Program.Id);
+
+        Assert.Equal(["codex", "obs", "steam"], found.Keys.Order());
+        Assert.Equal([FakeProfile.Local + @"\Steam\local.vdf", @"D:\Steam\config", @"D:\Steam\ssfn123"], found["steam"].Data.Select(d => d.Path).Order());
+        Assert.Equal([new FoundData(@"D:\obs\config\obs-studio\basic\profiles", FoundBy.NearProgram)], found["obs"].Data);
+        Assert.Equal([new FoundData(FakeProfile.User + @"\ai\auth.json", FoundBy.Settings)], found["codex"].Data);
+        Assert.All(found.Values, f => Assert.False(f.NeedsAnswer, f.Program.Id));
+    }
+
+    [Fact]
+    public void Folder_without_marks_is_not_data()
+    {
+        var found = Assert.Single(Scan(Installed().Directory(Usual), new FakeSources()).Found);
+
+        Assert.False(found.HasData);
+        Assert.False(found.NeedsAnswer);
+    }
+
+    [Fact]
+    public void Guarded_folder_is_known_although_it_is_a_link()
+    {
+        var files = Installed().Directory(Usual).Link(Usual);
+
+        var found = Assert.Single(Scan(files, new FakeSources { Guarded = [Usual] }).Found);
+
+        Assert.Equal([new FoundData(Usual, FoundBy.Guarded)], found.Data);
+    }
+
+    [Fact]
+    public void Firefox_profile_outside_the_usual_folder_is_read_from_the_ini()
+    {
+        const string home = FakeProfile.Roaming + @"\Mozilla\Firefox";
+        var files = new FakeFileSystem().File(home + @"\Profiles\a.default\prefs.js").File(@"D:\ff\prefs.js");
+        var sources = new FakeSources();
+        sources.Settings[home + @"\profiles.ini"] =
+            "[Install308]\r\nDefault=Profiles/a.default\r\n\r\n[Profile1]\r\nName=x\r\nIsRelative=0\r\nPath=D:\\ff\r\n[Profile0]\r\nIsRelative=1\r\nPath=Profiles/a.default\r\n[Profile2]\nPath=D:\\gone\nIsRelative=0\n[General]\r\nVersion=2";
+
+        var found = Assert.Single(Scan(files, sources, Firefox).Found);
+
+        Assert.Equal([new FoundData(home + @"\Profiles\a.default", FoundBy.UsualPlace), new(@"D:\ff", FoundBy.Settings)], found.Data);
+        Assert.Null(found.Unclear);
+    }
+
+    [Fact]
+    public void Registry_tells_where_steam_is()
+    {
+        var steam = Telegram with
+        {
+            Id = "steam", Name = "Steam", Exe = [@"%PROGRAMFILES(X86)%\Steam\steam.exe"], Data = [@"%PROGRAMFILES(X86)%\Steam\config"],
+            Hints = [new(HintKind.Registry, @"HKCU\Software\Valve\Steam", "SteamPath", "config")], Marks = ["loginusers.vdf"],
+        };
+        var sources = new FakeSources();
+        sources.Registry[@"HKCU\Software\Valve\Steam|SteamPath"] = "d:/games/steam";
+
+        var found = Assert.Single(Scan(new FakeFileSystem().File(@"d:\games\steam\config\loginusers.vdf"), sources, steam).Found);
+
+        Assert.Equal([new FoundData(@"d:\games\steam\config", FoundBy.Settings)], found.Data);
+    }
+
+    [Fact]
+    public void Other_programs_are_unknown_unless_surely_harmless()
+    {
+        var sources = new FakeSources
+        {
+            Installed = [new("Microsoft Visual C++ 2022", "Microsoft", null, null), new("Какой-то кошелёк", null, @"D:\w", null),
+                new("Telegram Desktop", Signed, FakeProfile.Roaming + @"\Telegram Desktop", null)],
+        };
+
+        Assert.Equal([new("Какой-то кошелёк", null, false), new OtherProgram("Microsoft Visual C++ 2022", "Microsoft", true)],
+            Scan(Installed(), sources).Others);
+    }
+
+    [Fact]
+    public void Disk_search_finds_forgotten_copies_and_skips_links_and_closed_folders()
+    {
+        var files = new FakeFileSystem()
+            .File(@"D:\backup\2024\tdata\key_datas")
+            .File(@"D:\closed\tdata\key_datas").Denied(@"D:\closed")
+            .File(@"D:\link\tdata\key_datas").Link(@"D:\link")
+            .File(Usual + @"\key_datas");
+
+        var copies = new DiskSearch(files, [Telegram]).Run([@"C:\", @"D:\"], [Usual]);
+
+        Assert.Equal((Telegram, @"D:\backup\2024\tdata"), Assert.Single(copies));
+    }
+
+    [Theory]
+    [InlineData("--user-data-dir=D:\\x", "D:\\x")]
+    [InlineData("--User-Data-Dir=\"D:/x y/\"", "D:\\x y")]
+    [InlineData("--user-data-dirs=D:\\x", null)]
+    public void Argument_forms(string argument, string? expected) =>
+        Assert.Equal(expected, DataLocator.Argument(["--other", argument], "--user-data-dir"));
+
+    [Fact]
+    public void Real_shortcut_is_parsed_and_broken_ones_are_ignored()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("я.lnk");
+        // Не через WScript.Shell: он теряет кириллицу. Так ярлыки пишет сам Проводник.
+        var link = (IShellLinkW)Activator.CreateInstance(Type.GetTypeFromCLSID(new("00021401-0000-0000-C000-000000000046"))!)!;
+        link.SetPath(Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+        link.SetArguments("-workdir \"D:\\Мои данные\"");
+        link.SetDescription("Описание");
+        ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Save(path, false);
+        var bytes = File.ReadAllBytes(path);
+
+        var parsed = ShortcutFile.Parse(bytes);
+        Assert.Equal(Path.Combine(Environment.SystemDirectory, "notepad.exe"), parsed?.Target, ignoreCase: true);
+        Assert.Equal("-workdir \"D:\\Мои данные\"", parsed?.Arguments);
+        // Ни обрезанный, ни испорченный ярлык не должен уронить службу.
+        var random = new Random(1);
+        for (var length = 0; length < bytes.Length; length++)
+            ShortcutFile.Parse(bytes.AsSpan(0, length));
+        for (var i = 0; i < 20_000; i++)
+        {
+            var broken = bytes.ToArray();
+            for (var n = 0; n < 4; n++)
+                broken[random.Next(broken.Length)] = (byte)random.Next(256);
+            ShortcutFile.Parse(broken);
+        }
+    }
+}
+
+[ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IShellLinkW
+{
+    void GetPath(IntPtr file, int size, IntPtr find, uint flags);
+    void GetIDList(out IntPtr list);
+    void SetIDList(IntPtr list);
+    void GetDescription(IntPtr name, int size);
+    void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string name);
+    void GetWorkingDirectory(IntPtr directory, int size);
+    void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string directory);
+    void GetArguments(IntPtr arguments, int size);
+    void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string arguments);
+    void GetHotkey(out short key);
+    void SetHotkey(short key);
+    void GetShowCmd(out int show);
+    void SetShowCmd(int show);
+    void GetIconLocation(IntPtr path, int size, out int icon);
+    void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int icon);
+    void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+    void Resolve(IntPtr window, uint flags);
+    void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
+}
+
+internal sealed class FakeSources : IScanSources
+{
+    public IReadOnlyList<InstalledProgram> Installed { get; init; } = [];
+    public IReadOnlyList<LaunchCommand> Commands { get; init; } = [];
+    public string[] Guarded { get; init; } = [];
+    public Dictionary<string, string> Registry { get; } = [];
+    public Dictionary<string, string> Settings { get; } = [];
+    public Dictionary<string, string> Signatures { get; } = [];
+
+    public string? RegistryValue(string key, string name) => Registry.GetValueOrDefault(key + "|" + name);
+    public string? ReadSettings(string path) => Settings.GetValueOrDefault(path);
+    public string? Publisher(string exe) => Signatures.GetValueOrDefault(exe);
 }
 
 internal static class FakeProfile
@@ -256,6 +523,9 @@ internal sealed class FakeFileSystem : IScanFileSystem
             .Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && k.IndexOf('\\', prefix.Length) < 0)
             .Select(k => k[prefix.Length..]);
     }
+
+    public IEnumerable<(string Name, FileAttributes Attributes)> GetEntries(string directory) =>
+        GetNames(directory).Select(n => (n, _entries[directory.TrimEnd('\\') + '\\' + n]));
 
     private void Check(string path)
     {

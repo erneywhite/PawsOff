@@ -6,6 +6,9 @@ namespace PawsOff.Core.Catalog;
 /// <summary>Сможет ли охрана уже сейчас защитить программу или это только в планах.</summary>
 public enum SupportState { Planned, Ready }
 
+/// <summary>Насколько программе нужна охрана. Порядок не менять: по нему сортируется список.</summary>
+public enum ProtectionLevel { Must, Strong, Optional }
+
 /// <summary>Одна программа, чьи данные входа воруют стилеры. Пути записаны с переменными профиля.</summary>
 public sealed record CatalogEntry
 {
@@ -21,10 +24,19 @@ public sealed record CatalogEntry
     /// <summary>Возможные пути exe, в порядке предпочтения.</summary>
     public required IReadOnlyList<string> Exe { get; init; }
 
-    /// <summary>Файлы и папки с данными входа.</summary>
+    /// <summary>Файлы и папки с данными входа. %EXEDIR% это папка, где лежит сама программа: так хранит данные portable.</summary>
     public required IReadOnlyList<string> Data { get; init; }
 
-    public required bool Recommended { get; init; }
+    /// <summary>Как данные могут оказаться в другом месте и где это записано.</summary>
+    public IReadOnlyList<DataHint> Hints { get; init; } = [];
+
+    /// <summary>Приметы: что обязательно лежит внутри папки данных. Без них папка не считается найденной.</summary>
+    public IReadOnlyList<string> Marks { get; init; } = [];
+
+    /// <summary>Приметы достаточно необычны, чтобы искать по ним копии на всех дисках.</summary>
+    public bool Searchable { get; init; }
+
+    public required ProtectionLevel Level { get; init; }
     public required SupportState Support { get; init; }
 
     /// <summary>Издатель или пути данных не подтверждены источником.</summary>
@@ -44,10 +56,15 @@ public static class ProgramCatalog
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static IReadOnlyList<CatalogEntry> Load()
+    public static IReadOnlyList<CatalogEntry> Load() => Read<List<CatalogEntry>>("programs.json");
+
+    /// <summary>Части названий программ, у которых воровать нечего: драйверы, архиваторы, библиотеки.</summary>
+    public static IReadOnlyList<string> LoadHarmless() => Read<List<string>>("harmless.json");
+
+    private static T Read<T>(string name)
     {
-        using var stream = typeof(ProgramCatalog).Assembly.GetManifestResourceStream("PawsOff.Core.Catalog.programs.json")
-            ?? throw new InvalidOperationException("Каталог программ не встроен в сборку.");
-        return JsonSerializer.Deserialize<List<CatalogEntry>>(stream, Options)!;
+        using var stream = typeof(ProgramCatalog).Assembly.GetManifestResourceStream("PawsOff.Core.Catalog." + name)
+            ?? throw new InvalidOperationException($"Файл каталога {name} не встроен в сборку.");
+        return JsonSerializer.Deserialize<T>(stream, Options)!;
     }
 }

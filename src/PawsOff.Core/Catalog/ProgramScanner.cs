@@ -40,32 +40,188 @@ public sealed record ProfileEnvironment
     }
 }
 
-/// <summary>Программа из каталога, найденная на компьютере.</summary>
-public sealed record FoundProgram(CatalogEntry Program, string? ExePath, IReadOnlyList<string> DataPaths, bool Recommended);
+/// <summary>Откуда узнали, что данные лежат именно здесь.</summary>
+public enum FoundBy { UsualPlace, NearProgram, Settings, Guarded, DiskSearch }
 
-/// <summary>Ищет программы из каталога по одним только путям: содержимое файлов не читается.</summary>
-public sealed partial class ProgramScanner(IScanFileSystem files, ProfileEnvironment profile)
+public sealed record FoundData(string Path, FoundBy By);
+
+/// <summary>Программа из каталога, найденная на компьютере.</summary>
+/// <param name="Unclear">Настройки программы указывают на папку, где её данных нет, или на обычном месте чужая ссылка.</param>
+/// <param name="TwoPlaces">Папка с данными есть и на обычном месте, и в другом.</param>
+public sealed record FoundProgram(CatalogEntry Program, string? ExePath, IReadOnlyList<FoundData> Data, string? Unclear = null, bool TwoPlaces = false)
 {
+    /// <summary>Программа стоит, но данных входа ещё нет: охранять пока нечего.</summary>
+    public bool HasData => Data.Count > 0;
+
+    /// <summary>Сами не решаем: данные и на обычном месте, и в другом, или настройки ведут в никуда.</summary>
+    public bool NeedsAnswer => Unclear is not null || TwoPlaces;
+}
+
+/// <summary>Программа не из каталога. Known: точно знаем, что воровать в ней нечего.</summary>
+public sealed record OtherProgram(string Name, string? Publisher, bool Known);
+
+public sealed record ScanResult(IReadOnlyList<FoundProgram> Found, IReadOnlyList<OtherProgram> Others);
+
+/// <summary>
+/// Ищет программы из каталога и их данные. Файлы с данными входа не открываются: хватает имён,
+/// а место профиля берётся из настроек, ярлыков и реестра.
+/// </summary>
+/// <param name="guarded">Папки, которые уже под охраной: на их месте стоит ссылка, а ссылкам сканер не верит.</param>
+public sealed partial class ProgramScanner(
+    IScanFileSystem files, ProfileEnvironment profile, IScanSources? sources = null, IReadOnlyCollection<string>? guarded = null)
+{
+    private readonly IScanSources _sources = sources ?? new NoSources();
+
     [GeneratedRegex(@"\d+(\.\d+)+")]
     private static partial Regex VersionInName();
 
-    public IReadOnlyList<FoundProgram> Scan(IEnumerable<CatalogEntry> catalog)
+    public ScanResult Scan(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<string>? harmless = null)
     {
-        var found = new List<FoundProgram>();
-        foreach (var entry in catalog)
-        {
-            var exe = entry.Exe.SelectMany(Find).FirstOrDefault(m => !m.IsDirectory).Path;
-            var data = entry.Data.SelectMany(Find).Select(m => m.Path)
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (exe is not null || data.Count > 0)
-                found.Add(new(entry, exe, data, entry.Recommended));
-        }
-
-        return found
-            .OrderByDescending(f => f.Recommended)
+        var found = catalog.Select(Look).OfType<FoundProgram>()
+            .OrderBy(f => f.Program.Level)
             .ThenBy(f => f.Program.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        var others = _sources.Installed
+            .Where(p => !found.Any(f => Same(f, p)))
+            .Select(p => new OtherProgram(p.Name, p.Publisher,
+                harmless?.Any(h => p.Name.Contains(h, StringComparison.OrdinalIgnoreCase)) == true))
+            .DistinctBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(p => p.Known)
+            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return new(found, others);
     }
+
+    private FoundProgram? Look(CatalogEntry entry)
+    {
+        var usual = entry.Exe.SelectMany(t => Find(t)).FirstOrDefault(m => !m.IsDirectory).Path;
+        var commands = Commands(entry, usual);
+        var exe = usual ?? commands.FirstOrDefault()?.Exe;
+        var data = new List<FoundData>();
+        string? unclear = null;
+        bool usualFolder = false, otherFolder = false;
+
+        void Add(string path, bool isDirectory, FoundBy by, bool isList = false)
+        {
+            if (data.Any(d => DataLocator.Contains(d.Path, path)))
+                return;
+            data.Add(new(path, by));
+            // Отдельные файлы рядом с папкой и профили, которые программа перечислила сама, вопроса не вызывают.
+            usualFolder |= isDirectory && by == FoundBy.UsualPlace;
+            otherFolder |= isDirectory && by is FoundBy.NearProgram or FoundBy.Settings && !isList;
+        }
+
+        foreach (var template in entry.Data)
+        {
+            if (template.StartsWith(ExeFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                // Одна программа может стоять в двух местах, и у каждой копии свои данные.
+                foreach (var folder in commands.Select(c => c.Exe).Append(exe).OfType<string>()
+                             .Select(e => Path.GetDirectoryName(e)!).Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    foreach (var (path, isDirectory) in FindData(Path.GetFullPath(folder + template[ExeFolder.Length..]), entry))
+                        Add(path, isDirectory, IsUsual(path, entry) ? FoundBy.UsualPlace : FoundBy.NearProgram);
+                }
+            }
+            else
+            {
+                if (profile.Expand(template) is { } expanded && !expanded.Contains('*'))
+                {
+                    if (guarded?.Contains(expanded, StringComparer.OrdinalIgnoreCase) == true)
+                        Add(expanded, true, FoundBy.Guarded);
+                    // Путь есть, а без ссылок до него не дойти: человек сам перенёс папку через mklink.
+                    else if (Attributes(expanded) is not null && !Find(expanded).Any())
+                        unclear ??= expanded;
+                }
+
+                foreach (var (path, isDirectory) in FindData(template, entry))
+                    Add(path, isDirectory, FoundBy.UsualPlace);
+            }
+        }
+
+        foreach (var hint in entry.Hints)
+        {
+            foreach (var place in Places(hint, commands))
+            {
+                var full = place + (hint.Suffix is null ? "" : "\\" + hint.Suffix);
+                if (guarded?.Contains(full, StringComparer.OrdinalIgnoreCase) == true)
+                    Add(full, true, FoundBy.Guarded);
+                else if (IsLocal(full) && !place.Contains('*') && !place.Contains("${") && FindData(full, entry).ToList() is { Count: > 0 } paths)
+                    paths.ForEach(p => Add(p.Path, p.IsDirectory, FoundBy.Settings, hint.Kind == HintKind.ProfilesIni));
+                // Параметр говорит точно, а в реестре и profiles.ini часто остаются следы удалённого.
+                else if (hint.Kind == HintKind.Argument)
+                    unclear ??= full;
+            }
+        }
+
+        return exe is null && data.Count == 0 && unclear is null ? null : new(entry, exe, data, unclear, usualFolder && otherFolder);
+    }
+
+    // Сетевые пути не трогаем: чужой ярлык заставил бы службу представиться чужому серверу.
+    private static bool IsLocal(string path) =>
+        path.Length > 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] == '\\' && !path.Contains("..");
+
+    private const string ExeFolder = "%EXEDIR%";
+
+    private bool IsUsual(string path, CatalogEntry entry) =>
+        entry.Data.Any(t => !t.Contains('*') && profile.Expand(t) is { } usual && usual.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<string> Places(DataHint hint, IReadOnlyList<LaunchCommand> commands) => hint.Kind switch
+    {
+        HintKind.Argument => commands.Select(c => DataLocator.Argument(c.Arguments, hint.Where)).OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase),
+        HintKind.Registry => _sources.RegistryValue(hint.Where, hint.Value ?? "") is { Length: > 0 } value
+            && profile.Expand(value.Trim().Trim('"').Replace('/', '\\').TrimEnd('\\')) is { } place ? [place] : [],
+        HintKind.ProfilesIni => profile.Expand(hint.Where) is { } ini && _sources.ReadSettings(ini) is { } text
+            ? DataLocator.Profiles(text, ini) : [],
+        _ => [],
+    };
+
+    /// <summary>
+    /// Чем запускают эту программу. Имя exe подделать легко, поэтому не на обычном месте нужна ещё подпись
+    /// издателя из каталога. Издатель неизвестен: верим, только если имя exe не занято известной программой.
+    /// </summary>
+    private List<LaunchCommand> Commands(CatalogEntry entry, string? usual)
+    {
+        var names = entry.Exe.Select(e => e[(e.LastIndexOf('\\') + 1)..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return _sources.Commands
+            .Concat(_sources.Installed.SelectMany(p => Candidates(p, names)).Select(e => new LaunchCommand(e, [])))
+            .Where(c => IsLocal(c.Exe))
+            .Where(c => names.Any(n => FileSystemName.MatchesSimpleExpression(n, Path.GetFileName(c.Exe))))
+            .Where(c => c.Exe.Equals(usual, StringComparison.OrdinalIgnoreCase)
+                || Attributes(c.Exe) is { } a && !a.HasFlag(FileAttributes.Directory) && IsGenuine(entry, c.Exe))
+            .ToList();
+    }
+
+    private readonly Dictionary<string, string?> _publishers = new(StringComparer.OrdinalIgnoreCase);
+
+    private bool IsGenuine(CatalogEntry entry, string exe)
+    {
+        if (entry.Exe.SelectMany(t => Find(t)).Any(m => m.Path.Equals(exe, StringComparison.OrdinalIgnoreCase)))
+            return true;
+        if (!_publishers.TryGetValue(exe, out var publisher))
+            _publishers[exe] = publisher = _sources.Publisher(exe);
+        return entry.Publisher is null ? publisher is null : string.Equals(publisher, entry.Publisher, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string> Candidates(InstalledProgram program, HashSet<string> names)
+    {
+        if (program.Icon is { } icon)
+            yield return icon;
+        if (program.Folder is not { Length: > 0 } folder)
+            yield break;
+        foreach (var name in names.Where(n => !n.Contains('*')))
+            yield return folder.TrimEnd('\\') + '\\' + name;
+    }
+
+    private static bool Same(FoundProgram found, InstalledProgram program) =>
+        found.ExePath is { } exe && (program.Folder is { Length: > 3 } folder && DataLocator.Contains(folder, exe)
+            || exe.Equals(program.Icon, StringComparison.OrdinalIgnoreCase))
+        || program.Name.StartsWith(found.Program.Name, StringComparison.OrdinalIgnoreCase);
+
+    private IEnumerable<(string Path, bool IsDirectory)> FindData(string template, CatalogEntry entry) => Find(template)
+        .Where(m => !m.IsDirectory || entry.Marks.Count == 0 || entry.Marks.All(mark => Find(m.Path + '\\' + mark).Any()))
+        .DistinctBy(m => m.Path, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Все существующие пути под шаблон; из нескольких версий старшая идёт первой.</summary>
     private IEnumerable<(string Path, bool IsDirectory)> Find(string template)

@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Catalog\programs.json" LogicalName="PawsOff.Core.Catalog.programs.json" />
+    <EmbeddedResource Include="Catalog\harmless.json" LogicalName="PawsOff.Core.Catalog.harmless.json" />
   </ItemGroup>
 </Project>

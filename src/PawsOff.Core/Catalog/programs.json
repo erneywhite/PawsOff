@@ -10,13 +10,46 @@
       "%PROGRAMFILES%\\Telegram Desktop\\Telegram.exe"
     ],
     "data": [
-      "%APPDATA%\\Telegram Desktop\\tdata"
+      "%APPDATA%\\Telegram Desktop\\tdata",
+      "%EXEDIR%\\tdata",
+      "%EXEDIR%\\TelegramForcePortable\\tdata"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "-workdir",
+        "suffix": "tdata"
+      }
+    ],
+    "marks": [
+      "key_datas"
+    ],
+    "searchable": true,
+    "level": "Must",
     "support": "ready",
     "unverified": false,
-    "note": "Portable-сборка держит tdata рядом с exe в произвольной папке, такую копию скан не найдёт. Версия из Microsoft Store хранит данные в другом месте.",
-    "source": "https://kb.binalyze.com/air/features/acquisition/supported-evidence/windows-collections-detail/telegram-desktop-data"
+    "note": "Рабочая папка у Telegram там же, где exe; в %APPDATA% он уходит, только если рядом писать нельзя.",
+    "source": "https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/Telegram/SourceFiles/logs.cpp"
+  },
+  {
+    "id": "telegram-store",
+    "name": "Telegram из Microsoft Store",
+    "kind": "Telegram",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [],
+    "data": [
+      "%APPDATA%\\Telegram Desktop UWP\\tdata",
+      "%LOCALAPPDATA%\\Packages\\*\\LocalCache\\Roaming\\Telegram Desktop UWP\\tdata"
+    ],
+    "marks": [
+      "key_datas"
+    ],
+    "level": "Must",
+    "support": "planned",
+    "unverified": true,
+    "note": "Имя папки из исходников. Куда её переносит Windows для приложений из магазина, на живой установке не проверено.",
+    "source": "https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/Telegram/SourceFiles/platform/win/specific_win.cpp"
   },
   {
     "id": "ayugram",
@@ -29,13 +62,25 @@
       "%LOCALAPPDATA%\\Programs\\AyuGram\\AyuGram.exe"
     ],
     "data": [
-      "%APPDATA%\\AyuGram Desktop\\tdata"
+      "%APPDATA%\\AyuGram Desktop\\tdata",
+      "%EXEDIR%\\tdata",
+      "%EXEDIR%\\TelegramForcePortable\\tdata"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "-workdir",
+        "suffix": "tdata"
+      }
+    ],
+    "marks": [
+      "key_datas"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": true,
-    "note": "Обычно это portable: tdata лежит рядом с AyuGram.exe там, куда его распаковали. Пути здесь взяты по аналогии с Telegram и не подтверждены.",
-    "source": "https://community.chocolatey.org/packages/ayugram"
+    "note": "Обычно это portable: tdata лежит рядом с AyuGram.exe там, куда его распаковали.",
+    "source": "https://raw.githubusercontent.com/AyuGram/AyuGramDesktop/dev/Telegram/SourceFiles/core/version.h"
   },
   {
     "id": "64gram",
@@ -44,16 +89,29 @@
     "publisher": null,
     "publisherSource": null,
     "exe": [
-      "%APPDATA%\\64Gram Desktop\\Telegram.exe"
+      "%APPDATA%\\64Gram Desktop\\64Gram.exe"
     ],
     "data": [
-      "%APPDATA%\\64Gram Desktop\\tdata"
+      "%APPDATA%\\64Gram\\tdata",
+      "%APPDATA%\\64Gram Desktop\\tdata",
+      "%EXEDIR%\\tdata",
+      "%EXEDIR%\\TelegramForcePortable\\tdata"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "-workdir",
+        "suffix": "tdata"
+      }
+    ],
+    "marks": [
+      "key_datas"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": true,
-    "note": "Подтверждена только папка установки; tdata внутри неё и имя exe взяты по аналогии с Telegram.",
-    "source": "https://advanceduninstaller.com/64Gram-Desktop-5a3f9dd50cf7d574c06c52338f80441b-application.htm"
+    "note": "Имя exe и папка %APPDATA%\\64Gram взяты из исходников, папка установки со стороннего сайта.",
+    "source": "https://raw.githubusercontent.com/TDesktop-x64/tdesktop/dev/Telegram/SourceFiles/core/version.h"
   },
   {
     "id": "kotatogram",
@@ -65,13 +123,25 @@
       "%APPDATA%\\Kotatogram Desktop\\Kotatogram.exe"
     ],
     "data": [
-      "%APPDATA%\\Kotatogram Desktop\\tdata"
+      "%APPDATA%\\Kotatogram Desktop\\tdata",
+      "%EXEDIR%\\tdata",
+      "%EXEDIR%\\TelegramForcePortable\\tdata"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "-workdir",
+        "suffix": "tdata"
+      }
+    ],
+    "marks": [
+      "key_datas"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": true,
-    "note": "Подтверждена только папка установки; tdata внутри неё и имя exe взяты по аналогии с Telegram.",
-    "source": "https://www.advanceduninstaller.com/Kotatogram-Desktop-5a3aa0676ce47bb31af689a46f2a4212-application.htm"
+    "note": "Работает по тем же правилам, что Telegram.",
+    "source": "https://raw.githubusercontent.com/kotatogram/kotatogram-desktop/dev/Telegram/SourceFiles/core/version.h"
   },
   {
     "id": "discord",
@@ -86,7 +156,10 @@
       "%APPDATA%\\discord\\Local Storage",
       "%APPDATA%\\discord\\Local State"
     ],
-    "recommended": true,
+    "marks": [
+      "leveldb"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
@@ -105,7 +178,10 @@
       "%APPDATA%\\discordptb\\Local Storage",
       "%APPDATA%\\discordptb\\Local State"
     ],
-    "recommended": true,
+    "marks": [
+      "leveldb"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
@@ -124,7 +200,10 @@
       "%APPDATA%\\discordcanary\\Local Storage",
       "%APPDATA%\\discordcanary\\Local State"
     ],
-    "recommended": true,
+    "marks": [
+      "leveldb"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
@@ -144,7 +223,26 @@
     "data": [
       "%LOCALAPPDATA%\\Google\\Chrome\\User Data"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--user-data-dir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome",
+        "value": "UserDataDir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKCU\\SOFTWARE\\Policies\\Google\\Chrome",
+        "value": "UserDataDir"
+      }
+    ],
+    "marks": [
+      "Local State"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
@@ -163,7 +261,26 @@
     "data": [
       "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--user-data-dir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "value": "UserDataDir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "value": "UserDataDir"
+      }
+    ],
+    "marks": [
+      "Local State"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован. Части Windows тоже читают профиль Edge.",
@@ -181,13 +298,31 @@
       "%LOCALAPPDATA%\\Mozilla Firefox\\firefox.exe"
     ],
     "data": [
-      "%APPDATA%\\Mozilla\\Firefox\\Profiles"
+      "%APPDATA%\\Mozilla\\Firefox\\Profiles\\*"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "ProfilesIni",
+        "where": "%APPDATA%\\Mozilla\\Firefox\\profiles.ini"
+      },
+      {
+        "kind": "Argument",
+        "where": "--profile"
+      },
+      {
+        "kind": "Argument",
+        "where": "-profile"
+      }
+    ],
+    "marks": [
+      "cookies.sqlite"
+    ],
+    "searchable": true,
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Версия из Microsoft Store хранит профили в другом месте. Помимо firefox.exe к профилю ходят служебные процессы и обновление.",
-    "source": "https://support.mozilla.org/en-US/kb/profiles-where-firefox-stores-user-data"
+    "source": "https://support.mozilla.org/kb/profiles-where-firefox-stores-user-data"
   },
   {
     "id": "brave",
@@ -203,7 +338,26 @@
     "data": [
       "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--user-data-dir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "value": "UserDataDir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKCU\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "value": "UserDataDir"
+      }
+    ],
+    "marks": [
+      "Local State"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
@@ -223,7 +377,16 @@
     "data": [
       "%APPDATA%\\Opera Software\\Opera Stable"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--user-data-dir"
+      }
+    ],
+    "marks": [
+      "Local State"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Настоящий opera.exe лежит в подпапке с номером версии. Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
@@ -242,7 +405,16 @@
     "data": [
       "%APPDATA%\\Opera Software\\Opera GX Stable"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--user-data-dir"
+      }
+    ],
+    "marks": [
+      "Local State"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": true,
     "note": "Настоящий opera.exe лежит в подпапке с номером версии. Издатель у GX отдельно не проверен. Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
@@ -261,7 +433,26 @@
     "data": [
       "%LOCALAPPDATA%\\Vivaldi\\User Data"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--user-data-dir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKLM\\SOFTWARE\\Policies\\Vivaldi",
+        "value": "UserDataDir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKCU\\SOFTWARE\\Policies\\Vivaldi",
+        "value": "UserDataDir"
+      }
+    ],
+    "marks": [
+      "Local State"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
@@ -280,13 +471,52 @@
     "data": [
       "%PROGRAMFILES(X86)%\\Steam\\config",
       "%PROGRAMFILES%\\Steam\\config",
-      "%LOCALAPPDATA%\\Steam"
+      "%EXEDIR%\\config",
+      "%EXEDIR%\\ssfn*",
+      "%LOCALAPPDATA%\\Steam\\local.vdf"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Software\\Valve\\Steam",
+        "value": "SteamPath",
+        "suffix": "config"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Software\\Valve\\Steam",
+        "value": "SteamPath",
+        "suffix": "ssfn*"
+      }
+    ],
+    "marks": [
+      "loginusers.vdf"
+    ],
+    "searchable": true,
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Steam можно поставить на любой диск. steamwebhelper.exe и служба тоже читают эти файлы; config трогают и сторонние программы для модов.",
     "source": "https://steamcommunity.com/discussions/forum/1/3812910660675252610"
+  },
+  {
+    "id": "roblox",
+    "name": "Roblox",
+    "kind": "Game",
+    "publisher": "Roblox Corporation",
+    "publisherSource": "https://github.com/pizzaboxer/bloxstrap/wiki/A-deep-dive-on-how-the-Roblox-bootstrapper-works",
+    "exe": [
+      "%LOCALAPPDATA%\\Roblox\\Versions\\version-*\\RobloxPlayerBeta.exe",
+      "%PROGRAMFILES(X86)%\\Roblox\\Versions\\version-*\\RobloxPlayerBeta.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\Roblox\\LocalStorage\\RobloxCookies.dat"
+    ],
+    "level": "Must",
+    "support": "planned",
+    "unverified": true,
+    "note": "Известно только из вторичных источников.",
+    "source": "https://github.com/advisories/GHSA-wrpj-g4pq-w958"
   },
   {
     "id": "epic",
@@ -303,7 +533,7 @@
     "data": [
       "%LOCALAPPDATA%\\EpicGamesLauncher\\Saved\\Config"
     ],
-    "recommended": false,
+    "level": "Optional",
     "support": "planned",
     "unverified": false,
     "note": "Кроме лаунчера данные читают его вспомогательные процессы и сами игры с EOS.",
@@ -324,7 +554,7 @@
     "data": [
       "%APPDATA%\\Battle.net"
     ],
-    "recommended": false,
+    "level": "Optional",
     "support": "planned",
     "unverified": false,
     "note": "Обновляет и запускает отдельный Agent.exe, версии лежат в подпапках.",
@@ -346,7 +576,7 @@
       "%APPDATA%\\.minecraft\\launcher_accounts.json",
       "%APPDATA%\\.minecraft\\launcher_accounts_microsoft_store.json"
     ],
-    "recommended": false,
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "Файлы входа читают ещё игра (javaw.exe) и сторонние лаунчеры и моды. Текущий издатель подписи не подтверждён.",
@@ -363,13 +593,33 @@
       "%PROGRAMFILES%\\PrismLauncher\\prismlauncher.exe"
     ],
     "data": [
-      "%APPDATA%\\PrismLauncher\\accounts.json"
+      "%APPDATA%\\PrismLauncher\\accounts.json",
+      "%EXEDIR%\\accounts.json",
+      "%EXEDIR%\\UserData\\accounts.json"
     ],
-    "recommended": false,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "-d",
+        "suffix": "accounts.json"
+      },
+      {
+        "kind": "Argument",
+        "where": "--dir",
+        "suffix": "accounts.json"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "PRISMLAUNCHER_DATA_DIR",
+        "suffix": "accounts.json"
+      }
+    ],
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "Portable-копия держит accounts.json у себя в папке. Путь взят из стороннего руководства.",
-    "source": "https://github.com/prismlauncher/PrismLauncher"
+    "source": "https://raw.githubusercontent.com/PrismLauncher/PrismLauncher/develop/launcher/Application.cpp"
   },
   {
     "id": "whatsapp",
@@ -384,7 +634,7 @@
     "data": [
       "%LOCALAPPDATA%\\Packages\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm\\LocalState"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "Приложение из Store: подписан пакет, а не сам exe, поэтому разрешать по подписи файла нельзя. Данные открывают и процессы WebView2 с подписью Microsoft.",
@@ -403,11 +653,11 @@
       "%APPDATA%\\Signal\\config.json",
       "%APPDATA%\\Signal\\sql"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": false,
-    "note": "Electron: несколько процессов из одного exe, обновление подменяет файлы на месте.",
-    "source": "https://www.bleepingcomputer.com/news/security/signal-desktop-leaves-message-decryption-key-in-plain-sight/"
+    "note": "Electron: несколько процессов из одного exe, обновление подменяет файлы на месте. Место данных можно поменять в config.json (storagePath), это сканер не читает.",
+    "source": "https://raw.githubusercontent.com/signalapp/Signal-Desktop/main/app/user_config.main.ts"
   },
   {
     "id": "element",
@@ -422,11 +672,25 @@
     "data": [
       "%APPDATA%\\Element"
     ],
-    "recommended": false,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--profile-dir"
+      },
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "ELEMENT_PROFILE_DIR"
+      }
+    ],
+    "marks": [
+      "IndexedDB"
+    ],
+    "level": "Optional",
     "support": "planned",
     "unverified": true,
     "note": "Подтверждена папка настроек; пути установки и издатель не подтверждены.",
-    "source": "https://github.com/element-hq/element-desktop/blob/develop/README.md"
+    "source": "https://raw.githubusercontent.com/element-hq/element-desktop/develop/src/electron-main.ts"
   },
   {
     "id": "thunderbird",
@@ -439,9 +703,26 @@
       "%PROGRAMFILES(X86)%\\Mozilla Thunderbird\\thunderbird.exe"
     ],
     "data": [
-      "%APPDATA%\\Thunderbird\\Profiles"
+      "%APPDATA%\\Thunderbird\\Profiles\\*"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "ProfilesIni",
+        "where": "%APPDATA%\\Thunderbird\\profiles.ini"
+      },
+      {
+        "kind": "Argument",
+        "where": "--profile"
+      },
+      {
+        "kind": "Argument",
+        "where": "-profile"
+      }
+    ],
+    "marks": [
+      "key4.db"
+    ],
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "Профиль читают антивирусы и программы резервного копирования.",
@@ -461,7 +742,7 @@
       "%LOCALAPPDATA%\\Microsoft\\Outlook",
       "%USERPROFILE%\\Documents\\Outlook Files"
     ],
-    "recommended": false,
+    "level": "Strong",
     "support": "planned",
     "unverified": false,
     "note": "Пароли лежат в диспетчере учётных данных Windows, файлами их не закрыть. Ost и pst открывают индексатор поиска и другие части Office.",
@@ -482,7 +763,7 @@
       "%APPDATA%\\FileZilla\\recentservers.xml",
       "%APPDATA%\\FileZilla\\filezilla.xml"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": false,
     "note": "Пароли в xml лежат без настоящего шифрования. WinSCP читает этот файл при импорте.",
@@ -500,9 +781,16 @@
       "%LOCALAPPDATA%\\Programs\\WinSCP\\WinSCP.exe"
     ],
     "data": [
-      "%APPDATA%\\WinSCP.ini"
+      "%APPDATA%\\WinSCP.ini",
+      "%EXEDIR%\\WinSCP.ini"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "/ini"
+      }
+    ],
+    "level": "Strong",
     "support": "planned",
     "unverified": false,
     "note": "Установленная версия хранит сеансы в реестре: файловая охрана их не закроет. Защищается только ini.",
@@ -519,7 +807,7 @@
       "%PROGRAMFILES(X86)%\\PuTTY\\putty.exe"
     ],
     "data": [],
-    "recommended": false,
+    "level": "Optional",
     "support": "planned",
     "unverified": false,
     "note": "Сеансы лежат в реестре, ключи .ppk где угодно. Файловой охраной закрывать нечего, пока пользователь не укажет ключи.",
@@ -535,7 +823,7 @@
     "data": [
       "%USERPROFILE%\\.ssh"
     ],
-    "recommended": true,
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Ключи читают разные программы: ssh из Windows и из Git, ssh-agent, IDE, клиенты Git, rsync. Одного своего exe нет.",
@@ -554,7 +842,7 @@
       "%USERPROFILE%\\.git-credentials",
       "%USERPROFILE%\\.config\\git\\credentials"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": false,
     "note": "Файл читает не git.exe, а git-credential-store.exe, запущенный из разных копий Git, в том числе встроенных в IDE.",
@@ -572,7 +860,7 @@
     "data": [
       "%USERPROFILE%\\.aws"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "Файлы читает любая программа с AWS SDK (python, node, java, terraform). Список своих exe заранее не составить.",
@@ -591,7 +879,7 @@
     "data": [
       "%USERPROFILE%\\.azure"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "az — это cmd-файл, а читает данные python.exe. Подписи своего exe нет.",
@@ -611,7 +899,7 @@
     "data": [
       "%APPDATA%\\gcloud"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "gcloud — cmd-файл поверх python.exe, ключи читают и библиотеки Google в чужих программах.",
@@ -629,7 +917,7 @@
     "data": [
       "%USERPROFILE%\\.kube"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "kubeconfig читают helm, IDE и другие клиенты; kubectl ставят куда угодно.",
@@ -648,11 +936,216 @@
     "data": [
       "%USERPROFILE%\\.docker\\config.json"
     ],
-    "recommended": true,
+    "level": "Strong",
     "support": "planned",
     "unverified": true,
     "note": "config.json читают docker, compose, buildx, расширения IDE. Docker Desktop держит пароли в диспетчере учётных данных.",
     "source": "https://docs.docker.com/reference/cli/docker/login/"
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "kind": "Developer",
+    "publisher": "Anthropic, PBC",
+    "publisherSource": "https://code.claude.com/docs/en/setup",
+    "exe": [
+      "%USERPROFILE%\\.local\\bin\\claude.exe"
+    ],
+    "data": [
+      "%USERPROFILE%\\.claude",
+      "%USERPROFILE%\\.claude.json"
+    ],
+    "hints": [
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "CLAUDE_CONFIG_DIR"
+      }
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": false,
+    "note": "Токен лежит в .credentials.json открытым текстом, в истории разговоров тоже могут быть секреты. Файлы читают и команды, которые запускает сам агент.",
+    "source": "https://code.claude.com/docs/en/authentication"
+  },
+  {
+    "id": "claude-desktop",
+    "name": "Claude Desktop",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [],
+    "data": [
+      "%APPDATA%\\Claude",
+      "%LOCALAPPDATA%\\Packages\\Claude_pzs8sxrjxfjjc\\LocalCache\\Roaming\\Claude"
+    ],
+    "marks": [
+      "claude_desktop_config.json"
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": true,
+    "note": "Путь exe не подтверждён.",
+    "source": "https://github.com/anthropics/claude-code/issues/26073"
+  },
+  {
+    "id": "chatgpt",
+    "name": "ChatGPT",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [],
+    "data": [
+      "%LOCALAPPDATA%\\Packages\\OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0\\LocalCache\\Roaming\\ChatGPT"
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": true,
+    "note": "Путь на январь 2025 года, у нового приложения может быть другой.",
+    "source": "https://ogmini.github.io/2025/01/20/David-Cowen-Sunday-Funday-ChatGPT.html"
+  },
+  {
+    "id": "codex",
+    "name": "Codex",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [],
+    "data": [
+      "%USERPROFILE%\\.codex\\auth.json"
+    ],
+    "hints": [
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "CODEX_HOME",
+        "suffix": "auth.json"
+      }
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": false,
+    "note": null,
+    "source": "https://learn.chatgpt.com/docs/auth"
+  },
+  {
+    "id": "gemini-cli",
+    "name": "Gemini CLI",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [],
+    "data": [
+      "%USERPROFILE%\\.gemini\\oauth_creds.json",
+      "%USERPROFILE%\\.gemini\\google_accounts.json"
+    ],
+    "hints": [
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "GEMINI_CLI_HOME",
+        "suffix": ".gemini\\oauth_creds.json"
+      }
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": false,
+    "note": null,
+    "source": "https://raw.githubusercontent.com/google-gemini/gemini-cli/main/packages/core/src/config/storage.ts"
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\cursor\\Cursor.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Cursor\\User\\globalStorage\\state.vscdb"
+    ],
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--user-data-dir",
+        "suffix": "User\\globalStorage\\state.vscdb"
+      }
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": true,
+    "note": "Путь exe и издатель не подтверждены.",
+    "source": "https://huggingface.co/spaces/ronghua/cursor/blob/main/tools/get-token/src/main.rs"
+  },
+  {
+    "id": "vscode",
+    "name": "Visual Studio Code",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "%PROGRAMFILES%\\Microsoft VS Code\\Code.exe"
+    ],
+    "data": [
+      "%APPDATA%\\Code\\User\\globalStorage\\state.vscdb",
+      "%EXEDIR%\\data\\user-data\\User\\globalStorage\\state.vscdb"
+    ],
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "--user-data-dir",
+        "suffix": "User\\globalStorage\\state.vscdb"
+      }
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": true,
+    "note": "Здесь лежит вход в GitHub и Copilot. Издатель не подтверждён.",
+    "source": "https://code.visualstudio.com/docs/editor/portable"
+  },
+  {
+    "id": "npm",
+    "name": "npm",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [],
+    "data": [
+      "%USERPROFILE%\\.npmrc"
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": false,
+    "note": "Файл читают npm, pnpm, yarn и сборщики: одного своего exe нет.",
+    "source": "https://docs.npmjs.com/cli/v11/configuring-npm/npmrc"
+  },
+  {
+    "id": "github-cli",
+    "name": "GitHub CLI",
+    "kind": "Developer",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\GitHub CLI\\gh.exe"
+    ],
+    "data": [
+      "%APPDATA%\\GitHub CLI\\hosts.yml"
+    ],
+    "hints": [
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "GH_CONFIG_DIR",
+        "suffix": "hosts.yml"
+      }
+    ],
+    "level": "Strong",
+    "support": "planned",
+    "unverified": true,
+    "note": "Обычно токен лежит в хранилище Windows, в файле он бывает только без него.",
+    "source": "https://cli.github.com/manual/gh_help_environment"
   },
   {
     "id": "keepass",
@@ -667,7 +1160,7 @@
     "data": [
       "%APPDATA%\\KeePass"
     ],
-    "recommended": true,
+    "level": "Must",
     "support": "planned",
     "unverified": true,
     "note": "Базы .kdbx лежат где угодно: охраняется только настройка, базы пользователь должен указать сам. Подписант — Open Source Developer, Dominik Reichl, поле O= не проверено.",
@@ -685,13 +1178,21 @@
     ],
     "data": [
       "%APPDATA%\\KeePassXC",
-      "%LOCALAPPDATA%\\KeePassXC"
+      "%LOCALAPPDATA%\\KeePassXC",
+      "%EXEDIR%\\config\\keepassxc.ini"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "KPXC_CONFIG"
+      }
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Базы .kdbx лежат где угодно: охраняется только настройка. Браузер подключается через keepassxc-proxy.exe.",
-    "source": "https://github.com/keepassxreboot/keepassxc/issues/2574"
+    "source": "https://raw.githubusercontent.com/keepassxreboot/keepassxc/develop/src/core/Config.cpp"
   },
   {
     "id": "bitwarden",
@@ -704,13 +1205,24 @@
       "%PROGRAMFILES%\\Bitwarden\\Bitwarden.exe"
     ],
     "data": [
-      "%APPDATA%\\Bitwarden"
+      "%APPDATA%\\Bitwarden",
+      "%EXEDIR%\\bitwarden-appdata"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "BITWARDEN_APPDATA_DIR"
+      }
+    ],
+    "marks": [
+      "data.json"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Electron: несколько процессов из одного exe. Расширение в браузере хранит своё хранилище в профиле браузера.",
-    "source": "https://bitwarden.com/help/data-storage/"
+    "source": "https://raw.githubusercontent.com/bitwarden/clients/main/apps/desktop/src/main.ts"
   },
   {
     "id": "1password",
@@ -726,7 +1238,7 @@
       "%LOCALAPPDATA%\\1Password\\data",
       "%LOCALAPPDATA%\\1Password\\1password.sqlite"
     ],
-    "recommended": true,
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Рядом работают помощник для браузера и служба. Папка app лежит рядом с данными.",
@@ -744,7 +1256,11 @@
     "data": [
       "%APPDATA%\\Exodus"
     ],
-    "recommended": true,
+    "marks": [
+      "exodus.wallet"
+    ],
+    "searchable": true,
+    "level": "Must",
     "support": "planned",
     "unverified": false,
     "note": "Electron, версии в папках app-<версия>.",
@@ -761,13 +1277,22 @@
       "%PROGRAMFILES(X86)%\\Electrum\\electrum-*.exe"
     ],
     "data": [
-      "%APPDATA%\\Electrum\\wallets"
+      "%APPDATA%\\Electrum\\wallets",
+      "%EXEDIR%\\electrum_data\\wallets"
     ],
-    "recommended": true,
+    "hints": [
+      {
+        "kind": "Registry",
+        "where": "HKCU\\Environment",
+        "value": "ELECTRUMDIR",
+        "suffix": "wallets"
+      }
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": true,
     "note": "Portable-копия держит кошельки в Electrum_data рядом с exe. Подпись Authenticode не подтверждена, в имени exe есть версия.",
-    "source": "https://bitcointalk.org/index.php?topic=5303132.0"
+    "source": "https://raw.githubusercontent.com/spesmilo/electrum/master/electrum/util.py"
   },
   {
     "id": "atomic",
@@ -781,11 +1306,51 @@
     "data": [
       "%APPDATA%\\atomic\\Local Storage"
     ],
-    "recommended": true,
+    "marks": [
+      "leveldb"
+    ],
+    "level": "Must",
     "support": "planned",
     "unverified": true,
     "note": "Electron. Путь к данным известен из разборов стилеров, не из документации кошелька.",
     "source": "https://gist.github.com/RussianPanda95/c74ac42f58983d08ca50cedac960065a"
+  },
+  {
+    "id": "bitcoin-core",
+    "name": "Bitcoin Core",
+    "kind": "Wallet",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [
+      "%PROGRAMFILES%\\Bitcoin\\bitcoin-qt.exe"
+    ],
+    "data": [
+      "%LOCALAPPDATA%\\Bitcoin\\wallets",
+      "%LOCALAPPDATA%\\Bitcoin\\wallet.dat",
+      "%APPDATA%\\Bitcoin\\wallets",
+      "%APPDATA%\\Bitcoin\\wallet.dat"
+    ],
+    "hints": [
+      {
+        "kind": "Argument",
+        "where": "-datadir",
+        "suffix": "wallets"
+      },
+      {
+        "kind": "Argument",
+        "where": "-datadir",
+        "suffix": "wallet.dat"
+      },
+      {
+        "kind": "Argument",
+        "where": "-walletdir"
+      }
+    ],
+    "level": "Must",
+    "support": "planned",
+    "unverified": true,
+    "note": "Путь exe не подтверждён.",
+    "source": "https://raw.githubusercontent.com/bitcoin/bitcoin/master/doc/files.md"
   },
   {
     "id": "obs",
@@ -798,13 +1363,33 @@
       "%PROGRAMFILES(X86)%\\obs-studio\\bin\\64bit\\obs64.exe"
     ],
     "data": [
-      "%APPDATA%\\obs-studio\\basic\\profiles"
+      "%APPDATA%\\obs-studio\\basic\\profiles",
+      "%EXEDIR%\\..\\..\\config\\obs-studio\\basic\\profiles"
     ],
-    "recommended": false,
+    "marks": [
+      "*\\service.json"
+    ],
+    "level": "Strong",
     "support": "planned",
     "unverified": false,
-    "note": "Ключ трансляции лежит в service.json открытым текстом. Плагины работают внутри obs64.exe и получают тот же доступ.",
-    "source": "https://space-node.net/blog/protect-stream-key-vps-2026"
+    "note": "Ключ трансляции лежит в service.json открытым текстом. Плагины работают внутри obs64.exe и получают тот же доступ. Место профилей можно поменять в global.ini, это сканер не читает.",
+    "source": "https://raw.githubusercontent.com/obsproject/obs-studio/master/frontend/OBSApp.cpp"
+  },
+  {
+    "id": "chatterino",
+    "name": "Chatterino",
+    "kind": "Other",
+    "publisher": null,
+    "publisherSource": null,
+    "exe": [],
+    "data": [
+      "%APPDATA%\\Chatterino2\\Settings"
+    ],
+    "level": "Optional",
+    "support": "planned",
+    "unverified": true,
+    "note": "Файл с токеном внутри папки не подтверждён.",
+    "source": "https://raw.githubusercontent.com/Chatterino/chatterino2/master/src/singletons/Paths.cpp"
   },
   {
     "id": "anydesk",
@@ -820,7 +1405,7 @@
       "%APPDATA%\\AnyDesk",
       "%PROGRAMDATA%\\AnyDesk"
     ],
-    "recommended": false,
+    "level": "Optional",
     "support": "planned",
     "unverified": false,
     "note": "Установленную версию обслуживает служба от SYSTEM. Portable-exe может лежать где угодно.",
@@ -839,7 +1424,7 @@
     "data": [
       "%APPDATA%\\TeamViewer"
     ],
-    "recommended": false,
+    "level": "Optional",
     "support": "planned",
     "unverified": false,
     "note": "Пароли и настройки в основном в реестре, их файловая охрана не закроет: в папке лежат журналы подключений.",
@@ -858,7 +1443,7 @@
     "data": [
       "%LOCALAPPDATA%\\NordVPN"
     ],
-    "recommended": false,
+    "level": "Optional",
     "support": "planned",
     "unverified": false,
     "note": "Служба NordVPN работает отдельным процессом от SYSTEM.",
@@ -878,7 +1463,7 @@
       "%LOCALAPPDATA%\\Proton\\Proton VPN",
       "%LOCALAPPDATA%\\ProtonVPN"
     ],
-    "recommended": false,
+    "level": "Optional",
     "support": "planned",
     "unverified": true,
     "note": "Подтверждена только папка старой версии. Версии лежат в подпапках, есть отдельная служба.",
