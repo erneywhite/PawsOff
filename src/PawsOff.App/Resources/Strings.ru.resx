@@ -69,6 +69,13 @@
   <data name="Risk_Browser" xml:space="preserve"><value>Здесь лежат сохранённые пароли и куки: можно войти на сайты от твоего имени.</value></data>
   <data name="Risk_Ssh" xml:space="preserve"><value>Ключи SSH открывают доступ к твоим серверам и репозиториям. Если они могли утечь, замени ключи.</value></data>
   <data name="Risk_Other" xml:space="preserve"><value>Эти файлы находятся под охраной, посторонним программам они не нужны.</value></data>
+  <data name="Risk_Messenger" xml:space="preserve"><value>Эти файлы могут дать доступ к твоей переписке. Если они могли утечь, заверши остальные сеансы в настройках мессенджера.</value></data>
+  <data name="Risk_Game" xml:space="preserve"><value>С этими файлами могут зайти в твой игровой аккаунт. Если они могли утечь, смени пароль и заверши другие сеансы.</value></data>
+  <data name="Risk_Mail" xml:space="preserve"><value>Здесь твоя почта, а через неё часто сбрасывают пароли от других сервисов.</value></data>
+  <data name="Risk_Wallet" xml:space="preserve"><value>В файлах кошелька твои деньги. Если они могли утечь, переведи средства на новый кошелёк с новой фразой восстановления.</value></data>
+  <data name="Risk_PasswordManager" xml:space="preserve"><value>Это твоё хранилище паролей. Если оно могло утечь, смени мастер-пароль, а потом важные пароли.</value></data>
+  <data name="Risk_Remote" xml:space="preserve"><value>Здесь могут лежать пароли и настройки серверов, удалённого доступа или VPN. Если они могли утечь, смени пароли.</value></data>
+  <data name="Risk_Developer" xml:space="preserve"><value>Ключи и токены отсюда открывают твои облака и репозитории. Если они могли утечь, отзови их и выпусти новые.</value></data>
   <data name="Settings_App" xml:space="preserve"><value>Приложение</value></data>
   <data name="Settings_Language" xml:space="preserve"><value>Язык (применится после перезапуска)</value></data>
   <data name="Settings_LanguageAuto" xml:space="preserve"><value>Как в Windows</value></data>

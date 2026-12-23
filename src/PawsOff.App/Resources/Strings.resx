@@ -69,6 +69,13 @@
   <data name="Risk_Browser" xml:space="preserve"><value>This is where saved passwords and cookies live: someone could sign in to sites as you.</value></data>
   <data name="Risk_Ssh" xml:space="preserve"><value>SSH keys open your servers and repositories. If they may have leaked, replace them.</value></data>
   <data name="Risk_Other" xml:space="preserve"><value>These files are protected; unrelated programs have no reason to read them.</value></data>
+  <data name="Risk_Messenger" xml:space="preserve"><value>These files can give access to your chats. If they may have leaked, end the other sessions in the messenger settings.</value></data>
+  <data name="Risk_Game" xml:space="preserve"><value>These files can be enough to get into your game account. If they may have leaked, change the password and end other sessions.</value></data>
+  <data name="Risk_Mail" xml:space="preserve"><value>Your mail lives here, and with it often the way to reset passwords for other services.</value></data>
+  <data name="Risk_Wallet" xml:space="preserve"><value>Wallet files hold your money. If they may have leaked, move the funds to a new wallet with a new recovery phrase.</value></data>
+  <data name="Risk_PasswordManager" xml:space="preserve"><value>This is your password vault. If it may have leaked, change the master password and then the important passwords.</value></data>
+  <data name="Risk_Remote" xml:space="preserve"><value>These files can hold passwords and settings for servers, remote desktop or VPN. If they may have leaked, change the passwords.</value></data>
+  <data name="Risk_Developer" xml:space="preserve"><value>Keys and tokens here open your cloud accounts and repositories. If they may have leaked, revoke them and issue new ones.</value></data>
   <data name="Settings_App" xml:space="preserve"><value>Application</value></data>
   <data name="Settings_Language" xml:space="preserve"><value>Language (applies after restart)</value></data>
   <data name="Settings_LanguageAuto" xml:space="preserve"><value>Same as Windows</value></data>

@@ -11,7 +11,7 @@ public sealed record ProcessInfo(int Pid, DateTimeOffset StartTime, string Image
     public ProcessKey Key => new(Pid, StartTime);
 }
 
-public enum ProgramKind { Telegram, Discord, Browser, Ssh, Other }
+public enum ProgramKind { Telegram, Discord, Browser, Ssh, Other, Messenger, Game, Mail, Wallet, PasswordManager, Remote, Developer }
 
 /// <summary>Состояние охраны одной программы.</summary>
 public enum ProtectionStatus { Off, Observing, Protected, Error }
