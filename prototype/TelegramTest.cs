@@ -56,6 +56,48 @@ static partial class SafeProbe
         CloseHandle(hold);
     }
 
+    // Ручная проверка с аккаунтом: Telegram стартует в сейфе, перезапуск ярлыком на рабочем столе.
+    // Метка account.flag навсегда отключает снимки экрана в этой ВМ.
+    static void TelegramHold()
+    {
+        name = "run"; Directory.CreateDirectory(Out);
+        foreach (string f in Directory.GetFiles(Out)) File.Delete(f);
+        File.WriteAllText(AccountFlag, "");
+        bool was; foreach (int priv in new[] { 3, 5, 7, 18, 32 }) RtlAdjustPrivilege(priv, true, false, out was);
+        IntPtr user; if (!WTSQueryUserToken(WTSGetActiveConsoleSessionId(), out user)) throw new Exception("WTSQueryUserToken " + Marshal.GetLastWin32Error());
+        string profile; using (var id = new System.Security.Principal.WindowsIdentity(user))
+            profile = (string)Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" + id.User.Value, "ProfileImagePath", null);
+        string dir = profile + @"\AppData\Roaming\Telegram Desktop", exe = dir + @"\Telegram.exe", l = "S-1-16-" + 0x3100;
+        foreach (Process p in Process.GetProcessesByName("Telegram")) { p.Kill(); p.WaitForExit(5000); }
+        IntPtr hold = CreateFile(dir + @"\tdata", 1, 3, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero); Log("папка удержана: " + (hold != new IntPtr(-1)));
+        File.WriteAllText(StartFlag, "");
+        IntPtr main = IntPtr.Zero; bool first = true;
+        while (true)
+        {
+            int code;
+            if (main != IntPtr.Zero && GetExitCodeProcess(main, out code) && code != 259)
+            {
+                Log(DateTime.Now.ToString("HH:mm:ss") + " Telegram закрылся, код 0x" + code.ToString("X")); CloseHandle(main); main = IntPtr.Zero;
+            }
+            if (File.Exists(StartFlag))
+            {
+                File.Delete(StartFlag);
+                if (main == IntPtr.Zero)
+                {
+                    LabelTree(dir, "S:(ML;OICI;NW;;;" + l + ")", "S:(ML;;NW;;;" + l + ")");
+                    LabelTree(dir + @"\tdata", "S:(ML;OICI;NWNR;;;" + l + ")", "S:(ML;;NWNR;;;" + l + ")");
+                    Log(DateTime.Now.ToString("HH:mm:ss") + " запуск, версия " + FileVersionInfo.GetVersionInfo(exe).ProductVersion);
+                    main = OpenProcess(0x1000, false, Launch(user, 0x3100, "parent", exe, true));
+                }
+                else { Log(DateTime.Now.ToString("HH:mm:ss") + " уже запущен, показываю окно"); Launch(user, 0x3100, "parent", exe, true); }
+                Thread.Sleep(5000); Telegrams("после запуска");
+                if (first) { Log("DONE"); first = false; }
+            }
+            Thread.Sleep(300);
+        }
+    }
+    const string StartFlag = Root + @"\start.flag", AccountFlag = Root + @"\account.flag";
+
     // Перебор: какой уровень и какой запрет переживает Telegram.
     static void TelegramMatrix()
     {
@@ -124,6 +166,7 @@ static partial class SafeProbe
 
     static void Shot(string tag)
     {
+        if (File.Exists(AccountFlag)) return; // в ВМ чужая переписка, снимки запрещены
         SetProcessDPIAware();
         var b = System.Windows.Forms.SystemInformation.VirtualScreen;
         using (var bmp = new Bitmap(b.Width, b.Height)) { using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(b.Location, Point.Empty, b.Size); bmp.Save(Out + "\\" + tag + ".png"); }

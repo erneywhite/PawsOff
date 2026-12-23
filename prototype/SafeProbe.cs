@@ -30,6 +30,8 @@ static partial class SafeProbe
             else if (a[0] == "probe") { name = a[1]; Describe(); Reads(); if (a.Length > 2) Admin(int.Parse(a[2])); }
             else if (a[0] == "telegram") Telegram();
             else if (a[0] == "telegram-matrix") TelegramMatrix();
+            else if (a[0] == "telegram-hold") TelegramHold();
+            else if (a[0] == "start") File.WriteAllText(StartFlag, "");
             else if (a[0] == "thief") Thief(a[1], a[2], int.Parse(a[3]));
             else if (a[0] == "shot") Shot(a[1]);
             else if (a[0] == "open") Process.Start(a[1]);

@@ -1,5 +1,5 @@
 ﻿# Запускать внутри тестовой ВМ от администратора. Собирает SafeProbe, запускает его от SYSTEM и печатает отчёты.
-# Аргументы: run <уровень hex> <0|1 запрет дочерних процессов> либо telegram.
+# Аргументы: run <уровень hex> <0|1 запрет дочерних процессов> либо telegram, telegram-matrix, telegram-hold (ручная проверка с аккаунтом).
 param([Parameter(ValueFromRemainingArguments)][string[]]$Mode = @('run', '3100', '0'))
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -15,4 +15,8 @@ try {
     $end = (Get-Date).AddSeconds(75)
     while ((Get-Date) -lt $end -and -not ((Test-Path C:\PawsTest\out\run.txt) -and (Select-String -Path C:\PawsTest\out\run.txt -Pattern '^(DONE|EXCEPTION)' -Quiet))) { Start-Sleep -Milliseconds 500 }
 } finally { Unregister-ScheduledTask $t -Confirm:$false }
+if ($Mode[0] -eq 'telegram-hold') {
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Telegram Safe.lnk")
+    $lnk.TargetPath = $exe; $lnk.Arguments = 'start'; $lnk.IconLocation = "$env:APPDATA\Telegram Desktop\Telegram.exe,0"; $lnk.Save()
+}
 Get-ChildItem C:\PawsTest\out\*.txt | Sort-Object LastWriteTime | ForEach-Object { "=== $($_.Name)"; Get-Content $_.FullName -Encoding UTF8 }
