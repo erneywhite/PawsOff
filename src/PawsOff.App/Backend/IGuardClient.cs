@@ -24,5 +24,5 @@ public interface IGuardClient : IDisposable
     /// <summary>Выключить охрану до перезагрузки или следующего запуска программы.</summary>
     Task<PinResult> PauseGuardAsync(string pin);
     Task<PinResult> NewRecoveryKeyAsync(string pin);
-    Task<PinResult> ConfirmRecoveryKeyAsync(string lastGroup);
+    Task<PinResult> ConfirmRecoveryKeyAsync(string key);
 }

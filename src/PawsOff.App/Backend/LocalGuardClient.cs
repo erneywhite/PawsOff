@@ -44,7 +44,7 @@ public sealed class LocalGuardClient : IGuardClient
     public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => AskAsync(() => _access.SetPin(oldPin, newPin));
     public Task<PinResult> PauseGuardAsync(string pin) => AskAsync(() => _host.Pause(pin));
     public Task<PinResult> NewRecoveryKeyAsync(string pin) => AskAsync(() => _access.NewRecoveryKey(pin));
-    public Task<PinResult> ConfirmRecoveryKeyAsync(string lastGroup) => AskAsync(() => _access.ConfirmRecoveryKey(lastGroup));
+    public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => AskAsync(() => _access.ConfirmRecoveryKey(key));
 
     private async Task<PinResult> AskAsync(Func<PinResult> ask)
     {

@@ -70,6 +70,19 @@ public partial class MainWindow : Window
 
     private void OnRecoveryKey(object sender, RoutedEventArgs e) => _askPin?.Invoke(PinWindow.Purpose.NewKey);
 
+    private void OnCopyCommand(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(EmergencyCommand.Text);
+            _model.Message = Loc.T("Key_CommandCopied");
+        }
+        catch (ExternalException)
+        {
+            _model.Message = Loc.T("Alert_CopyFailed");
+        }
+    }
+
     private void OnAllJournal(object sender, RoutedEventArgs e) => Tabs.SelectedIndex = JournalTab;
 
     private void OnRecent(object sender, SelectionChangedEventArgs e)

@@ -117,7 +117,9 @@ public partial class App : Application
         };
     }
 
-    private void AskPin(PinWindow.Purpose purpose)
+    private void AskPin(PinWindow.Purpose purpose) => AskPin(purpose, thenExit: false);
+
+    private void AskPin(PinWindow.Purpose purpose, bool thenExit)
     {
         if (_pinWindow is not null)
         {
@@ -125,13 +127,15 @@ public partial class App : Application
             return;
         }
 
-        _pinWindow = new PinWindow(_client!, purpose, _main!.GuardedNames);
+        _pinWindow = new PinWindow(_client!, purpose);
         _pinWindow.Closed += (_, _) =>
         {
             var done = _pinWindow.Done;
             _pinWindow = null;
             if (purpose == PinWindow.Purpose.Exit && done)
                 Quit();
+            else if (thenExit && done)
+                AskPin(PinWindow.Purpose.Exit);
         };
         _pinWindow.Show();
         _pinWindow.Activate();
@@ -142,8 +146,10 @@ public partial class App : Application
     {
         if (!_main!.HasLink || (_client is LocalGuardClient && !_main.HasPin))
             Quit();
+        else if (_main.HasPin)
+            AskPin(PinWindow.Purpose.Exit);
         else
-            AskPin(_main.HasPin ? PinWindow.Purpose.Exit : PinWindow.Purpose.Create);
+            AskPin(PinWindow.Purpose.Create, thenExit: true);
     }
 
     private void Quit()

@@ -72,6 +72,29 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Команда для терминала: выглядит полем с кодом, по нажатию копируется. -->
+    <Style x:Key="Look.CommandField" TargetType="Button" BasedOn="{StaticResource Look.Button}">
+        <Setter Property="Background" Value="{DynamicResource Look.Sheet}" />
+        <Setter Property="Height" Value="Auto" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource Look.CodeFont}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                        <DockPanel>
+                            <Path DockPanel.Dock="Right" Margin="12,2,0,0" Width="14" Height="14" VerticalAlignment="Top" Stroke="{DynamicResource Look.Text2}"
+                                  StrokeThickness="1.2" Data="M4.5 4.5 H13 V13 H4.5 Z M9.5 4.5 V1 H1 V9.5 H4.5" />
+                            <TextBlock Text="{TemplateBinding Content}" LineHeight="18" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="Look.PrimaryButton" TargetType="Button" BasedOn="{StaticResource Look.Button}">
         <Setter Property="Background" Value="{DynamicResource Look.Primary}" />
         <Setter Property="Foreground" Value="{DynamicResource Look.PrimaryText}" />

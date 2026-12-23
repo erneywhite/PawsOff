@@ -123,10 +123,10 @@ public sealed partial class EventText
         return file;
     }
 
-    // Первое предложение говорит, чем грозит; советы на случай утечки остаются в журнале.
+    // Первое предложение говорит, чем грозит; советы на случай утечки видны на вкладке «Охрана».
     public string ShortRisk(string id)
     {
-        var text = Loc.T("Risk_" + (findProgram(id)?.Kind ?? ProgramKind.Other));
+        var text = Risk(id);
         var end = text.IndexOf(". ", StringComparison.Ordinal);
         return end < 0 ? text.TrimEnd('.') : text[..end];
     }

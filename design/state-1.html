@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pawsoff: надпись состояния в шапке</title>
+<style>
+@font-face{font-family:"Paws Text";font-weight:400;src:url(../src/PawsOff.App/Fonts/PawsText-Regular.ttf)}
+@font-face{font-family:"Paws Text";font-weight:500;src:url(../src/PawsOff.App/Fonts/PawsText-Medium.ttf)}
+@font-face{font-family:"Paws Head";font-weight:500;src:url(../src/PawsOff.App/Fonts/PawsHead-Medium.ttf)}
+@font-face{font-family:"Paws Mono";font-weight:400;src:url(../src/PawsOff.App/Fonts/PawsMono-Regular.ttf)}
+/* Цвета из Look.Dark.xaml, Look.Light.xaml и Look.xaml */
+:root{--mark:#FFC31A;--mark-text:#242326}
+.dark{--window:#2A292D;--sheet:#222125;--pane:#38373D;--text:#F1F0F3;--text2:#C0BEC6;--muted:#A19FA8;--edge:#4C4A52;--rule:#38373D;--refused:#FF8F84;--on-refused:#2A0B08;--off:#A6A4AD;--on:#5FD08A;--hover:#313036;--paw:#FFC31A;--focus:#8DB8FF}
+.light{--window:#F4F4F6;--sheet:#FFFFFF;--pane:#E6E6EA;--text:#242326;--text2:#54535A;--muted:#66656D;--edge:#B9B8C0;--rule:#DEDDE3;--refused:#C01D15;--on-refused:#FFFFFF;--off:#67666E;--on:#1E8449;--hover:#F0F0F3;--paw:#242326;--focus:#1F5FBF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sheet);color:var(--text);font:400 14px/20px "Paws Text","Segoe UI",sans-serif}
+main{width:min(1008px,100%);margin:0 auto;padding:40px 24px 64px}
+h1,h2{font-family:"Paws Head","Segoe UI",sans-serif;font-weight:500;margin:0}
+h1{font-size:22px;line-height:32px}
+h2{font-size:18px;line-height:28px}
+p{margin:0;max-width:680px}
+.lead{margin-top:8px;color:var(--text2)}
+.pick{margin-top:16px}
+section{margin-top:72px}
+section>p{margin-top:8px}
+section>p+p{margin-top:4px;color:var(--text2)}
+.scroll{overflow-x:auto}
+
+/* Верх окна в натуральную величину: 960 пикселей в ширину, шапка 48 */
+.win{position:relative;width:960px;height:216px;margin-top:20px;background:var(--window);color:var(--text);border:1px solid var(--edge);border-bottom:0;overflow:hidden}
+.win+.win{margin-top:16px}
+.bar{display:flex;align-items:center;height:48px}
+.tabs{display:flex;gap:4px;margin-left:20px}
+.tab{height:32px;line-height:32px;padding:0 12px;border-radius:8px;color:var(--text2)}
+.tab:first-child{background:var(--pane);color:var(--text)}
+.cap{margin-left:auto;display:flex;color:var(--text2)}
+.cap span{width:44px;height:48px;display:grid;place-items:center}
+.cap svg{width:10px;height:10px;fill:none;stroke:currentColor}
+.title{display:flex;align-items:center;height:60px;padding:0 16px 8px}
+.title b{font:500 22px/28px "Paws Head";}
+.title span{margin:4px 0 0 16px;color:var(--text2)}
+.cols{display:grid;grid-template-columns:176px 132px 272px 1fr 124px;align-items:center;padding:0 16px;border-bottom:1px solid var(--rule)}
+.cols>:last-child{text-align:right}
+.headrow{height:28px;font-size:13px;color:var(--text2)}
+.row{height:40px;background:var(--sheet)}
+.row div{display:flex;align-items:center;gap:8px}
+.row div:last-child{display:block}
+.row .ico{width:20px;height:20px;margin-right:2px}
+.row code{font:400 12.5px "Paws Mono"}
+.lock{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;background:var(--mark);color:var(--mark-text)}
+.lock svg{width:7px;height:12px;fill:currentColor}
+.open .lock{background:none;border:1.5px solid var(--refused);color:var(--refused)}
+.open .st{color:var(--refused)}
+
+/* Состояния: слева тёмная тема, справа светлая */
+.states{display:grid;grid-template-columns:1fr 1fr;margin-top:16px;width:960px}
+.cell{all:unset;box-sizing:border-box;display:flex;align-items:center;height:48px;background:var(--window);color:var(--text);cursor:pointer;border-bottom:1px solid var(--rule)}
+.cell:hover{background:var(--hover)}
+.cell:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.compare{display:grid;grid-template-columns:128px 416px 416px;margin-top:24px;width:960px}
+.compare .cell{cursor:default}.compare .cell:hover{background:var(--window)}
+.compare .name{display:flex;align-items:center;color:var(--text2)}
+
+/* Общее */
+.brand{display:flex;align-items:center;white-space:nowrap}
+.brand svg{display:block}
+.logo{width:22px;height:22px;margin:0 8px 0 16px;border-radius:3.5px;background:var(--mark);color:var(--mark-text);display:grid;place-items:center;flex:none}
+.logo svg{width:19px;height:19px;fill:currentColor}
+.nm{font-weight:500}
+
+/* Сейчас */
+.now .dot{width:8px;height:8px;border-radius:50%;background:var(--on);margin:1px 6px 0 12px}
+.now .st{font-size:13px;color:var(--text2)}
+
+/* А: знак. Нижний слой пустой, верхний жёлтый и обрезан по ширине */
+.a .tile{position:relative;width:32px;height:32px;margin:0 10px 0 12px;flex:none}
+.a .lay{position:absolute;inset:0;border-radius:5px;display:grid;place-items:center}
+.a .lay svg{width:27px;height:27px;fill:currentColor;overflow:visible}
+.a .under{border:1.5px solid var(--refused);color:var(--refused)}
+.a .over{background:var(--mark);color:var(--mark-text);clip-path:inset(0 0 0 0);transition:clip-path .28s cubic-bezier(.2,.8,.2,1)}
+.a .fingers{transform-origin:225px 330px;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.a .two{display:grid}
+.a .nm{line-height:17px}
+.a .st{font-size:12px;line-height:15px;color:var(--text2)}
+.a[data-s=On] .under{border-color:var(--mark);color:var(--mark)}
+.a[data-s=Partial] .over{clip-path:inset(0 50% 0 0)}
+.a:is([data-s=Off],[data-s=Empty],[data-s=NoLink]) .over{clip-path:inset(0 100% 0 0)}
+.a .palm{transform-origin:225px 315px;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.a[data-s=Off] .under .fingers{transform:scale(0)}
+.a[data-s=Off] .under .palm{transform:translateY(-97px) scale(1.25)}
+.a:is([data-s=Partial],[data-s=Off]) .st{color:var(--refused)}
+.a:is([data-s=Empty],[data-s=NoLink]) .under{border-color:var(--off);color:var(--off)}
+.a[data-s=NoLink] .under{border-style:dashed}
+.a[data-s=NoLink] .under svg{fill:none;stroke:currentColor;stroke-width:13}
+
+/* Б: фраза */
+.b .nm,.b .st{font:500 14px/24px "Paws Head"}
+.b .nm{color:var(--text2)}
+.b .st{margin-left:6px;padding:0 1px;border-radius:4px}
+.b[data-s=Partial] .st{color:var(--refused);box-shadow:inset 0 0 0 1.5px;padding:0 7px}
+.b[data-s=Off] .st{background:var(--refused);color:var(--on-refused);padding:0 7px}
+.b[data-s=Empty] .st{font:400 14px/24px "Paws Text";color:var(--text2)}
+.b[data-s=NoLink] .st{color:var(--text2);text-decoration:underline dashed 1.5px;text-underline-offset:5px}
+
+/* В: засов */
+.v .bolt{width:56px;height:20px;margin:0 8px 0 8px;overflow:visible}
+.v .post{fill:var(--muted)}
+.v .rod{fill:var(--paw);transition:transform .28s cubic-bezier(.2,.8,.2,1),fill .28s}
+.v .st{font-size:13px}
+.v[data-s=Partial] .r2,.v[data-s=Off] .rod{transform:translateX(-12px);fill:var(--refused)}
+.v:is([data-s=Partial],[data-s=Off]) .st{color:var(--refused)}
+.v:is([data-s=Empty],[data-s=NoLink]) .st{color:var(--text2)}
+.v[data-s=Empty] .rod{opacity:0}
+.v[data-s=NoLink] .rod{transform:translateX(-6px);fill:none;stroke:var(--off);stroke-width:1.2;stroke-dasharray:3 2}
+
+/* Г: табличка */
+.g .sign{position:relative;display:flex;align-items:center;height:32px;margin-left:12px;color:var(--mark-text)}
+.g .sign::before{content:"";position:absolute;inset:0;border-radius:5px;border:1.5px solid transparent}
+.g .half{position:relative;display:flex;align-items:center;height:32px;background:var(--mark)}
+.g .h1{border-radius:5px 0 0 5px;padding:0 8px 0 6px}
+.g .h2{border-radius:0 5px 5px 0;padding:0 12px 0 2px}
+.g .h1 svg{width:24px;height:24px;fill:currentColor;margin-right:7px}
+.g .st{font:500 13px/32px "Paws Head"}
+.g[data-s=Partial] .h2{background:none;color:var(--refused);padding-left:10px;box-shadow:inset 0 1.5px var(--refused),inset 0 -1.5px var(--refused),inset -1.5px 0 var(--refused)}
+.g:is([data-s=Off],[data-s=Empty],[data-s=NoLink]) .half{background:none}
+.g[data-s=Off] .sign{color:var(--refused)}
+.g[data-s=Off] .sign::before{border-color:currentColor}
+.g:is([data-s=Empty],[data-s=NoLink]) .sign{color:var(--text2)}
+.g[data-s=NoLink] .sign::before{border:1.5px dashed var(--off)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body class="dark">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#2A9BD6"/><path fill="#fff" d="M6.800 15.700 23.300 9.200c.9-.3 1.500.2 1.300 1.200l-2.700 12.500c-.2.900-.8 1.100-1.500.700l-4.100-3-2 1.900c-.4.400-.8.300-.9-.2l-.7-4.200-5.800-1.200c-.7-.2-.8-.8-.1-1.200Zm6.900 2.600.5 2.500.4-2 6.200-6.100-7.100 5.600Z"/></symbol><symbol id="dc" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#5865F2"/><path fill="#fff" fill-rule="evenodd" d="M12.600 9.600c-1.500.300-2.800.800-3.800 1.400C7 14 6.400 17 6.600 20.300c1.500 1.200 3 1.900 4.600 2.300l1-1.700c2.500.700 5.100.700 7.600 0l1 1.700c1.600-.400 3.100-1.100 4.600-2.300.3-3.600-.6-6.600-2.200-9.300-1-.6-2.300-1.100-3.800-1.400l-.6 1.200c-1.900-.3-3.700-.3-5.600 0ZM12.800 15a1.700 1.900 0 1 1 0 3.800 1.700 1.900 0 0 1 0-3.800Zm6.400 0a1.700 1.900 0 1 1 0 3.800 1.700 1.900 0 0 1 0-3.800Z"/></symbol></svg>
+<main>
+<h1>Надпись состояния рядом с именем</h1>
+<p class="lead">Сначала все варианты рядом, ниже каждый в шапке окна в натуральную величину. Нажми на любое состояние под окном, и шапка переключится: движение видно только в этот момент.</p>
+<p class="pick">Я бы взял А: состояние показывает сама лапа, и новых значков в программе не появляется.</p>
+<div class="scroll"><div class="compare" id="compare"></div></div>
+<div id="variants"></div>
+</main>
+<script>
+const F=[["M62 206 C73 205 80 222 94 229 C111 237 122 242 129 265 C135 287 123 299 106 294 C91 290 80 277 72 262 C63 247 51 236 51 220 C51 211 56 206 62 206 Z",-3,-13],["M150 102 C165 101 161 125 169 143 C178 164 189 175 188 208 C187 229 181 239 171 239 C156 239 143 214 141 189 C140 172 141 163 137 144 C133 123 136 103 150 102 Z",-5,-10],["M237 48 C249 48 250 65 252 83 C255 106 262 131 257 164 C253 193 247 214 232 214 C214 214 207 178 207 147 C207 127 211 117 217 95 C222 76 223 48 237 48 Z",0,-5],["M329 106 C340 106 341 119 337 134 C331 159 330 173 321 195 C313 215 301 240 288 240 C273 240 274 210 278 191 C285 161 298 146 313 121 C319 111 323 106 329 106 Z",5,-9],["M391 182 C406 183 398 202 391 217 C378 247 355 284 337 284 C323 284 323 261 331 246 C341 226 353 220 366 205 C375 195 382 182 391 182 Z",4,-9]];
+const PALM="M225 229 C253 229 273 243 289 262 C302 278 322 282 332 299 C349 328 330 367 302 384 C275 401 256 384 225 384 C194 384 175 401 149 384 C123 367 106 332 122 305 C131 290 143 290 155 271 C169 249 200 229 225 229 Z M214 315 L200.5 355 Q199.5 358 203 358 H247 Q250.5 358 249.5 355 L236 315 A27.5 27.5 0 1 0 214 315 Z";
+const paw=`<svg viewBox="43 38 360 360" aria-hidden="true"><g class="fingers">${F.map(f=>`<path d="${f[0]}" transform="translate(${f[1]} ${f[2]})"/>`).join("")}</g><path class="palm" fill-rule="evenodd" d="${PALM}"/></svg>`;
+const key='<svg viewBox="-28 -29 56 97" aria-hidden="true"><path d="M-11 24 A27.5 27.5 0 1 1 11 24 L24.5 64 Q25.5 67 22 67 H-22 Q-25.5 67 -24.5 64 Z"/></svg>';
+const S=["On","Partial","Off","Empty","NoLink"];
+const W={On:"сторож активен",Partial:"сторож активен не везде",Off:"сторож выключен",Empty:"охранять пока нечего",NoLink:"нет связи со службой"};
+const WB={On:"сторожит",Partial:"сторожит не всё",Off:"не сторожит",Empty:"пока никого не сторожит",NoLink:"потерял связь со службой"};
+const logo=`<span class="logo">${paw}</span>`;
+const V={
+ now:{draw:()=>`${logo}<span class="nm">Pawsoff</span><i class="dot"></i><span class="st">охрана включена</span>`},
+ a:{h:"А. Лапа показывает сама",idea:"Состояние видно по самому значку: жёлтый квадрат залит целиком, наполовину или пуст, а у выключенного сторожа лапа прячет пальцы. Имя и надпись стоят в две строки как одно целое.",pay:"Чем платим: значок в шапке больше не постоянный, а надпись мельче, 12 вместо 13.",
+  draw:s=>`<span class="tile"><span class="lay under">${paw}</span><span class="lay over">${paw}</span></span><span class="two"><span class="nm">Pawsoff</span><span class="st">${W[s]}</span></span>`},
+ b:{h:"Б. Имя и глагол читаются фразой",idea:"Здесь другие слова, не те, что ты просил: «Pawsoff сторожит». Глагол сразу спорит с «off» в имени. Пока всё хорошо, это просто крупный текст, а рамка и заливка появляются при беде.",pay:"Чем платим: это самый скромный вариант на вид, и слова в трее придётся поменять на такие же.",
+  draw:s=>`${logo}<span class="nm">Pawsoff</span><span class="st">${WB[s]}</span>`},
+ v:{h:"В. Засов",idea:"Между именем и надписью дверной засов из двух задвижек. Обе задвинуты, задвинута одна, обе отодвинуты: понятно и без слов. При смене состояния задвижка едет.",pay:"Чем платим: в программе появляется новый рисунок, и кто-нибудь попробует по нему щёлкнуть, как по выключателю.",
+  draw:s=>`${logo}<span class="nm">Pawsoff</span><svg class="bolt" viewBox="0 0 56 20" aria-hidden="true"><rect class="rod r1" x="12" y="2.5" width="42" height="5" rx="1.5"/><rect class="rod r2" x="12" y="12.5" width="42" height="5" rx="1.5"/><rect class="post" x="20" width="4" height="20" rx="1"/><rect class="post" x="47" width="4" height="20" rx="1"/></svg><span class="st">${W[s]}</span>`},
+ g:{h:"Г. Табличка на калитке",idea:"Значок вырастает в жёлтую табличку, на которой написаны и имя, и состояние. Если закрыто не всё, жёлтой остаётся половина, а у выключенного сторожа от таблички остаётся рамка.",pay:"Чем платим: большое жёлтое пятно всегда перед глазами и спорит с замками и метками в таблице.",
+  draw:s=>`<span class="sign"><span class="half h1">${paw}<span class="nm">Pawsoff</span></span><span class="half h2"><span class="st">${W[s]}</span></span></span>`}
+};
+const brand=(v,s)=>`<div class="brand ${v}" data-s="${s}">${V[v].draw(s)}</div>`;
+const T={On:["Закрыто 3 из 3",""],Partial:["Закрыто 1 из 3","Без защиты: Discord, Firefox"],Off:["Закрыто 0 из 3","Без защиты: Telegram, Discord, Firefox"],Empty:["Пока ничего не охраняется",""],NoLink:["Нет связи со службой","Приложение не знает, работает ли охрана"]};
+function body(s){
+ const row=(id,n,path,who,shut)=>`<div class="cols row ${shut?"":"open"}"><div><svg class="ico"><use href="#${id}"/></svg><span class="nm">${n}</span></div><div><span class="lock">${key}</span><span class="st">${shut?"закрыто":"открыто"}</span></div><div><code>${path}</code></div><div>${shut?who:"любой программе"}</div><div>не было</div></div>`;
+ const rows=s=="Empty"||s=="NoLink"?"":row("tg","Telegram","%AppData%\\Telegram Desktop\\tdata","Telegram FZ-LLC",s!="Off")+row("dc","Discord","%AppData%\\discord","Discord Inc.",s=="On");
+ return `<div class="title"><b>${T[s][0]}</b><span>${T[s][1]}</span></div><div class="cols headrow"><span>Что охраняем</span><span>Состояние</span><span>Папка</span><span>Кому можно</span><span>Последний отказ</span></div>${rows}`;
+}
+const win=(v,t)=>`<div class="win ${t}"><div class="bar">${brand(v,"On")}<div class="tabs"><span class="tab">Охрана</span><span class="tab">Журнал</span><span class="tab">Настройки</span></div><div class="cap"><span><svg viewBox="0 0 10 10"><path d="M0 5.5H10"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M.5.5H9.5V9.5H.5Z"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M.5.5 9.5 9.5M9.5.5.5 9.5"/></svg></span></div></div><div class="body">${body("On")}</div></div>`;
+compare.innerHTML=[["now","Сейчас"],["a","А"],["b","Б"],["v","В"],["g","Г"]].map(([v,n])=>`<div class="name">${n}</div>`+["dark","light"].map(t=>`<div class="cell ${t}">${brand(v,"On")}</div>`).join("")).join("");
+variants.innerHTML=["a","b","v","g"].map(v=>`<section data-v="${v}"><h2>${V[v].h}</h2><p>${V[v].idea}</p><p>${V[v].pay}</p><div class="scroll">${win(v,"dark")}${win(v,"light")}<div class="states">${S.map(s=>["dark","light"].map(t=>`<button class="cell ${t}" data-s="${s}">${brand(v,s)}</button>`).join("")).join("")}</div></div></section>`).join("");
+variants.addEventListener("click",e=>{
+ const c=e.target.closest("button.cell");if(!c)return;
+ const sec=c.closest("section"),v=sec.dataset.v,s=c.dataset.s;
+ sec.querySelectorAll(".win").forEach(w=>{const b=w.querySelector(".brand");b.dataset.s=s;b.querySelector(".st").textContent=(v=="b"?WB:W)[s];w.querySelector(".body").innerHTML=body(s)});
+});
+</script>
+</body></html>

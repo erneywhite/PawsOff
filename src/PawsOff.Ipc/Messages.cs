@@ -32,7 +32,7 @@ public sealed record Decide(int RequestId, Guid EventId, UserDecision Decision) 
 public sealed record SetPin(int RequestId, string? OldPin, string NewPin) : IpcMessage;
 public sealed record PauseGuard(int RequestId, string Pin) : IpcMessage;
 public sealed record NewRecoveryKey(int RequestId, string Pin) : IpcMessage;
-public sealed record ConfirmRecoveryKey(int RequestId, string LastGroup) : IpcMessage;
+public sealed record ConfirmRecoveryKey(int RequestId, string Key) : IpcMessage;
 
 // Служба → приложение.
 public sealed record Welcome : IpcMessage;

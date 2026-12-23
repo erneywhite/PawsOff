@@ -34,27 +34,27 @@
   <data name="Field_Result" xml:space="preserve"><value>Итог</value></data>
   <data name="Field_ProcessId" xml:space="preserve"><value>{0} (pid {1}, запущен {2})</value></data>
   <data name="Alert_Title" xml:space="preserve"><value>Pawsoff: доступ закрыт</value></data>
-  <data name="Alert_Explain" xml:space="preserve"><value>Доступ закрыт, процесс заморожен</value></data>
+  <data name="Alert_Explain" xml:space="preserve"><value>Доступ закрыт, программа заморожена</value></data>
   <data name="Alert_Risk" xml:space="preserve"><value>Чем грозит</value></data>
   <data name="Alert_Queue" xml:space="preserve"><value>Ещё в очереди: {0}</value></data>
-  <data name="Alert_Gone" xml:space="preserve"><value>Доступ закрыт, процесс уже завершился</value></data>
+  <data name="Alert_Gone" xml:space="preserve"><value>Доступ закрыт, программа уже завершилась</value></data>
   <data name="Alert_Quarantine" xml:space="preserve"><value>Завершить и в карантин</value></data>
   <data name="Alert_Release" xml:space="preserve"><value>Отпустить без доступа</value></data>
   <data name="Alert_ReleaseWait" xml:space="preserve"><value>Отпустить без доступа {0}</value></data>
   <data name="Alert_Keep" xml:space="preserve"><value>Оставить замороженной</value></data>
-  <data name="Alert_ReleaseNote" xml:space="preserve"><value>Отпущенная программа продолжит работать. Браузеры пока не защищены: пароли и куки ей доступны.</value></data>
+  <data name="Alert_ReleaseNote" xml:space="preserve"><value>Программа продолжит работать, но охраняемые файлы не откроет. Всё остальное ей доступно, и браузеры без охраны тоже.</value></data>
   <data name="Alert_Copy" xml:space="preserve"><value>Скопировать отчёт</value></data>
-  <data name="Alert_Copied" xml:space="preserve"><value>Отчёт скопирован, имя пользователя замазано.</value></data>
+  <data name="Alert_Copied" xml:space="preserve"><value>Отчёт скопирован, имена пользователя и компьютера скрыты.</value></data>
   <data name="Alert_CopyFailed" xml:space="preserve"><value>Буфер обмена занят, попробуй ещё раз.</value></data>
-  <data name="Alert_CaptureVisible" xml:space="preserve"><value>Не удалось скрыть это окно от снимков экрана.</value></data>
-  <data name="Alert_DecideFailed" xml:space="preserve"><value>Решение не выполнено: {0}</value></data>
+  <data name="Alert_CaptureVisible" xml:space="preserve"><value>Это окно видно на снимках экрана, скрыть его не удалось.</value></data>
+  <data name="Alert_DecideFailed" xml:space="preserve"><value>Не получилось: {0}</value></data>
   <data name="Error_NoConnection" xml:space="preserve"><value>нет связи со службой</value></data>
   <data name="Error_Timeout" xml:space="preserve"><value>служба не ответила</value></data>
   <data name="Risk_Telegram" xml:space="preserve"><value>С этими файлами можно войти в твой Telegram без кода и пароля. Если они могли утечь, заверши остальные сеансы: Настройки → Устройства.</value></data>
   <data name="Risk_Discord" xml:space="preserve"><value>С этими файлами можно войти в твой Discord. Если они могли утечь, смени пароль: это завершит остальные сеансы.</value></data>
   <data name="Risk_Browser" xml:space="preserve"><value>Здесь лежат сохранённые пароли и куки: можно войти на сайты от твоего имени.</value></data>
   <data name="Risk_Ssh" xml:space="preserve"><value>Ключи SSH открывают доступ к твоим серверам и репозиториям. Если они могли утечь, замени ключи.</value></data>
-  <data name="Risk_Other" xml:space="preserve"><value>Эти файлы находятся под охраной, посторонним программам они не нужны.</value></data>
+  <data name="Risk_Other" xml:space="preserve"><value>В этих файлах могут быть твои личные данные. Если они могли утечь, смени пароль в этой программе и заверши другие сеансы.</value></data>
   <data name="Risk_Messenger" xml:space="preserve"><value>Эти файлы могут дать доступ к твоей переписке. Если они могли утечь, заверши остальные сеансы в настройках мессенджера.</value></data>
   <data name="Risk_Game" xml:space="preserve"><value>С этими файлами могут зайти в твой игровой аккаунт. Если они могли утечь, смени пароль и заверши другие сеансы.</value></data>
   <data name="Risk_Mail" xml:space="preserve"><value>Здесь твоя почта, а через неё часто сбрасывают пароли от других сервисов.</value></data>
@@ -67,18 +67,18 @@
   <data name="Settings_Observation" xml:space="preserve"><value>Режим наблюдения без запрета</value></data>
   <data name="Settings_Freeze" xml:space="preserve"><value>Замораживать программы без подписи</value></data>
   <data name="Settings_SilentDeny" xml:space="preserve"><value>Отказывать молча</value></data>
-  <data name="Settings_SaveFailed" xml:space="preserve"><value>Настройки не сохранились.</value></data>
+  <data name="Settings_SaveFailed" xml:space="preserve"><value>Настройки не сохранились, попробуй ещё раз.</value></data>
   <data name="Yes" xml:space="preserve"><value>да</value></data>
   <data name="No" xml:space="preserve"><value>нет</value></data>
   <data name="Tray_Open" xml:space="preserve"><value>Открыть Pawsoff</value></data>
   <data name="Tray_DemoEvent" xml:space="preserve"><value>Показать пробное событие</value></data>
   <data name="Tray_Exit" xml:space="preserve"><value>Выйти</value></data>
-  <data name="State_On" xml:space="preserve"><value>охрана включена</value></data>
-  <data name="State_Partial" xml:space="preserve"><value>охрана включена не везде</value></data>
-  <data name="State_Off" xml:space="preserve"><value>охрана выключена</value></data>
-  <data name="State_Empty" xml:space="preserve"><value>охранять пока нечего</value></data>
-  <data name="State_NoLink" xml:space="preserve"><value>нет связи со службой</value></data>
-  <data name="State_Pending" xml:space="preserve"><value>есть события без решения</value></data>
+  <data name="State_On" xml:space="preserve"><value>сторож активен</value></data>
+  <data name="State_Partial" xml:space="preserve"><value>сторож активен не везде</value></data>
+  <data name="State_Off" xml:space="preserve"><value>сторож не работает</value></data>
+  <data name="State_Empty" xml:space="preserve"><value>сторожу пока нечего охранять</value></data>
+  <data name="State_NoLink" xml:space="preserve"><value>сторож не отвечает</value></data>
+  <data name="State_Pending" xml:space="preserve"><value>сторож ждёт твоего решения</value></data>
   <data name="Tray_Denied" xml:space="preserve"><value>Отказано в доступе: {0}</value></data>
   <data name="Report_Title" xml:space="preserve"><value>Отчёт Pawsoff</value></data>
   <data name="Field_Reason" xml:space="preserve"><value>Почему отказано</value></data>
@@ -89,9 +89,9 @@
   <data name="Alert_Target" xml:space="preserve"><value>лез в {0}</value></data>
   <data name="Alert_Signs" xml:space="preserve"><value>признаков кражи</value></data>
   <data name="Alert_SignsNumber" xml:space="preserve"><value>{0} из 5</value></data>
-  <data name="Alert_Hint" xml:space="preserve"><value>Горящие пальцы и отмеченные строки показывают, что подозрительно. Без решения процесс остаётся замороженным.</value></data>
-  <data name="Alert_QuarantineNote" xml:space="preserve"><value>Процесс и всё, что он запустил, завершатся. Файл программы уйдёт в карантин.</value></data>
-  <data name="Alert_KeepNote" xml:space="preserve"><value>Процесс подождёт решения в журнале. То же делает Esc.</value></data>
+  <data name="Alert_Hint" xml:space="preserve"><value>Горящие пальцы и отмеченные строки показывают, что мне не понравилось. Пока ты не решишь, программа заморожена.</value></data>
+  <data name="Alert_QuarantineNote" xml:space="preserve"><value>Завершу программу и всё, что она запустила, а её файл уберу в карантин. Вернуть его оттуда пока нельзя.</value></data>
+  <data name="Alert_KeepNote" xml:space="preserve"><value>Программа останется замороженной, решить можно позже в журнале. Esc делает то же самое.</value></data>
   <data name="Alert_File" xml:space="preserve"><value>Файл</value></data>
   <data name="Alert_Signature" xml:space="preserve"><value>Подпись</value></data>
   <data name="Alert_NoSignature" xml:space="preserve"><value>нет</value></data>
@@ -115,10 +115,10 @@
   <data name="Tab_Guard" xml:space="preserve"><value>Охрана</value></data>
   <data name="Guard_Closed" xml:space="preserve"><value>Закрыто {0} из {1}</value></data>
   <data name="Guard_Empty" xml:space="preserve"><value>Пока ничего не охраняется</value></data>
-  <data name="Guard_Open" xml:space="preserve"><value>Без защиты: {0}</value></data>
+  <data name="Guard_Open" xml:space="preserve"><value>Без охраны: {0}</value></data>
   <data name="Guard_NoLink" xml:space="preserve"><value>Нет связи со службой</value></data>
-  <data name="Guard_NoLinkNote" xml:space="preserve"><value>Приложение не знает, работает ли охрана</value></data>
-  <data name="Col_What" xml:space="preserve"><value>Что охраняем</value></data>
+  <data name="Guard_NoLinkNote" xml:space="preserve"><value>Не знаю, работает ли охрана. Если это надолго, перезагрузи компьютер</value></data>
+  <data name="Col_What" xml:space="preserve"><value>Что охраняю</value></data>
   <data name="Col_State" xml:space="preserve"><value>Состояние</value></data>
   <data name="Col_Folder" xml:space="preserve"><value>Папка</value></data>
   <data name="Col_Allowed" xml:space="preserve"><value>Кому можно</value></data>
@@ -131,14 +131,14 @@
   <data name="Col_Signature" xml:space="preserve"><value>Подпись</value></data>
   <data name="Col_Result" xml:space="preserve"><value>Итог</value></data>
   <data name="Allowed_Any" xml:space="preserve"><value>любой программе</value></data>
-  <data name="Denials_NotWatched" xml:space="preserve"><value>не следим</value></data>
+  <data name="Denials_NotWatched" xml:space="preserve"><value>не слежу</value></data>
   <data name="Denials_None" xml:space="preserve"><value>не было</value></data>
   <data name="Denials_Week" xml:space="preserve"><value>{0} за последние 7 дней</value></data>
   <data name="Day_Today" xml:space="preserve"><value>сегодня, {0}</value></data>
   <data name="Day_Yesterday" xml:space="preserve"><value>вчера, {0}</value></data>
   <data name="Format_Day" xml:space="preserve"><value>dd.MM</value></data>
   <data name="Detail_Risk" xml:space="preserve"><value>Чем грозит кража</value></data>
-  <data name="Detail_Publisher" xml:space="preserve"><value>Чью подпись ждём</value></data>
+  <data name="Detail_Publisher" xml:space="preserve"><value>Чью подпись жду</value></data>
   <data name="Detail_Denials" xml:space="preserve"><value>Отказы</value></data>
   <data name="Detail_Problem" xml:space="preserve"><value>Что не так</value></data>
   <data name="Guard_Recent" xml:space="preserve"><value>Последние отказы</value></data>
@@ -177,51 +177,89 @@
   <data name="Settings_LanguageTitle" xml:space="preserve"><value>Язык</value></data>
   <data name="Settings_LanguageNote" xml:space="preserve"><value>Поменяется после перезапуска программы</value></data>
   <data name="Settings_BalloonsNote" xml:space="preserve"><value>Окно о заморозке появляется в любом случае</value></data>
-  <data name="Settings_GuardNote" xml:space="preserve"><value>Настройки охраны пока только показываются: без PIN их менять нельзя</value></data>
+  <data name="Settings_GuardNote" xml:space="preserve"><value>Настройки охраны пока можно только посмотреть</value></data>
   <data name="Window_Minimize" xml:space="preserve"><value>Свернуть</value></data>
   <data name="Window_Maximize" xml:space="preserve"><value>Развернуть</value></data>
   <data name="Window_Close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="Journal_NoSigns" xml:space="preserve"><value>Признаков кражи нет</value></data>
-  <data name="Journal_DeniedNote" xml:space="preserve"><value>Доступ закрыт, программу не трогали</value></data>
+  <data name="Journal_DeniedNote" xml:space="preserve"><value>Доступ закрыт, решать ничего не нужно</value></data>
   <data name="Pin_Pin" xml:space="preserve"><value>PIN</value></data>
   <data name="Pin_Old" xml:space="preserve"><value>Старый PIN</value></data>
   <data name="Pin_New" xml:space="preserve"><value>Новый PIN</value></data>
   <data name="Pin_Again" xml:space="preserve"><value>Новый PIN ещё раз</value></data>
   <data name="Pin_Cancel" xml:space="preserve"><value>Отмена</value></data>
   <data name="Pin_CreateTitle" xml:space="preserve"><value>Придумай PIN</value></data>
-  <data name="Pin_CreateNote" xml:space="preserve"><value>От 4 до 12 цифр. Он понадобится, чтобы выключить охрану и выйти из программы. Не бери PIN от Windows или карты.</value></data>
-  <data name="Pin_CreateButton" xml:space="preserve"><value>Создать</value></data>
+  <data name="Pin_CreateNote" xml:space="preserve"><value>От 4 до 12 цифр. Он понадобится, чтобы выключить охрану и выйти. Не бери PIN от Windows или карты. Дальше покажу ключ на случай, если забудешь PIN.</value></data>
+  <data name="Pin_CreateButton" xml:space="preserve"><value>Продолжить</value></data>
   <data name="Pin_ChangeTitle" xml:space="preserve"><value>Сменить PIN</value></data>
-  <data name="Pin_ChangeNote" xml:space="preserve"><value>От 4 до 12 цифр.</value></data>
+  <data name="Pin_ChangeNote" xml:space="preserve"><value>От 4 до 12 цифр. Ключ восстановления не изменится.</value></data>
   <data name="Pin_ChangeButton" xml:space="preserve"><value>Сменить</value></data>
   <data name="Pin_ExitTitle" xml:space="preserve"><value>Выключить охрану и выйти?</value></data>
-  <data name="Pin_ExitNote" xml:space="preserve"><value>Любая программа сможет прочитать данные: {0}. Охрана включится снова, когда ты откроешь Pawsoff или перезагрузишь компьютер.</value></data>
-  <data name="Pin_ExitNoteEmpty" xml:space="preserve"><value>Охрана включится снова, когда ты откроешь Pawsoff или перезагрузишь компьютер.</value></data>
+  <data name="Pin_ExitNote" xml:space="preserve"><value>Файлы всех охраняемых программ сможет прочитать кто угодно. Охрана вернётся сама, когда ты снова откроешь Pawsoff или перезагрузишь компьютер.</value></data>
   <data name="Pin_ExitButton" xml:space="preserve"><value>Выключить и выйти</value></data>
   <data name="Pin_NewKeyTitle" xml:space="preserve"><value>Новый ключ восстановления</value></data>
-  <data name="Pin_NewKeyNote" xml:space="preserve"><value>Прежний ключ, если он был, перестанет работать, когда запишешь новый.</value></data>
+  <data name="Pin_NewKeyNote" xml:space="preserve"><value>Покажу новый ключ один раз. Прежний, если он был, работает, пока ты не вставишь новый для проверки.</value></data>
   <data name="Pin_NewKeyButton" xml:space="preserve"><value>Показать ключ</value></data>
   <data name="Pin_BadFormat" xml:space="preserve"><value>Нужно от 4 до 12 цифр</value></data>
-  <data name="Pin_Different" xml:space="preserve"><value>PIN не совпали, введи второй раз снова</value></data>
+  <data name="Pin_Different" xml:space="preserve"><value>PIN не совпали, введи второй ещё раз</value></data>
   <data name="Pin_Wrong" xml:space="preserve"><value>PIN не подошёл, осталось 2 попытки</value></data>
   <data name="Pin_WrongLast" xml:space="preserve"><value>PIN не подошёл, осталась 1 попытка</value></data>
   <data name="Pin_Locked" xml:space="preserve"><value>Три ошибки подряд. Следующая попытка через {0}</value></data>
-  <data name="Pin_Unavailable" xml:space="preserve"><value>Служба не ответила, ничего не изменилось</value></data>
-  <data name="Key_Title" xml:space="preserve"><value>Запиши ключ восстановления</value></data>
-  <data name="Key_Note" xml:space="preserve"><value>С ним можно снять охрану, если забудешь PIN или программа сломается. Показываем один раз. Запиши на бумаге: снимок экрана или файл могут украсть.</value></data>
-  <data name="Key_Written" xml:space="preserve"><value>Записал</value></data>
-  <data name="Key_Later" xml:space="preserve"><value>Позже</value></data>
-  <data name="Key_CheckNote" xml:space="preserve"><value>Проверим запись: введи последние 4 знака ключа.</value></data>
-  <data name="Key_LastGroup" xml:space="preserve"><value>Последние 4 знака</value></data>
-  <data name="Key_Done" xml:space="preserve"><value>Готово</value></data>
-  <data name="Key_WrongGroup" xml:space="preserve"><value>Не совпадает, сверься с записью</value></data>
+  <data name="Pin_Unavailable" xml:space="preserve"><value>Служба не подтвердила запрос. Попробуй ещё раз</value></data>
+  <data name="Key_Title" xml:space="preserve"><value>Сохрани ключ восстановления</value></data>
+  <data name="Key_Note" xml:space="preserve"><value>Понадобится, если забудешь PIN или я сломаюсь. Показываю один раз. Лучше храни его не на этом компьютере: отсюда его может украсть вредоносная программа. Подойдёт менеджер паролей, флешка или телефон.</value></data>
+  <data name="Key_Written" xml:space="preserve"><value>Ключ сохранён</value></data>
+  <data name="Key_CheckNote" xml:space="preserve"><value>Открой сохранённый ключ и вставь его сюда целиком. До этого ни PIN, ни ключ не действуют.</value></data>
+  <data name="Key_Done" xml:space="preserve"><value>Проверить</value></data>
   <data name="Settings_Pin" xml:space="preserve"><value>PIN</value></data>
-  <data name="Settings_PinNote" xml:space="preserve"><value>Спросим, когда выключаешь охрану и выходишь из программы</value></data>
+  <data name="Settings_PinNote" xml:space="preserve"><value>Спрошу, когда решишь выйти, сменить PIN или ключ восстановления</value></data>
   <data name="Settings_PinCreate" xml:space="preserve"><value>Придумать</value></data>
   <data name="Settings_PinChange" xml:space="preserve"><value>Сменить</value></data>
   <data name="Settings_Key" xml:space="preserve"><value>Ключ восстановления</value></data>
-  <data name="Settings_KeyYes" xml:space="preserve"><value>Создан. Снимает охрану, если забудешь PIN</value></data>
-  <data name="Settings_KeyNo" xml:space="preserve"><value>Не создан: если забудешь PIN, снять охрану будет нечем</value></data>
+  <data name="Settings_KeyYes" xml:space="preserve"><value>Создан. Поможет, если забудешь PIN или я сломаюсь</value></data>
+  <data name="Settings_KeyNo" xml:space="preserve"><value>Не создан. Если забудешь PIN, выключить охрану будет нечем</value></data>
   <data name="Settings_KeyCreate" xml:space="preserve"><value>Создать</value></data>
   <data name="Settings_KeyNew" xml:space="preserve"><value>Создать новый</value></data>
+  <data name="Settings_Command" xml:space="preserve"><value>Аварийная команда</value></data>
+  <data name="Settings_CommandNote" xml:space="preserve"><value>На случай, если забудешь PIN или я сломаюсь. Выполни её в PowerShell или Терминале от имени администратора, понадобится ключ восстановления</value></data>
+  <data name="Key_Copy" xml:space="preserve"><value>Скопировать</value></data>
+  <data name="Key_Copied" xml:space="preserve"><value>Ключ скопирован. Вставь его туда, где будешь хранить.</value></data>
+  <data name="Key_Save" xml:space="preserve"><value>Сохранить файлом</value></data>
+  <data name="Key_Saved" xml:space="preserve"><value>Файл сохранён. Если он на этом компьютере, перенеси его потом в другое место.</value></data>
+  <data name="Key_SaveFailed" xml:space="preserve"><value>Файл не сохранился. Выбери другую папку или скопируй ключ.</value></data>
+  <data name="Key_FileName" xml:space="preserve"><value>Pawsoff, ключ восстановления.txt</value></data>
+  <data name="Key_FileText" xml:space="preserve"><value>Ключ восстановления Pawsoff
+
+{0}
+
+Компьютер: {2}
+Дата: {3}
+
+Ключ нужен, если забыт PIN или Pawsoff сломался. Он начинает действовать после проверки в окне Pawsoff и действует, пока не создан новый.
+
+Что делать:
+
+1. Закрой программы, которые охраняет Pawsoff: Telegram и другие.
+2. На этом компьютере открой PowerShell или Терминал от имени администратора.
+3. Выполни команду:
+
+{1}
+
+4. Когда команда спросит ключ, вставь его и нажми Enter.
+
+Команда вернёт данные программ на прежние места и выключит охрану и автозапуск. Через SSH и удалённый PowerShell она не работает.
+
+Лучше храни этот файл не на компьютере, для которого он создан: оттуда его может украсть вредоносная программа.
+</value></data>
+  <data name="Key_CommandLabel" xml:space="preserve"><value>Аварийная команда</value></data>
+  <data name="Key_CommandNote" xml:space="preserve"><value>Если забудешь PIN или я сломаюсь, выполни её на этом компьютере в PowerShell или Терминале от имени администратора. Она спросит ключ, вернёт данные программ на прежние места и выключит охрану и автозапуск.</value></data>
+  <data name="Key_CommandCopy" xml:space="preserve"><value>Нажми, чтобы скопировать</value></data>
+  <data name="Key_CommandCopied" xml:space="preserve"><value>Команда скопирована.</value></data>
+  <data name="Key_CheckTitle" xml:space="preserve"><value>Проверь ключ</value></data>
+  <data name="Key_CheckNoteNew" xml:space="preserve"><value>Открой сохранённый ключ и вставь его сюда целиком. До этого новый ключ не действует, а прежний, если он был, работает.</value></data>
+  <data name="Key_CheckLabel" xml:space="preserve"><value>Ключ восстановления</value></data>
+  <data name="Key_Back" xml:space="preserve"><value>Назад</value></data>
+  <data name="Key_Wrong" xml:space="preserve"><value>Ключ не совпал. Вставь все 7 групп или вернись назад и сохрани его ещё раз.</value></data>
+  <data name="Allowed_None" xml:space="preserve"><value>никому</value></data>
+  <data name="Key_Lost" xml:space="preserve"><value>Служба перезапустилась и забыла этот ключ. Закрой окно и создай новый.</value></data>
 </root>

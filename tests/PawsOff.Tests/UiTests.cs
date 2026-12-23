@@ -112,8 +112,8 @@ public class WindowTests
 
         Render(new AlertWindow(alert, () => null), "alert");
         foreach (var purpose in Enum.GetValues<PinWindow.Purpose>())
-            Render(new PinWindow(new PinClient(), purpose, "Telegram, Discord"), "pin-" + purpose);
-        var locked = new PinWindow(new PinClient(), PinWindow.Purpose.Exit, "Telegram");
+            Render(new PinWindow(new PinClient(), purpose), "pin-" + purpose);
+        var locked = new PinWindow(new PinClient(), PinWindow.Purpose.Exit);
         Press(locked);
         Render(locked, "pin-locked");
         var key = new PinWindow(new PinClient(), PinWindow.Purpose.NewKey);
@@ -121,6 +121,8 @@ public class WindowTests
         Render(key, "pin-key");
         Press(key);
         Render(key, "pin-group");
+
+        Assert.Equal("cmd /c \"C:\\Program Files\\PawsOff\\PawsOff.Service.exe\" --recover", EmergencyCommand.For(@"C:\Program Files\PawsOff"));
 
         // Все признаки, длинные имена и маленький экран: середина должна прокручиваться.
         var temp = @"C:\Users\demo\AppData\Local\Temp\Photoshop 2027 v28.1 x64 Multilingual\Disable antivirus first\";
@@ -188,7 +190,7 @@ public class WindowTests
         public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public Task<PinResult> PauseGuardAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Locked, 0, 900));
         public Task<PinResult> NewRecoveryKeyAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Ok, RecoveryKey: "7K2M-9XQ4-C0TW-H8VN-3JRA-E5ZD-1BGS"));
-        public Task<PinResult> ConfirmRecoveryKeyAsync(string lastGroup) => Task.FromResult(new PinResult(PinOutcome.Ok));
+        public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => Task.FromResult(new PinResult(PinOutcome.Ok));
     }
 
     private static void Render(Window window, string name)

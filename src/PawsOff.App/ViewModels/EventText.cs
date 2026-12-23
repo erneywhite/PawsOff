@@ -21,9 +21,7 @@ public sealed partial class EventText(Func<string, ProtectedProgramState?> findP
     public string Programs(DenialEvent e) =>
         string.Join(", ", e.ProgramIds.Select(id => findProgram(id)?.Name ?? id));
 
-    public string Risk(DenialEvent e) =>
-        string.Join(Environment.NewLine + Environment.NewLine,
-            e.ProgramIds.Select(id => Loc.T("Risk_" + (findProgram(id)?.Kind ?? ProgramKind.Other))).Distinct());
+    public string Risk(string id) => Loc.T("Risk_" + (findProgram(id)?.Kind ?? ProgramKind.Other));
 
     public static string Outcome(DenialEvent e) => e.Decision switch
     {

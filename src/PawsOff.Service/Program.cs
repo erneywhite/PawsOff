@@ -82,7 +82,7 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, Cancell
         var config = GuardConfig.Load(configPath);
         var access = new AccessGate(Path.Combine(options.DataDirectory, "access.json"));
         var guard = new WinFspGuard(config, options.DataDirectory, options.MountDirectory, log.Write);
-        var recovery = new RecoveryServer(access, () => Dismantle(guard, config, configPath), log.Write);
+        var recovery = new RecoveryServer(access, () => [.. Dismantle(guard, config, configPath), .. StopForGood()], log.Write);
         if (arguments.Contains(ServiceRecovery.RecoverArgument))
         {
             log.Write("охрана не включается: ждём ключ восстановления");
@@ -90,10 +90,8 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, Cancell
             using (var limit = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
                 limit.CancelAfter(TimeSpan.FromMinutes(5));
-                if (await recovery.RunAsync(limit.Token))
-                    StopForGood(log.Write);
                 // Выход с ошибкой: Windows поднимет службу заново, уже с охраной.
-                else if (!ct.IsCancellationRequested)
+                if (!await recovery.RunAsync(limit.Token) && !ct.IsCancellationRequested)
                     throw new TimeoutException("ключ не ввели, возвращаюсь к обычной работе");
             }
 
@@ -107,7 +105,6 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, Cancell
             if (!await recovery.RunAsync(stop.Token))
                 return;
             recovered = true;
-            StopForGood(log.Write);
             stop.Cancel();
         }, CancellationToken.None);
         await RunAsync(guard, options, stop.Token, log.Write, access, () => recovered);
@@ -141,15 +138,16 @@ static IReadOnlyList<string> Dismantle(WinFspGuard guard, GuardConfig config, st
     return [.. problems.Values];
 }
 
-static void StopForGood(Action<string> log)
+static IEnumerable<string> StopForGood()
 {
     try
     {
         ServiceRecovery.DisableAutostart("PawsOff");
+        return [];
     }
     catch (System.ComponentModel.Win32Exception ex)
     {
-        log("автозапуск не выключен: " + ex.Message);
+        return ["Автозапуск службы не выключился: " + ex.Message];
     }
 }
 

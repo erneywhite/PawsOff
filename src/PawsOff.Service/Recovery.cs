@@ -126,13 +126,13 @@ public static class RecoveryCommand
         }
 
         Console.WriteLine(T(
-            "Аварийный выход из Pawsoff. Охрана снимется совсем, данные программ вернутся на свои места.\nСначала закрой программы, которые охраняет Pawsoff: Telegram и другие.",
-            "Pawsoff emergency exit. The guard is removed and program data goes back where it was.\nFirst close the programs Pawsoff guards: Telegram and others."));
+            "Аварийный выход из Pawsoff. Верну данные программ на прежние места и выключу охрану и автозапуск.\nСначала закрой программы, которые я охраняю: Telegram и другие.",
+            "Pawsoff emergency exit. I will put program data back where it was and turn off protection and autostart.\nFirst close the programs I guard: Telegram and others."));
         Console.Write(T("Ключ восстановления: ", "Recovery key: "));
         var key = Console.ReadLine() ?? "";
         if (!RecoveryKey.IsWellFormed(key))
         {
-            Console.Error.WriteLine(T("В ключе опечатка: нужны 7 групп по 4 знака.", "The key has a typo: it is 7 groups of 4 characters."));
+            Console.Error.WriteLine(T("В ключе ошибка. В нём 7 групп по 4 знака: проверь его и запусти команду ещё раз.", "The key has a mistake. It is 7 groups of 4 characters: check it and run the command again."));
             return 1;
         }
 
@@ -151,16 +151,16 @@ public static class RecoveryCommand
                 switch (line)
                 {
                     case "OK":
-                        Console.WriteLine(T("Готово: охрана снята, данные на своих местах, служба больше не запускается сама.", "Done: the guard is removed, data is back, the service no longer starts by itself."));
+                        Console.WriteLine(T("Готово: охрана выключена, данные программ на прежних местах, сам я больше не запущусь.", "Done: protection is off, program data is back in place, I will not start by myself any more."));
                         return 0;
                     case "FAIL":
-                        Console.Error.WriteLine(T("Охрана снята не полностью, смотри строки выше.", "The guard was not removed completely, see above."));
+                        Console.Error.WriteLine(T("Охрана выключена, но получилось не всё, причины выше. Устрани их и запусти команду ещё раз.", "Protection is off, but not everything worked, see the reasons above. Fix them and run the command again."));
                         return 1;
                     case "WRONG":
-                        Console.Error.WriteLine(T("Ключ не подошёл.", "Wrong key."));
+                        Console.Error.WriteLine(T("Ключ не подошёл. Нужен последний, который прошёл проверку в Pawsoff.", "Wrong key. Use the latest one that was checked in Pawsoff."));
                         return 1;
                     case "NOKEY":
-                        Console.Error.WriteLine(T("Ключ восстановления в программе не создавали.", "No recovery key has been created."));
+                        Console.Error.WriteLine(T("Ключ восстановления не создан, без него команда не сработает.", "There is no recovery key, and the command does not work without one."));
                         return 1;
                     default:
                         Console.WriteLine(line);
@@ -171,7 +171,7 @@ public static class RecoveryCommand
         catch (UnauthorizedAccessException)
         {
             // Канал закрыт для сетевых входов: по SSH и удалённому PowerShell охрану не снять.
-            Console.Error.WriteLine(T("Команда работает только за самим компьютером, не через SSH или удалённый PowerShell.", "This command works only at the computer itself, not over SSH or remote PowerShell."));
+            Console.Error.WriteLine(T("Команда работает только за самим компьютером. Через SSH и удалённый PowerShell её не выполнить.", "This command works only at the computer itself. It cannot be run over SSH or remote PowerShell."));
             return 1;
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception or OperationCanceledException)

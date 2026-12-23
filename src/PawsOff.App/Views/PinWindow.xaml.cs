@@ -1,9 +1,13 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using PawsOff.App.Backend;
+using Microsoft.Win32;
 using PawsOff.Core;
 
 namespace PawsOff.App.Views;
@@ -13,7 +17,7 @@ public partial class PinWindow : Window
 {
     public enum Purpose { Create, Change, Exit, NewKey }
 
-    private enum Page { Pin, Key, LastGroup }
+    private enum Page { Pin, Key, Check }
 
     private readonly IGuardClient _client;
     private readonly Purpose _purpose;
@@ -26,8 +30,7 @@ public partial class PinWindow : Window
     /// <summary>Служба выполнила то, ради чего окно открывали.</summary>
     public bool Done { get; private set; }
 
-    /// <param name="programs">Кто останется без охраны, для текста о выходе.</param>
-    public PinWindow(IGuardClient client, Purpose purpose, string programs = "")
+    public PinWindow(IGuardClient client, Purpose purpose)
     {
         _client = client;
         _purpose = purpose;
@@ -36,14 +39,13 @@ public partial class PinWindow : Window
 
         var text = "Pin_" + purpose;
         Heading.Text = Loc.T(text + "Title");
-        Note.Text = purpose != Purpose.Exit ? Loc.T(text + "Note")
-            : programs.Length > 0 ? Loc.F("Pin_ExitNote", programs) : Loc.T("Pin_ExitNoteEmpty");
+        Note.Text = Loc.T(text + "Note");
         OldLabel.Text = Loc.T(purpose == Purpose.Change ? "Pin_Old" : "Pin_Pin");
         Ok.Content = Loc.T(text + "Button");
         No.Content = Loc.T("Pin_Cancel");
         OldPanel.Visibility = Show(purpose != Purpose.Create);
         NewPanel.Visibility = Show(purpose is Purpose.Create or Purpose.Change);
-        KeyPanel.Visibility = GroupPanel.Visibility = Visibility.Collapsed;
+        KeyPanel.Visibility = CommandPanel.Visibility = GroupPanel.Visibility = Told.Visibility = Visibility.Collapsed;
         Loaded += (_, _) => (purpose == Purpose.Create ? New : Old).Focus();
         Closed += (_, _) => _timer.Stop();
     }
@@ -62,7 +64,54 @@ public partial class PinWindow : Window
 
     private void OnDigitsOnly(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
 
-    private void OnNo(object sender, RoutedEventArgs e) => Close();
+    private void OnNo(object sender, RoutedEventArgs e)
+    {
+        if (_page == Page.Check)
+            ShowKey();
+        else
+            Close();
+    }
+
+    private void OnCopyKey(object sender, RoutedEventArgs e) =>
+        Tell(Loc.T(SecretClipboard.Copy(_key!) ? "Key_Copied" : "Alert_CopyFailed"));
+
+    private void OnCopyCommand(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(EmergencyCommand.Text);
+            Tell(Loc.T("Key_CommandCopied"));
+        }
+        catch (ExternalException)
+        {
+            Tell(Loc.T("Alert_CopyFailed"));
+        }
+    }
+
+    private void OnSaveKey(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { FileName = Loc.T("Key_FileName"), DefaultExt = ".txt", Filter = "TXT|*.txt", AddToRecent = false };
+        if (dialog.ShowDialog(this) != true)
+            return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, KeyFile(_key!, DateTime.Now), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            Tell(Loc.T("Key_Saved"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Tell(Loc.T("Key_SaveFailed"));
+        }
+    }
+
+    internal static string KeyFile(string key, DateTime now) =>
+        Loc.F("Key_FileText", key, EmergencyCommand.Text, Environment.MachineName, now.ToString("d", Loc.Culture)).ReplaceLineEndings("\r\n");
+
+    private void Tell(string text)
+    {
+        Told.Text = text;
+        Told.Visibility = Visibility.Visible;
+    }
 
     private async void OnOk(object sender, RoutedEventArgs e)
     {
@@ -87,17 +136,24 @@ public partial class PinWindow : Window
         switch (_page)
         {
             case Page.Key:
-                ShowLastGroup();
+                ShowCheck();
                 return;
-            case Page.LastGroup:
-                if (await _client.ConfirmRecoveryKeyAsync(Group.Text) is { Outcome: PinOutcome.Ok })
+            case Page.Check:
+                switch ((await _client.ConfirmRecoveryKeyAsync(Group.Text)).Outcome)
                 {
-                    Done = true;
-                    Close();
-                }
-                else
-                {
-                    Fail(Loc.T("Key_WrongGroup"), Group);
+                    case PinOutcome.Ok:
+                        Done = true;
+                        Close();
+                        break;
+                    case PinOutcome.Wrong:
+                        Fail(Loc.T("Key_Wrong"), Group);
+                        break;
+                    case PinOutcome.NotSet:
+                        Fail(Loc.T("Key_Lost"), Group);
+                        break;
+                    default:
+                        Fail(Loc.T("Pin_Unavailable"), Group);
+                        break;
                 }
 
                 return;
@@ -132,13 +188,6 @@ public partial class PinWindow : Window
             return;
         }
 
-        // Ключ нужен сразу: PIN, который некому сбросить, хуже, чем его отсутствие.
-        if (_purpose == Purpose.Create)
-        {
-            Done = true;
-            result = await _client.NewRecoveryKeyAsync(New.Password);
-        }
-
         if (result.RecoveryKey is { } key)
         {
             _key = key;
@@ -146,7 +195,7 @@ public partial class PinWindow : Window
             return;
         }
 
-        Done = result.Outcome == PinOutcome.Ok || Done;
+        Done = true;
         Close();
     }
 
@@ -156,20 +205,24 @@ public partial class PinWindow : Window
         Heading.Text = Loc.T("Key_Title");
         Note.Text = Loc.T("Key_Note");
         OldPanel.Visibility = NewPanel.Visibility = GroupPanel.Visibility = Visibility.Collapsed;
-        KeyPanel.Visibility = Visibility.Visible;
+        KeyPanel.Visibility = CommandPanel.Visibility = Visibility.Visible;
+        Problem.Text = "";
         var groups = _key!.Split('-');
         KeyText.Text = string.Join(" ", groups[..4]) + "\n" + string.Join(" ", groups[4..]);
         Ok.Content = Loc.T("Key_Written");
-        No.Content = Loc.T("Key_Later");
+        No.Content = Loc.T("Pin_Cancel");
     }
 
-    private void ShowLastGroup()
+    private void ShowCheck()
     {
-        _page = Page.LastGroup;
-        Note.Text = Loc.T("Key_CheckNote");
-        KeyPanel.Visibility = Visibility.Collapsed;
+        _page = Page.Check;
+        Heading.Text = Loc.T("Key_CheckTitle");
+        Note.Text = Loc.T(_purpose == Purpose.Create ? "Key_CheckNote" : "Key_CheckNoteNew");
+        KeyPanel.Visibility = CommandPanel.Visibility = Told.Visibility = Visibility.Collapsed;
         GroupPanel.Visibility = Visibility.Visible;
         Ok.Content = Loc.T("Key_Done");
+        No.Content = Loc.T("Key_Back");
+        Group.Clear();
         Group.Focus();
     }
 

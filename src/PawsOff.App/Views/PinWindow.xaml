@@ -61,16 +61,30 @@
             </StackPanel>
             <Border x:Name="KeyPanel" Margin="0,16,0,0" Padding="16,12" CornerRadius="10" Background="{DynamicResource Look.Sheet}"
                     BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1">
+                <StackPanel>
                 <TextBlock x:Name="KeyText" HorizontalAlignment="Center" TextAlignment="Center" FontFamily="{StaticResource Look.CodeFont}"
                            FontSize="22" LineHeight="34" />
+                <UniformGrid Rows="1" Margin="-4,12,-4,0">
+                    <Button x:Name="CopyKey" Style="{StaticResource Look.Button}" Margin="4,0" Height="36" Content="{app:T Key_Copy}" Click="OnCopyKey" />
+                    <Button x:Name="SaveKey" Style="{StaticResource Look.Button}" Margin="4,0" Height="36" Content="{app:T Key_Save}" Click="OnSaveKey" />
+                </UniformGrid>
+                </StackPanel>
             </Border>
+            <StackPanel x:Name="CommandPanel">
+                <TextBlock Style="{StaticResource Label}" Margin="0,16,0,0" FontWeight="Medium" Foreground="{DynamicResource Look.Text}" Text="{app:T Key_CommandLabel}" />
+                <TextBlock Margin="0,4,0,8" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Key_CommandNote}" />
+                <Button x:Name="Command" Style="{StaticResource Look.CommandField}" Content="{x:Static app:EmergencyCommand.Text}" ToolTip="{app:T Key_CommandCopy}"
+                                                AutomationProperties.HelpText="{app:T Key_CommandCopy}" Click="OnCopyCommand" />
+            </StackPanel>
             <StackPanel x:Name="GroupPanel">
-                <TextBlock x:Name="GroupLabel" Style="{StaticResource Label}" Text="{app:T Key_LastGroup}" />
+                <TextBlock x:Name="GroupLabel" Style="{StaticResource Label}" Text="{app:T Key_CheckLabel}" />
                 <TextBox x:Name="Group" Template="{StaticResource Field}" Foreground="{DynamicResource Look.Text}" CaretBrush="{DynamicResource Look.Text}"
-                         FontFamily="{StaticResource Look.CodeFont}" FontSize="20" MaxLength="4" CharacterCasing="Upper"
+                         FontFamily="{StaticResource Look.CodeFont}" FontSize="15" MaxLength="80" CharacterCasing="Upper"
                          AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
             </StackPanel>
 
+            <TextBlock x:Name="Told" Margin="0,8,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}"
+                       AutomationProperties.LiveSetting="Polite" />
             <TextBlock x:Name="Problem" Margin="0,8,0,0" MinHeight="20" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Look.Refused}"
                        AutomationProperties.LiveSetting="Assertive" />
             <UniformGrid Rows="1" Margin="-4,8,-4,0">

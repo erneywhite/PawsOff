@@ -88,7 +88,7 @@ public sealed class MainViewModel : ViewModelBase
                 return [];
             var week = DateTimeOffset.Now.AddDays(-7);
             var denials = Journal.Count(r => r.Event.Time > week && r.Event.ProgramIds.Contains(program.Id));
-            List<Field> fields = [new(Loc.T("Detail_Risk"), Text.ShortRisk(program.Id))];
+            List<Field> fields = [new(Loc.T("Detail_Risk"), Text.Risk(program.Id))];
             if (program.ExpectedPublisher is { } publisher)
                 fields.Add(new(Loc.T("Detail_Publisher"), publisher));
             if (program.Status != ProtectionStatus.Off)
@@ -243,9 +243,6 @@ public sealed class MainViewModel : ViewModelBase
     public string KeyNote => Loc.T(_access.HasRecoveryKey ? "Settings_KeyYes" : "Settings_KeyNo");
     public string KeyButton => Loc.T(_access.HasRecoveryKey ? "Settings_KeyNew" : "Settings_KeyCreate");
 
-    /// <summary>Кого закроет охрана: их имена нужны в вопросе о выходе.</summary>
-    public string GuardedNames => string.Join(", ", Programs.Where(p => p.IsClosed).Select(p => p.Name));
-
     public void SetAccess(AccessState access)
     {
         _access = access;
@@ -321,7 +318,13 @@ public sealed class MainViewModel : ViewModelBase
         var programs = _programs.Values.Select(p => new GuardRow(
             p.Id, p.Name, p.Kind, p.Status, Loc.T("Protection_" + p.Status),
             EventText.ShortFolder(p.DataPath), p.DataPath,
-            p.Status == ProtectionStatus.Protected ? p.ExpectedPublisher ?? p.Name : Loc.T("Allowed_Any"),
+            p.Status switch
+            {
+                ProtectionStatus.Protected => p.ExpectedPublisher ?? p.Name,
+                // Том не поднялся, а настоящая папка открыта только службе.
+                ProtectionStatus.Error => Loc.T("Allowed_None"),
+                _ => Loc.T("Allowed_Any"),
+            },
             p.Status == ProtectionStatus.Off ? Loc.T("Denials_NotWatched")
                 : Journal.FirstOrDefault(r => r.Event.ProgramIds.Contains(p.Id)) is { } last
                     ? EventText.Day(last.Event.Time, now) : Loc.T("Denials_None"))).ToArray();

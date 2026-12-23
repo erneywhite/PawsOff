@@ -479,6 +479,10 @@
                                         <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding KeyButton, Mode=OneWay}"
                                                 IsEnabled="{Binding CanMakeKey, Mode=OneWay}" Click="OnRecoveryKey" />
                                     </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Command}" Tag="{app:T Settings_CommandNote}">
+                                        <Button Style="{StaticResource Look.CommandField}" Content="{x:Static app:EmergencyCommand.Text}" ToolTip="{app:T Key_CommandCopy}"
+                                                AutomationProperties.HelpText="{app:T Key_CommandCopy}" Width="360" Click="OnCopyCommand" />
+                                    </HeaderedContentControl>
                                     <TextBlock Margin="16,16,16,8" Foreground="{DynamicResource Look.Text2}" Text="{app:T Settings_GuardNote}" />
                                     <Border Height="1" Background="{DynamicResource Look.Rule}" />
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Freeze}">

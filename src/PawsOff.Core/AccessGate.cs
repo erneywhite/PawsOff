@@ -42,6 +42,7 @@ public sealed class AccessGate
     private readonly bool _broken;
     private Stored _stored = new();
     private string? _pendingKey;
+    private Stored? _pendingPin;
 
     public AccessGate(string path, TimeProvider? time = null, int iterations = DefaultIterations)
     {
@@ -71,6 +72,10 @@ public sealed class AccessGate
 
     public static bool IsValidPin(string pin) => pin.Length is >= MinPin and <= MaxPin && pin.All(char.IsAsciiDigit);
 
+    /// <summary>
+    /// Первый PIN приходит вместе с ключом и начинает действовать, только когда ключ ввели обратно:
+    /// иначе забытый PIN было бы нечем сбросить.
+    /// </summary>
     public PinResult SetPin(string? oldPin, string newPin)
     {
         lock (_gate)
@@ -82,8 +87,15 @@ public sealed class AccessGate
             if (_stored.PinHash is not null && Check(oldPin ?? "") is { Outcome: not PinOutcome.Ok } refused)
                 return refused;
             var salt = RandomNumberGenerator.GetBytes(16);
-            return Save(_stored with { PinSalt = salt, PinHash = Hash(newPin, salt, _iterations), Iterations = _iterations, Failures = 0, LockedUntil = null })
-                ? new(PinOutcome.Ok) : new(PinOutcome.Unavailable);
+            var changed = _stored with { PinSalt = salt, PinHash = Hash(newPin, salt, _iterations), Iterations = _iterations, Failures = 0, LockedUntil = null };
+            if (_stored.PinHash is null)
+            {
+                _pendingPin = changed;
+                _pendingKey = RecoveryKey.Create();
+                return new(PinOutcome.Ok, RecoveryKey: _pendingKey);
+            }
+
+            return Save(changed) ? new(PinOutcome.Ok) : new(PinOutcome.Unavailable);
         }
     }
 
@@ -114,7 +126,7 @@ public sealed class AccessGate
         }
     }
 
-    /// <summary>Новый ключ. Старый действует, пока человек не подтвердит, что записал этот.</summary>
+    /// <summary>Новый ключ. Старый действует, пока этот не введут обратно.</summary>
     public PinResult NewRecoveryKey(string pin)
     {
         lock (_gate)
@@ -122,22 +134,24 @@ public sealed class AccessGate
             var result = Check(pin);
             if (result.Outcome != PinOutcome.Ok)
                 return result;
+            _pendingPin = null;
             _pendingKey = RecoveryKey.Create();
             return result with { RecoveryKey = _pendingKey };
         }
     }
 
-    public PinResult ConfirmRecoveryKey(string lastGroup)
+    public PinResult ConfirmRecoveryKey(string key)
     {
         lock (_gate)
         {
             if (_pendingKey is null)
                 return new(PinOutcome.NotSet);
-            if (RecoveryKey.Normalize(lastGroup) != _pendingKey.Split('-')[^1])
+            if (RecoveryKey.Normalize(key) != RecoveryKey.Normalize(_pendingKey))
                 return new(PinOutcome.Wrong, MaxAttempts);
-            if (!Save(_stored with { RecoveryHash = RecoveryKey.Hash(_pendingKey) }))
+            if (!Save((_pendingPin ?? _stored) with { RecoveryHash = RecoveryKey.Hash(_pendingKey) }))
                 return new(PinOutcome.Unavailable);
             _pendingKey = null;
+            _pendingPin = null;
             return new(PinOutcome.Ok);
         }
     }

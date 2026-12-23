@@ -16,10 +16,30 @@ public sealed class AccessTests : IDisposable
 
     private AccessGate Open() => new(_folder.File("access.json"), _time, iterations: 1000);
 
+    private static void CreatePin(AccessGate gate, string pin) =>
+        Assert.Equal(PinOutcome.Ok, gate.ConfirmRecoveryKey(gate.SetPin(null, pin).RecoveryKey!).Outcome);
+
+    [Fact]
+    public void Service_log_cannot_be_changed_while_it_is_open()
+    {
+        var path = _folder.File("service.log");
+        using (var log = new ServiceLog(path, limit: 40))
+        {
+            log.Write("первая");
+            Assert.Throws<IOException>(() => File.AppendAllText(path, "чужое"));
+            Assert.Throws<IOException>(() => File.Delete(path));
+            log.Write("вторая");
+            log.Write("третья");
+        }
+
+        Assert.Contains("вторая", File.ReadAllText(path + ".old"));
+        Assert.Contains("третья", File.ReadAllText(path));
+    }
+
     [Fact]
     public void Three_wrong_pins_lock_even_across_a_restart()
     {
-        Assert.Equal(PinOutcome.Ok, Open().SetPin(null, "1234").Outcome);
+        CreatePin(Open(), "1234");
         Assert.Equal(new PinResult(PinOutcome.Wrong, 2), Open().Check("0000"));
         Assert.Equal(new PinResult(PinOutcome.Wrong, 1), Open().Check(""));
         Assert.Equal(new PinResult(PinOutcome.Locked, 0, 900), Open().Check("0000"));
@@ -37,7 +57,7 @@ public sealed class AccessTests : IDisposable
         var gate = Open();
         Assert.Equal(PinOutcome.BadFormat, gate.SetPin(null, "12a4").Outcome);
         Assert.Equal(PinOutcome.BadFormat, gate.SetPin(null, "١٢٣٤").Outcome);
-        Assert.Equal(PinOutcome.Ok, gate.SetPin(null, "1234").Outcome);
+        CreatePin(gate, "1234");
         Assert.Equal(PinOutcome.Wrong, gate.SetPin(null, "9999").Outcome);
         Assert.Equal(PinOutcome.Ok, gate.SetPin("1234", "9999").Outcome);
         Assert.Equal(PinOutcome.Ok, gate.Check("9999").Outcome);
@@ -58,11 +78,16 @@ public sealed class AccessTests : IDisposable
     {
         var gate = Open();
         Assert.Equal(PinOutcome.NotSet, gate.NewRecoveryKey("1234").Outcome);
-        gate.SetPin(null, "1234");
-        var first = gate.NewRecoveryKey("1234").RecoveryKey!;
+        var first = gate.SetPin(null, "1234").RecoveryKey!;
+        Assert.Equal(new AccessState(false, false), gate.State);
+        Assert.False(File.Exists(_folder.File("access.json")));
+        Assert.Equal(PinOutcome.NotSet, gate.Check("1234").Outcome);
         Assert.False(gate.CheckRecoveryKey(first));
-        Assert.Equal(PinOutcome.Wrong, gate.ConfirmRecoveryKey("!!!!").Outcome);
-        Assert.Equal(PinOutcome.Ok, gate.ConfirmRecoveryKey(first[^4..].ToLowerInvariant()).Outcome);
+        Assert.Equal(PinOutcome.Wrong, gate.ConfirmRecoveryKey(first[^4..]).Outcome);
+        Assert.Equal(PinOutcome.Ok, gate.ConfirmRecoveryKey($" {first.Replace("-", " ").ToLowerInvariant()}\n").Outcome);
+        Assert.Equal(new AccessState(true, true), Open().State);
+        Assert.Equal(PinOutcome.Ok, gate.Check("1234").Outcome);
+        Assert.Null(gate.SetPin("1234", "1234").RecoveryKey);
 
         var second = gate.NewRecoveryKey("1234").RecoveryKey!;
         Assert.True(Open().CheckRecoveryKey(first.Replace("-", " ").ToLowerInvariant()));
@@ -90,8 +115,7 @@ public sealed class AccessTests : IDisposable
     public async Task Emergency_pipe_dismantles_only_with_the_right_key()
     {
         var gate = Open();
-        gate.SetPin(null, "1234");
-        var key = gate.NewRecoveryKey("1234").RecoveryKey!;
+        var key = gate.SetPin(null, "1234").RecoveryKey!;
         var calls = 0;
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var server = new RecoveryServer(gate, () => { calls++; return []; }, _ => { }).RunAsync(stop.Token);
@@ -106,7 +130,7 @@ public sealed class AccessTests : IDisposable
         }
 
         Assert.Equal("NOKEY", await Ask(key));
-        gate.ConfirmRecoveryKey(key[^4..]);
+        gate.ConfirmRecoveryKey(key);
         Assert.Equal("WRONG", await Ask(RecoveryKey.Create()));
         Assert.Equal(0, calls);
         Assert.Equal("OK", await Ask(key));

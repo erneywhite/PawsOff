@@ -34,27 +34,27 @@
   <data name="Field_Result" xml:space="preserve"><value>Outcome</value></data>
   <data name="Field_ProcessId" xml:space="preserve"><value>{0} (pid {1}, started {2})</value></data>
   <data name="Alert_Title" xml:space="preserve"><value>Pawsoff: access denied</value></data>
-  <data name="Alert_Explain" xml:space="preserve"><value>Access denied, process frozen</value></data>
+  <data name="Alert_Explain" xml:space="preserve"><value>Access denied, program frozen</value></data>
   <data name="Alert_Risk" xml:space="preserve"><value>What is at stake</value></data>
   <data name="Alert_Queue" xml:space="preserve"><value>More in the queue: {0}</value></data>
-  <data name="Alert_Gone" xml:space="preserve"><value>Access denied, the process has exited</value></data>
+  <data name="Alert_Gone" xml:space="preserve"><value>Access denied, the program has exited</value></data>
   <data name="Alert_Quarantine" xml:space="preserve"><value>Terminate and quarantine</value></data>
   <data name="Alert_Release" xml:space="preserve"><value>Release without access</value></data>
   <data name="Alert_ReleaseWait" xml:space="preserve"><value>Release without access {0}</value></data>
   <data name="Alert_Keep" xml:space="preserve"><value>Keep frozen</value></data>
-  <data name="Alert_ReleaseNote" xml:space="preserve"><value>A released program keeps running. Browsers are not protected yet: it can reach their passwords and cookies.</value></data>
+  <data name="Alert_ReleaseNote" xml:space="preserve"><value>The program keeps running but cannot open guarded files. It can reach everything else, including browsers I do not guard.</value></data>
   <data name="Alert_Copy" xml:space="preserve"><value>Copy report</value></data>
-  <data name="Alert_Copied" xml:space="preserve"><value>Report copied with the user name masked.</value></data>
+  <data name="Alert_Copied" xml:space="preserve"><value>Report copied, user and computer names are masked.</value></data>
   <data name="Alert_CopyFailed" xml:space="preserve"><value>The clipboard is busy, try again.</value></data>
-  <data name="Alert_CaptureVisible" xml:space="preserve"><value>Could not hide this window from screen capture.</value></data>
-  <data name="Alert_DecideFailed" xml:space="preserve"><value>The decision was not applied: {0}</value></data>
+  <data name="Alert_CaptureVisible" xml:space="preserve"><value>This window shows up in screenshots, I could not hide it.</value></data>
+  <data name="Alert_DecideFailed" xml:space="preserve"><value>That did not work: {0}</value></data>
   <data name="Error_NoConnection" xml:space="preserve"><value>no connection to the service</value></data>
   <data name="Error_Timeout" xml:space="preserve"><value>the service did not answer</value></data>
   <data name="Risk_Telegram" xml:space="preserve"><value>These files are enough to sign in to your Telegram without a code or password. If they may have leaked, end the other sessions: Settings → Devices.</value></data>
   <data name="Risk_Discord" xml:space="preserve"><value>These files are enough to sign in to your Discord. If they may have leaked, change the password, which ends other sessions.</value></data>
   <data name="Risk_Browser" xml:space="preserve"><value>This is where saved passwords and cookies live: someone could sign in to sites as you.</value></data>
   <data name="Risk_Ssh" xml:space="preserve"><value>SSH keys open your servers and repositories. If they may have leaked, replace them.</value></data>
-  <data name="Risk_Other" xml:space="preserve"><value>These files are protected; unrelated programs have no reason to read them.</value></data>
+  <data name="Risk_Other" xml:space="preserve"><value>These files may hold your personal data. If they may have leaked, change the password in that program and end other sessions.</value></data>
   <data name="Risk_Messenger" xml:space="preserve"><value>These files can give access to your chats. If they may have leaked, end the other sessions in the messenger settings.</value></data>
   <data name="Risk_Game" xml:space="preserve"><value>These files can be enough to get into your game account. If they may have leaked, change the password and end other sessions.</value></data>
   <data name="Risk_Mail" xml:space="preserve"><value>Your mail lives here, and with it often the way to reset passwords for other services.</value></data>
@@ -67,18 +67,18 @@
   <data name="Settings_Observation" xml:space="preserve"><value>Observe only, do not deny</value></data>
   <data name="Settings_Freeze" xml:space="preserve"><value>Freeze unsigned programs</value></data>
   <data name="Settings_SilentDeny" xml:space="preserve"><value>Deny silently</value></data>
-  <data name="Settings_SaveFailed" xml:space="preserve"><value>Could not save the settings.</value></data>
+  <data name="Settings_SaveFailed" xml:space="preserve"><value>Could not save the settings, try again.</value></data>
   <data name="Yes" xml:space="preserve"><value>yes</value></data>
   <data name="No" xml:space="preserve"><value>no</value></data>
   <data name="Tray_Open" xml:space="preserve"><value>Open Pawsoff</value></data>
   <data name="Tray_DemoEvent" xml:space="preserve"><value>Trigger a demo event</value></data>
   <data name="Tray_Exit" xml:space="preserve"><value>Exit</value></data>
-  <data name="State_On" xml:space="preserve"><value>protection is on</value></data>
-  <data name="State_Partial" xml:space="preserve"><value>protection is partly on</value></data>
-  <data name="State_Off" xml:space="preserve"><value>protection is off</value></data>
+  <data name="State_On" xml:space="preserve"><value>guard is active</value></data>
+  <data name="State_Partial" xml:space="preserve"><value>guard is only partly active</value></data>
+  <data name="State_Off" xml:space="preserve"><value>guard is not working</value></data>
   <data name="State_Empty" xml:space="preserve"><value>nothing to guard yet</value></data>
-  <data name="State_NoLink" xml:space="preserve"><value>no link to the service</value></data>
-  <data name="State_Pending" xml:space="preserve"><value>unresolved events</value></data>
+  <data name="State_NoLink" xml:space="preserve"><value>guard is not responding</value></data>
+  <data name="State_Pending" xml:space="preserve"><value>guard is waiting for your decision</value></data>
   <data name="Tray_Denied" xml:space="preserve"><value>Access denied: {0}</value></data>
   <data name="Report_Title" xml:space="preserve"><value>Pawsoff report</value></data>
   <data name="Field_Reason" xml:space="preserve"><value>Why denied</value></data>
@@ -89,9 +89,9 @@
   <data name="Alert_Target" xml:space="preserve"><value>went for {0}</value></data>
   <data name="Alert_Signs" xml:space="preserve"><value>signs of theft</value></data>
   <data name="Alert_SignsNumber" xml:space="preserve"><value>{0} of 5</value></data>
-  <data name="Alert_Hint" xml:space="preserve"><value>Glowing fingers and marked lines show what looks suspicious. Until you decide, the process stays frozen.</value></data>
-  <data name="Alert_QuarantineNote" xml:space="preserve"><value>The process and everything it started will be terminated. The program file goes to quarantine.</value></data>
-  <data name="Alert_KeepNote" xml:space="preserve"><value>The process waits for your decision in the journal. Esc does the same.</value></data>
+  <data name="Alert_Hint" xml:space="preserve"><value>Glowing fingers and marked lines show what looks suspicious to me. The program stays frozen until you decide.</value></data>
+  <data name="Alert_QuarantineNote" xml:space="preserve"><value>I will close the program and everything it started, and move its file to quarantine. It cannot be restored yet.</value></data>
+  <data name="Alert_KeepNote" xml:space="preserve"><value>The program stays frozen, you can decide later in the journal. Esc does the same.</value></data>
   <data name="Alert_File" xml:space="preserve"><value>File</value></data>
   <data name="Alert_Signature" xml:space="preserve"><value>Signature</value></data>
   <data name="Alert_NoSignature" xml:space="preserve"><value>none</value></data>
@@ -115,10 +115,10 @@
   <data name="Tab_Guard" xml:space="preserve"><value>Guard</value></data>
   <data name="Guard_Closed" xml:space="preserve"><value>{0} of {1} closed</value></data>
   <data name="Guard_Empty" xml:space="preserve"><value>Nothing is guarded yet</value></data>
-  <data name="Guard_Open" xml:space="preserve"><value>Unprotected: {0}</value></data>
+  <data name="Guard_Open" xml:space="preserve"><value>Not protected: {0}</value></data>
   <data name="Guard_NoLink" xml:space="preserve"><value>No connection to the service</value></data>
-  <data name="Guard_NoLinkNote" xml:space="preserve"><value>The app cannot tell whether the guard is running</value></data>
-  <data name="Col_What" xml:space="preserve"><value>What is guarded</value></data>
+  <data name="Guard_NoLinkNote" xml:space="preserve"><value>I can't tell whether protection is on. If this lasts, restart the computer</value></data>
+  <data name="Col_What" xml:space="preserve"><value>What I guard</value></data>
   <data name="Col_State" xml:space="preserve"><value>State</value></data>
   <data name="Col_Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="Col_Allowed" xml:space="preserve"><value>Who may read</value></data>
@@ -177,51 +177,89 @@
   <data name="Settings_LanguageTitle" xml:space="preserve"><value>Language</value></data>
   <data name="Settings_LanguageNote" xml:space="preserve"><value>Changes after you restart the app</value></data>
   <data name="Settings_BalloonsNote" xml:space="preserve"><value>The frozen program window appears either way</value></data>
-  <data name="Settings_GuardNote" xml:space="preserve"><value>Guard settings are read-only for now: changing them needs a PIN</value></data>
+  <data name="Settings_GuardNote" xml:space="preserve"><value>Protection settings are view-only for now</value></data>
   <data name="Window_Minimize" xml:space="preserve"><value>Minimize</value></data>
   <data name="Window_Maximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="Window_Close" xml:space="preserve"><value>Close</value></data>
   <data name="Journal_NoSigns" xml:space="preserve"><value>No signs of theft</value></data>
-  <data name="Journal_DeniedNote" xml:space="preserve"><value>Access denied, the program was left alone</value></data>
+  <data name="Journal_DeniedNote" xml:space="preserve"><value>Access denied, nothing for you to decide</value></data>
   <data name="Pin_Pin" xml:space="preserve"><value>PIN</value></data>
   <data name="Pin_Old" xml:space="preserve"><value>Current PIN</value></data>
   <data name="Pin_New" xml:space="preserve"><value>New PIN</value></data>
   <data name="Pin_Again" xml:space="preserve"><value>New PIN again</value></data>
   <data name="Pin_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Pin_CreateTitle" xml:space="preserve"><value>Create a PIN</value></data>
-  <data name="Pin_CreateNote" xml:space="preserve"><value>4 to 12 digits. You will need it to turn protection off and exit. Do not reuse your Windows or card PIN.</value></data>
-  <data name="Pin_CreateButton" xml:space="preserve"><value>Create</value></data>
+  <data name="Pin_CreateNote" xml:space="preserve"><value>4 to 12 digits. You will need it to turn protection off and exit. Do not reuse your Windows or card PIN. Next I will show a key in case you forget the PIN.</value></data>
+  <data name="Pin_CreateButton" xml:space="preserve"><value>Continue</value></data>
   <data name="Pin_ChangeTitle" xml:space="preserve"><value>Change PIN</value></data>
-  <data name="Pin_ChangeNote" xml:space="preserve"><value>4 to 12 digits.</value></data>
+  <data name="Pin_ChangeNote" xml:space="preserve"><value>4 to 12 digits. The recovery key stays the same.</value></data>
   <data name="Pin_ChangeButton" xml:space="preserve"><value>Change</value></data>
   <data name="Pin_ExitTitle" xml:space="preserve"><value>Turn protection off and exit?</value></data>
-  <data name="Pin_ExitNote" xml:space="preserve"><value>Any program will be able to read data of: {0}. Protection comes back when you open Pawsoff or restart the computer.</value></data>
-  <data name="Pin_ExitNoteEmpty" xml:space="preserve"><value>Protection comes back when you open Pawsoff or restart the computer.</value></data>
+  <data name="Pin_ExitNote" xml:space="preserve"><value>Anyone will be able to read the files of all guarded programs. Protection comes back by itself when you open Pawsoff again or restart the computer.</value></data>
   <data name="Pin_ExitButton" xml:space="preserve"><value>Turn off and exit</value></data>
   <data name="Pin_NewKeyTitle" xml:space="preserve"><value>New recovery key</value></data>
-  <data name="Pin_NewKeyNote" xml:space="preserve"><value>A previous key, if there was one, stops working once you have written down the new one.</value></data>
+  <data name="Pin_NewKeyNote" xml:space="preserve"><value>I will show the new key once. The old one, if there was one, works until you paste the new one to check it.</value></data>
   <data name="Pin_NewKeyButton" xml:space="preserve"><value>Show the key</value></data>
   <data name="Pin_BadFormat" xml:space="preserve"><value>4 to 12 digits are needed</value></data>
   <data name="Pin_Different" xml:space="preserve"><value>The PINs differ, type the second one again</value></data>
   <data name="Pin_Wrong" xml:space="preserve"><value>Wrong PIN, 2 attempts left</value></data>
   <data name="Pin_WrongLast" xml:space="preserve"><value>Wrong PIN, 1 attempt left</value></data>
   <data name="Pin_Locked" xml:space="preserve"><value>Three wrong attempts. Try again in {0}</value></data>
-  <data name="Pin_Unavailable" xml:space="preserve"><value>The service did not answer, nothing has changed</value></data>
-  <data name="Key_Title" xml:space="preserve"><value>Write down the recovery key</value></data>
-  <data name="Key_Note" xml:space="preserve"><value>It removes the guard if you forget the PIN or the program breaks. It is shown once. Write it on paper: a screenshot or a file can be stolen.</value></data>
-  <data name="Key_Written" xml:space="preserve"><value>Written down</value></data>
-  <data name="Key_Later" xml:space="preserve"><value>Later</value></data>
-  <data name="Key_CheckNote" xml:space="preserve"><value>Let us check: type the last 4 characters of the key.</value></data>
-  <data name="Key_LastGroup" xml:space="preserve"><value>Last 4 characters</value></data>
-  <data name="Key_Done" xml:space="preserve"><value>Done</value></data>
-  <data name="Key_WrongGroup" xml:space="preserve"><value>It does not match, check what you wrote</value></data>
+  <data name="Pin_Unavailable" xml:space="preserve"><value>The service did not confirm the request. Try again</value></data>
+  <data name="Key_Title" xml:space="preserve"><value>Save your recovery key</value></data>
+  <data name="Key_Note" xml:space="preserve"><value>You will need it if you forget the PIN or I break. I show it once. Better not to keep it on this computer, where malware could steal it. A password manager, a USB stick or your phone will do.</value></data>
+  <data name="Key_Written" xml:space="preserve"><value>I saved the key</value></data>
+  <data name="Key_CheckNote" xml:space="preserve"><value>Open the key you saved and paste all of it here. Until then neither the PIN nor the key works.</value></data>
+  <data name="Key_Done" xml:space="preserve"><value>Check</value></data>
   <data name="Settings_Pin" xml:space="preserve"><value>PIN</value></data>
-  <data name="Settings_PinNote" xml:space="preserve"><value>Asked when you turn protection off and exit</value></data>
+  <data name="Settings_PinNote" xml:space="preserve"><value>I will ask for it when you exit or change the PIN or recovery key</value></data>
   <data name="Settings_PinCreate" xml:space="preserve"><value>Create</value></data>
   <data name="Settings_PinChange" xml:space="preserve"><value>Change</value></data>
   <data name="Settings_Key" xml:space="preserve"><value>Recovery key</value></data>
-  <data name="Settings_KeyYes" xml:space="preserve"><value>Created. Removes the guard if you forget the PIN</value></data>
-  <data name="Settings_KeyNo" xml:space="preserve"><value>Not created: without it a forgotten PIN cannot be reset</value></data>
+  <data name="Settings_KeyYes" xml:space="preserve"><value>Created. It helps if you forget the PIN or I break</value></data>
+  <data name="Settings_KeyNo" xml:space="preserve"><value>Not created. If you forget the PIN, there is no other way to turn protection off</value></data>
   <data name="Settings_KeyCreate" xml:space="preserve"><value>Create</value></data>
   <data name="Settings_KeyNew" xml:space="preserve"><value>Create a new one</value></data>
+  <data name="Settings_Command" xml:space="preserve"><value>Emergency command</value></data>
+  <data name="Settings_CommandNote" xml:space="preserve"><value>For when you forget the PIN or I break. Run it in PowerShell or Terminal as administrator, you will need the recovery key</value></data>
+  <data name="Key_Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Key_Copied" xml:space="preserve"><value>Key copied. Paste it where you will keep it.</value></data>
+  <data name="Key_Save" xml:space="preserve"><value>Save as a file</value></data>
+  <data name="Key_Saved" xml:space="preserve"><value>File saved. If it is on this computer, move it somewhere else later.</value></data>
+  <data name="Key_SaveFailed" xml:space="preserve"><value>The file was not saved. Pick another folder or copy the key.</value></data>
+  <data name="Key_FileName" xml:space="preserve"><value>Pawsoff recovery key.txt</value></data>
+  <data name="Key_FileText" xml:space="preserve"><value>Pawsoff recovery key
+
+{0}
+
+Computer: {2}
+Date: {3}
+
+You need this key if you forget the PIN or Pawsoff breaks. It starts working once you have checked it in the Pawsoff window and works until a new one is created.
+
+What to do:
+
+1. Close the programs Pawsoff guards: Telegram and others.
+2. On this computer, open PowerShell or Terminal as administrator.
+3. Run this command:
+
+{1}
+
+4. When the command asks for the key, paste it and press Enter.
+
+The command puts program data back where it was and turns off protection and autostart. It does not work over SSH or remote PowerShell.
+
+Better not to keep this file on the computer it was made for: malware could steal it from there.
+</value></data>
+  <data name="Key_CommandLabel" xml:space="preserve"><value>Emergency command</value></data>
+  <data name="Key_CommandNote" xml:space="preserve"><value>If you forget the PIN or I break, run it on this computer in PowerShell or Terminal as administrator. It asks for the key, puts program data back where it was and turns off protection and autostart.</value></data>
+  <data name="Key_CommandCopy" xml:space="preserve"><value>Click to copy</value></data>
+  <data name="Key_CommandCopied" xml:space="preserve"><value>Command copied.</value></data>
+  <data name="Key_CheckTitle" xml:space="preserve"><value>Check the key</value></data>
+  <data name="Key_CheckNoteNew" xml:space="preserve"><value>Open the key you saved and paste all of it here. Until then the new key does not work, and the old one, if there was one, still does.</value></data>
+  <data name="Key_CheckLabel" xml:space="preserve"><value>Recovery key</value></data>
+  <data name="Key_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Key_Wrong" xml:space="preserve"><value>The key does not match. Paste all 7 groups, or go back and save it again.</value></data>
+  <data name="Allowed_None" xml:space="preserve"><value>nobody</value></data>
+  <data name="Key_Lost" xml:space="preserve"><value>The service restarted and forgot this key. Close the window and create a new one.</value></data>
 </root>

@@ -128,7 +128,7 @@ public sealed class PipeServer(
                         Answer(create.RequestId, "новый ключ восстановления", a => a.NewRecoveryKey(create.Pin));
                         break;
                     case ConfirmRecoveryKey confirm:
-                        Answer(confirm.RequestId, "ключ восстановления записан", a => a.ConfirmRecoveryKey(confirm.LastGroup));
+                        Answer(confirm.RequestId, "проверка нового ключа восстановления", a => a.ConfirmRecoveryKey(confirm.Key));
                         break;
                     default:
                         throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение служба не принимает.");
