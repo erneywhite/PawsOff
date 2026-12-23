@@ -57,7 +57,7 @@ static partial class Guard
         foreach (string d in Directory.GetDirectories(from, "*", SearchOption.AllDirectories)) Directory.CreateDirectory(to + d.Substring(from.Length));
         foreach (string f in Directory.GetFiles(from, "*", SearchOption.AllDirectories)) 
         {
-            FileStream src; using (System.Security.Principal.WindowsIdentity.Impersonate(user)) src = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read);
+            FileStream src; using (user == IntPtr.Zero ? null : System.Security.Principal.WindowsIdentity.Impersonate(user)) src = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read);
             using (src) using (var dst = new FileStream(to + f.Substring(from.Length), FileMode.CreateNew)) src.CopyTo(dst);
         }
     }
@@ -71,16 +71,16 @@ static partial class Guard
         }
     }
 
-    // Постоянная охрана: задача планировщика от SYSTEM, стартует вместе с системой.
-    static void TgServe()
+    // Постоянная охрана, вызывается службой.
+    static void TgServe(ManualResetEvent ready)
     {
-        name = "serve"; string[] c = File.ReadAllLines(Config); string tdata = c[1] + @"\tdata";
+        string[] c = File.ReadAllLines(Config); string tdata = c[1] + @"\tdata";
         var fs = new GuardedFs(TgReal, new AppRule(c[1] + @"\Telegram.exe", "Telegram FZ-LLC"), c[0]); 
-        int r = Protect(fs, "telegram", tdata); Log(DateTime.Now.ToString("HH:mm:ss") + " охрана включена: 0x" + r.ToString("X")); if (r < 0) return;
+        int r = Protect(fs, "telegram", tdata); Log(Now() + " охрана включена: 0x" + r.ToString("X")); if (r < 0) return; ready.Set();
         var seen = new HashSet<string>();
         while (true)
         {
-            if (!IsLink(tdata) || !IsLink(Mnt + @"\telegram")) { Log(DateTime.Now.ToString("HH:mm:ss") + " ТОЧКА ПРОПАЛА"); return; }
+            if (!IsLink(tdata) || !IsLink(Mnt + @"\telegram")) { if (stopping) Thread.Sleep(Timeout.Infinite); Log(Now() + " ТОЧКА ПРОПАЛА"); return; }
             Thread.Sleep(500); string[] now; lock (fs.Denied) { now = fs.Denied.ToArray(); fs.Denied.Clear(); }
             foreach (string s in now) if (seen.Add(s)) Log(DateTime.Now.ToString("HH:mm:ss") + " ОТКАЗ " + s);
         }

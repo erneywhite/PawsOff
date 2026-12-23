@@ -67,8 +67,9 @@ static partial class Guard
     {
         try
         {
-            if (a[0] == "run") Run(); else if (a[0] == "good") GoodApp(); else if (a[0] == "thief") Thief(a[1]);
-            else if (a[0] == "sig-thief") SigThief(a[1], a.Length > 2 ? a[2] : null); else if (a[0] == "tg-quit") TgQuit(); else if (a[0] == "tg-install") TgInstall(); else if (a[0] == "tg-serve") TgServe(); else if (a[0] == "tg-check") TgCheck(); else if (a[0] == "tg-thief") TgThief(a[1]);
+            if (a[0] == "service") System.ServiceProcess.ServiceBase.Run(new PawsService()); else if (a[0] == "boot-probe") BootProbe(); else if (a[0] == "tg-backup") TgBackupNow();
+            else if (a[0] == "run") Run(); else if (a[0] == "good") GoodApp(); else if (a[0] == "thief") Thief(a[1]);
+            else if (a[0] == "sig-thief") SigThief(a[1], a.Length > 2 ? a[2] : null); else if (a[0] == "tg-quit") TgQuit(); else if (a[0] == "tg-install") TgInstall(); else if (a[0] == "tg-check") TgCheck(); else if (a[0] == "tg-thief") TgThief(a[1]);
             return 0;
         }
         catch (Exception e) { try { Log("EXCEPTION " + e); } catch { } return 1; }
@@ -135,7 +136,14 @@ static partial class Guard
     {
         var acl = new DirectorySecurity(); acl.SetSecurityDescriptorSddlForm("O:SYG:SYD:P(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)");
         if (!Directory.Exists(Mnt)) Directory.CreateDirectory(Mnt, acl);
-        if (Directory.Exists(view) && !IsLink(view)) throw new Exception("на месте " + view + " обычная папка, не подменяю её");
+        // Пока службы не было, на этом месте могли создать папку или чужую ссылку. Не удаляем, отодвигаем.
+        if (GetFileAttributes(view) != 0xFFFFFFFF && !string.Equals(LinkTarget(view), Mnt + "\\" + id, StringComparison.OrdinalIgnoreCase))
+        {
+            string aside = view + ".foreign-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"); Directory.Move(view, aside); Log("на месте данных было чужое, отложено: " + aside);
+        }
+        // После жёсткого выключения точка прошлого тома остаётся и ведёт в никуда, WinFsp на ней падает с 0xC000003A.
+        // RemoveDirectory убирает только саму точку или пустую папку, содержимое не тронет.
+        if (GetFileAttributes(Mnt + "\\" + id) != 0xFFFFFFFF) Log("старая точка монтирования убрана: " + RemoveDirectory(Mnt + "\\" + id));
         Mounted = new FileSystemHost(fs); int r = Mounted.Mount(Mnt + "\\" + id, null, false, 0); if (r < 0) return r;
         if (!IsLink(view))
         {

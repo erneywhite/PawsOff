@@ -3,11 +3,11 @@
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 if ((Get-CimInstance Win32_ComputerSystem).Model -notmatch 'VMware|Virtual') { throw 'Это не виртуальная машина' }
-$root = 'C:\PawsGuard'; $bin = "$root\service"; $fsp = 'C:\Program Files (x86)\WinFsp'; $exe = "$bin\PawsGuardTg.exe"; $new = "$bin\new.exe"; $serve = 'PawsGuardTelegram'
+$root = 'C:\PawsGuard'; $bin = "$env:ProgramFiles\PawsOffTest"; $fsp = 'C:\Program Files (x86)\WinFsp'; $exe = "$bin\PawsGuardTg.exe"; $new = "$bin\new.exe"; $serve = 'PawsOffTest'; $old = 'PawsGuardTelegram'
 New-Item -ItemType Directory -Force $bin, "$root\out" | Out-Null
 Get-Process SafeProbe -ErrorAction SilentlyContinue | Stop-Process -Force   # прежний сейф
 if (-not (Test-Path "$bin\winfsp-msil.dll")) { Copy-Item "$fsp\bin\winfsp-msil.dll" $bin }
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /nowarn:0649,0169,0675 /target:winexe /platform:x64 /main:Guard /out:$new "/r:$bin\winfsp-msil.dll" 'C:\PawsTestBin\GuardTest.cs' 'C:\PawsTestBin\GuardTelegram.cs' 'C:\PawsTestBin\Identity.cs' "$fsp\samples\passthrough-dotnet\Program.cs"
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /nowarn:0649,0169,0675 /target:winexe /platform:x64 /main:Guard /out:$new "/r:$bin\winfsp-msil.dll" /r:System.ServiceProcess.dll 'C:\PawsTestBin\GuardTest.cs' 'C:\PawsTestBin\GuardTelegram.cs' 'C:\PawsTestBin\Identity.cs' 'C:\PawsTestBin\GuardService.cs' "$fsp\samples\passthrough-dotnet\Program.cs"
 if ($LASTEXITCODE) { exit 1 }
 # Пользователю только чтение: exe запускается от SYSTEM.
 icacls $bin /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /q | Out-Null
@@ -20,22 +20,33 @@ function Invoke-Once($mode, $file = $exe) {
     Unregister-ScheduledTask PawsGuardOnce -Confirm:$false
 }
 function Show-Logs { Get-ChildItem "$root\out\*.txt" | Sort-Object LastWriteTime | ForEach-Object { "=== $($_.Name)"; Get-Content $_.FullName -Encoding UTF8 | Select-Object -First 12 } }
-if (Get-ScheduledTask $serve -ErrorAction SilentlyContinue) {
+$svc = Get-Service $serve -ErrorAction SilentlyContinue; $task = Get-ScheduledTask $old -ErrorAction SilentlyContinue
+if ($svc -or $task) {
     # Обновление охраны: Telegram закрываем просьбой, если не закрылся, ничего не трогаем.
     Invoke-Once 'tg-quit' $new
     if (Get-Process Telegram -ErrorAction SilentlyContinue) { throw 'Telegram не закрылся, охрана прежняя' }
-    Stop-ScheduledTask $serve; Start-Sleep 1
+    if ($task) { Stop-ScheduledTask $old; Unregister-ScheduledTask $old -Confirm:$false }
+    if ($svc) { Stop-Service $serve }
+    Start-Sleep 1
 }
 Move-Item $new $exe -Force
-if (-not (Get-ScheduledTask $serve -ErrorAction SilentlyContinue)) {
-    Invoke-Once 'tg-install'
-    if (Select-String "$root\out\install.txt" -Pattern 'EXCEPTION' -Quiet) { Show-Logs; exit 1 }
-    $set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    Register-ScheduledTask $serve -User SYSTEM -RunLevel Highest -Settings $set -Trigger (New-ScheduledTaskTrigger -AtStartup) -Action (New-ScheduledTaskAction -Execute $exe -Argument 'tg-serve') | Out-Null
-    Remove-Item "$([Environment]::GetFolderPath('Desktop'))\Telegram Safe.lnk" -ErrorAction SilentlyContinue
+if (-not $svc) {
+    if (-not $task) {
+        Invoke-Once 'tg-install'
+        if (Select-String "$root\out\install.txt" -Pattern 'EXCEPTION' -Quiet) { Show-Logs; exit 1 }
+        Remove-Item "$([Environment]::GetFolderPath('Desktop'))\Telegram Safe.lnk" -ErrorAction SilentlyContinue
+    }
+    # Драйвер в зависимостях: сама служба не может запустить его, пока Windows запускает службы.
+    # shortcut: имя драйвера меняется с версией WinFsp, при его обновлении зависимость надо переписать.
+    $driver = (Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | Where-Object { $_.PSChildName -match '^WinFsp(\+|$)' -and $_.GetValue('Type') -eq 2 }).PSChildName
+    if (@($driver).Count -ne 1) { throw "драйвер WinFsp не определился: $driver" }
+    # Группа перед ProfSvc_Group: профиль пользователя загружается после нас.
+    sc.exe create $serve binPath= "\`"$exe\`" service" start= auto group= 'Event Log' depend= $driver DisplayName= 'Paws Off (test)' | Out-Null
+    if ($LASTEXITCODE) { throw "служба не создалась: $LASTEXITCODE" }
+    sc.exe failure $serve reset= 60 actions= restart/0/restart/1000/restart/5000 | Out-Null; sc.exe failureflag $serve 1 | Out-Null
 }
-Start-ScheduledTask $serve; Start-Sleep 2
+Start-Service $serve
 if (-not (Select-String "$root\out\serve.txt" -Pattern 'охрана включена: 0x0' -Encoding UTF8 -Quiet)) { Show-Logs; exit 1 }
 Invoke-Once 'tg-check'
 Show-Logs
-"охрана: $((Get-ScheduledTask $serve).State)"
+"охрана: $((Get-Service $serve).Status)"

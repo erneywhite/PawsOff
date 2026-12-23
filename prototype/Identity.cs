@@ -9,7 +9,8 @@ using System.Security.Cryptography.X509Certificates;
 sealed class AppRule
 {
     public readonly string Exe, Publisher; // Publisher null: только путь, для тестовых программ без подписи
-    readonly Dictionary<string, string> cache = new Dictionary<string, string>();
+    // Помним только удачные проверки: временный сбой в начале загрузки не должен запереть программу до перезапуска.
+    readonly HashSet<string> cache = new HashSet<string>();
     public AppRule(string exe, string publisher) { Exe = exe; Publisher = publisher; }
 
     // null: своя программа, иначе причина отказа.
@@ -23,8 +24,8 @@ sealed class AppRule
             if (Publisher == null) return null;
             // Время запуска в ключе, чтобы чужой процесс не получил ответ по старому PID.
             long start, a, b, c; if (!Native.GetProcessTimes(h, out start, out a, out b, out c)) return "нет времени запуска";
-            string key = pid + ":" + start, why;
-            lock (cache) if (!cache.TryGetValue(key, out why)) cache[key] = why = Verify(h, path);
+            string key = pid + ":" + start; lock (cache) if (cache.Contains(key)) return null;
+            string why = Verify(h, path); if (why == null) lock (cache) cache.Add(key);
             return why;
         }
         finally { Native.CloseHandle(h); }
