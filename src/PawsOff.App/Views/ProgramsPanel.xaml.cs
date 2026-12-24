@@ -39,10 +39,13 @@ public partial class ProgramsPanel : UserControl
     {
         Sync();
         // WPF помнит для экранного диктора старые строки отказов, и новую он не находит, хотя на экране она есть.
-        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
         {
             foreach (var part in new UIElement[] { this, RefusalsScroll, RefusalsList })
                 UIElementAutomationPeer.FromElement(part)?.ResetChildrenCache();
+            // Строка могла попасть в кэш до того, как в ней появилась кнопка.
+            foreach (var row in UIElementAutomationPeer.FromElement(RefusalsList)?.GetChildren() ?? [])
+                row.ResetChildrenCache();
         });
     }
 
