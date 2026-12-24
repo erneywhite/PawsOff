@@ -4,6 +4,19 @@ using PawsOff.Core;
 
 namespace PawsOff.Protection;
 
+/// <summary>
+/// На каком шаге папка. Пишется в настройки до самого шага: если службу убьют посередине, она продолжит с него.
+/// Имена лежат в файле, не переименовывать.
+/// </summary>
+public enum VaultStage
+{
+    Guarded,
+    /// <summary>Решили сторожить, данные ещё на старом месте.</summary>
+    Taking,
+    /// <summary>Решили не сторожить: пускаю всех и жду, когда программу закроют, чтобы вернуть папку.</summary>
+    Releasing,
+}
+
 /// <summary>Одна охраняемая папка. Файл с настройками лежит там, куда пишет только SYSTEM.</summary>
 public sealed record VaultConfig
 {
@@ -25,6 +38,7 @@ public sealed record VaultConfig
     /// <summary>Программа без подписи: подделать её проще, поэтому это надо указать явно.</summary>
     public bool AllowUnsigned { get; init; }
     public required string UserSid { get; init; }
+    public VaultStage Stage { get; init; }
 }
 
 public sealed record GuardConfig

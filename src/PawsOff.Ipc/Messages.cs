@@ -4,8 +4,8 @@ using PawsOff.Core;
 namespace PawsOff.Ipc;
 
 /// <summary>
-/// Сообщения канала. Доступ к данным открывает только <see cref="PauseGuard"/>, и только
-/// с верным PIN: проверяет его служба, она же считает попытки.
+/// Сообщения канала. Доступ к данным открывают только <see cref="PauseGuard"/> и <see cref="SkipPrograms"/>, и
+/// только с верным PIN: проверяет его служба, она же считает попытки.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(Hello), "hello")]
@@ -15,6 +15,10 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(PauseGuard), "pauseGuard")]
 [JsonDerivedType(typeof(NewRecoveryKey), "newRecoveryKey")]
 [JsonDerivedType(typeof(ConfirmRecoveryKey), "confirmRecoveryKey")]
+[JsonDerivedType(typeof(GetPrograms), "getPrograms")]
+[JsonDerivedType(typeof(GuardProgram), "guardProgram")]
+[JsonDerivedType(typeof(SkipPrograms), "skipPrograms")]
+[JsonDerivedType(typeof(Programs), "programs")]
 [JsonDerivedType(typeof(PinAnswer), "pinAnswer")]
 [JsonDerivedType(typeof(Welcome), "welcome")]
 [JsonDerivedType(typeof(Snapshot), "snapshot")]
@@ -34,6 +38,11 @@ public sealed record SetPin(int RequestId, string? OldPin, string NewPin) : IpcM
 public sealed record PauseGuard(int RequestId, string Pin) : IpcMessage;
 public sealed record NewRecoveryKey(int RequestId, string Pin) : IpcMessage;
 public sealed record ConfirmRecoveryKey(int RequestId, string Key) : IpcMessage;
+/// <summary>Поискать программы заново. Ответ приходит, когда поиск закончится.</summary>
+public sealed record GetPrograms : IpcMessage;
+/// <summary>Взять под охрану. Папку служба знает сама, поэтому здесь только имя из её же списка.</summary>
+public sealed record GuardProgram(int RequestId, string Id) : IpcMessage;
+public sealed record SkipPrograms(int RequestId, IReadOnlyList<string> Ids, string Pin) : IpcMessage;
 
 // Служба → приложение.
 public sealed record Welcome : IpcMessage;
@@ -44,6 +53,7 @@ public sealed record EventChanged(DenialEvent Event) : IpcMessage;
 /// <summary>Запись о самом стороже: неверный PIN, попытка остановить службу.</summary>
 public sealed record SelfChanged(SelfEvent Event) : IpcMessage;
 public sealed record ProgramChanged(ProtectedProgramState Program) : IpcMessage;
+public sealed record Programs(ProgramList List) : IpcMessage;
 public sealed record DecisionResult(int RequestId, bool Success, string? Message) : IpcMessage;
 public sealed record PinAnswer(int RequestId, PinResult Result, AccessState Access) : IpcMessage;
 public sealed record Error(ErrorCode Code, string Message) : IpcMessage;

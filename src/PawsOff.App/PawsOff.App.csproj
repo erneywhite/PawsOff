@@ -20,6 +20,7 @@
     <EmbeddedResource Include="..\..\assets\icon.ico" LogicalName="icon.ico" />
     <EmbeddedResource Include="..\..\assets\icon-alert.ico" LogicalName="icon-alert.ico" />
     <Resource Include="Fonts\*.ttf" />
+    <Resource Include="Resources\kofi.png" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PawsOff.Core\PawsOff.Core.csproj" />

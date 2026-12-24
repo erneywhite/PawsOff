@@ -10,6 +10,21 @@ namespace PawsOff.Core.Catalog;
 /// </summary>
 public sealed record ProfileEnvironment
 {
+    /// <summary>
+    /// shortcut: папки AppData считаем стоящими на обычном месте. Перенесённые в другое место через политику
+    /// не найдём, переделать, когда такое встретится.
+    /// </summary>
+    public static ProfileEnvironment For(string profile)
+    {
+        static string Folder(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder);
+        return new()
+        {
+            UserProfile = profile, AppData = profile + @"\AppData\Roaming", LocalAppData = profile + @"\AppData\Local",
+            ProgramFiles = Folder(Environment.SpecialFolder.ProgramFiles), ProgramFilesX86 = Folder(Environment.SpecialFolder.ProgramFilesX86),
+            ProgramData = Folder(Environment.SpecialFolder.CommonApplicationData),
+        };
+    }
+
     public required string UserProfile { get; init; }
     public required string AppData { get; init; }
     public required string LocalAppData { get; init; }
@@ -58,7 +73,8 @@ public sealed record FoundProgram(CatalogEntry Program, string? ExePath, IReadOn
 }
 
 /// <summary>Программа не из каталога. Known: точно знаем, что воровать в ней нечего.</summary>
-public sealed record OtherProgram(string Name, string? Publisher, bool Known);
+/// <param name="Folder">Где стоит; null, если Windows этого не знает.</param>
+public sealed record OtherProgram(string Name, string? Publisher, bool Known, string? Folder = null);
 
 public sealed record ScanResult(IReadOnlyList<FoundProgram> Found, IReadOnlyList<OtherProgram> Others);
 
@@ -84,7 +100,7 @@ public sealed partial class ProgramScanner(
         var others = _sources.Installed
             .Where(p => !found.Any(f => Same(f, p)))
             .Select(p => new OtherProgram(p.Name, p.Publisher,
-                harmless?.Any(h => p.Name.Contains(h, StringComparison.OrdinalIgnoreCase)) == true))
+                harmless?.Any(h => p.Name.Contains(h, StringComparison.OrdinalIgnoreCase)) == true, p.Folder is { Length: > 0 } folder ? folder : null))
             .DistinctBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .OrderBy(p => p.Known)
             .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)

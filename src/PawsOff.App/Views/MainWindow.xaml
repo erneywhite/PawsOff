@@ -196,29 +196,51 @@
                     <RowDefinition />
                 </Grid.RowDefinitions>
                 <DockPanel>
-                    <v:StateMark Margin="16,0,10,0" VerticalAlignment="Center" State="{Binding State, Mode=OneWay}" />
                     <!-- Ширина по самой длинной надписи: вкладки не должны ездить при смене состояния. -->
-                    <StackPanel Width="152" Margin="0,0,12,0" VerticalAlignment="Center">
-                        <TextBlock LineHeight="17" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" Text="{app:T AppName}" />
-                        <TextBlock x:Name="StateLabel" Style="{StaticResource Head}" FontSize="12" LineHeight="15" LineStackingStrategy="BlockLineHeight"
-                                   Text="{Binding StateText, Mode=OneWay}" />
-                    </StackPanel>
+                    <Button Width="250" Height="40" Margin="8,0,4,0" Click="OnHead" ToolTip="{Binding HeadTip, Mode=OneWay}"
+                            FocusVisualStyle="{StaticResource Look.FocusVisual}" WindowChrome.IsHitTestVisibleInChrome="True"
+                            AutomationProperties.Name="{Binding HeadName, Mode=OneWay}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Back" Padding="8,0" CornerRadius="10" Background="Transparent">
+                                    <DockPanel>
+                                        <v:StateMark Margin="0,0,10,0" VerticalAlignment="Center" State="{Binding State, Mode=OneWay}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontSize="18" LineHeight="22" LineStackingStrategy="BlockLineHeight"
+                                                       FontWeight="Medium" Foreground="{DynamicResource Look.Text}" Text="{app:T AppName}" />
+                                            <TextBlock x:Name="StateLabel" Style="{StaticResource Head}" Foreground="{DynamicResource Look.Text}" FontSize="12" FontWeight="SemiBold"
+                                                       LineHeight="15" LineStackingStrategy="BlockLineHeight" Text="{Binding StateText, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Back" Property="Background" Value="{DynamicResource Look.Hover}" />
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Back" Property="Background" Value="{DynamicResource Look.Pane}" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="On">
+                                        <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.On}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Partial">
+                                        <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Off">
+                                        <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Setup">
+                                        <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                                    </DataTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
                     <TabPanel IsItemsHost="True" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 </DockPanel>
                 <!-- По этому имени WPF отдаёт содержимое вкладки программам чтения с экрана. -->
                 <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" />
             </Grid>
-            <ControlTemplate.Triggers>
-                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="On">
-                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.On}" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Partial">
-                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Off">
-                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
-                </DataTrigger>
-            </ControlTemplate.Triggers>
         </ControlTemplate>
     </Window.Resources>
 
@@ -242,7 +264,7 @@
             </Border>
 
             <Grid>
-            <TabControl x:Name="Tabs" Template="{StaticResource Shell}" AutomationProperties.Name="{Binding StateText, Mode=OneWay}" Foreground="{DynamicResource Look.Text}">
+            <TabControl x:Name="Tabs" SelectionChanged="OnTab" Template="{StaticResource Shell}" AutomationProperties.Name="{Binding StateText, Mode=OneWay}" Foreground="{DynamicResource Look.Text}">
                 <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Guard}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -341,6 +363,10 @@
                                        Visibility="{Binding IsJournalEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
                         </StackPanel>
                     </Grid>
+                </TabItem>
+
+                <TabItem x:Name="ProgramsTab" Style="{StaticResource Look.Tab}" Header="{app:T Tab_Programs}">
+                    <v:ProgramsPanel DataContext="{Binding Catalog}" />
                 </TabItem>
 
                 <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Journal}">
@@ -550,6 +576,9 @@
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Command}" Tag="{app:T Settings_CommandNote}">
                                         <Button Style="{StaticResource Look.CommandField}" Content="{x:Static app:EmergencyCommand.Text}" ToolTip="{app:T Key_CommandCopy}"
                                                 AutomationProperties.HelpText="{app:T Key_CommandCopy}" Width="360" Click="OnCopyCommand" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_About}" Tag="{Binding AboutNote, Mode=OneWay}">
+                                        <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Settings_AboutOpen}" Click="OnAbout" />
                                     </HeaderedContentControl>
                                     <TextBlock Margin="16,16,16,8" Foreground="{DynamicResource Look.Text2}" Text="{app:T Settings_GuardNote}" />
                                     <Border Height="1" Background="{DynamicResource Look.Rule}" />

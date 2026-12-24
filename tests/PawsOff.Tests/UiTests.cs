@@ -9,6 +9,7 @@ using PawsOff.App;
 using PawsOff.App.ViewModels;
 using PawsOff.App.Views;
 using PawsOff.Core;
+using PawsOff.Core.Catalog;
 using PawsOff.Service;
 
 namespace PawsOff.Tests;
@@ -38,6 +39,7 @@ public class ResourceTests
         var keys = Enum.GetNames<ProtectionStatus>().Select(n => "Protection_" + n)
             .Concat(Enum.GetNames<ProgramKind>().Select(n => "Risk_" + n))
             .Concat(Enum.GetNames<SelfEventKind>().SelectMany(n => new[] { "Self_" + n, "SelfAnswer_" + n })).Concat(["Self_KilledBy", "Self_WindowKilledBy", "Self_ByUnknown"])
+            .Concat(GuardProblem.All.Select(n => "Problem_" + n)).Concat(Enum.GetNames<ProtectionLevel>().Select(n => "Level_" + n))
             .Concat(Enum.GetNames<UserDecision>().Select(n => "Decision_" + n));
 
         Assert.All(keys, key => Assert.Contains(key, english.Keys));
@@ -98,6 +100,17 @@ public class WindowTests
         var alert = new AlertViewModel((_, _) => Task.FromResult(GuardActionResult.Ok), main.Text);
         alert.Update(entry);
 
+        ProgramList List(DemoGuard from, params string[] skipped)
+        {
+            var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            var registry = new ProgramRegistry(from, path, _ => PawsOff.App.Backend.LocalGuardClient.DemoPrograms());
+            foreach (var id in skipped)
+                registry.Skip("u", [registry.Get("u", false).Programs.First(p => p.Id.StartsWith(id, StringComparison.Ordinal)).Id]);
+            File.Delete(path);
+            return registry.Get("u", false);
+        }
+
+        main.SetPrograms(List(guard));
         var mainWindow = new MainWindow(main);
         var tabs = (System.Windows.Controls.TabControl)mainWindow.FindName("Tabs");
         for (var i = 0; i < tabs.Items.Count; i++)
@@ -107,7 +120,7 @@ public class WindowTests
         }
 
         Assert.Equal(main.StateText, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(tabs).GetName());
-        tabs.SelectedIndex = 1;
+        tabs.SelectedIndex = 2;
         main.Selected = main.Journal[1];
         Render(mainWindow, "journal-few");
 
@@ -125,6 +138,43 @@ public class WindowTests
         var two = one with { Id = "discord", Name = "Discord", Status = ProtectionStatus.Off };
         var live = new MainViewModel(false, new AppSettings(), _ => { }, _ => { });
         var liveWindow = new MainWindow(live);
+        // Экран «Программы» в разных положениях.
+        var demo = new DemoGuard();
+        foreach (var id in new[] { "discord", "browsers" })
+            demo.Remove(id);
+        var page = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
+        page.Reset(demo.Programs, demo.Settings);
+        page.SetPrograms(List(demo));
+        var pageWindow = new MainWindow(page);
+        ((System.Windows.Controls.TabControl)pageWindow.FindName("Tabs")).SelectedIndex = 1;
+        Assert.Equal("New", page.State);
+        var copy = page.Catalog.Undecided.Single();
+        Assert.Contains("D:", copy.Name);
+        page.Catalog.Select(copy.Id);
+        Render(pageWindow, "programs-new");
+        page.Catalog.Select("telegram");
+        page.Catalog.Mark("telegram");
+        Render(pageWindow, "programs-marked");
+        page.SetPrograms(List(demo, "telegram-"));
+        page.Catalog.Mark("telegram");
+        page.Catalog.GuardAsync("telegram").Wait();
+        Assert.Equal("On", page.State);
+        Render(pageWindow, "programs-guarded");
+        page.UpdateProgram(demo.Programs[0] with { Status = ProtectionStatus.Off, Problem = GuardProblem.Running });
+        Assert.Equal("Setup", page.State);
+        Render(pageWindow, "programs-waits");
+        page.Catalog.Select("chrome");
+        Render(pageWindow, "programs-soon");
+        page.Catalog.Toggle("Unknown");
+        page.Catalog.Select(page.Catalog.Rows.OfType<ItemRow>().Last().Id);
+        Render(pageWindow, "programs-unknown");
+        page.Catalog.ShowRefusals();
+        Render(pageWindow, "programs-refusals");
+        var about = new AboutWindow();
+        Render(about, "about");
+        ((System.Windows.Controls.Button)about.FindName("Licenses")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Render(about, "about-licenses");
+
         foreach (var (state, programs) in new (string, ProtectedProgramState[])[]
             { ("On", [one]), ("Partial", [one, two]), ("Off", [two]), ("Empty", []), ("NoLink", [one]) })
         {
@@ -133,17 +183,20 @@ public class WindowTests
             Assert.Equal(state, live.State);
             Render(liveWindow, "state-" + state);
             foreach (var language in new[] { "en", "ru" })
+            foreach (var text in new[] { "On", "New", "Pending", "Partial", "Off", "Setup", "Empty", "NoLink" })
             {
                 Loc.Use(language);
-                var label = new System.Windows.Controls.TextBlock { FontFamily = (FontFamily)application.FindResource("Look.Font"), FontSize = 12, Text = live.StateText };
+                var label = new System.Windows.Controls.TextBlock { FontFamily = (FontFamily)application.FindResource("Look.Font"), FontSize = 12, FontWeight = FontWeights.SemiBold, Text = Loc.T("State_" + text) };
                 label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                Assert.True(label.DesiredSize.Width <= 152, $"Надпись не влезает в шапку: {label.Text}, {label.DesiredSize.Width:0}");
+                Assert.True(label.DesiredSize.Width <= 192, $"Надпись не влезает в шапку: {label.Text}, {label.DesiredSize.Width:0}");
             }
         }
 
         Render(new AlertWindow(alert, () => null), "alert");
         foreach (var purpose in Enum.GetValues<PinWindow.Purpose>())
             Render(new PinWindow(new PinClient(), purpose), "pin-" + purpose);
+        Render(new PinWindow(new PinClient(), PinWindow.Purpose.Skip, [new("a", "Telegram Desktop")]), "pin-skip-one");
+        Render(new PinWindow(new PinClient(), PinWindow.Purpose.Skip, [.. Enumerable.Range(1, 6).Select(i => new SkipItem("p" + i, "Program " + i))]), "pin-skip-many");
         var locked = new PinWindow(new PinClient(), PinWindow.Purpose.Exit);
         Press(locked);
         Render(locked, "pin-locked");
@@ -192,8 +245,9 @@ public class WindowTests
         }
 
         english.Selected = english.Journal[0];
+        english.SetPrograms(List(demo));
         var englishWindow = new MainWindow(english);
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 4; i++)
         {
             ((System.Windows.Controls.TabControl)englishWindow.FindName("Tabs")).SelectedIndex = i;
             Render(englishWindow, "main-light-en" + i);
@@ -223,6 +277,12 @@ public class WindowTests
             foreach (var id in new[] { "a", "b", "telegram" })
                 model.Update(entry with { Id = Guid.NewGuid(), ProgramIds = [id] });
             model.Selected = model.Journal[0];
+            ProgramCard Card(string id, string name, ProtectionLevel level, bool ready, ProgramChoice choice) => new(id, name, ProgramKind.Other, level, ready, false,
+                name, null, [@"C:\" + word + @"\" + phrase], null, choice, null);
+            model.SetPrograms(new([Card("a", word, ProtectionLevel.Must, true, ProgramChoice.Guard), Card("c", phrase, ProtectionLevel.Must, true, ProgramChoice.Undecided),
+                Card("d", word + "2", ProtectionLevel.Strong, false, ProgramChoice.Undecided), Card("e", phrase, ProtectionLevel.Strong, true, ProgramChoice.Skip)],
+                [new(word, phrase, false, @"C:\" + word)], programs));
+            model.Catalog.Mark("a");
             var window = new MainWindow(model);
             var tabs = (System.Windows.Controls.TabControl)window.FindName("Tabs");
             foreach (var (width, height) in new[] { (window.MinWidth, window.MinHeight), (960, 640), (1920, window.MinHeight), (window.MinWidth, 1300), (2560, 1400) })
@@ -287,7 +347,11 @@ public class WindowTests
         public event Action<ProtectedProgramState>? ProgramChanged { add { } remove { } }
         public event Action<AccessState>? AccessChanged { add { } remove { } }
         public event Action<SelfEvent>? SelfChanged { add { } remove { } }
+        public event Action<ProgramList>? ProgramsFound { add { } remove { } }
         public void Start() { }
+        public void FindPrograms() { }
+        public Task<GuardActionResult> GuardProgramAsync(string id) => Task.FromResult(GuardActionResult.Ok);
+        public Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public void Dispose() { }
         public Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision) => Task.FromResult(GuardActionResult.Ok);
         public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => Task.FromResult(new PinResult(PinOutcome.Ok));

@@ -1,0 +1,120 @@
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace PawsOff.Protection;
+
+/// <summary>
+/// Забирает папку программы в хранилище: переносит в пределах диска и закрывает от всех, кроме SYSTEM.
+/// Папкой до этого распоряжался пользователь, а с ним и любой вор, поэтому каждый шаг идёт по уже
+/// открытому описателю: подложенная ссылка увела бы службу в чужое место.
+/// </summary>
+internal static class VaultTake
+{
+    private const uint Owner = 1, Group = 2, Dacl = 4;
+
+    // Права помечены унаследованными: при возврате папки Windows сама заменит их обычными.
+    private static readonly byte[] File = Bytes("O:SYG:SYD:AI(A;ID;FA;;;SY)");
+    private static readonly byte[] Folder = Bytes("O:SYG:SYD:AI(A;OICIID;FA;;;SY)");
+    private static readonly byte[] Root = Bytes("O:SYG:SYD:P(A;OICI;FA;;;SY)");
+
+    /// <summary>Где хранить данные с этого места. Перенос в пределах диска мгновенный и не бывает наполовину.</summary>
+    /// <returns>null, если на диске нельзя закрыть папку.</returns>
+    public static string? Place(string view, string id, string data)
+    {
+        // Сетевая папка: буквы диска у неё нет, и DriveInfo на ней падает.
+        if (Path.GetPathRoot(view) is not { Length: 3 } root)
+            return null;
+        if (new DriveInfo(root) is not { DriveType: DriveType.Fixed, IsReady: true, DriveFormat: "NTFS" })
+            return null;
+        var vaults = string.Equals(root, Path.GetPathRoot(data), StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(data, "vaults") : Path.Combine(root, "PawsOffVaults");
+        var free = Path.Combine(vaults, id);
+        // Имя могло остаться от прошлого раза, когда папку не удалось вернуть. Чужие данные не трогаем.
+        for (var i = 2; Directory.Exists(free); i++)
+            free = Path.Combine(vaults, $"{id}-{i}");
+        return free;
+    }
+
+    /// <exception cref="IOException">Папку кто-то держит или это не та папка. Она осталась на месте.</exception>
+    public static void Run(string view, string real)
+    {
+        SystemFolders.EnsurePrivate(Path.GetDirectoryName(real)!);
+        const int restorePrivilege = 18;
+        Native.RtlAdjustPrivilege(restorePrivilege, true, false, out _);
+        using (var folder = Open(view, Native.Delete | Native.ReadAttributes | Native.Synchronize))
+        {
+            if (!IsPlainFolder(folder) || !string.Equals(FinalPath(folder), Path.GetFullPath(view), StringComparison.OrdinalIgnoreCase))
+                throw new IOException($"Это не обычная папка: {view}");
+            Rename(folder, real);
+        }
+
+        Seal(real);
+    }
+
+    /// <summary>
+    /// Сверху вниз: закрытую папку уже не подменить, поэтому к тому, что внутри, идём только после неё.
+    /// В ссылки не заходим.
+    /// </summary>
+    public static void Seal(string path) => Seal(path, Root);
+
+    private static void Seal(string path, byte[]? descriptor)
+    {
+        bool folder;
+        using (var handle = Open(path, Native.WriteDac | Native.WriteOwner | Native.ReadControl | Native.ReadAttributes))
+        {
+            folder = IsPlainFolder(handle);
+            if (!Native.SetKernelObjectSecurity(handle, Owner | Group | Dacl, descriptor ?? (folder ? Folder : File)))
+                throw new IOException($"Права не поставились: {path}", Native.LastError());
+        }
+
+        if (!folder)
+            return;
+        foreach (var child in Directory.EnumerateFileSystemEntries(@"\\?\" + path, "*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
+            Seal(child[4..], null);
+    }
+
+    private static SafeFileHandle Open(string path, uint access)
+    {
+        var handle = Native.CreateFile(@"\\?\" + path, access, Native.ShareAll, IntPtr.Zero, Native.OpenExisting,
+            Native.BackupSemantics | Native.OpenReparsePoint, IntPtr.Zero);
+        return handle.IsInvalid ? throw new IOException($"Не открывается: {path}", Native.LastError()) : handle;
+    }
+
+    private static bool IsPlainFolder(SafeFileHandle handle)
+    {
+        if (!Native.GetFileInformationByHandle(handle, out var info))
+            throw new IOException("Не вижу, что это за файл", Native.LastError());
+        var attributes = (FileAttributes)info.Attributes;
+        return attributes.HasFlag(FileAttributes.Directory) && !attributes.HasFlag(FileAttributes.ReparsePoint);
+    }
+
+    private static string FinalPath(SafeFileHandle handle)
+    {
+        var buffer = new StringBuilder(32768);
+        if (Native.GetFinalPathNameByHandle(handle, buffer, buffer.Capacity, 0) == 0)
+            throw new IOException("Не вижу настоящий путь", Native.LastError());
+        var path = buffer.ToString();
+        return path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path[4..] : path;
+    }
+
+    private static void Rename(SafeFileHandle folder, string target)
+    {
+        const int renameInfo = 3, nameAt = 20;
+        var name = Encoding.Unicode.GetBytes(@"\\?\" + target);
+        var info = new byte[nameAt + name.Length + 2]; // ReplaceIfExists и RootDirectory остаются нулями
+        BitConverter.TryWriteBytes(info.AsSpan(16), name.Length);
+        name.CopyTo(info, nameAt);
+        if (!Native.SetInfo(folder, renameInfo, info, info.Length))
+            throw new IOException("Папку держит другая программа", Native.LastError());
+    }
+
+    private static byte[] Bytes(string sddl)
+    {
+        var descriptor = new RawSecurityDescriptor(sddl);
+        var bytes = new byte[descriptor.BinaryLength];
+        descriptor.GetBinaryForm(bytes, 0);
+        return bytes;
+    }
+}

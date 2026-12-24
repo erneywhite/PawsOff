@@ -56,7 +56,10 @@ public partial class App : Application
             settings,
             s => SettingsFile.Save(settingsPath, s),
             entry => _alerts!.Reopen(entry),
-            Environment.UserName, Environment.MachineName);
+            Environment.UserName, Environment.MachineName)
+        {
+            Catalog = new ProgramsViewModel(_client.GuardProgramAsync, AskSkip, _client.FindPrograms),
+        };
         _main.ThemeChanged += UseTheme;
         _alerts = new AlertViewModel(_client.DecideAsync, _main.Text);
         _alerts.QueueChanged += SyncAlertWindow;
@@ -75,6 +78,8 @@ public partial class App : Application
         {
             _alerts.Clear();
             _main.Reset(programs, guard);
+            // От списка зависит и надпись в шапке: новую программу показываем, даже если вкладку не открывали.
+            _main.Catalog.Refresh();
             UpdateTray();
             foreach (var program in programs)
                 NativeWindow.RefreshFolder(program.DataPath);
@@ -86,6 +91,13 @@ public partial class App : Application
             UpdateTray();
             // Лапа на папке видна, только пока охрана включена. Служба до Проводника не достаёт: она в другом сеансе.
             NativeWindow.RefreshFolder(program.DataPath);
+        });
+        _client.ProgramsFound += list => Post(() =>
+        {
+            _main.SetPrograms(list);
+            UpdateTray();
+            foreach (var place in list.Programs.Where(p => p.Choice != ProgramChoice.Undecided).SelectMany(p => p.Places))
+                NativeWindow.RefreshFolder(place);
         });
         _client.EventChanged += entry => Post(() => OnEvent(entry));
         _client.SelfChanged += entry => Post(() => OnSelf(entry));
@@ -122,9 +134,18 @@ public partial class App : Application
         };
     }
 
-    private void AskPin(PinWindow.Purpose purpose) => AskPin(purpose, thenExit: false);
+    private void AskPin(PinWindow.Purpose purpose) => AskPin(purpose, null);
 
-    private void AskPin(PinWindow.Purpose purpose, bool thenExit)
+    // Пока PIN не придуман, спрашивать нечего: сначала придумать, потом ввести.
+    private void AskSkip(IReadOnlyList<SkipItem> programs)
+    {
+        if (_main!.HasPin)
+            AskPin(PinWindow.Purpose.Skip, null, programs);
+        else
+            AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Skip, null, programs));
+    }
+
+    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null)
     {
         if (_pinWindow is not null)
         {
@@ -132,15 +153,15 @@ public partial class App : Application
             return;
         }
 
-        _pinWindow = new PinWindow(_client!, purpose);
+        _pinWindow = new PinWindow(_client!, purpose, skip);
         _pinWindow.Closed += (_, _) =>
         {
             var done = _pinWindow.Done;
             _pinWindow = null;
             if (purpose == PinWindow.Purpose.Exit && done)
                 Quit();
-            else if (thenExit && done)
-                AskPin(PinWindow.Purpose.Exit);
+            else if (done)
+                then?.Invoke();
         };
         _pinWindow.Show();
         _pinWindow.Activate();
@@ -154,7 +175,7 @@ public partial class App : Application
         else if (_main.HasPin)
             AskPin(PinWindow.Purpose.Exit);
         else
-            AskPin(PinWindow.Purpose.Create, thenExit: true);
+            AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Exit));
     }
 
     private void Quit()

@@ -86,6 +86,26 @@ public sealed class PipeServer(
             Send(queue, new PinAnswer(id, result, State()));
         }
 
+        string? user = null;
+
+        // Поиск идёт секунды, поэтому цикл чтения его не ждёт: решение по замороженному важнее.
+        void SendPrograms(bool fresh)
+        {
+            if (host.Registry is not { } registry || (user ??= ClientUser.Sid(pipe)) is not { } sid)
+                return;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    Send(queue, new Programs(registry.Get(sid, fresh)));
+                }
+                catch (Exception ex)
+                {
+                    log?.Invoke("поиск программ не удался: " + ex);
+                }
+            }, CancellationToken.None);
+        }
+
         try
         {
             if (_clients.Count >= MaxClients || !verifier.Verify(pipe))
@@ -139,6 +159,23 @@ public sealed class PipeServer(
                         break;
                     case ConfirmRecoveryKey confirm:
                         Answer(confirm.RequestId, "проверка нового ключа восстановления", a => a.ConfirmRecoveryKey(confirm.Key));
+                        break;
+                    case GetPrograms:
+                        SendPrograms(fresh: true);
+                        break;
+                    case GuardProgram add:
+                        user ??= ClientUser.Sid(pipe);
+                        var added = host.Registry is { } registry && user is not null
+                            ? await Task.Run(() => registry.Guard(user, add.Id), stop.Token).ConfigureAwait(false) : new(false, GuardProblem.Unknown);
+                        log?.Invoke($"сторожить {add.Id}: {(added.Success ? "принято" : added.Error)}");
+                        SendPrograms(fresh: false);
+                        Send(queue, new DecisionResult(add.RequestId, added.Success, added.Error));
+                        break;
+                    case SkipPrograms skip:
+                        user ??= ClientUser.Sid(pipe);
+                        Answer(skip.RequestId, "не сторожить " + string.Join(", ", skip.Ids),
+                            _ => user is null ? new PinResult(PinOutcome.Unavailable) : host.Skip(user, skip.Ids, skip.Pin));
+                        SendPrograms(fresh: false);
                         break;
                     default:
                         throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение служба не принимает.");

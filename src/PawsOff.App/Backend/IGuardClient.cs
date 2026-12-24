@@ -16,9 +16,20 @@ public interface IGuardClient : IDisposable
     event Action<AccessState>? AccessChanged;
     event Action<SelfEvent>? SelfChanged;
 
+    /// <summary>Поиск программ закончился или изменился выбор.</summary>
+    event Action<ProgramList>? ProgramsFound;
+
     void Start();
 
     Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision);
+
+    /// <summary>Искать программы заново. Ответ придёт в <see cref="ProgramsFound"/>.</summary>
+    void FindPrograms();
+
+    Task<GuardActionResult> GuardProgramAsync(string id);
+
+    /// <summary>Перестать сторожить программы: один PIN на все.</summary>
+    Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin);
 
     Task<PinResult> SetPinAsync(string? oldPin, string newPin);
 

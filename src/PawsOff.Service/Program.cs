@@ -97,14 +97,26 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, SelfDef
         using var selfFile = new JournalFile<SelfEvent>(Path.Combine(options.DataDirectory, "self.jsonl"), hold: true);
         var self = new SelfJournal(selfFile);
         self.Faulted += ex => log.Write("Журнал сторожа не записан: " + ex.Message);
-        var guard = new WinFspGuard(config, options.DataDirectory, options.MountDirectory, log.Write);
+        var guard = new WinFspGuard(config, options.DataDirectory, options.MountDirectory, log.Write, changed =>
+        {
+            // Мы сами держим файл открытым, чтобы его не подменили; на миг записи отпускаем.
+            defense.Release(configPath);
+            try
+            {
+                changed.Save(configPath);
+            }
+            finally
+            {
+                defense.Hold([configPath]);
+            }
+        });
         var recovery = new RecoveryServer(access, () =>
         {
             self.Add(SelfEventKind.Emergency);
             defense.Release(configPath);
             defense.Locked = false;
             defense.Apply();
-            return [.. Dismantle(guard, config, configPath), .. StopForGood()];
+            return [.. Dismantle(guard, configPath), .. StopForGood()];
         }, log.Write);
         if (arguments.Contains(ServiceRecovery.RecoverArgument))
         {
@@ -172,8 +184,9 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, SelfDef
 
 // Что вернулось на место, из настроек убираем, прежний файл остаётся рядом. Что не вернулось, остаётся
 // в настройках: команду можно повторить.
-static IReadOnlyList<string> Dismantle(WinFspGuard guard, GuardConfig config, string configPath)
+static IReadOnlyList<string> Dismantle(WinFspGuard guard, string configPath)
 {
+    var config = guard.Config;
     var problems = guard.Dismantle();
     try
     {
@@ -210,7 +223,11 @@ static async Task RunAsync(
     log ??= Console.WriteLine;
     using var journal = new Journal(Path.Combine(options.DataDirectory, "journal.jsonl"), hold: !options.Console);
     access ??= new AccessGate(Path.Combine(options.DataDirectory, "access.json"));
-    using var host = new GuardHost(guard, journal, access: access, self: self);
+    using var host = new GuardHost(guard, journal, access: access, self: self)
+    {
+        Registry = new ProgramRegistry(guard, Path.Combine(options.DataDirectory, "choices.json"),
+            sid => UserScan.Run(sid, guard as WinFspGuard, log), guard is WinFspGuard real ? () => real.Places : null),
+    };
     host.Faulted += ex => log("Журнал не записан: " + ex.Message);
     host.EventChanged += e => log(
         $"{e.Time:HH:mm:ss} {e.Process.ImagePath} (pid {e.Process.Pid}), попыток {e.Attempts}, {e.Decision}");

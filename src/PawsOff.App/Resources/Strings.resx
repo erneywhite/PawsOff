@@ -215,7 +215,7 @@
   <data name="Key_CheckNote" xml:space="preserve"><value>Open the key you saved and paste all of it here. Until then neither the PIN nor the key works.</value></data>
   <data name="Key_Done" xml:space="preserve"><value>Check</value></data>
   <data name="Settings_Pin" xml:space="preserve"><value>PIN</value></data>
-  <data name="Settings_PinNote" xml:space="preserve"><value>I will ask for it when you exit or change the PIN or recovery key</value></data>
+  <data name="Settings_PinNote" xml:space="preserve"><value>I will ask for it when you exit, stop guarding a program or change the PIN or recovery key</value></data>
   <data name="Settings_PinCreate" xml:space="preserve"><value>Create</value></data>
   <data name="Settings_PinChange" xml:space="preserve"><value>Change</value></data>
   <data name="Settings_Key" xml:space="preserve"><value>Recovery key</value></data>
@@ -302,4 +302,95 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="SelfAnswer_Crashed" xml:space="preserve"><value>Started again and turned protection on</value></data>
   <data name="Self_WindowCrashed" xml:space="preserve"><value>My window crashed</value></data>
   <data name="SelfAnswer_WindowCrashed" xml:space="preserve"><value>Opened it again</value></data>
+  <data name="Tab_Programs" xml:space="preserve"><value>Programs</value></data>
+  <data name="State_New" xml:space="preserve"><value>found a new program</value></data>
+  <data name="State_Setup" xml:space="preserve"><value>protection is not on</value></data>
+  <data name="Tip_On" xml:space="preserve"><value>Open what I guard</value></data>
+  <data name="Tip_New" xml:space="preserve"><value>Decide whether to guard {0}</value></data>
+  <data name="Tip_NewMany" xml:space="preserve"><value>Decide about {0} new programs</value></data>
+  <data name="Tip_Pending" xml:space="preserve"><value>Open the journal with the frozen program</value></data>
+  <data name="Tip_Partial" xml:space="preserve"><value>Show what is still unprotected</value></data>
+  <data name="Tip_Off" xml:space="preserve"><value>Show what broke</value></data>
+  <data name="Tip_Setup" xml:space="preserve"><value>Continue setup</value></data>
+  <data name="Tip_Empty" xml:space="preserve"><value>Choose programs</value></data>
+  <data name="Tip_NoLink" xml:space="preserve"><value>Show what is known</value></data>
+  <data name="Guard_Failed" xml:space="preserve"><value>I could not start guarding, the files are locked for everyone: {0}</value></data>
+  <data name="Problem_Running" xml:space="preserve"><value>The program is running and holds its files. Quit it and I will lock the folder right away.</value></data>
+  <data name="Problem_Busy" xml:space="preserve"><value>Another program is holding the folder. I retry every few seconds.</value></data>
+  <data name="Problem_BadDisk" xml:space="preserve"><value>The data is on a removable or non-NTFS drive, and I cannot lock a folder there.</value></data>
+  <data name="Problem_BadSignature" xml:space="preserve"><value>The program is not signed the way I expect, so I did not start guarding it.</value></data>
+  <data name="Problem_Unknown" xml:space="preserve"><value>I cannot find this program anymore. Open the Programs tab again a bit later.</value></data>
+  <data name="Problem_NotSaved" xml:space="preserve"><value>I could not save my settings. Try again.</value></data>
+  <data name="Level_Must" xml:space="preserve"><value>Needs protection</value></data>
+  <data name="Level_Strong" xml:space="preserve"><value>Strongly advised</value></data>
+  <data name="Level_Optional" xml:space="preserve"><value>Up to you</value></data>
+  <data name="Level_Unknown" xml:space="preserve"><value>I don't know this one</value></data>
+  <data name="Level_Harmless" xml:space="preserve"><value>Not worth it</value></data>
+  <data name="Programs_Of" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Programs_Soon" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="Programs_Undecided" xml:space="preserve"><value>undecided</value></data>
+  <data name="Programs_NeedsPin" xml:space="preserve"><value>needs PIN</value></data>
+  <data name="Programs_NoLogin" xml:space="preserve"><value>no sign-in</value></data>
+  <data name="Programs_Refusals" xml:space="preserve"><value>Not guarded, your choice</value></data>
+  <data name="Programs_RefusalsNote" xml:space="preserve"><value>This isn't a fault. Putting one back under guard takes no PIN</value></data>
+  <data name="Programs_RefusalsEmpty" xml:space="preserve"><value>Nothing here yet</value></data>
+  <data name="Programs_Since" xml:space="preserve"><value>since {0}</value></data>
+  <data name="Programs_Guard" xml:space="preserve"><value>Guard</value></data>
+  <data name="Programs_Skip" xml:space="preserve"><value>Don't guard</value></data>
+  <data name="Programs_Marked" xml:space="preserve"><value>{0} marked, unguarded after the PIN</value></data>
+  <data name="Programs_Left" xml:space="preserve"><value>Undecided: {0}</value></data>
+  <data name="Programs_Next" xml:space="preserve"><value>Next: {0}</value></data>
+  <data name="Programs_EnterPin" xml:space="preserve"><value>Enter PIN</value></data>
+  <data name="Programs_Loading" xml:space="preserve"><value>Looking for programs…</value></data>
+  <data name="Programs_CopyOn" xml:space="preserve"><value>{0}, copy on {1}</value></data>
+  <data name="Programs_CopyIn" xml:space="preserve"><value>{0}, copy in {1}</value></data>
+  <data name="Page_Soon" xml:space="preserve"><value>I can't guard it yet, coming soon</value></data>
+  <data name="Page_SoonTail" xml:space="preserve"><value>Once I can, I'll ask you here.</value></data>
+  <data name="Page_NoLogin" xml:space="preserve"><value>Installed, but nobody has signed in yet</value></data>
+  <data name="Page_NoLoginSay" xml:space="preserve"><value>Nothing to steal yet. Once you sign in, I'll see the sign-in files and ask whether to guard them.</value></data>
+  <data name="Page_Busy" xml:space="preserve"><value>Starting to guard…</value></data>
+  <data name="Page_Marked" xml:space="preserve"><value>Marked “don't guard”, waiting for the PIN</value></data>
+  <data name="Page_Waits" xml:space="preserve"><value>The files are open for now, I will lock them when you quit the program</value></data>
+  <data name="Page_Failed" xml:space="preserve"><value>I could not start guarding, the files are locked for everyone</value></data>
+  <data name="Page_Open" xml:space="preserve"><value>The files are open right now</value></data>
+  <data name="Page_Guarded" xml:space="preserve"><value>Guarded</value></data>
+  <data name="Page_Skipped" xml:space="preserve"><value>Not guarded, your choice</value></data>
+  <data name="Page_Undecided" xml:space="preserve"><value>Undecided yet</value></data>
+  <data name="Page_Unknown" xml:space="preserve"><value>I don't know this program</value></data>
+  <data name="Page_UnknownSay" xml:space="preserve"><value>It isn't in my database, so I can't guard it yet.</value></data>
+  <data name="Page_Harmless" xml:space="preserve"><value>Nothing to steal here</value></data>
+  <data name="Page_HarmlessSay" xml:space="preserve"><value>Programs like this don't keep sign-ins or keys, so there is nothing to guard.</value></data>
+  <data name="Choice_GuardOn" xml:space="preserve"><value>Only the program itself gets to the files</value></data>
+  <data name="Choice_GuardOff" xml:space="preserve"><value>Only the program itself will get to the files. No PIN needed</value></data>
+  <data name="Choice_GuardStill" xml:space="preserve"><value>Still guarding. Click to keep it that way</value></data>
+  <data name="Choice_SkipOn" xml:space="preserve"><value>I won't bring it up again</value></data>
+  <data name="Choice_SkipOff" xml:space="preserve"><value>Needs the PIN, one for all refusals in a row</value></data>
+  <data name="Choice_SkipMarked" xml:space="preserve"><value>Marked. You can mark more, I'll ask for the PIN once</value></data>
+  <data name="Detail_Places" xml:space="preserve"><value>Where the data is</value></data>
+  <data name="Detail_Unclear" xml:space="preserve"><value>Settings point to</value></data>
+  <data name="Detail_OtherPublisher" xml:space="preserve"><value>Publisher</value></data>
+  <data name="Detail_Folder" xml:space="preserve"><value>Installed in</value></data>
+  <data name="Pin_SkipTitle" xml:space="preserve"><value>Stop guarding {0}?</value></data>
+  <data name="Pin_SkipTitleMany" xml:space="preserve"><value>Stop guarding these programs?</value></data>
+  <data name="Pin_SkipNote" xml:space="preserve"><value>Anyone will be able to read its files. Putting it back under guard takes no PIN.</value></data>
+  <data name="Pin_SkipNoteMany" xml:space="preserve"><value>Anyone will be able to read their files. Putting them back under guard takes no PIN.</value></data>
+  <data name="Pin_SkipMore" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="Pin_SkipButton" xml:space="preserve"><value>Stop guarding</value></data>
+  <data name="Settings_About" xml:space="preserve"><value>About</value></data>
+  <data name="Settings_AboutNote" xml:space="preserve"><value>Version {0}, program database of {1}</value></data>
+  <data name="Settings_AboutOpen" xml:space="preserve"><value>Open</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_Author" xml:space="preserve"><value>Author</value></data>
+  <data name="About_Base" xml:space="preserve"><value>Program database</value></data>
+  <data name="About_BaseValue" xml:space="preserve"><value>{0}, {1} programs</value></data>
+  <data name="About_Locks" xml:space="preserve"><value>Files are locked</value></data>
+  <data name="About_LocksValue" xml:space="preserve"><value>with WinFsp</value></data>
+  <data name="About_Bug" xml:space="preserve"><value>Found a bug</value></data>
+  <data name="About_BugValue" xml:space="preserve"><value>Write on GitHub, also about programs I don't know</value></data>
+  <data name="About_Licenses" xml:space="preserve"><value>Licenses</value></data>
+  <data name="About_WinFsp" xml:space="preserve"><value>GPLv3 with an exception for open source</value></data>
+  <data name="About_Coffee" xml:space="preserve"><value>Treat me to a coffee</value></data>
+  <data name="About_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="About_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="About_LinkFailed" xml:space="preserve"><value>I could not open the browser. The address: {0}</value></data>
 </root>

@@ -17,7 +17,7 @@ public sealed class DemoGuard : IGuard
 
     public event Action<DenialAttempt>? Denied;
     public event Action<ProcessKey>? ProcessExited;
-    public event Action<ProtectedProgramState>? ProgramChanged { add { } remove { } }
+    public event Action<ProtectedProgramState>? ProgramChanged;
 
     /// <param name="interval">Период событий; null — только по вызову <see cref="Emit"/>.</param>
     public DemoGuard(TimeSpan? interval = null, TimeSpan? firstDelay = null)
@@ -26,7 +26,21 @@ public sealed class DemoGuard : IGuard
         _firstDelay = firstDelay ?? TimeSpan.FromSeconds(3);
     }
 
-    public IReadOnlyList<ProtectedProgramState> Programs { get; } =
+    public GuardActionResult Add(GuardRequest r)
+    {
+        var state = new ProtectedProgramState(r.Id, r.Name, r.Kind, ProtectionStatus.Protected, r.DataPath, r.Publisher, null);
+        Programs = [.. Programs.Where(p => p.Id != r.Id), state];
+        ProgramChanged?.Invoke(state);
+        return GuardActionResult.Ok;
+    }
+
+    public GuardActionResult Remove(string id)
+    {
+        Programs = [.. Programs.Where(p => p.Id != id)];
+        return GuardActionResult.Ok;
+    }
+
+    public IReadOnlyList<ProtectedProgramState> Programs { get; private set; } =
     [
         new("telegram", "Telegram", ProgramKind.Telegram, ProtectionStatus.Protected,
             Home + @"\AppData\Roaming\Telegram Desktop\tdata", "Telegram FZ-LLC", null),

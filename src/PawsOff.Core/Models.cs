@@ -23,6 +23,20 @@ public static class GuardProblem
     public const string NoData = "NoData";
     /// <summary>WinFsp не установлен или повреждён.</summary>
     public const string NoDriver = "NoDriver";
+    /// <summary>Программа открыта и держит свои файлы: закрою, когда из неё выйдут.</summary>
+    public const string Running = "Running";
+    /// <summary>Папку держит кто-то другой, перенести её пока нельзя.</summary>
+    public const string Busy = "Busy";
+    /// <summary>Диск не NTFS или съёмный: ни прав, ни ссылок на нём нет.</summary>
+    public const string BadDisk = "BadDisk";
+    /// <summary>Подпись программы не та, что в базе: под охраной она бы не открылась.</summary>
+    public const string BadSignature = "BadSignature";
+    /// <summary>Такой программы в списке уже нет.</summary>
+    public const string Unknown = "Unknown";
+    /// <summary>Настройки охраны не записались.</summary>
+    public const string NotSaved = "NotSaved";
+
+    public static readonly IReadOnlyList<string> All = [NoData, NoDriver, Running, Busy, BadDisk, BadSignature, Unknown, NotSaved];
 }
 
 public sealed record ProtectedProgramState(

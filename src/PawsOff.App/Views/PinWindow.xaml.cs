@@ -7,20 +7,24 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using PawsOff.App.Backend;
+using PawsOff.App.ViewModels;
 using Microsoft.Win32;
 using PawsOff.Core;
 
 namespace PawsOff.App.Views;
 
-/// <summary>PIN: придумать, сменить, выйти из программы; и показ ключа восстановления. Проверяет всё служба.</summary>
+/// <summary>PIN: придумать, сменить, выйти из программы, перестать сторожить; и показ ключа восстановления. Проверяет всё служба.</summary>
 public partial class PinWindow : Window
 {
-    public enum Purpose { Create, Change, Exit, NewKey }
+    public enum Purpose { Create, Change, Exit, NewKey, Skip }
+
+    private const int MaxNames = 4;
 
     private enum Page { Pin, Key, Check }
 
     private readonly IGuardClient _client;
     private readonly Purpose _purpose;
+    private readonly IReadOnlyList<SkipItem> _skip;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private Page _page;
     private DateTime _lockedUntil;
@@ -30,8 +34,10 @@ public partial class PinWindow : Window
     /// <summary>Служба выполнила то, ради чего окно открывали.</summary>
     public bool Done { get; private set; }
 
-    public PinWindow(IGuardClient client, Purpose purpose)
+    /// <param name="skip">С каких программ снять охрану, для <see cref="Purpose.Skip"/>.</param>
+    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null)
     {
+        _skip = skip ?? [];
         _client = client;
         _purpose = purpose;
         InitializeComponent();
@@ -40,6 +46,19 @@ public partial class PinWindow : Window
         var text = "Pin_" + purpose;
         Heading.Text = Loc.T(text + "Title");
         Note.Text = Loc.T(text + "Note");
+        if (_skip.Count == 1)
+        {
+            Heading.Text = Loc.F("Pin_SkipTitle", _skip[0].Name);
+        }
+        else if (purpose == Purpose.Skip)
+        {
+            Heading.Text = Loc.T("Pin_SkipTitleMany");
+            var names = _skip.Take(MaxNames).Select(s => s.Name).ToList();
+            if (_skip.Count > MaxNames)
+                names.Add(Loc.F("Pin_SkipMore", _skip.Count - MaxNames));
+            Note.Text = string.Join('\n', names) + "\n\n" + Loc.T("Pin_SkipNoteMany");
+        }
+
         OldLabel.Text = Loc.T(purpose == Purpose.Change ? "Pin_Old" : "Pin_Pin");
         Ok.Content = Loc.T(text + "Button");
         No.Content = Loc.T("Pin_Cancel");
@@ -185,6 +204,7 @@ public partial class PinWindow : Window
         var result = _purpose switch
         {
             Purpose.Exit => await _client.PauseGuardAsync(Old.Password),
+            Purpose.Skip => await _client.SkipProgramsAsync([.. _skip.Select(s => s.Id)], Old.Password),
             Purpose.NewKey => await _client.NewRecoveryKeyAsync(Old.Password),
             Purpose.Change => await _client.SetPinAsync(Old.Password, New.Password),
             _ => await _client.SetPinAsync(null, New.Password),

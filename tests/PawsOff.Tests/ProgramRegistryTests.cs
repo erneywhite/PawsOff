@@ -1,0 +1,117 @@
+using PawsOff.App.ViewModels;
+using PawsOff.Core;
+using PawsOff.Core.Catalog;
+using PawsOff.Protection;
+
+namespace PawsOff.Tests;
+
+public sealed class ProgramRegistryTests : IDisposable
+{
+    private const string Usual = @"C:\Users\demo\AppData\Roaming\Telegram Desktop\tdata", Portable = @"D:\Portable\Telegram\tdata";
+    private readonly string _path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    private readonly DemoGuard _guard = new();
+    private readonly CatalogEntry _telegram = ProgramCatalog.Load().Single(p => p.Id == "telegram");
+
+    public ProgramRegistryTests()
+    {
+        foreach (var program in _guard.Programs.ToArray())
+            _guard.Remove(program.Id);
+    }
+
+    private ProgramRegistry Registry(params string[] places) => new(_guard, _path,
+        _ => new([new FoundProgram(_telegram, @"C:\Telegram\Telegram.exe", [.. places.Select(p => new FoundData(p, FoundBy.UsualPlace))])], []));
+
+    public void Dispose() => File.Delete(_path);
+
+    [Fact]
+    public void Every_copy_is_a_card_of_its_own()
+    {
+        var registry = Registry(Usual, Portable);
+        var cards = registry.Get("u", true).Programs;
+
+        Assert.Equal(["telegram", cards[1].Id], cards.Select(c => c.Id));
+        Assert.NotEqual("telegram", cards[1].Id);
+        Assert.All(cards, c => Assert.Equal(ProgramChoice.Undecided, c.Choice));
+        Assert.True(registry.Guard("u", cards[1].Id).Success);
+        Assert.Equal(Portable, _guard.Programs.Single().DataPath);
+        Assert.Equal([ProgramChoice.Undecided, ProgramChoice.Guard], registry.Get("u", false).Programs.Select(c => c.Choice));
+    }
+
+    [Fact]
+    public void Refusal_belongs_to_the_user_and_the_folder_and_survives_a_restart()
+    {
+        Assert.True(Registry(Usual).Skip("u", ["telegram"]).Success);
+
+        Assert.Equal(ProgramChoice.Skip, Registry(Usual).Get("u", true).Programs.Single().Choice);
+        Assert.Equal(ProgramChoice.Undecided, Registry(Portable).Get("u", true).Programs.Single().Choice);
+        Assert.Equal(ProgramChoice.Undecided, Registry(Usual).Get("other", true).Programs.Single().Choice);
+        Assert.True(Registry(Usual).Guard("u", "telegram").Success);
+        _guard.Remove("telegram");
+        Assert.Equal(ProgramChoice.Undecided, Registry(Usual).Get("u", true).Programs.Single().Choice);
+    }
+
+    [Fact]
+    public void Unknown_program_and_wrong_pin_change_nothing()
+    {
+        var registry = Registry(Usual);
+        Assert.False(registry.Guard("u", @"..\evil").Success);
+        Assert.True(registry.Guard("u", "telegram").Success);
+
+        var file = _path + ".access";
+        try
+        {
+            var access = new AccessGate(file);
+            var created = access.SetPin(null, "2580963");
+            access.ConfirmRecoveryKey(created.RecoveryKey!);
+            using var host = new GuardHost(_guard, new Journal(_path + ".journal"), access: access) { Registry = registry };
+            Assert.Equal(PinOutcome.Wrong, host.Skip("u", ["telegram"], "0000").Outcome);
+            Assert.Single(_guard.Programs);
+            Assert.Equal(PinOutcome.Ok, host.Skip("u", ["telegram"], "2580963").Outcome);
+            Assert.Empty(_guard.Programs);
+        }
+        finally
+        {
+            File.Delete(file);
+            File.Delete(_path + ".journal");
+        }
+    }
+
+    [Fact]
+    public void Vault_stays_on_the_same_drive()
+    {
+        var system = Path.GetPathRoot(Environment.SystemDirectory)!;
+        Assert.Equal(Path.Combine(system, "ProgramData", "PawsOff", "vaults", "x"),
+            VaultTake.Place(system + @"Users\demo\tdata", "x", Path.Combine(system, "ProgramData", "PawsOff")), ignoreCase: true);
+        Assert.Null(VaultTake.Place(@"\\server\share\tdata", "x", @"C:\ProgramData\PawsOff"));
+    }
+
+    [Fact]
+    public async Task Failed_guard_says_why_and_keeps_the_choice()
+    {
+        var model = new ProgramsViewModel(_ => Task.FromResult(new GuardActionResult(false, GuardProblem.BadSignature)));
+        model.Load(Registry(Usual).Get("u", true), new Dictionary<string, ProtectedProgramState>());
+        await model.GuardAsync("telegram");
+
+        Assert.False(model.Page!.IsGuard);
+        Assert.Contains(model.Page.Facts, f => f.Value == ProgramsViewModel.ProblemText(GuardProblem.BadSignature));
+        Assert.Equal("telegram", Assert.Single(model.Undecided).Id);
+    }
+
+    [Fact]
+    public void Marked_programs_go_to_one_pin_together()
+    {
+        IReadOnlyList<SkipItem>? asked = null;
+        var model = new ProgramsViewModel(null, items => asked = items);
+        var registry = Registry(Usual, Portable);
+        model.Load(registry.Get("u", true), new Dictionary<string, ProtectedProgramState>());
+        foreach (var program in model.Undecided.ToArray())
+            model.Mark(program.Id);
+        model.AskSkip();
+
+        Assert.Equal(2, asked!.Count);
+        registry.Skip("u", [.. asked.Select(a => a.Id)]);
+        model.Load(registry.Get("u", false), new Dictionary<string, ProtectedProgramState>());
+        Assert.False(model.HasMarked);
+        Assert.Equal(2, model.SkippedCount);
+    }
+}

@@ -215,7 +215,7 @@
   <data name="Key_CheckNote" xml:space="preserve"><value>Открой сохранённый ключ и вставь его сюда целиком. До этого ни PIN, ни ключ не действуют.</value></data>
   <data name="Key_Done" xml:space="preserve"><value>Проверить</value></data>
   <data name="Settings_Pin" xml:space="preserve"><value>PIN</value></data>
-  <data name="Settings_PinNote" xml:space="preserve"><value>Спрошу, когда решишь выйти, сменить PIN или ключ восстановления</value></data>
+  <data name="Settings_PinNote" xml:space="preserve"><value>Спрошу, когда решишь выйти, снять охрану, сменить PIN или ключ восстановления</value></data>
   <data name="Settings_PinCreate" xml:space="preserve"><value>Придумать</value></data>
   <data name="Settings_PinChange" xml:space="preserve"><value>Сменить</value></data>
   <data name="Settings_Key" xml:space="preserve"><value>Ключ восстановления</value></data>
@@ -302,4 +302,95 @@
   <data name="SelfAnswer_Crashed" xml:space="preserve"><value>Запустился заново и включил охрану</value></data>
   <data name="Self_WindowCrashed" xml:space="preserve"><value>Моё окно упало из-за ошибки</value></data>
   <data name="SelfAnswer_WindowCrashed" xml:space="preserve"><value>Открыл заново</value></data>
+  <data name="Tab_Programs" xml:space="preserve"><value>Программы</value></data>
+  <data name="State_New" xml:space="preserve"><value>нашёл новую программу</value></data>
+  <data name="State_Setup" xml:space="preserve"><value>охрана не включена</value></data>
+  <data name="Tip_On" xml:space="preserve"><value>Открыть, что под охраной</value></data>
+  <data name="Tip_New" xml:space="preserve"><value>Решить, сторожить ли {0}</value></data>
+  <data name="Tip_NewMany" xml:space="preserve"><value>Решить про новые программы, их {0}</value></data>
+  <data name="Tip_Pending" xml:space="preserve"><value>Открыть журнал с замороженной программой</value></data>
+  <data name="Tip_Partial" xml:space="preserve"><value>Показать, что осталось без охраны</value></data>
+  <data name="Tip_Off" xml:space="preserve"><value>Показать, что сломалось</value></data>
+  <data name="Tip_Setup" xml:space="preserve"><value>Продолжить настройку</value></data>
+  <data name="Tip_Empty" xml:space="preserve"><value>Выбрать программы</value></data>
+  <data name="Tip_NoLink" xml:space="preserve"><value>Показать, что известно</value></data>
+  <data name="Guard_Failed" xml:space="preserve"><value>Не смог включить охрану, файлы закрыты от всех: {0}</value></data>
+  <data name="Problem_Running" xml:space="preserve"><value>Программа запущена и держит свои файлы. Выйди из неё, и я сразу закрою папку.</value></data>
+  <data name="Problem_Busy" xml:space="preserve"><value>Папку держит другая программа. Пробую снова каждые несколько секунд.</value></data>
+  <data name="Problem_BadDisk" xml:space="preserve"><value>Данные лежат на съёмном диске или на диске не NTFS, там закрыть папку нельзя.</value></data>
+  <data name="Problem_BadSignature" xml:space="preserve"><value>Подпись у программы не та, которую я жду, поэтому под охрану я её не взял.</value></data>
+  <data name="Problem_Unknown" xml:space="preserve"><value>Этой программы я больше не нахожу. Открой вкладку «Программы» ещё раз чуть позже.</value></data>
+  <data name="Problem_NotSaved" xml:space="preserve"><value>Не смог сохранить свои настройки. Попробуй ещё раз.</value></data>
+  <data name="Level_Must" xml:space="preserve"><value>Нужна защита</value></data>
+  <data name="Level_Strong" xml:space="preserve"><value>Очень советую</value></data>
+  <data name="Level_Optional" xml:space="preserve"><value>По желанию</value></data>
+  <data name="Level_Unknown" xml:space="preserve"><value>Не знаю эту программу</value></data>
+  <data name="Level_Harmless" xml:space="preserve"><value>Не вижу смысла</value></data>
+  <data name="Programs_Of" xml:space="preserve"><value>{0} из {1}</value></data>
+  <data name="Programs_Soon" xml:space="preserve"><value>Скоро смогу охранять</value></data>
+  <data name="Programs_Undecided" xml:space="preserve"><value>не решено</value></data>
+  <data name="Programs_NeedsPin" xml:space="preserve"><value>ждёт PIN</value></data>
+  <data name="Programs_NoLogin" xml:space="preserve"><value>входа нет</value></data>
+  <data name="Programs_Refusals" xml:space="preserve"><value>Не сторожу по твоему выбору</value></data>
+  <data name="Programs_RefusalsNote" xml:space="preserve"><value>Это не поломка. Вернуть под охрану можно без PIN</value></data>
+  <data name="Programs_RefusalsEmpty" xml:space="preserve"><value>Здесь пока пусто</value></data>
+  <data name="Programs_Since" xml:space="preserve"><value>с {0}</value></data>
+  <data name="Programs_Guard" xml:space="preserve"><value>Сторожить</value></data>
+  <data name="Programs_Skip" xml:space="preserve"><value>Не сторожить</value></data>
+  <data name="Programs_Marked" xml:space="preserve"><value>Отмечено: {0}, сниму после PIN</value></data>
+  <data name="Programs_Left" xml:space="preserve"><value>Ещё не решено: {0}</value></data>
+  <data name="Programs_Next" xml:space="preserve"><value>Дальше: {0}</value></data>
+  <data name="Programs_EnterPin" xml:space="preserve"><value>Ввести PIN</value></data>
+  <data name="Programs_Loading" xml:space="preserve"><value>Ищу программы…</value></data>
+  <data name="Programs_CopyOn" xml:space="preserve"><value>{0}, копия на {1}</value></data>
+  <data name="Programs_CopyIn" xml:space="preserve"><value>{0}, копия в {1}</value></data>
+  <data name="Page_Soon" xml:space="preserve"><value>Скоро смогу охранять, пока не умею</value></data>
+  <data name="Page_SoonTail" xml:space="preserve"><value>Когда научусь, спрошу тебя здесь.</value></data>
+  <data name="Page_NoLogin" xml:space="preserve"><value>Стоит, но входа в ней ещё не было</value></data>
+  <data name="Page_NoLoginSay" xml:space="preserve"><value>Красть пока нечего. Как войдёшь, я увижу файлы входа и спрошу, сторожить ли их.</value></data>
+  <data name="Page_Busy" xml:space="preserve"><value>Беру под охрану…</value></data>
+  <data name="Page_Marked" xml:space="preserve"><value>Отмечена как «не сторожить», ждёт PIN</value></data>
+  <data name="Page_Waits" xml:space="preserve"><value>Файлы пока открыты, закрою, когда выйдешь из программы</value></data>
+  <data name="Page_Failed" xml:space="preserve"><value>Не смог включить охрану, файлы закрыты от всех</value></data>
+  <data name="Page_Open" xml:space="preserve"><value>Файлы сейчас открыты</value></data>
+  <data name="Page_Guarded" xml:space="preserve"><value>Под охраной</value></data>
+  <data name="Page_Skipped" xml:space="preserve"><value>Не сторожу по твоему выбору</value></data>
+  <data name="Page_Undecided" xml:space="preserve"><value>Ещё не решено</value></data>
+  <data name="Page_Unknown" xml:space="preserve"><value>Не знаю эту программу</value></data>
+  <data name="Page_UnknownSay" xml:space="preserve"><value>Её нет в моей базе, поэтому сторожить её я пока не могу.</value></data>
+  <data name="Page_Harmless" xml:space="preserve"><value>Красть в ней нечего</value></data>
+  <data name="Page_HarmlessSay" xml:space="preserve"><value>Входов и ключей такие программы не хранят, поэтому сторожить её незачем.</value></data>
+  <data name="Choice_GuardOn" xml:space="preserve"><value>К файлам пускаю только саму программу</value></data>
+  <data name="Choice_GuardOff" xml:space="preserve"><value>К файлам пущу только саму программу. PIN не нужен</value></data>
+  <data name="Choice_GuardStill" xml:space="preserve"><value>Пока сторожу. Нажми, чтобы оставить так</value></data>
+  <data name="Choice_SkipOn" xml:space="preserve"><value>Больше о ней не напоминаю</value></data>
+  <data name="Choice_SkipOff" xml:space="preserve"><value>Понадобится PIN, один на все отказы подряд</value></data>
+  <data name="Choice_SkipMarked" xml:space="preserve"><value>Отметил. Можно отметить и другие, PIN спрошу один раз</value></data>
+  <data name="Detail_Places" xml:space="preserve"><value>Где данные</value></data>
+  <data name="Detail_Unclear" xml:space="preserve"><value>Куда ведут настройки</value></data>
+  <data name="Detail_OtherPublisher" xml:space="preserve"><value>Издатель</value></data>
+  <data name="Detail_Folder" xml:space="preserve"><value>Где стоит</value></data>
+  <data name="Pin_SkipTitle" xml:space="preserve"><value>Не сторожить {0}?</value></data>
+  <data name="Pin_SkipTitleMany" xml:space="preserve"><value>Не сторожить эти программы?</value></data>
+  <data name="Pin_SkipNote" xml:space="preserve"><value>Файлы программы сможет прочитать кто угодно. Вернуть под охрану можно без PIN.</value></data>
+  <data name="Pin_SkipNoteMany" xml:space="preserve"><value>Их файлы сможет прочитать кто угодно. Вернуть под охрану можно без PIN.</value></data>
+  <data name="Pin_SkipMore" xml:space="preserve"><value>и ещё {0}</value></data>
+  <data name="Pin_SkipButton" xml:space="preserve"><value>Не сторожить</value></data>
+  <data name="Settings_About" xml:space="preserve"><value>О программе</value></data>
+  <data name="Settings_AboutNote" xml:space="preserve"><value>Версия {0}, база программ от {1}</value></data>
+  <data name="Settings_AboutOpen" xml:space="preserve"><value>Открыть</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Версия {0}</value></data>
+  <data name="About_Author" xml:space="preserve"><value>Автор</value></data>
+  <data name="About_Base" xml:space="preserve"><value>База программ</value></data>
+  <data name="About_BaseValue" xml:space="preserve"><value>от {0}, программ в ней: {1}</value></data>
+  <data name="About_Locks" xml:space="preserve"><value>Файлы закрываю</value></data>
+  <data name="About_LocksValue" xml:space="preserve"><value>с помощью WinFsp</value></data>
+  <data name="About_Bug" xml:space="preserve"><value>Сообщить об ошибке</value></data>
+  <data name="About_BugValue" xml:space="preserve"><value>Напиши на GitHub. Туда же про программы, которых я не знаю</value></data>
+  <data name="About_Licenses" xml:space="preserve"><value>Лицензии</value></data>
+  <data name="About_WinFsp" xml:space="preserve"><value>GPLv3 с исключением для открытых программ</value></data>
+  <data name="About_Coffee" xml:space="preserve"><value>Угостить автора кофе</value></data>
+  <data name="About_Back" xml:space="preserve"><value>Назад</value></data>
+  <data name="About_Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="About_LinkFailed" xml:space="preserve"><value>Не смог открыть браузер. Адрес: {0}</value></data>
 </root>

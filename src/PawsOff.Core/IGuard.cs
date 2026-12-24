@@ -22,6 +22,15 @@ public interface IGuard : IDisposable
     void Start();
 
     /// <summary>
+    /// Взять программу под охрану на ходу. Успех значит «принял и запомнил»: если программа открыта, папка
+    /// закроется позже, об этом скажет <see cref="ProgramChanged"/>.
+    /// </summary>
+    GuardActionResult Add(GuardRequest request);
+
+    /// <summary>Перестать сторожить и вернуть папку на место. Вызывать только после верного PIN.</summary>
+    GuardActionResult Remove(string id);
+
+    /// <summary>
     /// На паузе данные открыты всем, программы работают как без охраны. Вызывать только после верного PIN.
     /// </summary>
     void SetPaused(bool paused);
@@ -46,6 +55,8 @@ public sealed class NullGuard : IGuard
 
     public void Start() { }
     public void SetPaused(bool paused) { }
+    public GuardActionResult Add(GuardRequest request) => new(false, GuardProblem.Unknown);
+    public GuardActionResult Remove(string id) => new(false, GuardProblem.Unknown);
 
     public Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default) =>
         Task.FromResult(new GuardActionResult(false, "Охрана не подключена."));

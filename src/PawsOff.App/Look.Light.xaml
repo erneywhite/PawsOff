@@ -18,7 +18,7 @@
     <SolidColorBrush x:Key="Look.PrimaryText" Color="#FBFBFC" />
     <SolidColorBrush x:Key="Look.Refused" Color="#C01D15" />
     <SolidColorBrush x:Key="Look.Off" Color="#67666E" />
-    <SolidColorBrush x:Key="Look.On" Color="#1E8449" />
+    <SolidColorBrush x:Key="Look.On" Color="#1A7541" />
     <SolidColorBrush x:Key="Look.Hover" Color="#F0F0F3" />
     <SolidColorBrush x:Key="Look.Selected" Color="#E3E2E8" />
     <SolidColorBrush x:Key="Look.Paw" Color="#242326" />

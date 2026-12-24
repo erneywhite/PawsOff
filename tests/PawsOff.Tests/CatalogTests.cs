@@ -395,7 +395,7 @@ public class DataPlacesTests
                 new("Telegram Desktop", Signed, FakeProfile.Roaming + @"\Telegram Desktop", null)],
         };
 
-        Assert.Equal([new("Какой-то кошелёк", null, false), new OtherProgram("Microsoft Visual C++ 2022", "Microsoft", true)],
+        Assert.Equal([new("Какой-то кошелёк", null, false, @"D:\w"), new OtherProgram("Microsoft Visual C++ 2022", "Microsoft", true)],
             Scan(Installed(), sources).Others);
     }
 

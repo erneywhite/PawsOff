@@ -8,7 +8,8 @@ namespace PawsOff.Protection;
 internal static class Native
 {
     public const uint GenericRead = 0x80000000, Execute = 0x20, Synchronize = 0x100000, Delete = 0x10000,
-        WriteDac = 0x40000, WriteAttributes = 0x100;
+        WriteDac = 0x40000, WriteOwner = 0x80000, ReadControl = 0x20000,
+        ReadAttributes = 0x80, WriteAttributes = 0x100;
     /// <summary>Чтение, запуск и ожидание: с такими правами файл не изменить.</summary>
     public const uint ReadOnlyAccess = 0x1200A9;
     public const uint ShareRead = 1, ShareWrite = 2, ShareDelete = 4, ShareAll = 7;
@@ -74,6 +75,17 @@ internal static class Native
     [DllImport("kernel32", SetLastError = true, EntryPoint = "SetFileInformationByHandle")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetByteInfo(SafeFileHandle file, int infoClass, ref byte info, int size);
+
+    [DllImport("kernel32", SetLastError = true, EntryPoint = "SetFileInformationByHandle")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetInfo(SafeFileHandle file, int infoClass, byte[] info, int size);
+
+    [DllImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetKernelObjectSecurity(SafeFileHandle file, uint what, byte[] descriptor);
+
+    [DllImport("ntdll")]
+    public static extern int RtlAdjustPrivilege(int privilege, [MarshalAs(UnmanagedType.U1)] bool enable, [MarshalAs(UnmanagedType.U1)] bool thread, [MarshalAs(UnmanagedType.U1)] out bool before);
 
     [DllImport("kernel32", SetLastError = true)]
     public static extern SafeProcessHandle OpenProcess(int access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int pid);

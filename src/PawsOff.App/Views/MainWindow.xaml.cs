@@ -10,7 +10,7 @@ namespace PawsOff.App.Views;
 
 public partial class MainWindow : Window
 {
-    private const int JournalTab = 1;
+    private const int GuardTab = 0, ProgramsPage = 1, JournalTab = 2;
     private readonly MainViewModel _model;
     private readonly Action<PinWindow.Purpose>? _askPin;
     private Guid? _shown;
@@ -63,6 +63,33 @@ public partial class MainWindow : Window
         Details.ScrollToTop();
     }
 
+    // Поиск идёт, только когда список видно: раз в минуту, не чаще.
+    private void OnTab(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource == Tabs && Tabs.SelectedIndex == ProgramsPage)
+            _model.Catalog.Refresh();
+    }
+
+    private void OnHead(object sender, RoutedEventArgs e)
+    {
+        switch (_model.State)
+        {
+            case "On" or "Off" or "NoLink":
+                Tabs.SelectedIndex = GuardTab;
+                break;
+            case "Pending":
+                if (_model.Journal.FirstOrDefault(r => r.Event.CanDecide) is { } row)
+                    ShowInJournal(row);
+                break;
+            default:
+                _model.Catalog.ShowTrouble();
+                Tabs.SelectedIndex = ProgramsPage;
+                break;
+        }
+    }
+
+    private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void OnMaximize(object sender, RoutedEventArgs e) =>
@@ -101,6 +128,11 @@ public partial class MainWindow : Window
         if (sender is not ListBox { SelectedItem: JournalRow row } list)
             return;
         list.SelectedItem = null;
+        ShowInJournal(row);
+    }
+
+    private void ShowInJournal(JournalRow row)
+    {
         _model.Selected = row;
         _model.JournalView = MainViewModel.FilesView;
         Tabs.SelectedIndex = JournalTab;

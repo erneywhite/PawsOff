@@ -22,6 +22,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     public event Action<ProtectedProgramState>? ProgramChanged;
     public event Action<AccessState>? AccessChanged;
     public event Action<SelfEvent>? SelfChanged;
+    public event Action<ProgramList>? ProgramsFound;
 
     public void Start() => _ = Task.Run(RunAsync);
 
@@ -74,6 +75,9 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
             case SelfChanged e:
                 SelfChanged?.Invoke(e.Event);
                 break;
+            case Programs p:
+                ProgramsFound?.Invoke(p.List);
+                break;
             case ProgramChanged p:
                 ProgramChanged?.Invoke(p.Program);
                 break;
@@ -89,7 +93,24 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
         }
     }
 
-    public async Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision)
+    public Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision) => ActAsync(id => new Decide(id, eventId, decision));
+
+    public Task<GuardActionResult> GuardProgramAsync(string id) => ActAsync(request => new GuardProgram(request, id));
+
+    public async void FindPrograms()
+    {
+        try
+        {
+            if (_client is { } client)
+                await client.SendAsync(new GetPrograms(), _stop.Token);
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Связь пропала: после переподключения окно попросит список снова.
+        }
+    }
+
+    private async Task<GuardActionResult> ActAsync(Func<int, IpcMessage> message)
     {
         if (_client is not { } client)
             return new(false, Loc.T("Error_NoConnection"));
@@ -99,7 +120,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
         _pending[id] = waiter;
         try
         {
-            await client.SendAsync(new Decide(id, eventId, decision), _stop.Token);
+            await client.SendAsync(message(id), _stop.Token);
             return await waiter.Task.WaitAsync(AnswerTimeout, _stop.Token);
         }
         catch (TimeoutException)
@@ -117,6 +138,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     }
 
     public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => AskAsync(id => new SetPin(id, oldPin, newPin));
+    public Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin) => AskAsync(id => new SkipPrograms(id, ids, pin));
     public Task<PinResult> PauseGuardAsync(string pin) => AskAsync(id => new PauseGuard(id, pin));
     public Task<PinResult> NewRecoveryKeyAsync(string pin) => AskAsync(id => new NewRecoveryKey(id, pin));
     public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => AskAsync(id => new ConfirmRecoveryKey(id, key));

@@ -20,6 +20,11 @@ public sealed class StateMark : Grid
     private readonly Rectangle _frame = new() { RadiusX = 5, RadiusY = 5, StrokeThickness = 1.5 };
     private readonly PawScale _under = Centered();
     private readonly Grid _back = new();
+    private readonly Ellipse _dot = new()
+    {
+        Width = 14, Height = 14, StrokeThickness = 2, Margin = new Thickness(0, -5, -5, 0), Visibility = Visibility.Collapsed,
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+    };
     private readonly RectangleGeometry _fill = new(new Rect(0, 0, 0, Side));
 
     public string State { get => (string)GetValue(StateProperty); set => SetValue(StateProperty, value); }
@@ -36,6 +41,9 @@ public sealed class StateMark : Grid
         front.SetResourceReference(Border.BackgroundProperty, "Look.Mark");
         Children.Add(_back);
         Children.Add(front);
+        _dot.SetResourceReference(Shape.FillProperty, "Look.Primary");
+        _dot.SetResourceReference(Shape.StrokeProperty, "Look.Window");
+        Children.Add(_dot);
     }
 
     private static PawScale Centered() =>
@@ -44,20 +52,22 @@ public sealed class StateMark : Grid
     private void Show()
     {
         var state = State;
+        // Точка: всё закрыто, но ждёт решения человека.
+        _dot.Visibility = state is "New" or "Pending" ? Visibility.Visible : Visibility.Collapsed;
         // Под целой заливкой рамку прячем, иначе красный виден на скруглениях. До конца движения она нужна.
         _back.Visibility = Visibility.Visible;
-        if (state != "On")
+        if (!IsFull)
         {
-            var color = state is "Partial" or "Off" ? "Look.Refused" : "Look.Off";
+            var color = state is "Partial" or "Off" or "Setup" ? "Look.Refused" : "Look.Off";
             _frame.SetResourceReference(Shape.StrokeProperty, color);
             _frame.StrokeDashArray = state == "NoLink" ? [2, 1.5] : null;
             _under.SetResourceReference(PawScale.DimProperty, color);
             _under.SetResourceReference(PawScale.PalmFillProperty, color);
-            _under.PalmOnly = state == "Off";
+            _under.PalmOnly = state is "Off" or "Empty" or "Setup";
             _under.Outline = state == "NoLink" ? 0.9 : 0;
         }
 
-        var target = new Rect(0, 0, state switch { "On" => Side, "Partial" => Side / 2, _ => 0 }, Side);
+        var target = new Rect(0, 0, IsFull ? Side : state == "Partial" ? Side / 2 : 0, Side);
         if (!IsVisible || !SystemParameters.ClientAreaAnimation)
         {
             _fill.BeginAnimation(RectangleGeometry.RectProperty, null);
@@ -71,5 +81,7 @@ public sealed class StateMark : Grid
         _fill.BeginAnimation(RectangleGeometry.RectProperty, move);
     }
 
-    private void HideBack() => _back.Visibility = State == "On" ? Visibility.Hidden : Visibility.Visible;
+    private void HideBack() => _back.Visibility = IsFull ? Visibility.Hidden : Visibility.Visible;
+
+    private bool IsFull => State is "On" or "New" or "Pending";
 }

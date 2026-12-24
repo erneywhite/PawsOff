@@ -21,7 +21,11 @@ public sealed class WinFspGuard : IGuard
     private readonly string _mounts;
     private readonly Action<string> _log;
     private readonly Incidents _incidents;
-    private readonly List<Vault> _vaults;
+    private readonly GuardConfig _config;
+    private readonly string _data;
+    private readonly Action<GuardConfig> _save;
+    // Список целиком заменяется под _gate: читают его и без блокировки.
+    private volatile IReadOnlyList<Vault> _vaults;
     private readonly Lock _gate = new();
     private Timer? _watch;
     private bool _stopped;
@@ -34,7 +38,7 @@ public sealed class WinFspGuard : IGuard
 
     private sealed class Vault(VaultConfig config, ProgramIdentity identity)
     {
-        public readonly VaultConfig Config = config;
+        public volatile VaultConfig Config = config;
         public readonly ProgramIdentity Identity = identity;
         // Пока на объект есть ссылка, сборщик мусора не снимет точку монтирования.
         public FileSystemHost? Host;
@@ -46,8 +50,12 @@ public sealed class WinFspGuard : IGuard
 
     /// <param name="data">Папка службы, закрытая от всех, кроме SYSTEM.</param>
     /// <param name="mounts">Папка для томов: пользователю только чтение.</param>
-    public WinFspGuard(GuardConfig config, string data, string mounts, Action<string>? log = null)
+    /// <param name="save">Записать настройки охраны; без него программы нельзя ни добавить, ни убрать.</param>
+    public WinFspGuard(GuardConfig config, string data, string mounts, Action<string>? log = null, Action<GuardConfig>? save = null)
     {
+        _config = config;
+        _data = data;
+        _save = save ?? (_ => throw new IOException("настройки охраны открыты только для чтения"));
         Settings = config.Settings with { ObservationMode = false }; // shortcut: наблюдение без запрета ещё не сделано
         _mounts = mounts;
         _log = log ?? (_ => { });
@@ -56,13 +64,22 @@ public sealed class WinFspGuard : IGuard
         _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), quarantine);
         _incidents.Denied += a => Denied?.Invoke(a);
         _incidents.Exited += k => ProcessExited?.Invoke(k);
-        _vaults = [.. config.Vaults.Select(v => new Vault(v,
-            new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(data, $"known-{v.Id}.txt"))))];
+        _vaults = [.. config.Vaults.Select(Create)];
     }
+
+    private Vault Create(VaultConfig v) => new(v, new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt")));
+
+    /// <summary>Настройки, как они есть сейчас, вместе с добавленным на ходу.</summary>
+    public GuardConfig Config => _config with { Vaults = [.. _vaults.Select(v => v.Config)] };
+
+    /// <summary>Все папки, на месте которых может стоять наша ссылка, и те, что ещё не вернулись, тоже.</summary>
+    public IReadOnlyList<string> Places => [.. _vaults.Where(v => v.Config.Stage != VaultStage.Taking).Select(v => v.Config.ViewPath)];
 
     public GuardSettings Settings { get; }
 
-    public IReadOnlyList<ProtectedProgramState> Programs => [.. _vaults.Select(State)];
+    public IReadOnlyList<ProtectedProgramState> Programs => [.. _vaults.Where(IsWanted).Select(State)];
+
+    private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
         new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem);
@@ -74,7 +91,7 @@ public sealed class WinFspGuard : IGuard
         lock (_gate)
         {
             foreach (var vault in _vaults)
-                Raise(vault);
+                Advance(vault);
         }
 
         _watch = new Timer(_ => Watch(), null, WatchEvery, WatchEvery);
@@ -92,7 +109,7 @@ public sealed class WinFspGuard : IGuard
                 if (_stopped)
                     return;
                 _badge = badge;
-                foreach (var vault in _vaults.Where(v => v.Status == ProtectionStatus.Protected))
+                foreach (var vault in _vaults.Where(v => v.Status == ProtectionStatus.Protected && IsWanted(v)))
                 {
                     SystemFolders.MarkLink(vault.Config.ViewPath, custom: true);
                     ProgramChanged?.Invoke(State(vault));
@@ -115,7 +132,7 @@ public sealed class WinFspGuard : IGuard
                 return;
             _paused = paused;
             _log(paused ? "охрана выключена до перезагрузки или запуска программы" : "охрана снова включена");
-            foreach (var vault in _vaults)
+            foreach (var vault in _vaults.Where(IsWanted))
                 ProgramChanged?.Invoke(State(vault));
         }
     }
@@ -139,6 +156,177 @@ public sealed class WinFspGuard : IGuard
         }
 
         return problems;
+    }
+
+    public GuardActionResult Add(GuardRequest request)
+    {
+        // Подпись смотрим до блокировки: это чтение всего файла программы.
+        if (!string.Equals(Signatures.Publisher(request.Exe), request.Publisher, StringComparison.Ordinal))
+            return new(false, GuardProblem.BadSignature);
+        lock (_gate)
+        {
+            if (_stopped)
+                return new(false, GuardProblem.NotSaved);
+            var before = _vaults;
+            if (before.FirstOrDefault(v => v.Config.Id == request.Id) is { } known)
+            {
+                // Папка ещё не вернулась на место, хватит передумать обратно.
+                if (IsWanted(known))
+                    return GuardActionResult.Ok;
+                if (Change(known, VaultStage.Guarded) is { } failed)
+                    return failed;
+                Set(known, known.Status, null, always: true);
+                return GuardActionResult.Ok;
+            }
+
+            if (VaultTake.Place(request.DataPath, request.Id, _data) is not { } real)
+                return new(false, GuardProblem.BadDisk);
+            var vault = Create(new VaultConfig
+            {
+                Id = request.Id, Name = request.Name, Kind = request.Kind, RealPath = real, ViewPath = request.DataPath,
+                Exe = request.Exe, Publisher = request.Publisher, UserSid = request.User, Stage = VaultStage.Taking,
+            });
+            _vaults = [.. before, vault];
+            if (Save() is { } notSaved)
+            {
+                _vaults = before;
+                return notSaved;
+            }
+
+            _log($"{request.Id}: беру под охрану {request.DataPath}");
+            Advance(vault);
+            return GuardActionResult.Ok;
+        }
+    }
+
+    public GuardActionResult Remove(string id)
+    {
+        lock (_gate)
+        {
+            if (_vaults.FirstOrDefault(v => v.Config.Id == id && IsWanted(v)) is not { } vault)
+                return GuardActionResult.Ok;
+            if (vault.Config.Stage == VaultStage.Taking)
+            {
+                // Папка ещё на своём месте, возвращать нечего. Если уже переехала, идём общим путём.
+                if (!Directory.Exists(vault.Config.RealPath))
+                    return Forget(vault) ?? GuardActionResult.Ok;
+            }
+
+            if (Change(vault, VaultStage.Releasing) is { } failed)
+                return failed;
+            _log($"{id}: больше не сторожу");
+            Advance(vault);
+            return GuardActionResult.Ok;
+        }
+    }
+
+    private GuardActionResult? Change(Vault vault, VaultStage stage)
+    {
+        var before = vault.Config;
+        vault.Config = before with { Stage = stage };
+        if (Save() is not { } failed)
+            return null;
+        vault.Config = before;
+        return failed;
+    }
+
+    private GuardActionResult? Forget(Vault vault)
+    {
+        var before = _vaults;
+        _vaults = [.. before.Where(v => v != vault)];
+        if (Save() is not { } failed)
+            return null;
+        _vaults = before;
+        return failed;
+    }
+
+    private GuardActionResult? Save()
+    {
+        try
+        {
+            _save(Config);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log("настройки охраны не записались: " + ex.Message);
+            return new(false, GuardProblem.NotSaved);
+        }
+    }
+
+    /// <summary>Сделать для папки то, чего требует её шаг. Повторять можно сколько угодно раз.</summary>
+    private void Advance(Vault vault)
+    {
+        vault.RetryAt = Environment.TickCount64 + (long)RetryEvery.TotalMilliseconds;
+        switch (vault.Config.Stage)
+        {
+            case VaultStage.Taking when Take(vault):
+            case VaultStage.Guarded:
+                Raise(vault);
+                break;
+            case VaultStage.Releasing:
+                Release(vault);
+                break;
+        }
+    }
+
+    private bool Take(Vault vault)
+    {
+        var config = vault.Config;
+        string? problem = null;
+        try
+        {
+            // Есть в хранилище, значит, перенести успели, а записать это нет.
+            if (Directory.Exists(config.RealPath))
+                VaultTake.Seal(config.RealPath);
+            else if (!Directory.Exists(config.ViewPath))
+                problem = GuardProblem.NoData;
+            // Программа держит файлы открытыми: перенос всё равно бы не прошёл, а она осталась бы без данных.
+            else if (Processes.IsRunning(config.Exe))
+                problem = GuardProblem.Running;
+            else
+                VaultTake.Run(config.ViewPath, config.RealPath);
+            if (problem is null && Change(vault, VaultStage.Guarded) is not null)
+                problem = GuardProblem.NotSaved;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (vault.Problem != GuardProblem.Busy)
+                _log($"{config.Id}: папка не перенеслась: {ex.Message} {ex.InnerException?.Message}");
+            problem = GuardProblem.Busy;
+        }
+
+        if (problem is null)
+            return true;
+        // Если папка уже в хранилище, она закрыта от всех, и это ошибка, а не «открыто».
+        Set(vault, Directory.Exists(config.RealPath) ? ProtectionStatus.Error : ProtectionStatus.Off, problem);
+        return false;
+    }
+
+    // Пока программа открыта, её файлы лежат на томе: снять его значит выдернуть их у неё из рук.
+    private void Release(Vault vault)
+    {
+        if (Processes.IsRunning(vault.Config.Exe))
+        {
+            if (vault.Host is null)
+                Raise(vault);
+            return;
+        }
+
+        Lower(vault);
+        if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault)) is { } problem)
+        {
+            if (vault.Problem != problem)
+                _log($"{vault.Config.Id}: {problem}");
+            vault.Problem = problem;
+            // Не вернулась, пусть хотя бы открывается через том.
+            if (Directory.Exists(vault.Config.RealPath))
+                Raise(vault);
+            return;
+        }
+
+        if (Forget(vault) is null)
+            _log($"{vault.Config.Id}: папка вернулась на место");
     }
 
     private string Mount(Vault vault) => Path.Combine(_mounts, vault.Config.Id);
@@ -191,7 +379,7 @@ public sealed class WinFspGuard : IGuard
             Native.RemoveDirectory(mount);
 
         var volume = new GuardedVolume(config.RealPath, config.UserSid, (pid, file) => Allow(vault, pid, file),
-            () => _paused ? null : _badge);
+            () => _paused || !IsWanted(vault) ? null : _badge);
         vault.Host = new FileSystemHost(volume) { FileSystemName = "PawsOff" };
         var status = vault.Host.Mount(mount, null, false, 0);
         if (status < 0)
@@ -220,7 +408,7 @@ public sealed class WinFspGuard : IGuard
 
     private bool Allow(Vault vault, int pid, string file)
     {
-        if (_paused || vault.Identity.Check(pid) is not { } rejection)
+        if (_paused || !IsWanted(vault) || vault.Identity.Check(pid) is not { } rejection)
             return true;
         _incidents.Report(pid, rejection, vault.Config.Id, vault.Config.ViewPath + file);
         return false;
@@ -237,7 +425,12 @@ public sealed class WinFspGuard : IGuard
                 return;
             foreach (var vault in _vaults)
             {
-                if (vault.Status == ProtectionStatus.Protected)
+                if (vault.Config.Stage != VaultStage.Guarded)
+                {
+                    if (Environment.TickCount64 >= vault.RetryAt)
+                        Advance(vault);
+                }
+                else if (vault.Status == ProtectionStatus.Protected)
                 {
                     var alive = Native.GetFileAttributes(Mount(vault)) is not Native.InvalidAttributes and var a
                                 && (a & (uint)FileAttributes.ReparsePoint) != 0 && Linked(vault);
@@ -259,12 +452,14 @@ public sealed class WinFspGuard : IGuard
         }
     }
 
-    private void Set(Vault vault, ProtectionStatus status, string? problem)
+    private void Set(Vault vault, ProtectionStatus status, string? problem, bool always = false)
     {
-        if (vault.Status == status && vault.Problem == problem)
+        if (!always && vault.Status == status && vault.Problem == problem)
             return;
         (vault.Status, vault.Problem) = (status, problem);
-        ProgramChanged?.Invoke(State(vault));
+        // О папке, которую уже не сторожим, окну знать незачем: из списка она ушла.
+        if (IsWanted(vault))
+            ProgramChanged?.Invoke(State(vault));
     }
 
     private static void Lower(Vault vault)

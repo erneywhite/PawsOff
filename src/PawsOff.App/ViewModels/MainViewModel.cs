@@ -56,6 +56,9 @@ public sealed class MainViewModel : ViewModelBase
 
     public EventText Text { get; }
 
+    /// <summary>Вкладка «Программы».</summary>
+    public ProgramsViewModel Catalog { get; init; } = new();
+
     public ObservableCollection<JournalRow> Journal { get; } = [];
     public ObservableCollection<SelfRow> Self { get; } = [];
     public bool IsSelfEmpty => Self.Count == 0;
@@ -136,8 +139,7 @@ public sealed class MainViewModel : ViewModelBase
             if (program.Status != ProtectionStatus.Off)
                 fields.Add(new(Loc.T("Detail_Denials"), Loc.F("Denials_Week", denials)));
             if (program.Problem is { } problem)
-                fields.Add(new(Loc.T("Detail_Problem"),
-                    problem is GuardProblem.NoData or GuardProblem.NoDriver ? Loc.T("Problem_" + problem) : problem));
+                fields.Add(new(Loc.T("Detail_Problem"), ProgramsViewModel.ProblemText(problem)));
             return fields;
         }
     }
@@ -148,11 +150,29 @@ public sealed class MainViewModel : ViewModelBase
         || Programs.Count > 0 && _height - AroundRows - Programs.Count * RowHeight < LeastDetails;
 
     /// <summary>Имя программы кончается на «off», поэтому рядом с ним всегда написано, работает ли охрана.</summary>
-    public string State => !HasLink ? "NoLink"
-        : Programs.Count == 0 ? "Empty"
-        : Programs.All(p => p.IsClosed) ? "On"
-        : Programs.Any(p => p.IsClosed) ? "Partial" : "Off";
+    public string State
+    {
+        get
+        {
+            if (!HasLink)
+                return "NoLink";
+            var closed = Programs.Any(p => p.IsClosed);
+            // Ждать, пока человек выйдет из программы, не поломка, но и файлы её пока открыты.
+            var waits = _programs.Values.Count(p => p is { Status: ProtectionStatus.Off, Problem: GuardProblem.Running });
+            var open = Programs.Count(p => !p.IsClosed);
+            return open > waits ? closed ? "Partial" : "Off"
+                : open > 0 ? closed ? "Partial" : "Setup"
+                : closed ? HasPending ? "Pending" : Catalog.Undecided.Count > 0 ? "New" : "On"
+                : Catalog.Undecided.Count > 0 ? "Setup" : "Empty";
+        }
+    }
+
     public string StateText => Loc.T("State_" + State);
+
+    public string HeadTip => State != "New" ? Loc.T("Tip_" + State)
+        : Catalog.Undecided is [var one] ? Loc.F("Tip_New", one.Name) : Loc.F("Tip_NewMany", Catalog.Undecided.Count);
+
+    public string HeadName => $"{Loc.T("AppName")}, {StateText}. {HeadTip}";
 
     public string TrayText => $"{Loc.T("AppName")}: {(HasPending ? Loc.T("State_Pending") : StateText)}";
 
@@ -166,8 +186,11 @@ public sealed class MainViewModel : ViewModelBase
         {
             if (!HasLink)
                 return Loc.T("Guard_NoLinkNote");
-            var open = Programs.Where(p => !p.IsClosed).Select(p => p.Name).ToArray();
-            return open.Length == 0 ? "" : Loc.F("Guard_Open", string.Join(", ", open));
+            // При ошибке файлы закрыты от всех, а не открыты: это разные новости.
+            var open = Programs.Where(p => !p.IsClosed && p.Status != ProtectionStatus.Error).Select(p => p.Name).ToArray();
+            var failed = Programs.Where(p => p.Status == ProtectionStatus.Error).Select(p => p.Name).ToArray();
+            return string.Join(". ", new[] { ("Guard_Open", open), ("Guard_Failed", failed) }
+                .Where(n => n.Item2.Length > 0).Select(n => Loc.F(n.Item1, string.Join(", ", n.Item2))));
         }
     }
 
@@ -270,6 +293,8 @@ public sealed class MainViewModel : ViewModelBase
         set => Save(_settings with { TrayBalloons = value });
     }
 
+    public string AboutNote => Loc.F("Settings_AboutNote", Views.AboutWindow.AppVersion, Views.AboutWindow.BaseDate("d"));
+
     public string ObservationText => YesNo(_guardSettings?.ObservationMode);
     public string FreezeText => YesNo(_guardSettings?.FreezeUnsignedPrograms);
 
@@ -302,6 +327,7 @@ public sealed class MainViewModel : ViewModelBase
         {
             _programs.Clear();
             _guardSettings = null;
+            Catalog.Forget();
         }
 
         Rebuild();
@@ -324,6 +350,19 @@ public sealed class MainViewModel : ViewModelBase
     public void UpdateProgram(ProtectedProgramState program)
     {
         _programs[program.Id] = program;
+        Catalog.Update(_programs);
+        Rebuild();
+        Raise();
+    }
+
+    public void SetPrograms(ProgramList list)
+    {
+        // Состояния не перезаписываем: пока список шёл, отдельным сообщением могло прийти более новое.
+        foreach (var gone in _programs.Keys.Except(list.Guarded.Select(p => p.Id)).ToArray())
+            _programs.Remove(gone);
+        foreach (var program in list.Guarded)
+            _programs.TryAdd(program.Id, program);
+        Catalog.Load(list, _programs);
         Rebuild();
         Raise();
     }
@@ -363,7 +402,7 @@ public sealed class MainViewModel : ViewModelBase
         if (wasSelected)
             Selected = row;
         Rebuild();
-        foreach (var name in new[] { nameof(PendingCount), nameof(HasPending), nameof(PendingText), nameof(IsJournalEmpty), nameof(ProgramDetails) })
+        foreach (var name in new[] { nameof(State), nameof(StateText), nameof(HeadTip), nameof(HeadName), nameof(PendingCount), nameof(HasPending), nameof(PendingText), nameof(IsJournalEmpty), nameof(ProgramDetails) })
             Raise(name);
     }
 
@@ -387,7 +426,7 @@ public sealed class MainViewModel : ViewModelBase
         if (!programs.SequenceEqual(Programs))
         {
             Programs = programs;
-            foreach (var name in new[] { nameof(Programs), nameof(SelectedProgram), nameof(HasFewPrograms), nameof(HasManyPrograms), nameof(GuardTitle), nameof(GuardNote), nameof(State), nameof(StateText) })
+            foreach (var name in new[] { nameof(HeadTip), nameof(HeadName), nameof(Programs), nameof(SelectedProgram), nameof(HasFewPrograms), nameof(HasManyPrograms), nameof(GuardTitle), nameof(GuardNote), nameof(State), nameof(StateText) })
                 Raise(name);
         }
 

@@ -1,10 +1,39 @@
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace PawsOff.Ipc;
+
+/// <summary>Чьё окно на другом конце: программы ищем у этого пользователя.</summary>
+public static class ClientUser
+{
+    /// <returns>SID или null, если окно уже закрылось.</returns>
+    public static string? Sid(NamedPipeServerStream pipe)
+    {
+        if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid))
+            return null;
+        using var process = OpenProcess(0x1000, false, (int)pid);
+        if (process.IsInvalid || !OpenProcessToken(process, 0x8, out var token))
+            return null;
+        using (token)
+        using (var user = new WindowsIdentity(token.DangerousGetHandle()))
+            return user.User?.Value;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint clientProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int pid);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
+}
 
 /// <summary>Решает, наше ли приложение на другом конце канала.</summary>
 public interface IClientVerifier

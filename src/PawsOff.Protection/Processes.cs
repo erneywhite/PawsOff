@@ -30,6 +30,23 @@ internal static class Processes
         return new ProcessInfo(pid, DateTimeOffset.FromFileTime(start), path, Signatures.Publisher(path));
     }
 
+    /// <summary>Открыта ли сейчас программа из этого файла.</summary>
+    public static bool IsRunning(string exe)
+    {
+        var name = Path.GetFileNameWithoutExtension(exe);
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName(name))
+        {
+            using (process)
+            using (var handle = Open(process.Id, Native.ProcessQueryLimited))
+            {
+                if (!handle.IsInvalid && string.Equals(ImagePath(handle), exe, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Номер процесса → номер родителя.</summary>
     public static Dictionary<int, int> Parents()
     {

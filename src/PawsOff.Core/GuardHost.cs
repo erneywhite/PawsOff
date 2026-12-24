@@ -48,6 +48,18 @@ public sealed class GuardHost : IDisposable
     /// <summary>Без него выключить охрану нельзя совсем.</summary>
     public AccessGate? Access { get; }
 
+    /// <summary>Список программ и выбор человека; null, если искать программы некому.</summary>
+    public ProgramRegistry? Registry { get; init; }
+
+    /// <summary>Перестать сторожить программы: один PIN на все отмеченные.</summary>
+    public PinResult Skip(string user, IReadOnlyCollection<string> ids, string pin)
+    {
+        if (Access is null || Registry is null)
+            return new PinResult(PinOutcome.Unavailable);
+        var result = Access.Check(pin);
+        return result.Outcome != PinOutcome.Ok || Registry.Skip(user, ids).Success ? result : new PinResult(PinOutcome.Unavailable);
+    }
+
     /// <summary>Журнал о самом стороже.</summary>
     public SelfJournal? Self { get; }
 

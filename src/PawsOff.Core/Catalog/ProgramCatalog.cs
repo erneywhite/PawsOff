@@ -56,6 +56,9 @@ public static class ProgramCatalog
         Converters = { new JsonStringEnumConverter() },
     };
 
+    /// <summary>Когда каталог последний раз проверяли и меняли. Менять вместе с programs.json, её видит человек.</summary>
+    public static readonly DateOnly Date = new(2026, 12, 24);
+
     public static IReadOnlyList<CatalogEntry> Load() => Read<List<CatalogEntry>>("programs.json");
 
     /// <summary>Части названий программ, у которых воровать нечего: драйверы, архиваторы, библиотеки.</summary>

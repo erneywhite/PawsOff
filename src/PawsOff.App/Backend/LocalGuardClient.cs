@@ -1,4 +1,5 @@
 using PawsOff.Core;
+using PawsOff.Core.Catalog;
 
 namespace PawsOff.App.Backend;
 
@@ -11,6 +12,8 @@ public sealed class LocalGuardClient : IGuardClient
     private readonly string _accessPath;
     private readonly AccessGate _access;
     private readonly string _selfPath;
+    private readonly string _choicesPath;
+    private readonly ProgramRegistry _registry;
 
     public LocalGuardClient(string directory, TimeSpan? interval)
     {
@@ -21,7 +24,9 @@ public sealed class LocalGuardClient : IGuardClient
         _selfPath = Path.Combine(directory, $"self-{Environment.ProcessId}.jsonl");
         var self = new SelfJournal(new JournalFile<SelfEvent>(_selfPath));
         self.Changed += e => SelfChanged?.Invoke(e);
-        _host = new GuardHost(_guard, new Journal(_journalPath), access: _access, self: self);
+        _choicesPath = Path.Combine(directory, $"choices-{Environment.ProcessId}.json");
+        _registry = new ProgramRegistry(_guard, _choicesPath, _ => DemoPrograms());
+        _host = new GuardHost(_guard, new Journal(_journalPath), access: _access, self: self) { Registry = _registry };
         _host.EventChanged += e => EventChanged?.Invoke(e);
         _host.ProgramChanged += p => ProgramChanged?.Invoke(p);
     }
@@ -32,6 +37,50 @@ public sealed class LocalGuardClient : IGuardClient
     public event Action<ProtectedProgramState>? ProgramChanged;
     public event Action<AccessState>? AccessChanged;
     public event Action<SelfEvent>? SelfChanged;
+    public event Action<ProgramList>? ProgramsFound;
+
+    private const string User = "demo";
+
+    /// <summary>Программы из настоящего каталога, места выдуманы.</summary>
+    public static ScanResult DemoPrograms()
+    {
+        const string home = @"C:\Users\demo";
+        var catalog = ProgramCatalog.Load().ToDictionary(p => p.Id);
+        FoundProgram Found(string id, params string[] places) => new(catalog[id], null, [.. places.Select(p => new FoundData(p, FoundBy.UsualPlace))]);
+        return new(
+            [
+                Found("telegram", home + @"\AppData\Roaming\Telegram Desktop\tdata", @"D:\Portable\Telegram\tdata"),
+                Found("chrome", home + @"\AppData\Local\Google\Chrome\User Data"),
+                Found("steam", @"C:\Program Files (x86)\Steam\config"),
+                Found("obs", home + @"\AppData\Roaming\obs-studio"),
+                Found("ssh", home + @"\.ssh"),
+                Found("claude-code", home + @"\.claude"),
+                Found("filezilla", home + @"\AppData\Roaming\FileZilla"),
+                Found("battlenet", home + @"\AppData\Roaming\Battle.net"),
+                Found("epic", home + @"\AppData\Local\EpicGamesLauncher\Saved"),
+            ],
+            [
+                new("Voxline Desk", "Tarn Audio s.r.o.", false, @"C:\Program Files\Voxline Desk"),
+                new("SMX Panel Configuration and Update Utility (x64)", null, false, @"D:\Tools\SMX"),
+                new("7-Zip", null, true), new("VLC media player", null, true), new("Notepad++", null, true),
+            ]);
+    }
+
+    public void FindPrograms() => _ = Task.Run(() => ProgramsFound?.Invoke(_registry.Get(User, fresh: true)));
+
+    public async Task<GuardActionResult> GuardProgramAsync(string id)
+    {
+        var result = await Task.Run(() => _registry.Guard(User, id));
+        ProgramsFound?.Invoke(_registry.Get(User, fresh: false));
+        return result;
+    }
+
+    public async Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin)
+    {
+        var result = await AskAsync(() => _host.Skip(User, ids, pin));
+        ProgramsFound?.Invoke(_registry.Get(User, fresh: false));
+        return result;
+    }
 
     public void Start()
     {
@@ -66,6 +115,7 @@ public sealed class LocalGuardClient : IGuardClient
             File.Delete(_journalPath);
             File.Delete(_accessPath);
             File.Delete(_selfPath);
+            File.Delete(_choicesPath);
         }
         catch (IOException)
         {
