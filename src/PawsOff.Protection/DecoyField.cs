@@ -161,8 +161,8 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
 
     private static bool Exists(string path) => Native.GetFileAttributes(path) != Native.InvalidAttributes;
 
-    // Не как у хранилища той же программы: Telegram может стоять под охраной в другом месте.
-    private string Mount(string id) => Path.Combine(mounts, "x-" + id);
+    // Имя как у хранилищ, иначе вор отличил бы приманку по ссылке. С хранилищем той же программы не спорит: см. IsSame.
+    private string Mount(string id) => Path.Combine(mounts, id);
     private string Body(string id) => Path.Combine(data, id);
 
     private void Raise(Standing decoy)
