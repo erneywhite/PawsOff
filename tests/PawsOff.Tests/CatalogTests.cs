@@ -408,7 +408,7 @@ public class DataPlacesTests
             .File(@"D:\link\tdata\key_datas").Link(@"D:\link")
             .File(Usual + @"\key_datas");
 
-        var copies = new DiskSearch(files, [Telegram]).Run([@"C:\", @"D:\"], [Usual]);
+        var copies = new DiskSearch(files, [Telegram]).Run([@"C:\", @"D:\"], [Usual]).Copies;
 
         Assert.Equal((Telegram, @"D:\backup\2024\tdata"), Assert.Single(copies));
     }
@@ -471,6 +471,69 @@ internal interface IShellLinkW
     void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
     void Resolve(IntPtr window, uint flags);
     void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
+}
+
+public class KeyFileTests
+{
+    // Заголовки настоящих форматов, сами ключи ненастоящие.
+    [Theory]
+    [InlineData("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ", KeyKind.Ssh, false)]
+    [InlineData("-----BEGIN OPENSSH PRIVATE KEY-----\r\nb3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHI", KeyKind.Ssh, true)]
+    [InlineData("PuTTY-User-Key-File-3: ssh-ed25519\r\nEncryption: none\r\n", KeyKind.Ssh, false)]
+    [InlineData("PuTTY-User-Key-File-2: ssh-rsa\r\nEncryption: aes256-cbc\r\n", KeyKind.Ssh, true)]
+    [InlineData("-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n", KeyKind.Pem, true)]
+    [InlineData("\uFEFF\n-----BEGIN RSA PRIVATE KEY-----\nMIIE", KeyKind.Pem, false)]
+    [InlineData("-----BEGIN PRIVATE KEY-----\nMIIE", KeyKind.Pem, false)]
+    [InlineData("-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIE", KeyKind.Pem, true)]
+    public void Private_keys_are_recognized(string head, KeyKind kind, bool password) =>
+        Assert.Equal((kind, password), KeyFile.Recognize(System.Text.Encoding.UTF8.GetBytes(head)));
+
+    [Theory]
+    [InlineData("-----BEGIN CERTIFICATE-----\nMIIE")]
+    [InlineData("-----BEGIN PUBLIC KEY-----\nMIIE")]
+    [InlineData("ssh-ed25519 AAAAC3 user@pc")]
+    [InlineData("Как сделать ключ: -----BEGIN RSA PRIVATE KEY-----")]
+    [InlineData("")]
+    public void Public_parts_and_texts_are_not_keys(string head) =>
+        Assert.Null(KeyFile.Recognize(System.Text.Encoding.UTF8.GetBytes(head)));
+
+    [Theory]
+    [InlineData("server1", 0, 400, true)]
+    [InlineData("мой ключ.docx.bin", 0, 400, true)]
+    [InlineData("id_rsa.pub", 0, 400, false)]
+    [InlineData("photo.jpg", 0, 400, false)]
+    [InlineData("ssh_host_rsa_key", 0, 400, false)]
+    [InlineData("server1", 0, 5_000_000, false)]
+    [InlineData("server1", 0x400000, 400, false)] // лежит только в облаке
+    [InlineData("server1", 0x400, 400, false)] // ссылка
+    public void Only_likely_files_are_opened(string name, int attributes, long size, bool expected) =>
+        Assert.Equal(expected, KeyFile.IsCandidate(name, (FileAttributes)attributes, size));
+
+    [Fact]
+    public void Config_points_to_keys_elsewhere() =>
+        Assert.Equal([@"C:\Users\demo\keys\a", @"D:\мои ключи\prod", @"E:\b.pem"], KeyFile.FromSshConfig(
+            "Host a\n  IdentityFile ~/keys/a\r\n  identityfile \"D:\\мои ключи\\prod\"\n IdentityFile=E:/b.pem\n#IdentityFile F:/no\n IdentityFile \\\\srv\\k\n IdentityFile ~/keys/a",
+            FakeProfile.User));
+
+    [Fact]
+    public void Real_disk_search_finds_scattered_keys()
+    {
+        using var folder = new TempFolder();
+        void Put(string name, string head)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(folder.File(name))!);
+            File.WriteAllText(folder.File(name), head + new string('A', 300));
+        }
+
+        const string key = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmU";
+        Put(@"старое\prod", key);
+        Put(@"node_modules\x\test_key.pem", key);
+        Put(@"старое\cert.pem", "-----BEGIN CERTIFICATE-----\n");
+
+        var found = new DiskSearch(new PhysicalFileSystem(), [], new PhysicalFileHead()).Run([Path.GetDirectoryName(folder.File("x"))!], []);
+
+        Assert.Equal(new FoundKey(folder.File(@"старое\prod"), KeyKind.Ssh, false), Assert.Single(found.Keys));
+    }
 }
 
 internal sealed class FakeSources : IScanSources
@@ -547,8 +610,8 @@ internal sealed class FakeFileSystem : IScanFileSystem
             .Select(k => k[prefix.Length..]);
     }
 
-    public IEnumerable<(string Name, FileAttributes Attributes)> GetEntries(string directory) =>
-        GetNames(directory).Select(n => (n, _entries[directory.TrimEnd('\\') + '\\' + n]));
+    public IEnumerable<(string Name, FileAttributes Attributes, long Size)> GetEntries(string directory) =>
+        GetNames(directory).Select(n => (n, _entries[directory.TrimEnd('\\') + '\\' + n], 1000L));
 
     private void Check(string path)
     {

@@ -63,12 +63,15 @@ public static class ScanCommand
         var folders = 0;
         var known2 = result.Found.SelectMany(f => f.Data).Select(d => d.Path)
             .Concat(vaults.Select(v => v.RealPath)).Append(Folder(Environment.SpecialFolder.Windows)).ToArray();
-        var copies = new DiskSearch(files, catalog).Run(
+        var (copies, keys) = new DiskSearch(files, catalog, new PhysicalFileHead()).Run(
             DriveInfo.GetDrives().Where(d => d is { DriveType: DriveType.Fixed or DriveType.Removable, IsReady: true }).Select(d => d.Name),
             known2, new Count(n => folders = n));
         Console.WriteLine($"\nКопии на дисках, {clock.ElapsedMilliseconds} мс, папок больше {folders}:");
         foreach (var (program, path) in copies)
             Console.WriteLine($"  {program.Name}: {path}");
+        Console.WriteLine("\nКлючи вне .ssh:");
+        foreach (var key in keys)
+            Console.WriteLine($"  {key.Kind}, {(key.HasPassword switch { true => "с паролем", false => "без пароля", _ => "пароль не виден" })}: {key.Path}");
         return 0;
     }
 

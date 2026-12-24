@@ -5,7 +5,7 @@
         xmlns:v="clr-namespace:PawsOff.App.Views"
         Style="{StaticResource Look.WindowStyle}"
         Title="{app:T AppName}"
-        Width="960" Height="640" MinWidth="900" MinHeight="560"
+        Width="960" Height="640" MinWidth="900" MinHeight="480"
         WindowStartupLocation="CenterScreen">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="48" GlassFrameThickness="0,0,0,1" CornerRadius="0" ResizeBorderThickness="6" UseAeroCaptionButtons="False" />
@@ -31,10 +31,10 @@
         <DataTemplate x:Key="GuardCells">
             <Grid Height="39" Margin="16,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="176" />
+                    <ColumnDefinition Width="176*" />
                     <ColumnDefinition Width="132" />
-                    <ColumnDefinition Width="272" />
-                    <ColumnDefinition />
+                    <ColumnDefinition Width="272*" />
+                    <ColumnDefinition Width="164*" />
                     <ColumnDefinition Width="124" />
                 </Grid.ColumnDefinitions>
                 <DockPanel Margin="0,0,12,0">
@@ -68,11 +68,11 @@
             <Grid x:Name="Row" Height="31" Margin="16,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="156" />
-                    <ColumnDefinition Width="172" />
+                    <ColumnDefinition Width="172*" />
                     <ColumnDefinition Width="152" />
-                    <ColumnDefinition Width="92" />
+                    <ColumnDefinition Width="92*" />
                     <ColumnDefinition Width="74" />
-                    <ColumnDefinition />
+                    <ColumnDefinition Width="106" />
                     <ColumnDefinition Width="116" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Style="{StaticResource Cell}" FontSize="13"><Run Text="{Binding When, Mode=OneWay}" /><Run
@@ -145,11 +145,11 @@
                 <Grid Margin="16,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="156" />
-                        <ColumnDefinition Width="172" />
+                        <ColumnDefinition Width="172*" />
                         <ColumnDefinition Width="152" />
-                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="92*" />
                         <ColumnDefinition Width="74" />
-                        <ColumnDefinition />
+                        <ColumnDefinition Width="106" />
                         <ColumnDefinition Width="116" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Head}" Text="{app:T Col_When}" />
@@ -285,10 +285,10 @@
                         <Border Grid.Row="1" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
                             <Grid Margin="16,0">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="176" />
+                                    <ColumnDefinition Width="176*" />
                                     <ColumnDefinition Width="132" />
-                                    <ColumnDefinition Width="272" />
-                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="272*" />
+                                    <ColumnDefinition Width="164*" />
                                     <ColumnDefinition Width="124" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Style="{StaticResource Head}" Text="{app:T Col_What}" />
@@ -303,11 +303,12 @@
 
                         <!-- Подробности выбранной программы и лапа. -->
                         <Grid Grid.Row="3" Background="{DynamicResource Look.Sheet}" ClipToBounds="True">
-                            <StackPanel Visibility="{Binding HasFewPrograms, Mode=OneWay, Converter={StaticResource Visible}}">
-                                <Border Height="36" Padding="16,0" Background="{DynamicResource Look.Window}"
+                            <DockPanel Visibility="{Binding HasFewPrograms, Mode=OneWay, Converter={StaticResource Visible}}">
+                                <Border DockPanel.Dock="Top" Height="36" Padding="16,0" Background="{DynamicResource Look.Window}"
                                         BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
                                     <TextBlock Style="{StaticResource Cell}" FontWeight="Medium" Text="{Binding SelectedProgram.Name, Mode=OneWay}" />
                                 </Border>
+                                <ScrollViewer Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
                                 <ItemsControl ItemsSource="{Binding ProgramDetails, Mode=OneWay}" IsTabStop="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -320,7 +321,8 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                            </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
                             <Canvas HorizontalAlignment="Right" VerticalAlignment="Top" Width="252" IsHitTestVisible="False">
                                 <v:PawScale Canvas.Top="48" Size="232" Dim="{DynamicResource Look.Paw}" PalmFill="{DynamicResource Look.Paw}" />
                             </Canvas>
@@ -351,8 +353,20 @@
                     <Grid Visibility="{Binding IsFilesView, Mode=OneWay, Converter={StaticResource Visible}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="28" />
-                            <RowDefinition MinHeight="96" />
-                            <RowDefinition Height="Auto" />
+                            <RowDefinition MinHeight="64" />
+                            <!-- Подробности растут и сжимаются вместе с окном, длинное прокручивается внутри. -->
+                            <RowDefinition MaxHeight="520">
+                                <RowDefinition.Style>
+                                    <Style TargetType="RowDefinition">
+                                        <Setter Property="Height" Value="3*" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasSelection, Mode=OneWay}" Value="False">
+                                                <Setter Property="Height" Value="0" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </RowDefinition.Style>
+                            </RowDefinition>
                         </Grid.RowDefinitions>
                         <ContentControl Template="{StaticResource JournalHead}" Focusable="False" />
                         <ListBox x:Name="JournalList" Grid.Row="1" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource JournalCells}"
@@ -360,8 +374,8 @@
                         <TextBlock Grid.Row="1" Margin="16,12" Foreground="{DynamicResource Look.Text2}" Text="{app:T Journal_Empty}"
                                    Visibility="{Binding IsJournalEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
 
-                        <StackPanel Grid.Row="2" Visibility="{Binding HasSelection, Mode=OneWay, Converter={StaticResource Visible}}">
-                            <DockPanel Height="48" Margin="16,0,8,0">
+                        <DockPanel Grid.Row="2" Visibility="{Binding HasSelection, Mode=OneWay, Converter={StaticResource Visible}}">
+                            <DockPanel DockPanel.Dock="Top" Height="48" Margin="16,0,8,0">
                                 <Button DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Look.QuietButton}" Click="OnCopy">
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="16" Height="16" Margin="0,0,8,0" StrokeThickness="1.5"
@@ -373,7 +387,15 @@
                                 <TextBlock Style="{StaticResource Cell}" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium"
                                            FontSize="15" Text="{Binding SelectedTitle, Mode=OneWay}" ToolTip="{Binding SelectedTitle, Mode=OneWay}" />
                             </DockPanel>
-                            <Border Height="252" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1">
+                            <DockPanel DockPanel.Dock="Bottom" Margin="16,12" LastChildFill="False">
+                                <Button Style="{StaticResource Look.PrimaryButton}" Height="44" Content="{app:T Journal_OpenAlert}" Command="{Binding OpenAlertCommand}"
+                                        Visibility="{Binding CanOpenAlert, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                <Button Style="{StaticResource Look.Button}" Content="{app:T Journal_OpenFolder}" Click="OnOpenFolder"
+                                        Visibility="{Binding CanOpenFolder, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                <TextBlock Margin="16,0" Style="{StaticResource Cell}" Foreground="{DynamicResource Look.Text2}" Text="{Binding Message}"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </DockPanel>
+                            <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1">
                                 <Grid Background="{DynamicResource Look.Sheet}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition />
@@ -384,6 +406,7 @@
                                                       ItemTemplate="{StaticResource Look.Row}" />
                                     </ScrollViewer>
                                     <Border Grid.Column="1" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="1,0,0,0">
+                                        <ScrollViewer Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
                                         <StackPanel>
                                             <!-- Три признака и больше: большая лапа и список. Меньше: лапа на тёмной плитке и слова. -->
                                             <Border Padding="16,6" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1"
@@ -461,18 +484,11 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                         </StackPanel>
+                                        </ScrollViewer>
                                     </Border>
                                 </Grid>
                             </Border>
-                            <DockPanel Margin="16,12" LastChildFill="False">
-                                <Button Style="{StaticResource Look.PrimaryButton}" Height="44" Content="{app:T Journal_OpenAlert}" Command="{Binding OpenAlertCommand}"
-                                        Visibility="{Binding CanOpenAlert, Mode=OneWay, Converter={StaticResource Visible}}" />
-                                <Button Style="{StaticResource Look.Button}" Content="{app:T Journal_OpenFolder}" Click="OnOpenFolder"
-                                        Visibility="{Binding CanOpenFolder, Mode=OneWay, Converter={StaticResource Visible}}" />
-                                <TextBlock Margin="16,0" Style="{StaticResource Cell}" Foreground="{DynamicResource Look.Text2}" Text="{Binding Message}"
-                                           AutomationProperties.LiveSetting="Polite" />
-                            </DockPanel>
-                        </StackPanel>
+                        </DockPanel>
                     </Grid>
                     <Grid Visibility="{Binding IsSelfView, Mode=OneWay, Converter={StaticResource Visible}}">
                         <Grid.RowDefinitions>

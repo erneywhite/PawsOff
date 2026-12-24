@@ -22,6 +22,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = model;
         model.PropertyChanged += OnModelChanged;
+        Frame.SizeChanged += (_, e) => model.Height = e.NewSize.Height;
+        // На маленьком экране с крупным масштабом обычный размер вылез бы за край.
+        var area = SystemParameters.WorkArea;
+        Width = Math.Clamp(Width, MinWidth, Math.Max(MinWidth, area.Width));
+        Height = Math.Clamp(Height, MinHeight, Math.Max(MinHeight, area.Height));
     }
 
     protected override void OnSourceInitialized(EventArgs e)

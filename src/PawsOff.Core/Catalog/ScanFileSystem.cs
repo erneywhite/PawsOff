@@ -11,8 +11,8 @@ public interface IScanFileSystem
     /// <summary>Имена (без пути) всего, что лежит в папке.</summary>
     IEnumerable<string> GetNames(string directory);
 
-    /// <summary>То же вместе с атрибутами: для обхода диска, чтобы не спрашивать о каждом файле отдельно.</summary>
-    IEnumerable<(string Name, FileAttributes Attributes)> GetEntries(string directory);
+    /// <summary>То же вместе с атрибутами и размером: для обхода диска, чтобы не спрашивать о каждом файле отдельно.</summary>
+    IEnumerable<(string Name, FileAttributes Attributes, long Size)> GetEntries(string directory);
 }
 
 public sealed class PhysicalFileSystem : IScanFileSystem
@@ -32,7 +32,7 @@ public sealed class PhysicalFileSystem : IScanFileSystem
     public IEnumerable<string> GetNames(string directory) =>
         Directory.EnumerateFileSystemEntries(directory).Select(p => Path.GetFileName(p)!);
 
-    public IEnumerable<(string Name, FileAttributes Attributes)> GetEntries(string directory) =>
-        new FileSystemEnumerable<(string, FileAttributes)>(
-            directory, (ref FileSystemEntry e) => (e.FileName.ToString(), e.Attributes), new EnumerationOptions { AttributesToSkip = 0 });
+    public IEnumerable<(string Name, FileAttributes Attributes, long Size)> GetEntries(string directory) =>
+        new FileSystemEnumerable<(string, FileAttributes, long)>(
+            directory, (ref FileSystemEntry e) => (e.FileName.ToString(), e.Attributes, e.IsDirectory ? 0 : e.Length), new EnumerationOptions { AttributesToSkip = 0 });
 }

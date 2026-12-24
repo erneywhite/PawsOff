@@ -199,7 +199,78 @@ public class WindowTests
         }
 
         Loc.Use("ru");
+        StretchWindow(guard, full);
     });
+
+    /// <summary>Все вкладки в разных размерах с нарочно длинными именами: ничего не должно вылезать и молча обрезаться.</summary>
+    private static void StretchWindow(DemoGuard guard, DenialEvent entry)
+    {
+        var word = new string('Ш', 80);
+        var phrase = "SMX Panel Configuration and Update Utility for Professional Broadcasting Workstations 2027";
+        ProtectedProgramState[] programs =
+        [
+            new("a", word, ProgramKind.Other, ProtectionStatus.Protected, @"D:\" + word + @"\" + word, word, null),
+            new("b", phrase, ProgramKind.Game, ProtectionStatus.Error, @"C:\" + phrase, phrase, null),
+            .. guard.Programs,
+        ];
+        var problems = new List<string>();
+        foreach (var language in new[] { "en", "ru" })
+        {
+            Loc.Use(language);
+            var model = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
+            model.Reset(programs, guard.Settings);
+            foreach (var id in new[] { "a", "b", "telegram" })
+                model.Update(entry with { Id = Guid.NewGuid(), ProgramIds = [id] });
+            model.Selected = model.Journal[0];
+            var window = new MainWindow(model);
+            var tabs = (System.Windows.Controls.TabControl)window.FindName("Tabs");
+            foreach (var (width, height) in new[] { (window.MinWidth, window.MinHeight), (960, 640), (1920, window.MinHeight), (window.MinWidth, 1300), (2560, 1400) })
+            {
+                (window.Width, window.Height) = (width, height);
+                for (var i = 0; i < tabs.Items.Count; i++)
+                {
+                    tabs.SelectedIndex = i;
+                    var name = $"size-{language}{i}-{width}x{height}";
+                    Render(window, name);
+                    problems.AddRange(Cut((FrameworkElement)window.Content).Select(text => $"{name}: {text}"));
+                }
+            }
+        }
+
+        Loc.Use("ru");
+        Assert.True(problems.Count == 0, string.Join('\n', problems.Distinct()));
+    }
+
+    /// <summary>Тексты, которые обрезаны без многоточия или торчат за край окна. Прокрутка не считается.</summary>
+    private static IEnumerable<string> Cut(FrameworkElement root)
+    {
+        var queue = new Stack<(DependencyObject Node, bool Scrolls, Rect Bounds)>([(root, false, new(-1, -1, root.ActualWidth + 2, root.ActualHeight + 2))]);
+        while (queue.TryPop(out var next))
+        {
+            var (node, scrolls, bounds) = next;
+            if (node is UIElement { Visibility: not Visibility.Visible })
+                continue;
+            // Панель, которая режет содержимое по своему краю, прячет лишнее молча.
+            if (!scrolls && node is FrameworkElement { ClipToBounds: true } panel)
+                bounds.Intersect(Rect.Inflate(panel.TransformToAncestor(root).TransformBounds(new Rect(panel.RenderSize)), 1, 1));
+            // Одна буква это заглушка вместо значка.
+            if (node is System.Windows.Controls.TextBlock { Text.Length: > 1 } text)
+            {
+                var place = text.TransformToAncestor(root).TransformBounds(new Rect(text.RenderSize));
+                if (text.TextTrimming == TextTrimming.None && System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(text) is not null)
+                    yield return $"обрезан «{Short(text.Text)}»";
+                else if (!bounds.Contains(place) && (!scrolls || place.Right > bounds.Right))
+                    yield return $"за краем «{Short(text.Text)}» {place}";
+                else if (place.Width < 12)
+                    yield return $"сжат «{Short(text.Text)}»";
+            }
+
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                queue.Push((VisualTreeHelper.GetChild(node, i), scrolls || node is System.Windows.Controls.ScrollViewer, bounds));
+        }
+
+        static string Short(string text) => text.Length > 40 ? text[..40] + "…" : text;
+    }
 
     private static ResourceDictionary Dictionary(string name) =>
         new() { Source = new Uri($"/PawsOff.App;component/{name}.xaml", UriKind.Relative) };

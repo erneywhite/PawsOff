@@ -86,8 +86,23 @@ public sealed class MainViewModel : ViewModelBase
     public bool IsSelfView => !IsFilesView;
     public Command OpenAlertCommand { get; }
 
-    /// <summary>Сколько программ помещается вместе с подробностями и последними отказами.</summary>
+    /// <summary>Больше стольких программ под таблицей ничего не показываем, даже если место есть.</summary>
     private const int FewPrograms = 5;
+    private const double RowHeight = 40, AroundRows = 366, LeastDetails = 100;
+    private double _height = 640;
+
+    /// <summary>Высота окна: от неё зависит, хватит ли места подробностям программы.</summary>
+    public double Height
+    {
+        get => _height;
+        set
+        {
+            _height = value;
+            Raise(nameof(HasFewPrograms));
+            Raise(nameof(HasManyPrograms));
+        }
+    }
+
     private const int RecentRows = 4;
 
     public IReadOnlyList<GuardRow> Programs { get; private set; } = [];
@@ -127,8 +142,9 @@ public sealed class MainViewModel : ViewModelBase
     }
 
     public bool HasLink => _demo || _connected;
-    public bool HasFewPrograms => Programs.Count is > 0 and <= FewPrograms;
-    public bool HasManyPrograms => Programs.Count > FewPrograms;
+    public bool HasFewPrograms => Programs.Count > 0 && !HasManyPrograms;
+    public bool HasManyPrograms => Programs.Count > FewPrograms
+        || Programs.Count > 0 && _height - AroundRows - Programs.Count * RowHeight < LeastDetails;
 
     /// <summary>Имя программы кончается на «off», поэтому рядом с ним всегда написано, работает ли охрана.</summary>
     public string State => !HasLink ? "NoLink"
