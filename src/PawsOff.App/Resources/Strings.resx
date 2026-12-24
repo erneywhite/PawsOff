@@ -9,7 +9,7 @@
   <data name="Tab_Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Protection_Off" xml:space="preserve"><value>open</value></data>
   <data name="Protection_Observing" xml:space="preserve"><value>watch only</value></data>
-  <data name="Protection_Protected" xml:space="preserve"><value>closed</value></data>
+  <data name="Protection_Protected" xml:space="preserve"><value>locked</value></data>
   <data name="Protection_Error" xml:space="preserve"><value>error</value></data>
   <data name="Journal_Empty" xml:space="preserve"><value>No access has been denied yet.</value></data>
   <data name="Journal_OpenAlert" xml:space="preserve"><value>Decide what to do</value></data>
@@ -113,7 +113,7 @@
   <data name="Sign_LoginKey" xml:space="preserve"><value>went for the login key</value></data>
   <data name="Sign_Script" xml:space="preserve"><value>started by a script</value></data>
   <data name="Tab_Guard" xml:space="preserve"><value>Guard</value></data>
-  <data name="Guard_Closed" xml:space="preserve"><value>{0} of {1} closed</value></data>
+  <data name="Guard_Closed" xml:space="preserve"><value>{0} of {1} locked</value></data>
   <data name="Guard_Empty" xml:space="preserve"><value>Nothing is guarded yet</value></data>
   <data name="Guard_Open" xml:space="preserve"><value>Not protected: {0}</value></data>
   <data name="Guard_NoLink" xml:space="preserve"><value>No connection to the service</value></data>
@@ -242,7 +242,7 @@ You need this key if you forget the PIN or Pawsoff breaks. It starts working onc
 
 What to do:
 
-1. Close the programs Pawsoff guards: Telegram and others.
+1. Quit the programs Pawsoff guards: Telegram and others. Check the icons near the clock too.
 2. On this computer, open PowerShell or Terminal as administrator.
 3. Run this command:
 
