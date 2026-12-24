@@ -1,4 +1,4 @@
-﻿# Собирает assets\PawsOff.Badge.ico из SVG. Для размера N берёт рисунок-N.svg, если он лежит рядом, иначе сам рисунок.
+﻿# Собирает .ico из SVG с квадратным полем: метку для папок и значки программы. Для размера N берёт рисунок-N.svg, если он лежит рядом, иначе сам рисунок.
 # powershell -STA -File tools\badge.ps1 design\badge\variant-1.svg assets\PawsOff.Badge.ico
 param([string]$svg,[string]$out)
 Add-Type -AssemblyName PresentationCore,WindowsBase
@@ -36,7 +36,8 @@ function Draw($c,$node,$style){
 $images=foreach($size in 16,20,24,32,40,48,64,96,128,256){
   $own=$svg -replace '\.svg$',"-$size.svg"
   [xml]$doc=Get-Content $(if(Test-Path $own){$own}else{$svg}) -Raw -Encoding UTF8
-  $v=[Windows.Media.DrawingVisual]::new(); $c=$v.RenderOpen(); $c.PushTransform([Windows.Media.ScaleTransform]::new($size/256,$size/256))
+  $field=Num (($doc.DocumentElement.viewBox -split " ")[2])
+  $v=[Windows.Media.DrawingVisual]::new(); $c=$v.RenderOpen(); $c.PushTransform([Windows.Media.ScaleTransform]::new($size/$field,$size/$field))
   Draw $c $doc.DocumentElement @{fill='#000000'}
   $c.Pop(); $c.Close()
   $b=[Windows.Media.Imaging.RenderTargetBitmap]::new($size,$size,96,96,[Windows.Media.PixelFormats]::Pbgra32); $b.Render($v)

@@ -82,16 +82,23 @@ public sealed class StateMark : Grid
         _fill.BeginAnimation(RectangleGeometry.RectProperty, move);
     }
 
-    /// <summary>Тот же знак «охраны нет» картинкой PNG, для значка у часов.</summary>
+    /// <summary>
+    /// «Охраны нет» картинкой PNG, для значка у часов. Лапа с пальцами, в отличие от шапки: там рядом имя программы,
+    /// а здесь по силуэту должно быть видно, что это всё тот же квадрат с лапой.
+    /// </summary>
     public static byte[] DrawDown(int side, bool light)
     {
         var brush = new SolidColorBrush(light ? Color.FromRgb(0xC0, 0x1D, 0x15) : Color.FromRgb(0xFF, 0x8F, 0x84));
-        var line = side / 13.0;
+        // Целые пиксели: на 16 точках дробная рамка расплывается.
+        var line = side < 24 ? 1 : Math.Round(side / 14.0);
+        var radius = side * 66 / 409.0 - line / 2;
+        var paw = Math.Round(side * 0.75);
+        paw += (side - paw) % 2;
         var mark = new Grid { Width = side, Height = side };
-        mark.Children.Add(new Rectangle { RadiusX = side / 6.0, RadiusY = side / 6.0, StrokeThickness = line, Stroke = brush });
+        mark.Children.Add(new Rectangle { RadiusX = radius, RadiusY = radius, StrokeThickness = line, Stroke = brush });
         mark.Children.Add(new PawScale
         {
-            Size = side * 0.86, PalmOnly = true, PalmFill = brush,
+            Size = paw, Dim = brush, PalmFill = brush,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         });
         mark.Measure(new Size(side, side));

@@ -62,7 +62,7 @@ public sealed class TrayIcon : IDisposable
         _down.Dispose();
     }
 
-    // Красная рамка и лапа без пальцев, как в шапке. Файла нет: цвет зависит от панели задач, светлая она или тёмная.
+    // Тот же квадрат с лапой, но пустой внутри: красная рамка. Файла нет: цвет зависит от панели задач, светлая она или тёмная.
     private static Icon DrawDown()
     {
         var side = Forms.SystemInformation.SmallIconSize.Width;

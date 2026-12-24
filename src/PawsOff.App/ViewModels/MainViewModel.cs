@@ -198,7 +198,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public string HeadName => $"{Loc.T("AppName")}, {StateText}. {HeadTip}";
 
-    public string TrayText => $"{Loc.T("AppName")}: {(HasPending ? Loc.T("State_Pending") : StateText)}";
+    public string TrayText => $"{Loc.T("AppName")}: {(HasPending && State != "Pending" ? Loc.T("State_Pending") + ", " + StateText : StateText)}";
 
     public string GuardTitle => !HasLink ? Loc.T("Guard_NoLink")
         : Programs.Count == 0 ? Loc.T("Guard_Empty")

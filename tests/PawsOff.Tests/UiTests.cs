@@ -399,12 +399,12 @@ public class WindowTests
             ("plugin", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll")])),
             ("plugin-many", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll"), Plugin(new string('w', 60) + ".dll"), Plugin("a.dll"), Plugin("b.dll")])),
         ];
-        foreach (var (side, light) in new[] { (16, false), (24, true), (32, false) })
+        foreach (var (side, light) in from s in new[] { 16, 20, 24, 32 } from l in new[] { false, true } select (s, l))
         {
             var icon = StateMark.DrawDown(side, light);
             Assert.Equal(side, BitmapFrame.Create(new MemoryStream(icon)).PixelWidth);
             if (Environment.GetEnvironmentVariable("PAWSOFF_RENDER") is { Length: > 0 } folder)
-                File.WriteAllBytes(Path.Combine(folder, $"tray-down-{side}.png"), icon);
+                File.WriteAllBytes(Path.Combine(folder, $"tray-down-{side}{(light ? "-light" : "")}.png"), icon);
         }
 
         var problems = new List<string>();
