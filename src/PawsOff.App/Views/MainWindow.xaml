@@ -207,7 +207,8 @@
     </Window.Resources>
 
     <Border x:Name="Frame" BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1" Background="{DynamicResource Look.Window}">
-        <DockPanel>
+        <Grid>
+        <DockPanel x:Name="Under">
             <Border DockPanel.Dock="Bottom" Height="28" Padding="16,0" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1,0,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Style="{StaticResource Head}" Text="{Binding ServiceText, Mode=OneWay}" />
@@ -227,14 +228,14 @@
 
             <Grid>
             <!-- Ширина по самой длинной надписи: вкладки не должны ездить при смене состояния. -->
-            <Button Width="250" Height="40" Panel.ZIndex="1" Margin="8,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Click="OnHead" ToolTip="{Binding HeadTip, Mode=OneWay}"
+            <Button x:Name="HeadButton" Width="250" Height="40" Panel.ZIndex="1" Margin="8,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Click="OnHead" ToolTip="{Binding HeadTip, Mode=OneWay}"
                     FocusVisualStyle="{StaticResource Look.FocusVisual}" WindowChrome.IsHitTestVisibleInChrome="True"
                     AutomationProperties.Name="{Binding HeadName, Mode=OneWay}">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Back" Padding="8,0" CornerRadius="10" Background="Transparent">
                             <DockPanel>
-                                <v:StateMark Margin="0,0,10,0" VerticalAlignment="Center" State="{Binding State, Mode=OneWay}" />
+                                <v:StateMark x:Name="Mark" Margin="0,0,10,0" RenderTransformOrigin="0.5,0.5" VerticalAlignment="Center" State="{Binding State, Mode=OneWay}" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontSize="18" LineHeight="22" LineStackingStrategy="BlockLineHeight"
                                                FontWeight="Medium" Foreground="{DynamicResource Look.Text}" Text="{app:T AppName}" />
@@ -326,7 +327,7 @@
                                  ItemsSource="{Binding Programs, Mode=OneWay}" SelectedItem="{Binding SelectedProgram}" />
 
                         <!-- Подробности выбранной программы и лапа. -->
-                        <Grid Grid.Row="3" Background="{DynamicResource Look.Sheet}" ClipToBounds="True">
+                        <Grid x:Name="PawField" Grid.Row="3" Background="{DynamicResource Look.Sheet}" ClipToBounds="True">
                             <DockPanel Visibility="{Binding HasFewPrograms, Mode=OneWay, Converter={StaticResource Visible}}">
                                 <Border DockPanel.Dock="Top" Height="36" Padding="16,0" Background="{DynamicResource Look.Window}"
                                         BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
@@ -348,7 +349,7 @@
                                 </ScrollViewer>
                             </DockPanel>
                             <Canvas HorizontalAlignment="Right" VerticalAlignment="Top" Width="252" IsHitTestVisible="False">
-                                <v:PawScale Canvas.Top="48" Size="232" Dim="{DynamicResource Look.Paw}" PalmFill="{DynamicResource Look.Paw}" />
+                                <v:PawScale x:Name="BigPaw" Canvas.Top="48" Size="232" Dim="{DynamicResource Look.Paw}" PalmFill="{DynamicResource Look.Paw}" />
                             </Canvas>
                         </Grid>
 
@@ -364,6 +365,18 @@
                             <TextBlock Margin="16,8" Foreground="{DynamicResource Look.Text2}" Text="{app:T Journal_Empty}"
                                        Visibility="{Binding IsJournalEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
                         </StackPanel>
+
+                        <DockPanel Grid.RowSpan="5" Background="{DynamicResource Look.Window}" Visibility="{Binding IsSetupPage, Mode=OneWay, Converter={StaticResource Visible}}">
+                            <TextBlock DockPanel.Dock="Top" Margin="16,8,16,16" Height="36" LineHeight="36" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="22"
+                                       Text="{app:T Wiz_NotOn}" AutomationProperties.HeadingLevel="Level1" />
+                            <Border Padding="16" Background="{DynamicResource Look.Sheet}" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1,0,0">
+                                <StackPanel>
+                                    <TextBlock MaxWidth="640" HorizontalAlignment="Left" LineHeight="20" TextWrapping="Wrap" Text="{app:T Wiz_NotOnNote}" />
+                                    <Button Margin="0,16,0,0" HorizontalAlignment="Left" Height="40" FontSize="14" Style="{StaticResource Look.PrimaryButton}"
+                                            Content="{app:T Wiz_Continue}" Click="OnResume" />
+                                </StackPanel>
+                            </Border>
+                        </DockPanel>
                     </Grid>
                 </TabItem>
 
@@ -613,5 +626,11 @@
             </StackPanel>
             </Grid>
         </DockPanel>
+        <v:WizardPanel x:Name="Wizard" Visibility="Collapsed" />
+        <!-- Лапа по дороге из мастера на своё место. -->
+        <Canvas x:Name="Flight" IsHitTestVisible="False" Visibility="Collapsed">
+            <v:WizardPaw x:Name="FlyingPaw" />
+        </Canvas>
+        </Grid>
     </Border>
 </Window>

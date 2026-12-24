@@ -13,22 +13,8 @@
             <Setter Property="Margin" Value="0,12,0,4" />
             <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
         </Style>
-        <ControlTemplate x:Key="Field" TargetType="Control">
-            <Border x:Name="Edge" Height="44" CornerRadius="10" BorderThickness="1" Background="{DynamicResource Look.Sheet}"
-                    BorderBrush="{DynamicResource Look.Edge}">
-                <ScrollViewer x:Name="PART_ContentHost" Margin="12,0" VerticalAlignment="Center" Focusable="False" />
-            </Border>
-            <ControlTemplate.Triggers>
-                <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Look.Focus}" />
-                </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter TargetName="Edge" Property="Background" Value="{DynamicResource Look.Pane}" />
-                </Trigger>
-            </ControlTemplate.Triggers>
-        </ControlTemplate>
         <Style TargetType="PasswordBox">
-            <Setter Property="Template" Value="{StaticResource Field}" />
+            <Setter Property="Template" Value="{StaticResource Look.Field}" />
             <Setter Property="Foreground" Value="{DynamicResource Look.Text}" />
             <Setter Property="CaretBrush" Value="{DynamicResource Look.Text}" />
             <Setter Property="FontSize" Value="20" />
@@ -78,7 +64,7 @@
             </StackPanel>
             <StackPanel x:Name="GroupPanel">
                 <TextBlock x:Name="GroupLabel" Style="{StaticResource Label}" Text="{app:T Key_CheckLabel}" />
-                <TextBox x:Name="Group" Template="{StaticResource Field}" Foreground="{DynamicResource Look.Text}" CaretBrush="{DynamicResource Look.Text}"
+                <TextBox x:Name="Group" Template="{StaticResource Look.Field}" Foreground="{DynamicResource Look.Text}" CaretBrush="{DynamicResource Look.Text}"
                          FontFamily="{StaticResource Look.CodeFont}" FontSize="15" MaxLength="400" CharacterCasing="Upper"
                          AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
             </StackPanel>

@@ -19,6 +19,8 @@ public static class NativeWindow
 
     public static bool HideFromCapture(IntPtr window) => SetWindowDisplayAffinity(window, ExcludeFromCapture);
 
+    public static bool ShowToCapture(IntPtr window) => SetWindowDisplayAffinity(window, 0);
+
     /// <summary>Скруглить углы окна без рамки. До Windows 11 ничего не делает.</summary>
     public static void RoundCorners(IntPtr window)
     {

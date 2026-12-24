@@ -109,17 +109,25 @@ public partial class PinWindow : Window
 
     private void OnSaveKey(object sender, RoutedEventArgs e)
     {
+        if (SaveKeyFile(_key!, this) is { } told)
+            Tell(told);
+    }
+
+    /// <summary>Спросить, куда, и записать ключ в файл.</summary>
+    /// <returns>Что сказать человеку; null, если передумал.</returns>
+    internal static string? SaveKeyFile(string key, Window owner)
+    {
         var dialog = new SaveFileDialog { FileName = Loc.T("Key_FileName"), DefaultExt = ".txt", Filter = "TXT|*.txt", AddToRecent = false };
-        if (dialog.ShowDialog(this) != true)
-            return;
+        if (dialog.ShowDialog(owner) != true)
+            return null;
         try
         {
-            File.WriteAllText(dialog.FileName, KeyFile(_key!, DateTime.Now), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            Tell(Loc.T("Key_Saved"));
+            File.WriteAllText(dialog.FileName, KeyFile(key, DateTime.Now), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            return Loc.T("Key_Saved");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Tell(Loc.T("Key_SaveFailed"));
+            return Loc.T("Key_SaveFailed");
         }
     }
 

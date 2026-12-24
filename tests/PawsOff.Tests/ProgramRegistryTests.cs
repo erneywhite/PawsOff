@@ -52,6 +52,34 @@ public sealed class ProgramRegistryTests : IDisposable
     }
 
     [Fact]
+    public void Copy_from_the_drives_is_checked_remembered_and_never_takes_the_place_of_the_program()
+    {
+        const string stray = @"E:\old\tdata";
+        ProgramRegistry Fresh() => new(_guard, _path, _ => new([], []), recognize: (user, path) => user == "u" && path == stray ? _telegram : null);
+        var registry = Fresh();
+        registry.Get("u", true);
+        registry.Learn("u", [stray, @"C:\Windows", stray]);
+
+        var card = Assert.Single(registry.Get("u", false).Programs);
+        Assert.True(card.Copy);
+        Assert.NotEqual("telegram", card.Id);
+        Assert.Equal([stray], card.Places);
+        Assert.Equal(card.Id, Assert.Single(Fresh().Get("u", true).Programs).Id);
+        Assert.Empty(Fresh().Get("другой", true).Programs);
+    }
+
+    [Fact]
+    public void Forgotten_data_of_a_program_that_is_not_installed_is_a_copy_too()
+    {
+        var firefox = ProgramCatalog.Load().Single(p => p.Id == "firefox");
+        var registry = new ProgramRegistry(_guard, _path, _ => new([], []), recognize: (_, _) => firefox);
+        registry.Get("u", true);
+        registry.Learn("u", [@"E:\old\k3x1.default"]);
+
+        Assert.True(Assert.Single(registry.Get("u", false).Programs).Copy);
+    }
+
+    [Fact]
     public void Refusal_belongs_to_the_user_and_the_folder_and_survives_a_restart()
     {
         Assert.True(Registry(Usual).Skip("u", ["telegram"]).Success);

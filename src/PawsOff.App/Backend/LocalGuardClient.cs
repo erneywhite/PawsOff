@@ -4,7 +4,7 @@ using PawsOff.Core.Catalog;
 namespace PawsOff.App.Backend;
 
 /// <summary>Режим --demo: та же логика, что в службе, но внутри приложения и на выдуманных данных.</summary>
-public sealed class LocalGuardClient : IGuardClient
+public sealed class LocalGuardClient : IGuardClient, IProgramRestart
 {
     private readonly DemoGuard _guard;
     private readonly GuardHost _host;
@@ -15,9 +15,17 @@ public sealed class LocalGuardClient : IGuardClient
     private readonly string _choicesPath;
     private readonly ProgramRegistry _registry;
 
-    public LocalGuardClient(string directory, TimeSpan? interval)
+    /// <param name="empty">Как сразу после установки: под охраной ещё ничего нет, а Telegram запущен.</param>
+    public LocalGuardClient(string directory, TimeSpan? interval, bool empty = false)
     {
         _guard = new DemoGuard(interval);
+        if (empty)
+        {
+            foreach (var program in _guard.Programs)
+                _guard.Remove(program.Id);
+            _guard.Opened.Add("telegram");
+        }
+
         _journalPath = Path.Combine(directory, $"journal-{Environment.ProcessId}.jsonl");
         _accessPath = Path.Combine(directory, $"access-{Environment.ProcessId}.json");
         _access = new AccessGate(_accessPath);
@@ -25,7 +33,8 @@ public sealed class LocalGuardClient : IGuardClient
         var self = new SelfJournal(new JournalFile<SelfEvent>(_selfPath));
         self.Changed += e => SelfChanged?.Invoke(e);
         _choicesPath = Path.Combine(directory, $"choices-{Environment.ProcessId}.json");
-        _registry = new ProgramRegistry(_guard, _choicesPath, _ => DemoPrograms());
+        _registry = new ProgramRegistry(_guard, _choicesPath, _ => DemoPrograms(),
+            recognize: (_, path) => ProgramCatalog.Load().FirstOrDefault(p => p.Id == (path.EndsWith("tdata", StringComparison.Ordinal) ? "telegram" : "firefox")));
         _host = new GuardHost(_guard, new Journal(_journalPath), access: _access, self: self) { Registry = _registry };
         _host.EventChanged += e => EventChanged?.Invoke(e);
         _host.ProgramChanged += p => ProgramChanged?.Invoke(p);
@@ -46,7 +55,7 @@ public sealed class LocalGuardClient : IGuardClient
     {
         const string home = @"C:\Users\demo";
         var catalog = ProgramCatalog.Load().ToDictionary(p => p.Id);
-        FoundProgram Found(string id, params string[] places) => new(catalog[id], null, [.. places.Select(p => new FoundData(p, FoundBy.UsualPlace))]);
+        FoundProgram Found(string id, params string[] places) => new(catalog[id], id == "telegram" ? home + @"\AppData\Roaming\Telegram Desktop\Telegram.exe" : null, [.. places.Select(p => new FoundData(p, FoundBy.UsualPlace))]);
         return new(
             [
                 Found("telegram", home + @"\AppData\Roaming\Telegram Desktop\tdata", @"D:\Portable\Telegram\tdata"),
@@ -81,6 +90,48 @@ public sealed class LocalGuardClient : IGuardClient
         ProgramsFound?.Invoke(_registry.Get(User, fresh: false));
         return result;
     }
+
+    public Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths) => Task.Run(() =>
+    {
+        _registry.Learn(User, paths);
+        ProgramsFound?.Invoke(_registry.Get(User, fresh: false));
+        return GuardActionResult.Ok;
+    });
+
+    /// <summary>Обход дисков понарошку: несколько секунд, одна копия и шесть ключей.</summary>
+    public static async Task<DiskFindings> SweepAsync(IReadOnlyCollection<string> skip, IProgress<SweepState> progress, CancellationToken ct)
+    {
+        string[] drives = ["C:", "D:", "E:"];
+        for (var i = 0; i <= 48; i++)
+        {
+            progress.Report(new([.. drives.Select((d, n) => (d, Math.Clamp(i / 16.0 - n, 0, 1)))], $@"{drives[Math.Min(i / 16, 2)]}\Archive\2019\Projects"));
+            await Task.Delay(100, ct);
+        }
+
+        return DemoFindings;
+    }
+
+    public static DiskFindings DemoFindings { get; } = new(
+        [(ProgramCatalog.Load().First(p => p.Id == "telegram"), @"E:\Backup 2023\Telegram\tdata"),
+         (ProgramCatalog.Load().First(p => p.Id == "firefox"), @"E:\Backup 2023\Firefox\k3x1.default")],
+        [
+            new(@"C:\Users\demo\.ssh\id_ed25519", KeyKind.Ssh, true),
+            new(@"C:\Users\demo\.ssh\id_rsa_old", KeyKind.Ssh, false),
+            new(@"D:\Work\Servers\hetzner.ppk", KeyKind.Ssh, false),
+            new(@"D:\Backup\Sites\2023\letsencrypt\live\shop\privkey.pem", KeyKind.Pem, false),
+            new(@"E:\Archive\Old laptop\Users\User\Documents\Projects\Customer portal\infrastructure\secrets\deploy-key-for-the-staging-and-production-environments-2021-final.openssh", KeyKind.Ssh, true),
+            new(@"D:\Old\Desktop\tectia_key", KeyKind.Ssh, null),
+        ]);
+
+    /// <summary>Перезапуск понарошку.</summary>
+    public async Task<Action?> QuitAsync(ProgramCard card)
+    {
+        await Task.Delay(900);
+        _guard.Close(card.Id);
+        return () => { };
+    }
+
+    public bool Knows(ProgramCard card) => true;
 
     public void Start()
     {

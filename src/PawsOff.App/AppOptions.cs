@@ -2,7 +2,7 @@ using PawsOff.Ipc;
 
 namespace PawsOff.App;
 
-public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeName, bool RequireSystemServer, bool FromService = false, bool Open = false)
+public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeName, bool RequireSystemServer, bool FromService = false, bool Open = false, bool Wizard = false)
 {
     public static AppOptions Parse(string[] args)
     {
@@ -13,6 +13,10 @@ public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeNam
             {
                 case "--demo":
                     options = options with { Demo = true };
+                    break;
+                // Показать мастер первого запуска на выдуманных данных.
+                case "--wizard":
+                    options = options with { Demo = true, Wizard = true };
                     break;
                 // Окно запустила служба: сразу в трей, и за единственность отвечает она.
                 case "--service":

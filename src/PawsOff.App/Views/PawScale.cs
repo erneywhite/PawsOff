@@ -54,6 +54,16 @@ public sealed class PawScale : Canvas
     /// <summary>Лапа целиком в исходных координатах рисунка, умноженных на масштаб.</summary>
     public static IReadOnlyList<Geometry> Whole(double scale, bool keyhole)
     {
+        var parts = Parts(scale, keyhole);
+        var fingers = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var finger in parts.SkipLast(1))
+            fingers.Children.Add(finger);
+        return [fingers, parts[^1]];
+    }
+
+    /// <summary>То же по частям: пять пальцев, потом ладонь.</summary>
+    public static IReadOnlyList<Geometry> Parts(double scale, bool keyhole)
+    {
         Geometry Part(string data, double x, double y)
         {
             var part = Geometry.Parse(data).Clone();
@@ -61,10 +71,7 @@ public sealed class PawScale : Canvas
             return part;
         }
 
-        var fingers = new GeometryGroup { FillRule = FillRule.Nonzero };
-        foreach (var (data, x, y) in Fingers)
-            fingers.Children.Add(Part(data, x, y));
-        return [fingers, Part(keyhole ? Palm : Palm[..(Palm.IndexOf('Z') + 1)], 0, 0)];
+        return [.. Fingers.Select(f => Part(f.Data, f.X, f.Y)), Part(keyhole ? Palm : Palm[..(Palm.IndexOf('Z') + 1)], 0, 0)];
     }
 
     private void Draw()

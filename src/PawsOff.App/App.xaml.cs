@@ -5,6 +5,7 @@ using PawsOff.App.Backend;
 using PawsOff.App.ViewModels;
 using PawsOff.App.Views;
 using PawsOff.Core;
+using PawsOff.Core.Catalog;
 
 namespace PawsOff.App;
 
@@ -20,6 +21,8 @@ public partial class App : Application
     private AlertWindow? _alertWindow;
     private TrayIcon? _tray;
     private PinWindow? _pinWindow;
+    private WizardViewModel? _wizard;
+    private bool _wizardShown;
     private ToastWindow? _toastWindow;
     private readonly ToastQueue _toasts = new(NativeWindow.IsScreenBusy);
 
@@ -49,7 +52,7 @@ public partial class App : Application
         UseTheme(settings.Theme);
 
         _client = options.Demo
-            ? new LocalGuardClient(directory, options.DemoInterval)
+            ? new LocalGuardClient(directory, options.DemoInterval, empty: options.Wizard)
             : new PipeGuardClient(options.PipeName, options.RequireSystemServer);
 
         _main = new MainViewModel(
@@ -81,12 +84,15 @@ public partial class App : Application
         _client.ConnectionChanged += connected => Post(() =>
         {
             _main.SetConnected(connected);
+            _wizard?.SetLink(connected);
             UpdateTray();
         });
         _client.SnapshotStarted += (programs, guard) => Post(() =>
         {
             _alerts.Clear();
             _main.Reset(programs, guard);
+            foreach (var program in programs)
+                _wizard?.UpdateProgram(program);
             // От списка зависит и надпись в шапке: новую программу показываем, даже если вкладку не открывали.
             _main.Catalog.Refresh();
             _toasts.Reset(programs);
@@ -95,10 +101,16 @@ public partial class App : Application
             foreach (var program in programs)
                 NativeWindow.RefreshFolder(program.DataPath);
         });
-        _client.AccessChanged += access => Post(() => _main.SetAccess(access));
+        _client.AccessChanged += access => Post(() =>
+        {
+            _main.SetAccess(access);
+            if (!options.Demo || options.Wizard)
+                SetUp(access, show: options.Demo || options.FromService);
+        });
         _client.ProgramChanged += program => Post(() =>
         {
             _main.UpdateProgram(program);
+            _wizard?.UpdateProgram(program);
             _toasts.Program(program);
             _toastWindow.Wake();
             UpdateTray();
@@ -108,6 +120,7 @@ public partial class App : Application
         _client.ProgramsFound += list => Post(() =>
         {
             _main.SetPrograms(list);
+            _wizard?.Load(list);
             _toasts.Keep([.. list.Guarded.Select(p => p.Id)]);
             UpdateTray();
             foreach (var place in list.Programs.Where(p => p.Choice != ProgramChoice.Undecided).SelectMany(p => p.Places))
@@ -146,6 +159,59 @@ public partial class App : Application
         {
             Source = new Uri($"/PawsOff.App;component/Look.{(light ? "Light" : "Dark")}.xaml", UriKind.Relative),
         };
+    }
+
+    /// <summary>Мастер нужен, пока нет ключа восстановления: до него PIN не действует и охрану может снять кто угодно.</summary>
+    private void SetUp(AccessState access, bool show)
+    {
+        _main!.NeedsSetup = !access.HasRecoveryKey;
+        if (access.HasRecoveryKey)
+        {
+            // Свой ключ мастер проверяет сам. Если ключ появился в настройках, мастер больше ни к чему.
+            if (_wizard is { Step: not (WizardStep.Check or WizardStep.Guard) })
+            {
+                _wizard = null;
+                _wizardShown = false;
+                _mainWindow?.DropWizard();
+            }
+
+            return;
+        }
+
+        if (_wizard is not null)
+            return;
+        var client = _client!;
+        _wizard = new(new(
+            client.FindPrograms,
+            client is LocalGuardClient ? LocalGuardClient.SweepAsync : DiskSweep.RunAsync,
+            client.AddPlacesAsync,
+            pin => client.SetPinAsync(null, pin),
+            client.ConfirmRecoveryKeyAsync,
+            client.GuardProgramAsync,
+            client.SkipProgramsAsync,
+            client as IProgramRestart ?? new ProgramRestart()));
+        _wizard.Closed += () =>
+        {
+            _wizardShown = false;
+            _mainWindow?.DropWizard();
+        };
+        _wizard.Finished += toPrograms =>
+        {
+            _wizardShown = false;
+            _mainWindow?.FinishWizard(toPrograms);
+        };
+        _wizardShown = true;
+        // Копию, открытую рядом со службой, та сейчас закроет: пусть откроет окно сама.
+        if (show || _mainWindow is not null)
+            ShowMainWindow();
+    }
+
+    private void ResumeSetup()
+    {
+        if (_wizard is null)
+            return;
+        _wizardShown = true;
+        ShowMainWindow();
     }
 
     private void AskPin(PinWindow.Purpose purpose) => AskPin(purpose, null);
@@ -241,7 +307,14 @@ public partial class App : Application
 
     private void ShowMainWindow()
     {
-        _mainWindow ??= new MainWindow(_main!, AskPin);
+        if (_mainWindow is null)
+        {
+            _mainWindow = new MainWindow(_main!, AskPin);
+            _mainWindow.SetupRequested += ResumeSetup;
+        }
+
+        if (_wizardShown && _wizard is not null)
+            _mainWindow.OpenWizard(_wizard);
         if (_mainWindow.WindowState == WindowState.Minimized)
             _mainWindow.WindowState = WindowState.Normal;
         _mainWindow.Show();

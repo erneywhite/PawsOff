@@ -28,6 +28,9 @@ public interface IGuardClient : IDisposable
 
     Task<GuardActionResult> GuardProgramAsync(string id);
 
+    /// <summary>Рассказать службе о копиях, найденных на дисках. Новый список приходит раньше ответа.</summary>
+    Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths);
+
     /// <summary>Перестать сторожить программы: один PIN на все.</summary>
     Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin);
 

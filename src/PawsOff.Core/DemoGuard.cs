@@ -26,9 +26,24 @@ public sealed class DemoGuard : IGuard
         _firstDelay = firstDelay ?? TimeSpan.FromSeconds(3);
     }
 
+    /// <summary>Программы, которые будто бы запущены: их папки закроются после <see cref="Close"/>.</summary>
+    public HashSet<string> Opened { get; } = [];
+
+    /// <summary>Изобразить, что из программы вышли.</summary>
+    public void Close(string id)
+    {
+        if (!Opened.Remove(id) || Programs.FirstOrDefault(p => p.Id == id) is not { } program)
+            return;
+        var state = program with { Status = ProtectionStatus.Protected, Problem = null };
+        Programs = [.. Programs.Select(p => p.Id == id ? state : p)];
+        ProgramChanged?.Invoke(state);
+    }
+
     public GuardActionResult Add(GuardRequest r)
     {
-        var state = new ProtectedProgramState(r.Id, r.Name, r.Kind, ProtectionStatus.Protected, r.DataPath, r.Publisher, null);
+        var opened = Opened.Contains(r.Id);
+        var state = new ProtectedProgramState(r.Id, r.Name, r.Kind, opened ? ProtectionStatus.Off : ProtectionStatus.Protected,
+            r.DataPath, r.Publisher, opened ? GuardProblem.Running : null);
         Programs = [.. Programs.Where(p => p.Id != r.Id), state];
         ProgramChanged?.Invoke(state);
         return GuardActionResult.Ok;
@@ -63,6 +78,9 @@ public sealed class DemoGuard : IGuard
     /// <summary>Одна «атака»: чередуются свежий неподписанный вор и старая подписанная программа.</summary>
     public ProcessKey Emit()
     {
+        // Пока охранять нечего, и отказывать некому.
+        if (Programs.Count == 0)
+            return default!;
         var number = Interlocked.Increment(ref _counter);
         var now = DateTimeOffset.Now;
         var thief = number % 2 == 1;
@@ -72,7 +90,7 @@ public sealed class DemoGuard : IGuard
         var parent = thief
             ? new ProcessInfo(3000 + number, now.AddSeconds(-40), Home + @"\Downloads\keygen.exe", null)
             : new ProcessInfo(700, now.AddHours(-5), @"C:\Windows\explorer.exe", "Microsoft Windows");
-        var program = thief && number % 4 == 3 ? Programs[1] : Programs[0];
+        var program = thief && number % 4 == 3 && Programs.Count > 1 ? Programs[1] : Programs[0];
         var files = thief
             ? new[] { @"\key_datas", @"\D877F783D5D3EF8Cs", @"\D877F783D5D3EF8C\maps", @"\settingss" }
             : [@"\settingss"];

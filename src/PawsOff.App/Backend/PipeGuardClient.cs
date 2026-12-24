@@ -97,6 +97,20 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
 
     public Task<GuardActionResult> GuardProgramAsync(string id) => ActAsync(request => new GuardProgram(request, id));
 
+    // Запрос ограничен 16 КБ: длинный список делим.
+    public async Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths)
+    {
+        var result = GuardActionResult.Ok;
+        foreach (var part in paths.Where(p => p.Length < 1000).Chunk(5))
+        {
+            result = await ActAsync(id => new AddPlaces(id, part));
+            if (!result.Success)
+                break;
+        }
+
+        return result;
+    }
+
     public async void FindPrograms()
     {
         try

@@ -37,7 +37,8 @@ public class ResourceTests
     {
         var english = Strings(CultureInfo.InvariantCulture);
         var keys = Enum.GetNames<ProtectionStatus>().Select(n => "Protection_" + n)
-            .Concat(Enum.GetNames<ProgramKind>().Select(n => "Risk_" + n))
+            .Concat(Enum.GetNames<ProgramKind>().SelectMany(n => new[] { "Risk_" + n, "Steal_" + n }))
+            .Concat(Enum.GetNames<OpState>().Select(n => "Op_" + n)).Concat(Enum.GetNames<WizardStep>().Where(n => n != "Guard").Select(n => "Wiz_" + n))
             .Concat(Enum.GetNames<SelfEventKind>().SelectMany(n => new[] { "Self_" + n, "SelfAnswer_" + n })).Concat(["Self_KilledBy", "Self_WindowKilledBy", "Self_ByUnknown"])
             .Concat(GuardProblem.All.Select(n => "Problem_" + n)).Concat(Enum.GetNames<ProtectionLevel>().Select(n => "Level_" + n))
             .Concat(Enum.GetNames<UserDecision>().Select(n => "Decision_" + n));
@@ -78,11 +79,20 @@ public class WindowTests
     [Fact]
     public void Windows_load_with_data() => OnStaThread(() =>
     {
+        // В приложении это делает сам WPF: без него продолжения await уходят в чужой поток.
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var application = Application.Current ?? new Application();
         foreach (var name in new[] { "Look.Dark", "Look" })
             application.Resources.MergedDictionaries.Add(Dictionary(name));
         Loc.Use("ru");
+        // Приложение WPF в процессе одно, поэтому части делятся между процессами переменной, а без неё идут подряд.
+        var part = Environment.GetEnvironmentVariable("PAWSOFF_PART");
+        if (part is null or ['w', ..])
+            Wizard(application, part is null ? null : part[^1] - '0');
+        if (part is ['w', ..])
+            return;
 
+        application.Resources.MergedDictionaries[0] = Dictionary("Look.Dark");
         var guard = new DemoGuard();
         var aggregator = new DenialAggregator();
         DenialEvent entry = null!;
@@ -317,6 +327,182 @@ public class WindowTests
         Assert.True(problems.Count == 0, string.Join('\n', problems.Distinct()));
     }
 
+    /// <summary>Все шаги мастера: тёмный русский, светлый английский, большое и самое маленькое окно, длинные имена.</summary>
+    private static void Wizard(Application application, int? only)
+    {
+        var problems = new List<string>();
+        foreach (var (theme, language, width, height, stretched) in new[]
+            { ("Dark", "ru", 960, 640, false), ("Light", "en", 960, 640, false), ("Dark", "ru", 900, 480, true), ("Light", "en", 900, 480, true), ("Light", "ru", 1920, 1080, false) }.Where((_, i) => only is null || i == only))
+        {
+            application.Resources.MergedDictionaries[0] = Dictionary("Look." + theme);
+            Loc.Use(language);
+            foreach (var (name, model) in Steps(stretched))
+            {
+                var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { }) { NeedsSetup = true };
+                main.SetConnected(true);
+                var window = new MainWindow(main) { Width = width, Height = height };
+                var panel = new WizardPanel(still: true);
+                panel.Attach(model);
+                var under = (System.Windows.Controls.Border)window.Content;
+                ((System.Windows.Controls.Grid)under.Child).Children.Add(panel);
+                var shot = $"wizard-{theme}-{language}-{width}{(stretched ? "-long" : "")}-{name}";
+                Render(window, shot);
+                problems.AddRange(Cut(panel).Select(text => $"{shot}: {text}"));
+                panel.Detach();
+            }
+        }
+
+        Loc.Use("ru");
+        Assert.True(problems.Count == 0, string.Join('\n', problems.Distinct()));
+    }
+
+    private static IEnumerable<(string Name, WizardViewModel Model)> Steps(bool stretched)
+    {
+        var word = new string('Ш', 80);
+        var list = Demo();
+        if (stretched)
+        {
+            list = list with { Programs = [.. list.Programs.Select(p => p.Id == "telegram" ? p with { Name = word } : p),
+                .. Enumerable.Range(0, 3).Select(i => list.Programs[0] with { Id = "x" + i, Name = "SMX Panel Configuration and Update Utility for Professional Workstations " + i, Places = [@"C:\" + word + i] })],
+                Others = [.. list.Others, new(word, word, false)] };
+        }
+
+        ProgramList Demo()
+        {
+            var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            var guard = new DemoGuard();
+            foreach (var program in guard.Programs)
+                guard.Remove(program.Id);
+            return new ProgramRegistry(guard, path, _ => PawsOff.App.Backend.LocalGuardClient.DemoPrograms()).Get("u", false);
+        }
+
+        (WizardViewModel, TaskCompletionSource<DiskFindings>) New(params string[] running)
+        {
+            var sweep = new TaskCompletionSource<DiskFindings>();
+            WizardViewModel model = null!;
+            model = new(new(
+                () => model.Load(list),
+                (_, progress, _) =>
+                {
+                    progress.Report(new([("C:", 1), ("D:", 0.48), ("E:", 0)], @"D:\Archive\2019\" + (stretched ? word : "Projects")));
+                    return sweep.Task;
+                },
+                _ => Task.FromResult(GuardActionResult.Ok),
+                _ => Task.FromResult(new PinResult(PinOutcome.Ok, RecoveryKey: "7K2M-9XQ4-C0TW-H8VN-3JRA-E5ZD-1BGS")),
+                key => Task.FromResult(new PinResult(key.Length > 0 ? PinOutcome.Ok : PinOutcome.Wrong)),
+                id =>
+                {
+                    var open = running.Contains(id);
+                    model.UpdateProgram(new(id, id, ProgramKind.Telegram, open ? ProtectionStatus.Off : ProtectionStatus.Protected, "", null, open ? GuardProblem.Running : null));
+                    return Task.FromResult(GuardActionResult.Ok);
+                },
+                (_, _) => Task.FromResult(new PinResult(PinOutcome.Ok)),
+                new Stubborn()), new Still()) { Pace = TimeSpan.Zero };
+            return (model, sweep);
+        }
+
+        static void Wait(Func<bool> until)
+        {
+            for (var clock = System.Diagnostics.Stopwatch.StartNew(); !until() && clock.ElapsedMilliseconds < 5000;)
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+            Assert.True(until());
+        }
+
+        void ToCheck(WizardViewModel m, TaskCompletionSource<DiskFindings> sweep)
+        {
+            sweep.TrySetResult(PawsOff.App.Backend.LocalGuardClient.DemoFindings);
+            while (m.Step != WizardStep.Check)
+            {
+                var was = m.Step;
+                _ = m.NextAsync("4826", "4826");
+                Wait(() => m.Step != was && m.Step != WizardStep.Search);
+            }
+        }
+
+        var (wizard, search) = New();
+        yield return ("0-hello", wizard);
+        _ = wizard.NextAsync();
+        yield return ("1-consent", wizard);
+        wizard.Quit();
+        yield return ("1-quit", wizard);
+        wizard.Stay();
+        _ = wizard.NextAsync();
+        Wait(() => wizard.Trail > 0);
+        yield return ("2-search", wizard);
+        search.SetResult(PawsOff.App.Backend.LocalGuardClient.DemoFindings);
+        Wait(() => wizard.Step == WizardStep.Found);
+        yield return ("2-found", wizard);
+        _ = wizard.NextAsync();
+        yield return ("3-choose", wizard);
+        foreach (var group in new[] { "Optional", "Unknown", "Harmless" })
+            wizard.Toggle(group);
+        foreach (var group in new[] { "Must", "Strong" })
+            wizard.Toggle(group);
+        yield return ("3-choose-rest", wizard);
+        _ = wizard.NextAsync();
+        yield return ("4-copies", wizard);
+        _ = wizard.NextAsync();
+        _ = wizard.NextAsync("1234", "1234");
+        yield return ("5-pin", wizard);
+        _ = wizard.NextAsync("4826", "4826");
+        Wait(() => wizard.Step == WizardStep.Key);
+        yield return ("6-key", wizard);
+        _ = wizard.NextAsync();
+        _ = wizard.NextAsync("");
+        yield return ("6-check", wizard);
+        _ = wizard.NextAsync("key");
+        Wait(() => wizard.HasStamp);
+        yield return ("7-on", wizard);
+
+        var ids = list.Programs.Where(p => p.CanChoose && !p.Copy).Select(p => p.Id).ToArray();
+        (wizard, search) = New(ids[^1]);
+        ToCheck(wizard, search);
+        _ = wizard.NextAsync("key");
+        Wait(() => wizard.IsAsking);
+        yield return ("7-ask", wizard);
+        var restart = wizard.RestartAsync();
+        yield return ("7-restart", wizard);
+        Wait(() => restart.IsCompleted);
+        yield return ("7-stuck", wizard);
+        wizard.SelfClose();
+        yield return ("7-self", wizard);
+        wizard.Later();
+        yield return ("7-later", wizard);
+
+        list = list with { Programs = [], Others = [] };
+        (wizard, search) = New();
+        search.SetResult(new([], []));
+        for (var step = WizardStep.Hello; step < WizardStep.Copies;)
+        {
+            _ = wizard.NextAsync();
+            Wait(() => wizard.Step != step && wizard.Step != WizardStep.Search);
+            step = wizard.Step;
+        }
+
+        yield return ("4-none", wizard);
+        ToCheck(wizard, search);
+        _ = wizard.NextAsync("key");
+        Wait(() => wizard.Step == WizardStep.Guard);
+        yield return ("7-none", wizard);
+    }
+
+    private sealed class Stubborn : PawsOff.App.Backend.IProgramRestart
+    {
+        public bool Knows(ProgramCard card) => true;
+
+        public async Task<Action?> QuitAsync(ProgramCard card)
+        {
+            await Task.Delay(100);
+            return null;
+        }
+    }
+
+    // Время на штампе в снимках должно быть одно и то же.
+    private sealed class Still : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => Samples.Start;
+    }
+
     /// <summary>Все вкладки в разных размерах с нарочно длинными именами: ничего не должно вылезать и молча обрезаться.</summary>
     private static void StretchWindow(DemoGuard guard, DenialEvent entry)
     {
@@ -411,6 +597,7 @@ public class WindowTests
         public void Start() { }
         public void FindPrograms() { }
         public Task<GuardActionResult> GuardProgramAsync(string id) => Task.FromResult(GuardActionResult.Ok);
+        public Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths) => Task.FromResult(GuardActionResult.Ok);
         public Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public void Dispose() { }
         public Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision) => Task.FromResult(GuardActionResult.Ok);

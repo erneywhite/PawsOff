@@ -223,10 +223,10 @@ public sealed class ProgramsViewModel(
     private ProgramCard? Card(string? id) => _list?.Programs.FirstOrDefault(p => p.Id == id);
     private string Name(string id) => _names.GetValueOrDefault(id, id);
     private static string OtherId(OtherProgram p) => $"?{p.Name}|{p.Folder}|{p.Publisher}";
-    private static ProgramIcon IconOf(ProgramCard card) => new(card.ExePath, card.Kind == ProgramKind.Ssh);
+    internal static ProgramIcon IconOf(ProgramCard card) => new(card.ExePath, card.Kind == ProgramKind.Ssh);
 
     /// <summary>Копии отличаем диском, а если диск тот же, папкой.</summary>
-    private static Dictionary<string, string> Names(IReadOnlyList<ProgramCard> cards)
+    internal static Dictionary<string, string> Names(IReadOnlyList<ProgramCard> cards)
     {
         var names = new Dictionary<string, string>();
         foreach (var card in cards)

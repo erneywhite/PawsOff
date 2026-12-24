@@ -156,6 +156,8 @@ public sealed class MainViewModel : ViewModelBase
         {
             if (!HasLink)
                 return "NoLink";
+            if (IsSetupPage)
+                return "Setup";
             var closed = Programs.Any(p => p.IsClosed);
             // Ждать, пока человек выйдет из программы, не поломка, но и файлы её пока открыты.
             var waits = _programs.Values.Count(p => p is { Status: ProtectionStatus.Off, Problem: GuardProblem.Running });
@@ -166,6 +168,22 @@ public sealed class MainViewModel : ViewModelBase
                 : Catalog.Undecided.Count > 0 ? "Setup" : "Empty";
         }
     }
+
+    private bool _needsSetup;
+
+    /// <summary>Мастер первого запуска ещё не прошли до конца.</summary>
+    public bool NeedsSetup
+    {
+        get => _needsSetup;
+        set
+        {
+            _needsSetup = value;
+            Raise();
+        }
+    }
+
+    /// <summary>Вместо пустой таблицы «Охраны»: настройка не закончена, под охраной ничего нет.</summary>
+    public bool IsSetupPage => _needsSetup && HasLink && Programs.Count == 0;
 
     public string StateText => Loc.T("State_" + State);
 
@@ -448,7 +466,7 @@ public sealed class MainViewModel : ViewModelBase
         if (!programs.SequenceEqual(Programs))
         {
             Programs = programs;
-            foreach (var name in new[] { nameof(HeadTip), nameof(HeadName), nameof(Programs), nameof(SelectedProgram), nameof(HasFewPrograms), nameof(HasManyPrograms), nameof(GuardTitle), nameof(GuardNote), nameof(State), nameof(StateText) })
+            foreach (var name in new[] { nameof(HeadTip), nameof(HeadName), nameof(Programs), nameof(SelectedProgram), nameof(HasFewPrograms), nameof(HasManyPrograms), nameof(IsSetupPage), nameof(GuardTitle), nameof(GuardNote), nameof(State), nameof(StateText) })
                 Raise(name);
         }
 

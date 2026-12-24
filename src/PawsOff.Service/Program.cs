@@ -226,7 +226,7 @@ static async Task RunAsync(
     using var host = new GuardHost(guard, journal, access: access, self: self)
     {
         Registry = new ProgramRegistry(guard, Path.Combine(options.DataDirectory, "choices.json"),
-            sid => UserScan.Run(sid, guard as WinFspGuard, log), guard is WinFspGuard real ? () => real.Places : null),
+            sid => UserScan.Run(sid, guard as WinFspGuard, log), guard is WinFspGuard real ? () => real.Places : null, recognize: UserScan.Recognize),
     };
     host.Faulted += ex => log("Журнал не записан: " + ex.Message);
     host.EventChanged += e => log(

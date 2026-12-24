@@ -1,0 +1,524 @@
+<UserControl x:Class="PawsOff.App.Views.WizardPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:PawsOff.App"
+             xmlns:v="clr-namespace:PawsOff.App.Views"
+             xmlns:vm="clr-namespace:PawsOff.App.ViewModels"
+             KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="None">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+
+        <Style x:Key="Cell" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="Dim" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
+        </Style>
+        <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style x:Key="Text" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+        <Style x:Key="Line" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource Look.Rule}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style x:Key="FootButton" TargetType="Button" BasedOn="{StaticResource Look.Button}">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style x:Key="FootMain" TargetType="Button" BasedOn="{StaticResource Look.PrimaryButton}">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource Look.Pane}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Look.Off}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Rows" TargetType="ItemsControl">
+            <Setter Property="IsTabStop" Value="False" />
+        </Style>
+
+        <Style x:Key="Under" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="LineHeight" Value="18" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
+        </Style>
+
+        <DataTemplate DataType="{x:Type vm:GroupRow}">
+            <Button Click="OnGroup" Foreground="{DynamicResource Look.Text}" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{Binding}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Height="36" Padding="16,0" Background="{DynamicResource Look.Window}"
+                                BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                            <DockPanel>
+                                <Path x:Name="Mark" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" StrokeThickness="1.5"
+                                      Stroke="{DynamicResource Look.Text2}" Data="M3 1 L7 5 L3 9" RenderTransformOrigin="0.5,0.5" />
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="8,0,0,0" Text="{Binding Count}" />
+                                <TextBlock Style="{StaticResource Cell}" FontWeight="Medium" Text="{Binding Title}" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                <Setter TargetName="Mark" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="90" />
+                                    </Setter.Value>
+                                </Setter>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Look.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Look.Focus}" />
+                                <Setter TargetName="Back" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Back" Property="Padding" Value="14,0" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:HeadRow}">
+            <Border Style="{StaticResource Line}" Padding="16,6" Background="{DynamicResource Look.Window}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="8,0,0,0" Text="{Binding Count}" />
+                    <TextBlock Style="{StaticResource Small}" Text="{Binding Title}" />
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:ChoiceRow}">
+            <Border Style="{StaticResource Line}" MinHeight="44" Padding="16,4">
+                <DockPanel>
+                    <v:ProgramImage Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center" Icon="{Binding Icon}" />
+                    <ListBox x:Name="Pick" DockPanel.Dock="Right" Style="{StaticResource Look.Segments}" Margin="12,0,0,0" ItemsSource="{Binding Options}"
+                             SelectedValue="{Binding Choice}" AutomationProperties.Name="{Binding Name}" />
+                    <TextBlock x:Name="Mark" DockPanel.Dock="Right" Style="{StaticResource Dim}" Margin="12,0,0,0" Text="{Binding Mark}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="First" Width="208" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.ColumnSpan="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="Long" Style="{StaticResource Cell}" FontWeight="Medium" LineHeight="20" Text="{Binding Name}" ToolTip="{Binding Name}" Visibility="Collapsed" />
+                            <TextBlock x:Name="Folder" Style="{StaticResource Dim}" FontFamily="{StaticResource Look.CodeFont}" FontSize="12" LineHeight="18"
+                                       Text="{Binding About}" ToolTip="{Binding About}" Visibility="Collapsed" />
+                        </StackPanel>
+                        <TextBlock x:Name="Name" Style="{StaticResource Cell}" FontWeight="Medium" Text="{Binding Name}" ToolTip="{Binding Name}" />
+                        <TextBlock x:Name="About" Grid.Column="1" Style="{StaticResource Dim}" Margin="12,0,0,0" Text="{Binding About}" />
+                    </Grid>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsCopy}" Value="True">
+                    <Setter TargetName="Long" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Folder" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Name" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="About" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CanGuard}" Value="False">
+                    <Setter TargetName="Pick" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:SoonRow}">
+            <Border Style="{StaticResource Line}" Padding="16,10">
+                <DockPanel>
+                    <TextBlock Width="112" Margin="0,5,16,0" VerticalAlignment="Top" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding Title}" />
+                    <ItemsControl Style="{StaticResource Rows}" ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Height="28" Margin="0,0,24,0">
+                                    <v:ProgramImage Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Center" Icon="{Binding Icon}" />
+                                    <TextBlock MaxWidth="200" Style="{StaticResource Cell}" FontWeight="Medium" Text="{Binding Name}" ToolTip="{Binding Name}" />
+                                    <TextBlock Margin="10,0,0,0" Style="{StaticResource Small}" Text="{Binding About}" ToolTip="{Binding About}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Копия данных программы, которую пока не умею сторожить. -->
+        <DataTemplate DataType="{x:Type vm:SoonItem}">
+            <Border Style="{StaticResource Line}" MinHeight="44" Padding="16,4">
+                <DockPanel>
+                    <v:ProgramImage Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center" Icon="{Binding Icon}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Cell}" FontWeight="Medium" LineHeight="20" Text="{Binding Name}" />
+                        <TextBlock Style="{StaticResource Dim}" FontFamily="{StaticResource Look.CodeFont}" FontSize="12" LineHeight="18" Text="{Binding About}" ToolTip="{Binding About}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:KeyRow}">
+            <Border Style="{StaticResource Line}" MinHeight="52" Padding="16,4,8,4">
+                <DockPanel>
+                    <v:ProgramImage Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center" Icon="{x:Static v:WizardPanel.KeyIcon}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Look.QuietButton}" Width="40" Margin="4,0,0,0" Click="OnShowKey"
+                            ToolTip="{app:T Wiz_ShowInFolder}" AutomationProperties.Name="{Binding ShowName}">
+                        <Path Width="16" Height="14" Stroke="{DynamicResource Look.Text2}" StrokeThickness="1.3" Data="M1 2.5 A1.5 1.5 0 0 1 2.500 1 H6 L7.500 3 H13.500 A1.500 1.500 0 0 1 15 4.500 V11.500 A1.500 1.500 0 0 1 13.500 13 H2.500 A1.500 1.500 0 0 1 1 11.500 Z" />
+                    </Button>
+                    <Grid DockPanel.Dock="Right" Width="92" Margin="12,0,0,0">
+                        <TextBlock x:Name="Password" Style="{StaticResource Dim}" Text="{Binding Password}" />
+                        <Border x:Name="Open" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="4,1" CornerRadius="4" Background="{StaticResource Look.Mark}" Visibility="Collapsed">
+                            <TextBlock Foreground="{StaticResource Look.MarkText}" Text="{Binding Password}" />
+                        </Border>
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center" ToolTip="{Binding FullPath}">
+                        <DockPanel HorizontalAlignment="Left">
+                            <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" Style="{StaticResource Small}" Text="{Binding Kind}" />
+                            <TextBlock HorizontalAlignment="Left" Style="{StaticResource Cell}" FontWeight="Medium" LineHeight="20" Text="{Binding Name}" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Dim}" FontFamily="{StaticResource Look.CodeFont}" FontSize="12" LineHeight="18" Text="{Binding Folder}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                    <Setter TargetName="Open" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Password" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:OpRow}">
+            <Border x:Name="Back" Style="{StaticResource Line}" MinHeight="48" Padding="16,6">
+                <DockPanel>
+                    <v:ProgramImage Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center" Icon="{Binding Icon}" />
+                    <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="State" Style="{StaticResource Dim}" Text="{Binding Text}" />
+                        <Path x:Name="Tick" Margin="8,0,0,0" Width="16" Height="16" VerticalAlignment="Center" Stroke="{DynamicResource Look.On}" StrokeThickness="2" Data="M3 8.5 L6.5 12 L13 4.5" Visibility="Collapsed" />
+                        <v:WaitDots x:Name="Dots" Margin="8,2,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Cell}" FontWeight="Medium" LineHeight="20" Text="{Binding Name}" ToolTip="{Binding Name}" />
+                        <TextBlock x:Name="Hint" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding Hint, Mode=OneWay}" Visibility="Collapsed" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                    <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsWorking}" Value="True">
+                    <Setter TargetName="Dots" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter TargetName="Back" Property="Background" Value="{DynamicResource Look.Selected}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasHint}" Value="True">
+                    <Setter TargetName="Hint" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Fail">
+                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid x:Name="Veil">
+        <Border x:Name="Shade" Background="#88000000" />
+        <Border x:Name="Card" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource Look.Sheet}"
+                BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="CardMove" />
+            </Border.RenderTransform>
+            <Grid x:Name="Inside" ClipToBounds="True">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="48" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Canvas x:Name="Backdrop" Grid.RowSpan="4" IsHitTestVisible="False">
+                    <v:WizardPaw x:Name="Paw" />
+                </Canvas>
+
+                <Border Background="{DynamicResource Look.Window}" MouseLeftButtonDown="OnDrag">
+                    <DockPanel>
+                        <Border Width="28" Height="28" Margin="16,0,12,0" CornerRadius="4.5" Background="{StaticResource Look.Mark}">
+                            <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="24" Dim="{StaticResource Look.MarkText}" PalmFill="{StaticResource Look.MarkText}" />
+                        </Border>
+                        <Button x:Name="Cross" DockPanel.Dock="Right" Style="{StaticResource Look.CaptionButton}" Tag="M.5 .5 L9.5 9.5 M9.5 .5 L.5 9.5" Click="OnQuit"
+                                WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="{app:T Wiz_CloseSetup}" ToolTip="{app:T Wiz_CloseSetup}" />
+                        <TextBlock DockPanel.Dock="Right" Margin="0,0,12,0" Style="{StaticResource Dim}" Text="{Binding StepText, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource Cell}" FontWeight="Medium" Text="{app:T Wiz_Header}" />
+                    </DockPanel>
+                </Border>
+
+                <Border x:Name="Top" Grid.Row="1" Style="{StaticResource Line}" Padding="16,10,16,12">
+                    <StackPanel x:Name="TopText">
+                        <TextBlock x:Name="Heading" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="22" LineHeight="28" TextWrapping="Wrap"
+                                   Text="{Binding Title, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" AutomationProperties.HeadingLevel="Level1" />
+                        <TextBlock Margin="0,4,0,0" MaxWidth="760" HorizontalAlignment="Left" Style="{StaticResource Text}" Foreground="{DynamicResource Look.Text2}"
+                                   Text="{Binding Note, Mode=OneWay}" Visibility="{Binding HasNote, Mode=OneWay, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Шаги. Видно один, переключает код: ему же решать, что и как выезжает. -->
+                <Grid x:Name="Pages" Grid.Row="2">
+                    <ScrollViewer x:Name="HelloPage" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel x:Name="HelloRows" MaxWidth="472" Margin="32,8,0,24" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="30" LineHeight="38" TextWrapping="Wrap" Text="{app:T Wiz_Hello}" AutomationProperties.HeadingLevel="Level1" />
+                            <TextBlock Margin="0,12,0,0" FontSize="16" LineHeight="24" TextWrapping="Wrap" Text="{app:T Wiz_Hello1}" />
+                            <TextBlock Margin="0,12,0,0" FontSize="16" LineHeight="24" TextWrapping="Wrap" Text="{app:T Wiz_Hello2}" />
+                            <TextBlock Margin="0,12,0,0" Style="{StaticResource Text}" Foreground="{DynamicResource Look.Text2}" Text="{app:T Wiz_Hello3}" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ScrollViewer x:Name="ConsentPage" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel x:Name="ConsentRows">
+                            <Grid Margin="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Margin="0,0,0,4" LineHeight="20" FontWeight="Medium" Text="{app:T Wiz_LookAt}" />
+                                    <Border Style="{StaticResource Line}" Padding="0,6">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Text}" Text="{app:T Wiz_LookPrograms}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Line}" Padding="0,6">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Text}" Text="{app:T Wiz_LookLinks}" />
+                                            <TextBlock Style="{StaticResource Under}" Text="{app:T Wiz_LookLinksNote}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Line}" Padding="0,6">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Text}" Text="{app:T Wiz_LookRegistry}" />
+                                            <TextBlock Style="{StaticResource Under}" Text="{app:T Wiz_LookRegistryNote}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Margin="0,0,0,4" LineHeight="20" FontWeight="Medium" Text="{app:T Wiz_LookDrives}" />
+                                    <Border Style="{StaticResource Line}" Padding="0,6">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Text}" Text="{app:T Wiz_LookFolders}" />
+                                            <TextBlock Style="{StaticResource Under}" Text="{app:T Wiz_LookFoldersNote}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Line}" Padding="0,6">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Text}" Text="{app:T Wiz_LookKeys}" />
+                                            <TextBlock Style="{StaticResource Under}" Text="{app:T Wiz_LookKeysNote}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Margin="16,0,16,16" MaxWidth="760" HorizontalAlignment="Left" Style="{StaticResource Text}"><Run FontWeight="Medium" Text="{app:T Wiz_Private}" /> <Run Text="{app:T Wiz_PrivateNote}" /></TextBlock>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ScrollViewer x:Name="SearchPage" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel>
+                            <v:PawTrail Margin="16,16,16,0" HorizontalAlignment="Left" Count="{Binding Trail, Mode=OneWay}" />
+                            <TextBlock x:Name="FoundLine" Margin="16,12,16,16" Style="{StaticResource Text}" Text="{Binding FoundText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock x:Name="LookingLine" Margin="16,12,16,16" Style="{StaticResource Dim}" LineHeight="20"><Run Text="{Binding Looking, Mode=OneWay}" /><Run
+                                FontFamily="{StaticResource Look.CodeFont}" FontSize="12.5" Text="{Binding LookingAt, Mode=OneWay}" /></TextBlock>
+                            <Border Height="1" Background="{DynamicResource Look.Rule}" />
+                            <ItemsControl x:Name="DriveRows" Style="{StaticResource Rows}" ItemsSource="{Binding Drives, Mode=OneWay}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Line}" Padding="16,8">
+                                            <DockPanel>
+                                                <TextBlock x:Name="State" DockPanel.Dock="Right" Margin="12,0,0,0" Style="{StaticResource Dim}" LineHeight="20" Text="{Binding State}" />
+                                                <TextBlock Style="{StaticResource Cell}" LineHeight="20" Text="{Binding Name}" />
+                                            </DockPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsNow}" Value="True">
+                                                <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Look.Text}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ScrollViewer x:Name="ChoosePage" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <Grid VerticalAlignment="Top">
+                            <Border Background="{DynamicResource Look.Sheet}" Opacity="0.8" />
+                            <ItemsControl x:Name="ChooseRows" Style="{StaticResource Rows}" ItemsSource="{Binding Table, Mode=OneWay}" />
+                        </Grid>
+                    </ScrollViewer>
+
+                    <ScrollViewer x:Name="CopiesPage" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <Grid VerticalAlignment="Top">
+                            <Border Background="{DynamicResource Look.Sheet}" Opacity="0.8" Height="{Binding ActualHeight, ElementName=CopiesRows}" VerticalAlignment="Top" />
+                            <ItemsControl x:Name="CopiesRows" VerticalAlignment="Top" Style="{StaticResource Rows}" ItemsSource="{Binding Copies, Mode=OneWay}" />
+                            <TextBlock Margin="16" Style="{StaticResource Text}" Text="{app:T Wiz_CopiesNone}" Visibility="{Binding HasNoCopies, Mode=OneWay, Converter={StaticResource Visible}}" />
+                        </Grid>
+                    </ScrollViewer>
+
+                    <ScrollViewer x:Name="PinPage" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel x:Name="PinRows">
+                            <Grid MaxWidth="640" HorizontalAlignment="Left" Margin="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="292" />
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="292" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Name="PinLabel" Margin="0,0,0,4" LineHeight="20" Foreground="{DynamicResource Look.Text2}" Text="{app:T Pin_New}" />
+                                    <PasswordBox x:Name="Pin" MaxLength="8" FontSize="20" Template="{StaticResource Look.Field}" Foreground="{DynamicResource Look.Text}"
+                                                 CaretBrush="{DynamicResource Look.Text}" PreviewTextInput="OnDigitsOnly" AutomationProperties.LabeledBy="{Binding ElementName=PinLabel}"
+                                                 AutomationProperties.HelpText="{app:T Wiz_PinHint}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock x:Name="AgainLabel" Margin="0,0,0,4" LineHeight="20" Foreground="{DynamicResource Look.Text2}" Text="{app:T Pin_Again}" />
+                                    <PasswordBox x:Name="Again" MaxLength="8" FontSize="20" Template="{StaticResource Look.Field}" Foreground="{DynamicResource Look.Text}"
+                                                 CaretBrush="{DynamicResource Look.Text}" PreviewTextInput="OnDigitsOnly" AutomationProperties.LabeledBy="{Binding ElementName=AgainLabel}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Margin="16,0" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Wiz_PinHint}" />
+                            <TextBlock Margin="16,4,16,16" Style="{StaticResource Text}" Foreground="{DynamicResource Look.Refused}" Text="{Binding Problem, Mode=OneWay}" AutomationProperties.LiveSetting="Assertive" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ScrollViewer x:Name="KeyPage" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <Grid x:Name="KeyRows" Margin="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="24" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <Border Padding="16,12" CornerRadius="12" Background="{DynamicResource Look.Sheet}" BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock HorizontalAlignment="Center" TextAlignment="Center" FontFamily="{StaticResource Look.CodeFont}" FontSize="20" LineHeight="32"
+                                                   Text="{Binding KeyLines, Mode=OneWay}" />
+                                        <WrapPanel Margin="0,4,0,0" HorizontalAlignment="Center">
+                                            <Button Style="{StaticResource Look.Button}" Margin="4,4" Height="36" Content="{app:T Key_Copy}" Click="OnCopyKey" />
+                                            <Button Style="{StaticResource Look.Button}" Margin="4,4" Height="36" Content="{app:T Key_Save}" Click="OnSaveKey" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock x:Name="Told" Margin="0,8,0,0" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock LineHeight="20" FontWeight="Medium" Text="{app:T Wiz_KeyWhere}" />
+                                <TextBlock Style="{StaticResource Text}" Text="{app:T Wiz_KeyWhereNote}" />
+                                <TextBlock Margin="0,8,0,0" Style="{StaticResource Text}" Foreground="{DynamicResource Look.Text2}" Text="{app:T Wiz_KeyCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <ScrollViewer x:Name="CheckPage" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel x:Name="CheckRows" Margin="16" MaxWidth="528" HorizontalAlignment="Left">
+                            <StackPanel Width="528">
+                                <TextBlock x:Name="KeyLabel" Margin="0,0,0,4" LineHeight="20" Foreground="{DynamicResource Look.Text2}" Text="{app:T Key_CheckLabel}" />
+                                <TextBox x:Name="Key" Template="{StaticResource Look.Field}" Foreground="{DynamicResource Look.Text}" CaretBrush="{DynamicResource Look.Text}"
+                                         FontFamily="{StaticResource Look.CodeFont}" FontSize="16" MaxLength="400" CharacterCasing="Upper" AutomationProperties.LabeledBy="{Binding ElementName=KeyLabel}" />
+                            </StackPanel>
+                            <TextBlock Margin="0,8,0,0" Style="{StaticResource Text}" Foreground="{DynamicResource Look.Refused}" Text="{Binding Problem, Mode=OneWay}" AutomationProperties.LiveSetting="Assertive" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Grid x:Name="GuardPage">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="216" />
+                        </Grid.ColumnDefinitions>
+                        <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,1,0">
+                            <ScrollViewer x:Name="OpsScroll" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False" PreviewMouseWheel="OnWheel">
+                                <Grid VerticalAlignment="Top">
+                                    <Grid.RenderTransform>
+                                        <TranslateTransform x:Name="ListMove" />
+                                    </Grid.RenderTransform>
+                                    <Border Background="{DynamicResource Look.Sheet}" Opacity="0.8" />
+                                    <StackPanel>
+                                        <ItemsControl x:Name="GuardRows" Style="{StaticResource Rows}" ItemsSource="{Binding Rows, Mode=OneWay}" />
+                                        <Border x:Name="Refused" Style="{StaticResource Line}" Padding="16,8">
+                                            <TextBlock FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding RefusedText, Mode=OneWay}" />
+                                        </Border>
+                                        <Border x:Name="Undecided" Style="{StaticResource Line}" Padding="16,8">
+                                            <TextBlock FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding UndecidedText, Mode=OneWay}" />
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                            </ScrollViewer>
+                        </Border>
+                        <DockPanel Grid.Column="1" LastChildFill="False">
+                            <ItemsControl x:Name="Ticks" DockPanel.Dock="Top" Margin="16,10,8,0" Style="{StaticResource Rows}">
+                                <ItemsControl.RenderTransform>
+                                    <TranslateTransform x:Name="TicksMove" />
+                                </ItemsControl.RenderTransform>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Height="24">
+                                            <Path Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" Stroke="{DynamicResource Look.On}" StrokeThickness="2" Data="M3 8.5 L6.5 12 L13 4.5" />
+                                            <TextBlock Style="{StaticResource Cell}" Text="{Binding}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border x:Name="Stamp" DockPanel.Dock="Bottom" Width="172" Margin="20,0,0,16" HorizontalAlignment="Left" Padding="8,10,8,8" CornerRadius="14" BorderThickness="3"
+                                    BorderBrush="{DynamicResource Look.Paw}" Background="{DynamicResource Look.Sheet}" RenderTransformOrigin="0.5,0.5" AutomationProperties.Name="{app:T Wiz_Stamp}">
+                                <Border.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform x:Name="StampSize" />
+                                        <RotateTransform x:Name="StampTurn" Angle="-7" />
+                                        <TranslateTransform x:Name="StampMove" />
+                                    </TransformGroup>
+                                </Border.RenderTransform>
+                                <StackPanel>
+                                    <v:PawScale x:Name="StampPaw" HorizontalAlignment="Center" Size="84" Dim="{DynamicResource Look.Paw}" PalmFill="{DynamicResource Look.Paw}" />
+                                    <TextBlock TextAlignment="Center" TextWrapping="Wrap" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="15" LineHeight="20" Foreground="{DynamicResource Look.Paw}" Text="{app:T Wiz_Stamp}" />
+                                    <TextBlock TextAlignment="Center" FontWeight="Medium" FontSize="12" LineHeight="16" Foreground="{DynamicResource Look.Paw}" Text="{Binding StampTime, Mode=OneWay}" />
+                                    <Border x:Name="StampWaits" Margin="-2,5,-2,0" Padding="4,3,4,0" BorderThickness="0,2,0,0" BorderBrush="{DynamicResource Look.Paw}">
+                                        <TextBlock TextAlignment="Center" FontWeight="Medium" FontSize="12" LineHeight="16" MaxHeight="32" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Look.Paw}" Text="{Binding StampWaits, Mode=OneWay}" ToolTip="{Binding StampWaits, Mode=OneWay}" />
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </DockPanel>
+                    </Grid>
+                </Grid>
+
+                <Border Grid.Row="3" Padding="16,12" Background="{DynamicResource Look.Window}" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1,0,0">
+                    <Grid>
+                        <DockPanel x:Name="Foot">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button x:Name="BackButton" Style="{StaticResource FootButton}" Content="{app:T Wiz_Back}" Click="OnBack" />
+                                <Button x:Name="SelfButton" Style="{StaticResource FootButton}" Content="{Binding SelfText, Mode=OneWay}" Click="OnSelf" />
+                                <Button x:Name="RestartButton" Style="{StaticResource FootMain}" Click="OnRestart">
+                                    <TextBlock MaxWidth="320" TextTrimming="CharacterEllipsis" Text="{Binding RestartText, Mode=OneWay}" />
+                                </Button>
+                                <Button x:Name="Next" Style="{StaticResource FootMain}" Content="{Binding NextText, Mode=OneWay}" IsEnabled="{Binding CanNext, Mode=OneWay}" Click="OnNext" />
+                                <Button x:Name="CloseButton" Style="{StaticResource FootButton}" Content="{app:T Wiz_Close}" Click="OnLeave" />
+                                <Button x:Name="StayButton" Style="{StaticResource FootMain}" Content="{app:T Wiz_Continue}" Click="OnStay" />
+                            </StackPanel>
+                            <Button x:Name="LaterButton" DockPanel.Dock="Left" Style="{StaticResource FootButton}" Margin="0" Content="{app:T Wiz_NotNow}" Click="OnLater" />
+                            <TextBlock x:Name="FootNote" Style="{StaticResource Dim}" TextWrapping="Wrap" Text="{Binding FootNote, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

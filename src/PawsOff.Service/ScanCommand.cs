@@ -65,8 +65,8 @@ public static class ScanCommand
             .Concat(vaults.Select(v => v.RealPath)).Append(Folder(Environment.SpecialFolder.Windows)).ToArray();
         var (copies, keys) = new DiskSearch(files, catalog, new PhysicalFileHead()).Run(
             DriveInfo.GetDrives().Where(d => d is { DriveType: DriveType.Fixed or DriveType.Removable, IsReady: true }).Select(d => d.Name),
-            known2, new Count(n => folders = n));
-        Console.WriteLine($"\nКопии на дисках, {clock.ElapsedMilliseconds} мс, папок больше {folders}:");
+            known2, new Count(s => folders = s.Folders));
+        Console.WriteLine($"\nКопии на дисках, {clock.ElapsedMilliseconds} мс, папок {folders}:");
         foreach (var (program, path) in copies)
             Console.WriteLine($"  {program.Name}: {path}");
         Console.WriteLine("\nКлючи вне .ssh:");
@@ -75,8 +75,8 @@ public static class ScanCommand
         return 0;
     }
 
-    private sealed class Count(Action<int> report) : IProgress<int>
+    private sealed class Count(Action<DiskStep> report) : IProgress<DiskStep>
     {
-        public void Report(int value) => report(value);
+        public void Report(DiskStep value) => report(value);
     }
 }

@@ -433,4 +433,144 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Toast_KilledBroken" xml:space="preserve"><value>I restarted, but protection is not back on everywhere yet.</value></data>
   <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>I opened it again.</value></data>
   <data name="Toast_At" xml:space="preserve"><value>This happened at {0}, while your screen was busy.</value></data>
+  <data name="Wiz_Header" xml:space="preserve"><value>Pawsoff setup</value></data>
+  <data name="Wiz_Step" xml:space="preserve"><value>Step {0} of 7</value></data>
+  <data name="Wiz_CloseSetup" xml:space="preserve"><value>Close setup</value></data>
+  <data name="Wiz_Hello" xml:space="preserve"><value>Hi, I'm Pawsoff</value></data>
+  <data name="Wiz_Hello1" xml:space="preserve"><value>I guard the files that open your accounts. If malware copies them, a thief can get into your Telegram or Discord without a password.</value></data>
+  <data name="Wiz_Hello2" xml:space="preserve"><value>I keep strangers away from those files. Only Telegram itself gets into the Telegram folder.</value></data>
+  <data name="Wiz_Hello3" xml:space="preserve"><value>Setup takes a couple of minutes, not counting the drive search, which I do on my own.</value></data>
+  <data name="Wiz_Consent" xml:space="preserve"><value>What I'm going to do</value></data>
+  <data name="Wiz_ConsentNote" xml:space="preserve"><value>I'll lock the files that open your accounts, so only the program they belong to gets in. First I'll look for such files on this computer.</value></data>
+  <data name="Wiz_LookAt" xml:space="preserve"><value>What I'll look at</value></data>
+  <data name="Wiz_LookPrograms" xml:space="preserve"><value>The list of installed programs</value></data>
+  <data name="Wiz_LookLinks" xml:space="preserve"><value>Shortcuts</value></data>
+  <data name="Wiz_LookLinksNote" xml:space="preserve"><value>they show when data isn't in the usual place</value></data>
+  <data name="Wiz_LookRegistry" xml:space="preserve"><value>The registry</value></data>
+  <data name="Wiz_LookRegistryNote" xml:space="preserve"><value>where programs record their folders</value></data>
+  <data name="Wiz_LookDrives" xml:space="preserve"><value>And on every drive</value></data>
+  <data name="Wiz_LookFolders" xml:space="preserve"><value>Folder names</value></data>
+  <data name="Wiz_LookFoldersNote" xml:space="preserve"><value>to find forgotten copies of the data</value></data>
+  <data name="Wiz_LookKeys" xml:space="preserve"><value>The first 128 bytes of files that look like keys</value></data>
+  <data name="Wiz_LookKeysNote" xml:space="preserve"><value>to tell if it's a key and if it has a password</value></data>
+  <data name="Wiz_Private" xml:space="preserve"><value>Nothing leaves this computer.</value></data>
+  <data name="Wiz_PrivateNote" xml:space="preserve"><value>I don't download cloud files. I'll lock program folders only after you choose.</value></data>
+  <data name="Wiz_Search" xml:space="preserve"><value>Looking for what to guard</value></data>
+  <data name="Wiz_Found" xml:space="preserve"><value>Search finished</value></data>
+  <data name="Wiz_Looking" xml:space="preserve"><value>Looking at </value></data>
+  <data name="Wiz_NoLink" xml:space="preserve"><value>Waiting for the service</value></data>
+  <data name="Wiz_Progress" xml:space="preserve"><value>Drive search</value></data>
+  <data name="Wiz_Installed" xml:space="preserve"><value>Installed programs, shortcuts and the registry</value></data>
+  <data name="Wiz_Drive" xml:space="preserve"><value>Drive {0}</value></data>
+  <data name="Wiz_Ready" xml:space="preserve"><value>done</value></data>
+  <data name="Wiz_NotStarted" xml:space="preserve"><value>not started</value></data>
+  <data name="Wiz_CanMinimize" xml:space="preserve"><value>You can minimize the window, I'll go on</value></data>
+  <data name="Wiz_FoundAll" xml:space="preserve"><value>Found {0}</value></data>
+  <data name="Wiz_FoundNothing" xml:space="preserve"><value>Found nothing. If you install a program later, I'll notice</value></data>
+  <data name="Wiz_And" xml:space="preserve"><value> and </value></data>
+  <data name="Wiz_FoundPrograms_1" xml:space="preserve"><value>{0} program with sign-in data</value></data>
+  <data name="Wiz_FoundPrograms_2" xml:space="preserve"><value>{0} programs with sign-in data</value></data>
+  <data name="Wiz_FoundPrograms_5" xml:space="preserve"><value>{0} programs with sign-in data</value></data>
+  <data name="Wiz_FoundCopies_1" xml:space="preserve"><value>{0} old copy</value></data>
+  <data name="Wiz_FoundCopies_2" xml:space="preserve"><value>{0} old copies</value></data>
+  <data name="Wiz_FoundCopies_5" xml:space="preserve"><value>{0} old copies</value></data>
+  <data name="Wiz_FoundKeys_1" xml:space="preserve"><value>{0} key</value></data>
+  <data name="Wiz_FoundKeys_2" xml:space="preserve"><value>{0} keys</value></data>
+  <data name="Wiz_FoundKeys_5" xml:space="preserve"><value>{0} keys</value></data>
+  <data name="Wiz_Choose" xml:space="preserve"><value>What to guard</value></data>
+  <data name="Wiz_ChooseNote" xml:space="preserve"><value>I've marked what needs it. You can change this later in Programs.</value></data>
+  <data name="Wiz_Soon" xml:space="preserve"><value>Soon</value></data>
+  <data name="Wiz_NothingToSteal" xml:space="preserve"><value>Nothing to steal</value></data>
+  <data name="Wiz_UnknownNote" xml:space="preserve"><value>They aren't in my database, so I can't guard them yet</value></data>
+  <data name="Wiz_Copies" xml:space="preserve"><value>Old copies and keys</value></data>
+  <data name="Wiz_CopiesNote" xml:space="preserve"><value>Sign-ins in forgotten copies still work.</value></data>
+  <data name="Wiz_CopiesNone" xml:space="preserve"><value>I found no old copies and no keys.</value></data>
+  <data name="Wiz_OldCopies" xml:space="preserve"><value>Old copies of the data</value></data>
+  <data name="Wiz_SoonCopies" xml:space="preserve"><value>Copies I'll be able to guard soon</value></data>
+  <data name="Wiz_NoProgram" xml:space="preserve"><value>the program is gone, better delete this copy</value></data>
+  <data name="Wiz_KeysOpen" xml:space="preserve"><value>No password: works for anyone who copies the file</value></data>
+  <data name="Wiz_KeysUnclear" xml:space="preserve"><value>Can't tell if there's a password</value></data>
+  <data name="Wiz_KeysLocked" xml:space="preserve"><value>With a password</value></data>
+  <data name="Wiz_KeyOpen" xml:space="preserve"><value>no password</value></data>
+  <data name="Wiz_KeyUnclear" xml:space="preserve"><value>can't tell</value></data>
+  <data name="Wiz_KeyLocked" xml:space="preserve"><value>password</value></data>
+  <data name="Wiz_KeySsh" xml:space="preserve"><value>SSH key</value></data>
+  <data name="Wiz_KeyPem" xml:space="preserve"><value>key, maybe from a website</value></data>
+  <data name="Wiz_ShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="Wiz_Pin" xml:space="preserve"><value>Create a PIN</value></data>
+  <data name="Wiz_PinNote" xml:space="preserve"><value>I'll ask for it when someone wants to stop guarding or turn me off.</value></data>
+  <data name="Wiz_PinHint" xml:space="preserve"><value>4 to 8 digits, but not 1111 or 1234. Do not reuse your Windows or card PIN.</value></data>
+  <data name="Wiz_Key" xml:space="preserve"><value>Save your recovery key</value></data>
+  <data name="Wiz_KeyNote" xml:space="preserve"><value>You'll need it if you forget the PIN or I break. I show it once.</value></data>
+  <data name="Wiz_KeyWhere" xml:space="preserve"><value>Where to keep it</value></data>
+  <data name="Wiz_KeyWhereNote" xml:space="preserve"><value>In a password manager, on a USB stick or on your phone. Not on this computer, where malware could steal it.</value></data>
+  <data name="Wiz_KeyCommand" xml:space="preserve"><value>The emergency command is in Settings and in the saved file.</value></data>
+  <data name="Wiz_Check" xml:space="preserve"><value>Check the key</value></data>
+  <data name="Wiz_CheckNote" xml:space="preserve"><value>Open the key you saved and paste all of it here. Until then neither the PIN nor the key works.</value></data>
+  <data name="Wiz_KeyLost" xml:space="preserve"><value>The service restarted and forgot this key. Go back two steps and create the PIN again.</value></data>
+  <data name="Wiz_GuardNone" xml:space="preserve"><value>Nothing to guard yet</value></data>
+  <data name="Wiz_GuardNoneNote" xml:space="preserve"><value>The PIN and the key already work. You can choose programs at any time.</value></data>
+  <data name="Wiz_GuardRun" xml:space="preserve"><value>Turning protection on</value></data>
+  <data name="Wiz_GuardRestart" xml:space="preserve"><value>Restarting</value></data>
+  <data name="Wiz_GuardOpenOne" xml:space="preserve"><value>{0} is in the way</value></data>
+  <data name="Wiz_GuardOpenMany" xml:space="preserve"><value>Open programs are in the way</value></data>
+  <data name="Wiz_GuardOff" xml:space="preserve"><value>Protection isn't on yet</value></data>
+  <data name="Wiz_GuardPartly" xml:space="preserve"><value>Protection is partly on</value></data>
+  <data name="Wiz_GuardOn" xml:space="preserve"><value>Protection is on</value></data>
+  <data name="Wiz_Count" xml:space="preserve"><value>{0} of {1} guarded</value></data>
+  <data name="Wiz_AskNoteOne" xml:space="preserve"><value>A folder can't be locked while its program is running. I can restart it, but save your work first.</value></data>
+  <data name="Wiz_AskNoteMany" xml:space="preserve"><value>A folder can't be locked while its program is running. I can restart them, but save your work first.</value></data>
+  <data name="Wiz_StuckNoteOne" xml:space="preserve"><value>Quit it yourself, or let me try again.</value></data>
+  <data name="Wiz_StuckNoteMany" xml:space="preserve"><value>Quit them yourself, or let me try again.</value></data>
+  <data name="Wiz_SelfNoteOne" xml:space="preserve"><value>Quit the program as usual. I'll lock its folder right after.</value></data>
+  <data name="Wiz_SelfNoteMany" xml:space="preserve"><value>Quit the programs as usual. I'll lock each folder right after.</value></data>
+  <data name="Wiz_RestartNote" xml:space="preserve"><value>Quitting, locking, starting again</value></data>
+  <data name="Wiz_NotNow" xml:space="preserve"><value>Not now</value></data>
+  <data name="Wiz_SelfOne" xml:space="preserve"><value>I'll quit it myself</value></data>
+  <data name="Wiz_SelfMany" xml:space="preserve"><value>I'll quit them myself</value></data>
+  <data name="Wiz_RestartOne" xml:space="preserve"><value>Restart {0}</value></data>
+  <data name="Wiz_RestartMany" xml:space="preserve"><value>Restart all</value></data>
+  <data name="Wiz_Again" xml:space="preserve"><value>Try again</value></data>
+  <data name="Wiz_Refused" xml:space="preserve"><value>Not guarding: {0}</value></data>
+  <data name="Wiz_Undecided" xml:space="preserve"><value>Undecided: {0}</value></data>
+  <data name="Wiz_TickPin" xml:space="preserve"><value>PIN is set</value></data>
+  <data name="Wiz_TickKey" xml:space="preserve"><value>Key is checked</value></data>
+  <data name="Wiz_TickStart" xml:space="preserve"><value>I start with Windows</value></data>
+  <data name="Wiz_Stamp" xml:space="preserve"><value>Guarded</value></data>
+  <data name="Wiz_StampOne" xml:space="preserve"><value>waiting: {0}</value></data>
+  <data name="Wiz_StampMany" xml:space="preserve"><value>{0} more waiting</value></data>
+  <data name="Wiz_Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Wiz_Yes" xml:space="preserve"><value>Yes, start</value></data>
+  <data name="Wiz_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Wiz_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Wiz_Open" xml:space="preserve"><value>Open Pawsoff</value></data>
+  <data name="Wiz_ChoosePrograms" xml:space="preserve"><value>Choose programs</value></data>
+  <data name="Wiz_QuitNote" xml:space="preserve"><value>Protection isn't on yet. Setup will open again next time.</value></data>
+  <data name="Wiz_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Wiz_Continue" xml:space="preserve"><value>Continue setup</value></data>
+  <data name="Wiz_NotOn" xml:space="preserve"><value>Protection is not on</value></data>
+  <data name="Wiz_NotOnNote" xml:space="preserve"><value>Setup isn't finished, so anyone can read your programs' files right now. The setup window will open again next time you start Pawsoff.</value></data>
+  <data name="Op_Wait" xml:space="preserve"><value>queued</value></data>
+  <data name="Op_Busy" xml:space="preserve"><value>locking</value></data>
+  <data name="Op_Done" xml:space="preserve"><value>guarded</value></data>
+  <data name="Op_Open" xml:space="preserve"><value>running, needs a restart</value></data>
+  <data name="Op_Restart" xml:space="preserve"><value>restarting</value></data>
+  <data name="Op_Stuck" xml:space="preserve"><value>didn't quit</value></data>
+  <data name="Op_StuckHint" xml:space="preserve"><value>It's probably asking you something. Answer it and quit. I don't force it, so nothing gets lost.</value></data>
+  <data name="Op_Self" xml:space="preserve"><value>waiting for you to quit it</value></data>
+  <data name="Op_Left" xml:space="preserve"><value>I'll lock it after it exits</value></data>
+  <data name="Op_Fail" xml:space="preserve"><value>failed</value></data>
+  <data name="Op_FailHint" xml:space="preserve"><value>The files are locked for everyone, even the program itself. I try again every 5 seconds.</value></data>
+  <data name="Steal_Telegram" xml:space="preserve"><value>account sign-in and chats</value></data>
+  <data name="Steal_Discord" xml:space="preserve"><value>account sign-in</value></data>
+  <data name="Steal_Browser" xml:space="preserve"><value>passwords and site sign-ins</value></data>
+  <data name="Steal_Ssh" xml:space="preserve"><value>access to servers</value></data>
+  <data name="Steal_Other" xml:space="preserve"><value>account sign-in</value></data>
+  <data name="Steal_Messenger" xml:space="preserve"><value>chats</value></data>
+  <data name="Steal_Game" xml:space="preserve"><value>account sign-in</value></data>
+  <data name="Steal_Mail" xml:space="preserve"><value>email</value></data>
+  <data name="Steal_Wallet" xml:space="preserve"><value>money</value></data>
+  <data name="Steal_PasswordManager" xml:space="preserve"><value>all your passwords</value></data>
+  <data name="Steal_Remote" xml:space="preserve"><value>server passwords</value></data>
+  <data name="Steal_Developer" xml:space="preserve"><value>keys and tokens</value></data>
 </root>

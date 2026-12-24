@@ -433,4 +433,144 @@
   <data name="Toast_KilledBroken" xml:space="preserve"><value>Запустился заново, но охрана включена ещё не везде.</value></data>
   <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>Открыл его заново.</value></data>
   <data name="Toast_At" xml:space="preserve"><value>Это было в {0}, пока экран был занят.</value></data>
+  <data name="Wiz_Header" xml:space="preserve"><value>Настройка Pawsoff</value></data>
+  <data name="Wiz_Step" xml:space="preserve"><value>Шаг {0} из 7</value></data>
+  <data name="Wiz_CloseSetup" xml:space="preserve"><value>Закрыть настройку</value></data>
+  <data name="Wiz_Hello" xml:space="preserve"><value>Привет, я Pawsoff</value></data>
+  <data name="Wiz_Hello1" xml:space="preserve"><value>Сторожу файлы, по которым входят в твои аккаунты. Если вредоносная программа их скопирует, вор войдёт в Telegram или Discord без пароля.</value></data>
+  <data name="Wiz_Hello2" xml:space="preserve"><value>Чужих к этим файлам не пускаю. К папке Telegram попадёт только сам Telegram.</value></data>
+  <data name="Wiz_Hello3" xml:space="preserve"><value>Настройка займёт пару минут, не считая поиска по дискам: его сделаю сам.</value></data>
+  <data name="Wiz_Consent" xml:space="preserve"><value>Что я буду делать</value></data>
+  <data name="Wiz_ConsentNote" xml:space="preserve"><value>Закрою файлы, по которым входят в твои аккаунты. Пущу только программу, чей это вход. Сначала поищу такие файлы на компьютере.</value></data>
+  <data name="Wiz_LookAt" xml:space="preserve"><value>Что посмотрю</value></data>
+  <data name="Wiz_LookPrograms" xml:space="preserve"><value>Список установленных программ</value></data>
+  <data name="Wiz_LookLinks" xml:space="preserve"><value>Ярлыки</value></data>
+  <data name="Wiz_LookLinksNote" xml:space="preserve"><value>по ним видно, если данные лежат не там, где обычно</value></data>
+  <data name="Wiz_LookRegistry" xml:space="preserve"><value>Реестр</value></data>
+  <data name="Wiz_LookRegistryNote" xml:space="preserve"><value>где программы записывают свои папки</value></data>
+  <data name="Wiz_LookDrives" xml:space="preserve"><value>И на всех дисках</value></data>
+  <data name="Wiz_LookFolders" xml:space="preserve"><value>Имена папок</value></data>
+  <data name="Wiz_LookFoldersNote" xml:space="preserve"><value>ищу забытые копии данных</value></data>
+  <data name="Wiz_LookKeys" xml:space="preserve"><value>Первые 128 байт файлов, похожих на ключи</value></data>
+  <data name="Wiz_LookKeysNote" xml:space="preserve"><value>узнаю, ключ ли это и есть ли на нём пароль</value></data>
+  <data name="Wiz_Private" xml:space="preserve"><value>Наружу ничего не уходит.</value></data>
+  <data name="Wiz_PrivateNote" xml:space="preserve"><value>Файлы из облака не скачиваю. Папки программ закрою только после твоего выбора.</value></data>
+  <data name="Wiz_Search" xml:space="preserve"><value>Ищу, что охранять</value></data>
+  <data name="Wiz_Found" xml:space="preserve"><value>Поиск закончен</value></data>
+  <data name="Wiz_Looking" xml:space="preserve"><value>Сейчас смотрю </value></data>
+  <data name="Wiz_NoLink" xml:space="preserve"><value>Жду связи со службой</value></data>
+  <data name="Wiz_Progress" xml:space="preserve"><value>Поиск по дискам</value></data>
+  <data name="Wiz_Installed" xml:space="preserve"><value>Установленные программы, ярлыки и реестр</value></data>
+  <data name="Wiz_Drive" xml:space="preserve"><value>Диск {0}</value></data>
+  <data name="Wiz_Ready" xml:space="preserve"><value>готово</value></data>
+  <data name="Wiz_NotStarted" xml:space="preserve"><value>ещё не начал</value></data>
+  <data name="Wiz_CanMinimize" xml:space="preserve"><value>Можно свернуть окно, я продолжу</value></data>
+  <data name="Wiz_FoundAll" xml:space="preserve"><value>Нашёл {0}</value></data>
+  <data name="Wiz_FoundNothing" xml:space="preserve"><value>Ничего не нашёл. Если поставишь программу позже, я её замечу</value></data>
+  <data name="Wiz_And" xml:space="preserve"><value> и </value></data>
+  <data name="Wiz_FoundPrograms_1" xml:space="preserve"><value>{0} программу с данными входа</value></data>
+  <data name="Wiz_FoundPrograms_2" xml:space="preserve"><value>{0} программы с данными входа</value></data>
+  <data name="Wiz_FoundPrograms_5" xml:space="preserve"><value>{0} программ с данными входа</value></data>
+  <data name="Wiz_FoundCopies_1" xml:space="preserve"><value>{0} старую копию</value></data>
+  <data name="Wiz_FoundCopies_2" xml:space="preserve"><value>{0} старые копии</value></data>
+  <data name="Wiz_FoundCopies_5" xml:space="preserve"><value>{0} старых копий</value></data>
+  <data name="Wiz_FoundKeys_1" xml:space="preserve"><value>{0} ключ</value></data>
+  <data name="Wiz_FoundKeys_2" xml:space="preserve"><value>{0} ключа</value></data>
+  <data name="Wiz_FoundKeys_5" xml:space="preserve"><value>{0} ключей</value></data>
+  <data name="Wiz_Choose" xml:space="preserve"><value>Что сторожить</value></data>
+  <data name="Wiz_ChooseNote" xml:space="preserve"><value>Нужное я уже отметил. Поменять можно и потом, на вкладке «Программы».</value></data>
+  <data name="Wiz_Soon" xml:space="preserve"><value>Скоро</value></data>
+  <data name="Wiz_NothingToSteal" xml:space="preserve"><value>Красть нечего</value></data>
+  <data name="Wiz_UnknownNote" xml:space="preserve"><value>Их нет в моей базе, сторожить пока не могу</value></data>
+  <data name="Wiz_Copies" xml:space="preserve"><value>Старые копии и ключи</value></data>
+  <data name="Wiz_CopiesNote" xml:space="preserve"><value>В забытых копиях входы тоже рабочие.</value></data>
+  <data name="Wiz_CopiesNone" xml:space="preserve"><value>Ни старых копий, ни ключей не нашёл.</value></data>
+  <data name="Wiz_OldCopies" xml:space="preserve"><value>Старые копии данных</value></data>
+  <data name="Wiz_SoonCopies" xml:space="preserve"><value>Копии, которые скоро смогу охранять</value></data>
+  <data name="Wiz_NoProgram" xml:space="preserve"><value>самой программы нет, такую копию лучше удалить</value></data>
+  <data name="Wiz_KeysOpen" xml:space="preserve"><value>Без пароля: сработает у любого, кто скопирует файл</value></data>
+  <data name="Wiz_KeysUnclear" xml:space="preserve"><value>Не видно, есть ли пароль</value></data>
+  <data name="Wiz_KeysLocked" xml:space="preserve"><value>С паролем</value></data>
+  <data name="Wiz_KeyOpen" xml:space="preserve"><value>без пароля</value></data>
+  <data name="Wiz_KeyUnclear" xml:space="preserve"><value>не видно</value></data>
+  <data name="Wiz_KeyLocked" xml:space="preserve"><value>с паролем</value></data>
+  <data name="Wiz_KeySsh" xml:space="preserve"><value>ключ SSH</value></data>
+  <data name="Wiz_KeyPem" xml:space="preserve"><value>ключ, может быть, от сайта</value></data>
+  <data name="Wiz_ShowInFolder" xml:space="preserve"><value>Показать в папке</value></data>
+  <data name="Wiz_Pin" xml:space="preserve"><value>Придумай PIN</value></data>
+  <data name="Wiz_PinNote" xml:space="preserve"><value>Спрошу его, если кто-то захочет снять охрану или выключить меня.</value></data>
+  <data name="Wiz_PinHint" xml:space="preserve"><value>От 4 до 8 цифр, но не 1111 и не 1234. Не бери PIN от Windows или карты.</value></data>
+  <data name="Wiz_Key" xml:space="preserve"><value>Сохрани ключ восстановления</value></data>
+  <data name="Wiz_KeyNote" xml:space="preserve"><value>Понадобится, если забудешь PIN или я сломаюсь. Показываю один раз.</value></data>
+  <data name="Wiz_KeyWhere" xml:space="preserve"><value>Где хранить</value></data>
+  <data name="Wiz_KeyWhereNote" xml:space="preserve"><value>В менеджере паролей, на флешке или в телефоне. Не на этом компьютере: отсюда его может украсть вредоносная программа.</value></data>
+  <data name="Wiz_KeyCommand" xml:space="preserve"><value>Аварийная команда есть в настройках и в сохранённом файле.</value></data>
+  <data name="Wiz_Check" xml:space="preserve"><value>Проверь ключ</value></data>
+  <data name="Wiz_CheckNote" xml:space="preserve"><value>Открой сохранённый ключ и вставь его сюда целиком. До этого ни PIN, ни ключ не действуют.</value></data>
+  <data name="Wiz_KeyLost" xml:space="preserve"><value>Служба перезапустилась и забыла этот ключ. Вернись на два шага назад и придумай PIN ещё раз.</value></data>
+  <data name="Wiz_GuardNone" xml:space="preserve"><value>Охранять пока нечего</value></data>
+  <data name="Wiz_GuardNoneNote" xml:space="preserve"><value>PIN и ключ уже действуют. Программы можно выбрать в любой момент.</value></data>
+  <data name="Wiz_GuardRun" xml:space="preserve"><value>Включаю охрану</value></data>
+  <data name="Wiz_GuardRestart" xml:space="preserve"><value>Перезапускаю</value></data>
+  <data name="Wiz_GuardOpenOne" xml:space="preserve"><value>{0} мешает охране</value></data>
+  <data name="Wiz_GuardOpenMany" xml:space="preserve"><value>Открытые программы мешают охране</value></data>
+  <data name="Wiz_GuardOff" xml:space="preserve"><value>Охрана ещё не включена</value></data>
+  <data name="Wiz_GuardPartly" xml:space="preserve"><value>Охрана включена не везде</value></data>
+  <data name="Wiz_GuardOn" xml:space="preserve"><value>Охрана включена</value></data>
+  <data name="Wiz_Count" xml:space="preserve"><value>Под охраной {0} из {1}</value></data>
+  <data name="Wiz_AskNoteOne" xml:space="preserve"><value>Пока программа запущена, её папку не закрыть. Могу перезапустить её сам, только сначала сохрани несохранённое.</value></data>
+  <data name="Wiz_AskNoteMany" xml:space="preserve"><value>Пока программа запущена, её папку не закрыть. Могу перезапустить их сам, только сначала сохрани несохранённое.</value></data>
+  <data name="Wiz_StuckNoteOne" xml:space="preserve"><value>Выйди из программы сам, или я попробую ещё раз.</value></data>
+  <data name="Wiz_StuckNoteMany" xml:space="preserve"><value>Выйди из них сам, или я попробую ещё раз.</value></data>
+  <data name="Wiz_SelfNoteOne" xml:space="preserve"><value>Выйди из программы как обычно. Папку закрою сразу после этого.</value></data>
+  <data name="Wiz_SelfNoteMany" xml:space="preserve"><value>Выйди из программ как обычно. Папки закрою сразу после этого.</value></data>
+  <data name="Wiz_RestartNote" xml:space="preserve"><value>Выключаю, ставлю охрану, запускаю снова</value></data>
+  <data name="Wiz_NotNow" xml:space="preserve"><value>Не сейчас</value></data>
+  <data name="Wiz_SelfOne" xml:space="preserve"><value>Выйду из него сам</value></data>
+  <data name="Wiz_SelfMany" xml:space="preserve"><value>Выйду из них сам</value></data>
+  <data name="Wiz_RestartOne" xml:space="preserve"><value>Перезапустить {0}</value></data>
+  <data name="Wiz_RestartMany" xml:space="preserve"><value>Перезапустить все</value></data>
+  <data name="Wiz_Again" xml:space="preserve"><value>Попробовать ещё раз</value></data>
+  <data name="Wiz_Refused" xml:space="preserve"><value>Не сторожу: {0}</value></data>
+  <data name="Wiz_Undecided" xml:space="preserve"><value>Не решено: {0}</value></data>
+  <data name="Wiz_TickPin" xml:space="preserve"><value>PIN задан</value></data>
+  <data name="Wiz_TickKey" xml:space="preserve"><value>Ключ проверен</value></data>
+  <data name="Wiz_TickStart" xml:space="preserve"><value>Запускаюсь с Windows</value></data>
+  <data name="Wiz_Stamp" xml:space="preserve"><value>Под охраной</value></data>
+  <data name="Wiz_StampOne" xml:space="preserve"><value>ждёт: {0}</value></data>
+  <data name="Wiz_StampMany" xml:space="preserve"><value>ждут: {0}</value></data>
+  <data name="Wiz_Start" xml:space="preserve"><value>Начать</value></data>
+  <data name="Wiz_Yes" xml:space="preserve"><value>Да, начинай</value></data>
+  <data name="Wiz_Next" xml:space="preserve"><value>Дальше</value></data>
+  <data name="Wiz_Back" xml:space="preserve"><value>Назад</value></data>
+  <data name="Wiz_Open" xml:space="preserve"><value>Открыть Pawsoff</value></data>
+  <data name="Wiz_ChoosePrograms" xml:space="preserve"><value>Выбрать программы</value></data>
+  <data name="Wiz_QuitNote" xml:space="preserve"><value>Охрана ещё не включена. Мастер откроется при следующем запуске.</value></data>
+  <data name="Wiz_Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Wiz_Continue" xml:space="preserve"><value>Продолжить настройку</value></data>
+  <data name="Wiz_NotOn" xml:space="preserve"><value>Охрана не включена</value></data>
+  <data name="Wiz_NotOnNote" xml:space="preserve"><value>Настройка не закончена, поэтому файлы программ сейчас может прочитать кто угодно. Мастер откроется снова при следующем запуске.</value></data>
+  <data name="Op_Wait" xml:space="preserve"><value>в очереди</value></data>
+  <data name="Op_Busy" xml:space="preserve"><value>ставлю охрану</value></data>
+  <data name="Op_Done" xml:space="preserve"><value>под охраной</value></data>
+  <data name="Op_Open" xml:space="preserve"><value>запущена, ждёт перезапуска</value></data>
+  <data name="Op_Restart" xml:space="preserve"><value>перезапускаю</value></data>
+  <data name="Op_Stuck" xml:space="preserve"><value>не вышла</value></data>
+  <data name="Op_StuckHint" xml:space="preserve"><value>Наверное, о чём-то спрашивает. Ответь и выйди из программы. Силой не выключаю, чтобы ничего не пропало.</value></data>
+  <data name="Op_Self" xml:space="preserve"><value>жду, пока выйдешь</value></data>
+  <data name="Op_Left" xml:space="preserve"><value>закрою папку после выхода</value></data>
+  <data name="Op_Fail" xml:space="preserve"><value>не получилось</value></data>
+  <data name="Op_FailHint" xml:space="preserve"><value>Файлы закрыты от всех, сама программа их тоже не увидит. Пробую снова каждые 5 секунд.</value></data>
+  <data name="Steal_Telegram" xml:space="preserve"><value>вход в аккаунт и переписка</value></data>
+  <data name="Steal_Discord" xml:space="preserve"><value>вход в аккаунт</value></data>
+  <data name="Steal_Browser" xml:space="preserve"><value>пароли и входы на сайты</value></data>
+  <data name="Steal_Ssh" xml:space="preserve"><value>доступ к серверам</value></data>
+  <data name="Steal_Other" xml:space="preserve"><value>вход в аккаунт</value></data>
+  <data name="Steal_Messenger" xml:space="preserve"><value>переписка</value></data>
+  <data name="Steal_Game" xml:space="preserve"><value>вход в аккаунт</value></data>
+  <data name="Steal_Mail" xml:space="preserve"><value>почта</value></data>
+  <data name="Steal_Wallet" xml:space="preserve"><value>деньги</value></data>
+  <data name="Steal_PasswordManager" xml:space="preserve"><value>все пароли</value></data>
+  <data name="Steal_Remote" xml:space="preserve"><value>пароли от серверов</value></data>
+  <data name="Steal_Developer" xml:space="preserve"><value>ключи и токены</value></data>
 </root>

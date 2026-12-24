@@ -54,6 +54,115 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
+    // ---- Мастер первого запуска ----
+
+    /// <summary>Просят продолжить настройку.</summary>
+    public event Action? SetupRequested;
+
+    private bool _wizardOpen;
+
+    public void OpenWizard(WizardViewModel model)
+    {
+        if (_wizardOpen)
+            return;
+        _wizardOpen = true;
+        Wizard.Attach(model);
+        Wizard.Visibility = Visibility.Visible;
+        // Под мастером ничего нажать нельзя, в том числе с клавиатуры.
+        Under.IsEnabled = false;
+        if (IsLoaded)
+        {
+            Wizard.Enter();
+            return;
+        }
+
+        void Start(object sender, RoutedEventArgs e)
+        {
+            Loaded -= Start;
+            Wizard.Enter();
+        }
+
+        Loaded += Start;
+    }
+
+    /// <summary>Убрать мастер, не дойдя до конца.</summary>
+    public void DropWizard()
+    {
+        if (!_wizardOpen)
+            return;
+        Under.IsEnabled = true;
+        HeadButton.Focus();
+        Wizard.Duck(HideWizard);
+    }
+
+    /// <summary>Настройка закончена: карточка тает, лапа улетает на вкладку «Охрана».</summary>
+    public void FinishWizard(bool toPrograms)
+    {
+        if (!_wizardOpen)
+            return;
+        Under.IsEnabled = true;
+        Tabs.SelectedIndex = toPrograms ? ProgramsPage : GuardTab;
+        UpdateLayout();
+        FlyHome();
+        HeadButton.Focus();
+        Wizard.Melt(HideWizard);
+    }
+
+    private void HideWizard()
+    {
+        _wizardOpen = false;
+        Wizard.Visibility = Visibility.Collapsed;
+        Wizard.Detach();
+    }
+
+    private void FlyHome()
+    {
+        if (!Motion.IsOn || !IsVisible || WindowState == WindowState.Minimized)
+            return;
+        var mark = (StateMark?)HeadButton.Template.FindName("Mark", HeadButton);
+        var whole = new Rect(Flight.RenderSize is { Width: > 0 } size ? size : Under.RenderSize);
+        var field = PawField.IsVisible && PawField.ActualHeight > 48
+            ? PawField.TransformToVisual(Under).TransformBounds(new Rect(PawField.RenderSize)) : (Rect?)null;
+        if (field is null && mark is null)
+            return;
+
+        // Большая лапа есть не всегда: когда программ много, ей нет места, и лететь остаётся в знак шапки.
+        PawPose target;
+        if (field is not null)
+        {
+            var at = BigPaw.TranslatePoint(default, Under);
+            target = new(at.X, at.Y, BigPaw.Size, 0);
+            BigPaw.Visibility = Visibility.Hidden;
+        }
+        else
+        {
+            var at = mark!.TranslatePoint(default, Under);
+            target = new(at.X + 2.5, at.Y + 2.5, 27, 0);
+            var bounce = new System.Windows.Media.ScaleTransform(1, 1);
+            mark.RenderTransform = bounce;
+            foreach (var property in new[] { System.Windows.Media.ScaleTransform.ScaleXProperty, System.Windows.Media.ScaleTransform.ScaleYProperty })
+                Motion.Run(bounce, property, 500, (0, 0.5, null), (165, 1.18, Motion.Soft), (300, 1, Motion.Soft));
+        }
+
+        Flight.Visibility = Visibility.Visible;
+        FlyingPaw.Put(Wizard.PawPlace);
+        FlyingPaw.Tint(Wizard.PawTint);
+        FlyingPaw.Recolor(((System.Windows.Media.SolidColorBrush)FindResource(field is null ? "Look.MarkText" : "Look.Paw")).Color, 200);
+        var clip = new System.Windows.Media.RectangleGeometry(whole);
+        Flight.Clip = clip;
+        // Внизу лапу режет край таблицы, и к концу полёта она должна прийти уже подрезанной.
+        if (field is { } edge)
+            clip.BeginAnimation(System.Windows.Media.RectangleGeometry.RectProperty,
+                new System.Windows.Media.Animation.RectAnimation(new Rect(0, 0, whole.Width, edge.Bottom), TimeSpan.FromMilliseconds(540)));
+        FlyingPaw.FlyTo(target, 540, new(0.5, 0, 0.2, 1), () =>
+        {
+            BigPaw.Visibility = Visibility.Visible;
+            Flight.Visibility = Visibility.Collapsed;
+        });
+    }
+
+    private void OnResume(object sender, RoutedEventArgs e) => SetupRequested?.Invoke();
+
     // Другую запись читают с начала, а обновление той же прокрутку не сбивает.
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -72,6 +181,12 @@ public partial class MainWindow : Window
 
     private void OnHead(object sender, RoutedEventArgs e)
     {
+        if (_model.IsSetupPage)
+        {
+            SetupRequested?.Invoke();
+            return;
+        }
+
         switch (_model.State)
         {
             case "On" or "Off" or "NoLink":

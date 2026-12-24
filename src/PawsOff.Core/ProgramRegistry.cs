@@ -33,14 +33,24 @@ public sealed record ProgramChoices
 {
     /// <summary>Ключ: SID пользователя и папка с данными, а не имя программы. Второй копии чужой отказ не достанется.</summary>
     public Dictionary<string, DateTimeOffset> Skipped { get; init; } = [];
+
+    /// <summary>Копии, найденные обходом дисков: обычный поиск в эти папки не заглядывает. Ключ: SID пользователя.</summary>
+    public Dictionary<string, List<KnownPlace>> Places { get; init; } = [];
 }
+
+/// <param name="Id">Программа из каталога.</param>
+public sealed record KnownPlace(string Id, string Path);
 
 /// <summary>Сводит найденные программы с тем, что уже под охраной, и выполняет выбор человека.</summary>
 /// <param name="scan">Поиск для пользователя с этим SID, занимает секунды.</param>
+/// <param name="recognize">Чьи данные лежат в папке; null, если ничьи или эта папка не того пользователя.</param>
 /// <param name="held">Папки, на месте которых сейчас стоит наша ссылка.</param>
-public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<string, ScanResult> scan, Func<IReadOnlyList<string>>? held = null, TimeProvider? time = null)
+public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<string, ScanResult> scan, Func<IReadOnlyList<string>>? held = null, TimeProvider? time = null,
+    Func<string, string, CatalogEntry?>? recognize = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private const int MostPlaces = 200;
+
     private readonly Lock _gate = new();
     private readonly Dictionary<string, ScanResult> _scans = [];
     private readonly ProgramChoices _choices = SettingsFile.Load<ProgramChoices>(choicesPath);
@@ -52,12 +62,63 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
         lock (_gate)
             _scans.TryGetValue(user, out known);
         // Поиск идёт без блокировки: выбор человека не должен его ждать.
-        var found = fresh || known is null ? scan(user) : known;
+        var found = fresh || known is null ? AddPlaces(user, scan(user)) : known;
         lock (_gate)
         {
             _scans[user] = found;
             return Build(user, found);
         }
+    }
+
+    /// <summary>Запомнить копии, которые окно нашло на дисках. Чьи они, проверяем сами.</summary>
+    public void Learn(string user, IEnumerable<string> paths)
+    {
+        var known = paths.Take(MostPlaces).Select(p => recognize?.Invoke(user, p) is { } entry ? new KnownPlace(entry.Id, p) : null).OfType<KnownPlace>().ToArray();
+        lock (_gate)
+        {
+            var places = _choices.Places.TryGetValue(user, out var before) ? before : [];
+            var added = known.Where(k => !places.Any(p => Same(p.Path, k.Path))).DistinctBy(k => k.Path.ToUpperInvariant()).ToArray();
+            if (added.Length == 0)
+                return;
+            _choices.Places[user] = [.. places.Concat(added).TakeLast(MostPlaces)];
+            Save();
+        }
+
+        ScanResult? scan;
+        lock (_gate)
+            _scans.TryGetValue(user, out scan);
+        if (scan is null)
+            return;
+        // Программы заново не ищем: это секунды, а изменились только копии.
+        scan = AddPlaces(user, scan);
+        lock (_gate)
+            _scans[user] = scan;
+    }
+
+    private ScanResult AddPlaces(string user, ScanResult scan)
+    {
+        KnownPlace[] places;
+        lock (_gate)
+            places = _choices.Places.TryGetValue(user, out var known) ? [.. known] : [];
+        if (places.Length == 0)
+            return scan;
+        var links = held?.Invoke() ?? [];
+        var found = scan.Found.ToList();
+        foreach (var place in places.Where(p => !found.Any(f => f.Data.Any(d => Same(d.Path, p.Path)))))
+        {
+            // Под охраной внутрь не заглянуть, а остальные могли с тех пор удалить.
+            var entry = links.Any(l => Same(l, place.Path)) ? ProgramCatalog.Load().FirstOrDefault(e => e.Id == place.Id) : recognize?.Invoke(user, place.Path);
+            if (entry is null)
+                continue;
+            var data = new FoundData(place.Path, FoundBy.DiskSearch);
+            var index = found.FindIndex(f => f.Program.Id == entry.Id);
+            if (index < 0)
+                found.Add(new(entry, null, [data]));
+            else
+                found[index] = found[index] with { Data = [.. found[index].Data, data] };
+        }
+
+        return scan with { Found = found };
     }
 
     /// <summary>Под охрану можно без PIN. Если программа открыта, папка закроется, когда из неё выйдут.</summary>
@@ -117,7 +178,8 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             // Остальным, пока их нет в «ready», хватает одной строки.
             if (entry.Support != SupportState.Ready || f.Data.Count == 0)
             {
-                cards.Add(new(entry.Id, entry.Name, entry.Kind, entry.Level, entry.Support == SupportState.Ready, false, entry.Publisher,
+                cards.Add(new(entry.Id, entry.Name, entry.Kind, entry.Level, entry.Support == SupportState.Ready,
+                    f.Data.Count > 0 && f.Data.All(d => d.By == FoundBy.DiskSearch), entry.Publisher,
                     f.ExePath, [.. f.Data.Select(d => d.Path)], f.Unclear, ProgramChoice.Undecided, null));
                 continue;
             }
@@ -126,10 +188,11 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             {
                 var place = f.Data[i].Path;
                 var state = guarded.FirstOrDefault(g => Same(g.DataPath, place));
-                var id = state?.Id ?? (i == 0 && guarded.All(g => g.Id != entry.Id) ? entry.Id : CopyId(entry.Id, place));
+                var stray = f.Data[i].By == FoundBy.DiskSearch;
+                var id = state?.Id ?? (i == 0 && !stray && guarded.All(g => g.Id != entry.Id) ? entry.Id : CopyId(entry.Id, place));
                 DateTimeOffset? since = _choices.Skipped.TryGetValue(Key(user, place), out var when) ? when : null;
                 var choice = state is not null ? ProgramChoice.Guard : since is not null || links.Any(l => Same(l, place)) ? ProgramChoice.Skip : ProgramChoice.Undecided;
-                cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || IsCopy(id, place), entry.Publisher, ExeFor(f, place), [place],
+                cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || stray || IsCopy(id, place), entry.Publisher, ExeFor(f, place), [place],
                     i == 0 ? f.Unclear : null, choice, choice == ProgramChoice.Skip ? since : null));
             }
         }

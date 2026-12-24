@@ -129,6 +129,22 @@
         </Setter>
     </Style>
 
+    <!-- Поле ввода с крупным текстом: PIN и ключ. -->
+    <ControlTemplate x:Key="Look.Field" TargetType="Control">
+        <Border x:Name="Edge" Height="44" CornerRadius="10" BorderThickness="1" Background="{DynamicResource Look.Sheet}"
+                BorderBrush="{DynamicResource Look.Edge}">
+            <ScrollViewer x:Name="PART_ContentHost" Margin="12,0" VerticalAlignment="Center" Focusable="False" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Look.Focus}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Edge" Property="Background" Value="{DynamicResource Look.Pane}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
     <Style x:Key="Look.QuietButton" TargetType="Button" BasedOn="{StaticResource Look.Button}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />

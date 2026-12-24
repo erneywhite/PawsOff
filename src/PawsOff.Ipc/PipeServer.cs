@@ -171,6 +171,21 @@ public sealed class PipeServer(
                         SendPrograms(fresh: false);
                         Send(queue, new DecisionResult(add.RequestId, added.Success, added.Error));
                         break;
+                    case AddPlaces places:
+                        user ??= ClientUser.Sid(pipe);
+                        if (host.Registry is { } known && user is not null)
+                        {
+                            var list = await Task.Run(() =>
+                            {
+                                known.Learn(user, places.Paths);
+                                return known.Get(user, fresh: false);
+                            }, stop.Token).ConfigureAwait(false);
+                            Send(queue, new Programs(list));
+                        }
+
+                        log?.Invoke($"копии с дисков: {places.Paths.Count}");
+                        Send(queue, new DecisionResult(places.RequestId, true, null));
+                        break;
                     case SkipPrograms skip:
                         user ??= ClientUser.Sid(pipe);
                         Answer(skip.RequestId, "не сторожить " + string.Join(", ", skip.Ids),

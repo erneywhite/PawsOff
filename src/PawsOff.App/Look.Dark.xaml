@@ -25,6 +25,11 @@
     <SolidColorBrush x:Key="Look.OnRefused" Color="#2A0B08" />
     <SolidColorBrush x:Key="Look.Unlit" Color="#56545D" />
     <SolidColorBrush x:Key="Look.Focus" Color="#8DB8FF" />
+    <!-- Лапа на фоне мастера: не зажжена, зажжена, вся, вспышка. -->
+    <Color x:Key="Look.WizardOff">#29282D</Color>
+    <Color x:Key="Look.WizardOn">#4A3E20</Color>
+    <Color x:Key="Look.WizardFull">#5C4A1E</Color>
+    <Color x:Key="Look.WizardHot">#A5801E</Color>
     <LinearGradientBrush x:Key="Look.Fade" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Offset="0" Color="#00222125" />
         <GradientStop Offset="1" Color="#FF222125" />
