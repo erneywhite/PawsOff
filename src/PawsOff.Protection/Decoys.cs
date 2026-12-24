@@ -18,20 +18,20 @@ public sealed record DecoyPlan(string Id, string Place, IReadOnlyList<string> Si
     /// </summary>
     public static IReadOnlyList<DecoyPlan> All { get; } =
     [
-        new("exodus", @"%APPDATA%\Exodus", [@"%LOCALAPPDATA%\exodus"], ["exodus*.exe"],
+        new("exodus", @"%APPDATA%\Exodus", [@"%LOCALAPPDATA%\exodus"], ["exodus*"],
         [
             (@"exodus.wallet\seed.seco", 1_000, 1_100), (@"exodus.wallet\passphrase.json", 70, 90), (@"exodus.wallet\storage.seco", 30_000, 200_000),
             (@"exodus.wallet\twofactor.seco", 500, 700), ("Local State", 400, 900), ("Preferences", 100, 400), ("window-state.json", 90, 160),
         ]),
-        new("signal", @"%APPDATA%\Signal", [@"%LOCALAPPDATA%\Programs\signal-desktop"], ["signal*.exe"],
+        new("signal", @"%APPDATA%\Signal", [@"%LOCALAPPDATA%\Programs\signal-desktop"], ["signal*"],
         [
             ("config.json", 250, 420), (@"sql\db.sqlite", 4_000_000, 60_000_000), ("Local State", 400, 900), ("Preferences", 100, 400), ("ephemeral.json", 100, 260),
         ]),
-        new("filezilla", @"%APPDATA%\FileZilla", [@"%PROGRAMFILES%\FileZilla FTP Client", @"%PROGRAMFILES(X86)%\FileZilla FTP Client"], ["filezilla*.exe"],
+        new("filezilla", @"%APPDATA%\FileZilla", [@"%PROGRAMFILES%\FileZilla FTP Client", @"%PROGRAMFILES(X86)%\FileZilla FTP Client"], ["filezilla*"],
         [
             ("sitemanager.xml", 800, 6_000), ("recentservers.xml", 400, 3_000), ("filezilla.xml", 9_000, 14_000), ("layout.xml", 1_500, 3_000),
         ]),
-        new("telegram", @"%APPDATA%\Telegram Desktop", [], ["telegram*.exe", "tsetup*", "tportable*"],
+        new("telegram", @"%APPDATA%\Telegram Desktop", [], ["telegram*", "tsetup*", "td-setup*", "tportable*"],
         [
             (@"tdata\key_datas", 388, 389), (@"tdata\D877F783D5D3EF8Cs", 900, 4_000), (@"tdata\D877F783D5D3EF8C\maps", 200, 900), (@"tdata\settingss", 1_500, 4_000),
         ]),

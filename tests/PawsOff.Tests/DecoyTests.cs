@@ -60,7 +60,7 @@ public sealed class DecoyTests : IDisposable
             Assert.Contains(Path.GetDirectoryName(profile.Expand(p.Place)), new[] { profile.AppData, profile.LocalAppData });
         });
         var telegram = DecoyPlan.All.Single(p => p.Id == "telegram");
-        Assert.True(telegram.IsItsOwn(@"C:\t\tsetup-x64.6.1.tmp") && telegram.IsItsOwn(@"C:\t\Telegram.exe") && !telegram.IsItsOwn(@"C:\t\a.exe"));
+        Assert.True(telegram.IsItsOwn(@"C:\t\td-setup-win-x64-7.5.3.tmp") && telegram.IsItsOwn(@"C:\t\Telegram.exe") && !telegram.IsItsOwn(@"C:\t\a.exe"));
         Assert.True(telegram.IsFolder(@"\") && telegram.IsFolder(@"\tdata") && !telegram.IsFolder(@"\tdata\key_datas"));
     }
 
