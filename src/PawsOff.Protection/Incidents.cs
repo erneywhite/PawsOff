@@ -25,7 +25,11 @@ internal sealed class Incidents : IDisposable
     private readonly Action<string> _log;
 
     // Столько запрос чужого ждёт, пока мы его разглядываем. Файл чужой, и читаться он может сколько угодно.
-    private static readonly TimeSpan StudyInRequest = TimeSpan.FromSeconds(2), SignatureLimit = TimeSpan.FromSeconds(10), AccuseLimit = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan StudyInRequest = TimeSpan.FromSeconds(2), AccuseLimit = TimeSpan.FromSeconds(20);
+    // Вместе меньше, чем ждёт Accuse.
+    private readonly TimeSpan _signatureLimit;
+    private static readonly TimeSpan RightsLimit = TimeSpan.FromSeconds(3), DetailsLimit = TimeSpan.FromSeconds(2);
+    private volatile bool _stopped;
     private const int MostWaiting = 1000;
 
     public event Action<DenialAttempt>? Denied;
@@ -42,7 +46,8 @@ internal sealed class Incidents : IDisposable
         public Task? Study;
         public (DenialReason Reason, string? Detail, string ProgramId, string File) Cause;
         public readonly List<(DateTimeOffset Time, Rejection Rejection, string ProgramId, string File)> Waiting = [];
-        public bool MayWrite, Unsigned, Adopted;
+        /// <summary>Decided: заморозить или отпустить, уже решено. До этого он стоит на миг, пока его разглядывают.</summary>
+        public bool Unsigned, Adopted, Decided;
         public IReadOnlyList<ProcessInfo> Ancestry = [];
         public IReadOnlyList<string> Connections = [];
         public DateTimeOffset FirstSeen;
@@ -51,8 +56,9 @@ internal sealed class Incidents : IDisposable
         public RegisteredWaitHandle? Wait;
     }
 
-    public Incidents(GuardSettings settings, FirstSeen firstSeen, string quarantine, IReadOnlyList<string>? ours = null, string? frozenList = null, Action<string>? log = null)
+    public Incidents(GuardSettings settings, FirstSeen firstSeen, string quarantine, IReadOnlyList<string>? ours = null, string? frozenList = null, Action<string>? log = null, TimeSpan? signatureLimit = null)
     {
+        _signatureLimit = signatureLimit ?? TimeSpan.FromSeconds(10);
         _ours = ours ?? [];
         _saved = new FrozenList(frozenList);
         _log = log ?? (m => Trace.TraceError(m));
@@ -95,7 +101,8 @@ internal sealed class Incidents : IDisposable
 
             if (incident.Waiting.Count < MostWaiting)
                 incident.Waiting.Add((DateTimeOffset.Now, rejection, programId, file));
-            study = incident.Study;
+            // Ждёт только первая просьба: остальные заняли бы потоки тома, а с ними и программу под охраной.
+            study = incident.Waiting.Count == 1 ? incident.Study : null;
         }
 
         // Пока он ждёт ответа, он жив, и его родителей и соединения ещё видно.
@@ -111,26 +118,31 @@ internal sealed class Incidents : IDisposable
         _queue.Writer.TryWrite(() => Denied?.Invoke(attempt));
     }
 
-    // Первая встреча. Сначала останавливаем, потом разглядываем: подпись читается из его же файла.
+    // Первая встреча. Мы внутри запроса к тому, поэтому его файлы здесь не открываем: он мог бы нас в них задержать.
     private void Meet(Incident incident, Rejection rejection, string programId, string file)
     {
         var pid = incident.Key.Pid;
         incident.Cause = (rejection.Reason, rejection.Detail, programId, file);
         incident.Path = incident.Process is { } process ? Processes.ImagePath(process) : null;
-        if (incident.Path is { } path)
+        // Установленных не трогаем и на миг: подпись проверяет служба Windows, а файл смотрит антивирус, и мы ждали бы
+        // тех, кого сами остановили. Окажется без подписи, заморозим после проверки.
+        if (_settings.FreezeUnsignedPrograms && rejection.Reason == DenialReason.OtherProgram && incident.Path is { } path && !Signatures.IsInstalled(path))
         {
-            // Программы Windows не трогаем и на миг: подпись проверяет одна из её служб, и мы ждали бы самих себя.
-            incident.MayWrite = path.StartsWith(@"\\", StringComparison.Ordinal) || Processes.UserWritable(path, pid);
-            if (_settings.FreezeUnsignedPrograms && incident.MayWrite && rejection.Reason == DenialReason.OtherProgram && !Signatures.InWindows(path))
-                incident.Frozen = Freeze(pid, _ours);
-            // Завершат нас прямо сейчас, и отпустить его было бы некому.
+            // Запись раньше заморозки: завершат нас сразу после неё, и отпустить его было бы некому.
+            _saved.Set(new(pid, incident.Key.StartTime, rejection.Reason, rejection.Detail, programId, file, [incident.Key], Sure: false));
+            incident.Frozen = Freeze(pid, _ours);
             if (incident.Frozen.Count > 0)
                 Save(incident, sure: false);
+            else
+                _saved.Remove(incident.Key);
         }
 
         Watch(incident);
-        incident.Study = Task.Factory.StartNew(() => Background.Run(() => Examine(incident), _log), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        StartStudy(incident);
     }
+
+    private void StartStudy(Incident incident) =>
+        incident.Study = Task.Factory.StartNew(() => Background.Run(() => Examine(incident), _log), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     private void Watch(Incident incident)
     {
@@ -140,7 +152,7 @@ internal sealed class Incidents : IDisposable
         incident.Wait = ThreadPool.RegisterWaitForSingleObject(handle, (_, _) => Background.Run(() => Close(incident), _log), null, -1, true);
     }
 
-    private static void Resume(Incident incident, FrozenList saved)
+    private void Resume(Incident incident)
     {
         foreach (var (_, handle) in incident.Frozen)
         {
@@ -149,10 +161,8 @@ internal sealed class Incidents : IDisposable
         }
 
         incident.Frozen = [];
-        saved.Remove(incident.Key);
+        _saved.Remove(incident.Key);
     }
-
-    private void Resume(Incident incident) => Resume(incident, _saved);
 
     private void Save(Incident incident, bool sure = true) => _saved.Set(new(incident.Key.Pid, incident.Key.StartTime, incident.Cause.Reason, incident.Cause.Detail, incident.Cause.ProgramId, incident.Cause.File,
         [.. incident.Frozen.Where(f => Processes.StartTime(f.Handle) is not null).Select(f => new ProcessKey(f.Pid, DateTimeOffset.FromFileTime(Processes.StartTime(f.Handle)!.Value)))], sure));
@@ -172,6 +182,19 @@ internal sealed class Incidents : IDisposable
                     handle.Dispose();
             }
 
+            // Его только разглядывали. Полезет снова, встретим заново.
+            if (!old.Sure)
+            {
+                foreach (var (_, handle) in tree)
+                {
+                    Native.NtResumeProcess(handle);
+                    handle.Dispose();
+                }
+
+                _saved.Remove(new(old.Pid, old.StartTime));
+                continue;
+            }
+
             if (tree.All(t => t.Pid != old.Pid))
             {
                 // Самого завершили, пока нас не было: потомков, как и при живом страже, следом.
@@ -188,19 +211,21 @@ internal sealed class Incidents : IDisposable
             var incident = Get(old.Pid);
             lock (incident)
             {
-                incident.Adopted = old.Sure;
-                incident.MayWrite = true;
+                incident.Adopted = incident.Decided = true;
                 incident.Frozen = tree;
                 incident.Cause = (old.Reason, old.Detail, old.ProgramId, old.File);
                 incident.Path = incident.Process is { } process ? Processes.ImagePath(process) : null;
                 incident.Waiting.Add((DateTimeOffset.Now, new Rejection(old.Reason, old.Detail), old.ProgramId, old.File));
                 Watch(incident);
-                incident.Study = Task.Factory.StartNew(() => Background.Run(() => Examine(incident), _log), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                StartStudy(incident);
             }
 
             _log($"заморожен ещё прошлым стражем: {incident.Path}, pid {old.Pid}");
         }
     }
+
+    /// <summary>Кто останется заморожен, если охраны больше не будет.</summary>
+    public IReadOnlyList<string> FrozenNames => [.. _all.Values.Where(i => i is { Decided: true, Frozen.Count: > 0 }).Select(i => $"{i.Path}, pid {i.Key.Pid}")];
 
     public IReadOnlyList<ProcessKey> Frozen => [.. _all.Values.Where(i => i.Frozen.Count > 0).Select(i => i.Key)];
 
@@ -234,8 +259,15 @@ internal sealed class Incidents : IDisposable
         study?.Wait(AccuseLimit);
         lock (incident)
         {
-            if (incident.Closed || incident.Info is null)
+            if (incident.Closed)
                 return false;
+            if (incident.Info is null)
+            {
+                // Разбор затянулся. Заморозит, значит, и расскажет.
+                incident.Waiting.Add((DateTimeOffset.Now, new Rejection(reason), DenialAttempt.GuardItself, guardPath));
+                return false;
+            }
+
             if (incident.Frozen.Count == 0 && incident.Unsigned && _settings.FreezeUnsignedPrograms)
                 incident.Frozen = Freeze(key.Pid, _ours);
             if (incident.Frozen.Count == 0)
@@ -282,70 +314,75 @@ internal sealed class Incidents : IDisposable
     private void Examine(Incident incident)
     {
         var (pid, path) = (incident.Key.Pid, incident.Path);
-        string? publisher = null;
-        var known = false;
-        if (path is not null)
-        {
-            // Файл его, и чтение он может задержать. Не дождались: считаем, что подписи нет.
-            var reading = Task.Factory.StartNew(() => (Signatures.Publisher(path, out var sure), sure), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            try
-            {
-                if (reading.Wait(SignatureLimit))
-                    (publisher, known) = reading.Result;
-                else
-                    _log($"подпись {path} не прочиталась за {SignatureLimit.TotalSeconds:0} с");
-            }
-            catch (AggregateException ex)
-            {
-                _log($"подпись {path}: {ex.InnerException?.Message}");
-            }
-        }
+        var look = path is null ? default : Signatures.Look(path, _signatureLimit);
+        if (path is not null && !look.InTime)
+            _log($"подпись {path} не прочиталась за {_signatureLimit.TotalSeconds:0} с");
+        var unsigned = look.Unsigned && !_ours.Contains(path!, StringComparer.OrdinalIgnoreCase);
+        // Не узнали: считаем, что может.
+        var mayWrite = unsigned && incident.Cause.Reason == DenialReason.OtherProgram && (path!.StartsWith(@"\\", StringComparison.Ordinal)
+            || !Limited.Run(RightsLimit, () => Processes.UserWritable(path, pid), out var writable) || writable);
 
-        IReadOnlyList<ProcessInfo> ancestry = [];
+        // Сначала решаем, потом собираем подробности: его родители тоже могут не дать себя прочитать.
+        lock (incident)
+            Background.Run(() => Decide(incident, unsigned, mayWrite), _log);
+
         IReadOnlyList<string> connections = [];
         var firstSeen = DateTimeOffset.Now;
+        var parents = new System.Collections.Concurrent.ConcurrentQueue<ProcessInfo>();
+        Background.Run(() => connections = Processes.Connections(pid), _log);
+        Background.Run(() => Limited.Run(DetailsLimit, () => Processes.Ancestry(pid, parents.Enqueue), out _), _log);
         Background.Run(() =>
         {
-            ancestry = Processes.Ancestry(pid);
-            connections = Processes.Connections(pid);
-            if (path is not null)
-                firstSeen = _firstSeen.Note(path);
+            if (path is not null && Limited.Run(DetailsLimit, () => _firstSeen.Note(path), out var seen))
+                firstSeen = seen;
         }, _log);
 
         lock (incident)
         {
-            var reason = incident.Cause.Reason;
-            incident.Unsigned = path is not null && publisher is null && (known || !Signatures.InWindows(path)) && !_ours.Contains(path, StringComparer.OrdinalIgnoreCase);
-            // Морозим новое и подозрительное: без подписи и из места, куда пишет пользователь. Остальным
-            // хватает отказа. Свою программу с непрошедшей проверкой не морозим: сбой запер бы её саму.
-            // Мешавшему самой охране хватит и отсутствия подписи: с правами администратора он мог лечь куда угодно.
-            // shortcut: возраст программы и её хеш ещё не учитываем.
-            var freeze = incident.Adopted || _settings.FreezeUnsignedPrograms && incident.Unsigned
-                && (reason is DenialReason.KilledGuard or DenialReason.TookPipe || reason == DenialReason.OtherProgram && incident.MayWrite);
-            if (!freeze)
-                Resume(incident);
-            else if (incident.Frozen.Count == 0 && !incident.Closed)
-                incident.Frozen = Freeze(pid, _ours);
-            if (incident.Frozen.Count > 0)
-                Save(incident);
-
-            incident.Ancestry = ancestry;
+            incident.Ancestry = [.. parents];
             incident.Connections = connections;
             incident.FirstSeen = firstSeen;
-            incident.Info = new ProcessInfo(pid, incident.Key.StartTime, path ?? "?", publisher);
+            incident.Info = new ProcessInfo(pid, incident.Key.StartTime, path ?? "?", look.Publisher);
             // Имени мало: вор назовётся explorer.exe. Молчим только о подписанном Microsoft.
-            incident.Silent = path is not null && publisher is "Microsoft Corporation" or "Microsoft Windows"
+            incident.Silent = path is not null && look.Publisher is "Microsoft Corporation" or "Microsoft Windows"
                 && _settings.SilentDeny.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
             if (!incident.Silent)
             {
                 foreach (var (time, rejection, program, file) in incident.Waiting)
-                    Send(incident, time, rejection, program, file);
+                {
+                    // О мешавшем охране говорим, только если его остановили: решать иначе не о чем.
+                    if (program != DenialAttempt.GuardItself || incident.Frozen.Count > 0)
+                        Send(incident, time, rejection, program, file);
+                }
+
                 if (incident.Closed)
                     _queue.Writer.TryWrite(() => Exited?.Invoke(incident.Key));
             }
 
             incident.Waiting.Clear();
         }
+    }
+
+    // Под блокировкой случая.
+    private void Decide(Incident incident, bool unsigned, bool mayWrite)
+    {
+        incident.Unsigned = unsigned;
+        incident.Decided = true;
+        if (incident.Closed || _stopped)
+            return;
+        // Морозим новое и подозрительное: без подписи и из места, куда пишет пользователь. Остальным
+        // хватает отказа. Свою программу с непрошедшей проверкой не морозим: сбой запер бы её саму.
+        // Мешавшему самой охране хватит и отсутствия подписи: с правами администратора он мог лечь куда угодно.
+        // shortcut: возраст программы и её хеш ещё не учитываем.
+        var reason = incident.Cause.Reason;
+        var freeze = incident.Adopted || _settings.FreezeUnsignedPrograms && unsigned
+            && (reason is DenialReason.KilledGuard or DenialReason.TookPipe || reason == DenialReason.OtherProgram && mayWrite);
+        if (!freeze)
+            Resume(incident);
+        else if (incident.Frozen.Count == 0)
+            incident.Frozen = Freeze(incident.Key.Pid, _ours);
+        if (incident.Frozen.Count > 0)
+            Save(incident);
     }
 
     private void Close(Incident incident)
@@ -452,5 +489,19 @@ internal sealed class Incidents : IDisposable
         return frozen;
     }
 
-    public void Dispose() => _queue.Writer.TryComplete();
+    /// <summary>Кого заморозили по делу, тех подхватит следующий страж. Кого только разглядывали, отпускаем.</summary>
+    public void Dispose()
+    {
+        _stopped = true;
+        foreach (var incident in _all.Values)
+        {
+            lock (incident)
+            {
+                if (!incident.Decided && incident.Frozen.Count > 0)
+                    Resume(incident);
+            }
+        }
+
+        _queue.Writer.TryComplete();
+    }
 }

@@ -1,3 +1,6 @@
+using System.Security.Principal;
+using System.Security.AccessControl;
+using System.Runtime.InteropServices;
 using PawsOff.Core;
 using PawsOff.Protection;
 
@@ -168,7 +171,10 @@ public sealed class ProtectionTests : IDisposable
     [Fact]
     public void Ancestry_and_connections_do_not_fail()
     {
-        Assert.All(Processes.Ancestry(Environment.ProcessId), p => Assert.NotEmpty(p.ImagePath));
+        var parents = new List<ProcessInfo>();
+        Processes.Ancestry(Environment.ProcessId, parents.Add);
+        Assert.NotEmpty(parents);
+        Assert.All(parents, p => Assert.NotEmpty(p.ImagePath));
         Assert.NotNull(Processes.Connections(Environment.ProcessId));
     }
 
@@ -186,6 +192,36 @@ public sealed class ProtectionTests : IDisposable
         Assert.Equal("1", File.ReadAllText(Path.Combine(view, "x")));
         Assert.False(File.GetAttributes(view).HasFlag(FileAttributes.ReadOnly));
         Assert.False(File.Exists(Path.Combine(view, "desktop.ini")));
+    }
+
+    [DllImport("advapi32", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetFileSecurity(string path, uint what, byte[] descriptor);
+
+    [Fact]
+    public void InterruptedRestoreGivesRightsBackNextTime()
+    {
+        var (real, view) = (Path.Combine(_dir, "gone"), Path.Combine(_dir, "back"));
+        var info = Directory.CreateDirectory(view);
+        File.WriteAllText(Path.Combine(view, "x"), "1");
+        var guests = new SecurityIdentifier(WellKnownSidType.BuiltinGuestsSid, null);
+        bool Stale() => new FileInfo(Path.Combine(view, "x")).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>().Any(r => r.IdentityReference == guests);
+        // Права хранилища дошли до файлов.
+        var locked = info.GetAccessControl();
+        locked.SetAccessRuleProtection(true, true);
+        locked.AddAccessRule(new(guests, FileSystemRights.Read, InheritanceFlags.ObjectInherit | InheritanceFlags.ContainerInherit, PropagationFlags.None, AccessControlType.Allow));
+        info.SetAccessControl(locked);
+        Assert.True(Stale());
+        // А обычные вернулись только самой папке: на этом нас и оборвали.
+        var normal = new DirectoryInfo(_dir).GetAccessControl();
+        Assert.True(SetFileSecurity(view, 0x20000004, normal.GetSecurityDescriptorBinaryForm()));
+        Assert.True(Stale());
+
+        Assert.Null(VaultRestore.Run(real, view, Path.Combine(_dir, "mount")));
+        Assert.True(Stale());
+        Assert.Null(VaultRestore.Run(real, view, Path.Combine(_dir, "mount"), wasTaken: true));
+        Assert.False(Stale());
+        Assert.Equal("1", File.ReadAllText(Path.Combine(view, "x")));
     }
 
     [Fact]

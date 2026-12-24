@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using PawsOff.Core;
 using PawsOff.Ipc;
 using PawsOff.Protection;
@@ -66,6 +68,14 @@ public sealed class KillerTests : IDisposable
         Assert.Null(KillerHold.Take([Now(tool), Now(other)], []));
         // taskkill уже вышел, но мы знаем, что это был он.
         using (var hold = KillerHold.Take([new(999_999, DateTime.UtcNow, Path.Combine(Environment.SystemDirectory, "taskkill.exe")), Now(other)], []))
+            Assert.Equal(other.Id, hold!.Key.Pid);
+        // Вышел, но его описатель ещё держат: Windows процесс помнит, а пути не говорит.
+        var done = Run(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c exit");
+        done.WaitForExit();
+        using (var hold = KillerHold.Take([new(done.Id, DateTime.UtcNow, Path.Combine(Environment.SystemDirectory, "taskkill.exe")), Now(other)], []))
+            Assert.Equal(other.Id, hold!.Key.Pid);
+        // Загрузчик без подписи уже вышел: держим того, кто его запустил.
+        using (var hold = KillerHold.Take([new(999_999, DateTime.UtcNow, _folder.File("gone.exe")), Now(other)], []))
             Assert.Equal(other.Id, hold!.Key.Pid);
         // Наш собственный exe.
         Assert.Null(KillerHold.Take([Now(other)], [other.MainModule!.FileName]));
@@ -155,6 +165,90 @@ public sealed class KillerTests : IDisposable
         virus.Kill();
         Assert.True(exited.TryTake(out var gone, 5000));
         Assert.Equal(virus.Id, gone.Pid);
+    }
+
+    [DllImport("kernel32", SetLastError = true)]
+    private static extern bool DeviceIoControl(SafeFileHandle file, uint code, byte[] input, int inputSize, byte[] output, int outputSize, IntPtr returned, IntPtr overlapped);
+
+    // Пока этот описатель открыт, все, кто открывает файл, ждут его владельца.
+    private static SafeFileHandle Stall(string path)
+    {
+        // Не File.OpenHandle: тот отдал бы ответ пулу потоков .NET, а он ждёт свою структуру.
+        const int overlappedFlag = 0x40000000;
+        var file = Native.CreateFile(path, Native.GenericRead, Native.ShareAll, IntPtr.Zero, Native.OpenExisting, overlappedFlag, IntPtr.Zero);
+        // Windows пишет сюда, когда описатель закроют: память должна дожить, поэтому не освобождаем.
+        var overlapped = Marshal.AllocHGlobal(Marshal.SizeOf<NativeOverlapped>());
+        Marshal.StructureToPtr(new NativeOverlapped(), overlapped, false);
+        // Версия 1, длина 12, чтение, запись и открытие, «запрос».
+        DeviceIoControl(file, 0x00090240, [1, 0, 12, 0, 7, 0, 0, 0, 1, 0, 0, 0], 12, GC.AllocateArray<byte>(24, pinned: true), 24, IntPtr.Zero, overlapped);
+        Assert.Equal(997, Marshal.GetLastWin32Error());
+        return file;
+    }
+
+    [Fact]
+    public void File_that_never_opens_neither_holds_the_volume_nor_hides_the_thief()
+    {
+        var virus = Unsigned();
+        Thread.Sleep(300);
+        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), _folder.File("q"), signatureLimit: TimeSpan.FromSeconds(1));
+        using var denied = new BlockingCollection<DenialAttempt>();
+        incidents.Denied += denied.Add;
+        using (Stall(virus.MainModule!.FileName))
+        {
+            var clock = Stopwatch.StartNew();
+            Assert.False(Signatures.Look(virus.MainModule.FileName, TimeSpan.FromMilliseconds(300)).InTime);
+            incidents.Report(virus.Id, new Rejection(DenialReason.OtherProgram), "telegram", "a");
+            Assert.True(IsFrozen(virus));
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(4));
+            Assert.True(denied.TryTake(out var attempt, 15_000));
+            Assert.True(attempt.Frozen);
+            Assert.True(incidents.Apply(attempt.Process.Key, UserDecision.ReleaseWithoutAccess).Success);
+        }
+    }
+
+    [Fact]
+    public void Unreadable_file_counts_as_unsigned()
+    {
+        var path = _folder.File("locked.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), path);
+        Assert.False(Signatures.IsUnsigned(path));
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.True(Signatures.IsUnsigned(path));
+    }
+
+    [Fact]
+    public void Children_are_frozen_and_released_together()
+    {
+        var shell = _folder.File("shell.exe");
+        File.WriteAllBytes(shell, [.. File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "cmd.exe")), 0]);
+        var root = Run(shell, "/c ping -n 60 127.0.0.1 & rem");
+        Process? child = null;
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            child ??= Processes.Parents().Where(p => p.Value == root.Id).Select(p => Process.GetProcessById(p.Key)).FirstOrDefault(p => p.ProcessName == "PING" || p.ProcessName == "ping");
+            return child is not null;
+        }, 5000));
+        Thread.Sleep(300);
+        using (var hold = KillerHold.Take([Now(root)], []))
+            Assert.True(IsFrozen(root) && IsFrozen(child!));
+        Assert.False(IsFrozen(root) || IsFrozen(child!));
+    }
+
+    [Fact]
+    public void Those_only_looked_at_are_released_by_the_next_guard()
+    {
+        var other = Unsigned();
+        Thread.Sleep(300);
+        var key = new ProcessKey(other.Id, ProcessClock.Of(other.Id)!.Value);
+        // Стража завершили между заморозкой и решением.
+        Incidents.Freeze(other.Id, []);
+        Assert.True(IsFrozen(other));
+        new FrozenList(_folder.File("frozen.json")).Set(new(key.Pid, key.StartTime, DenialReason.OtherProgram, null, "telegram", "a", [key], Sure: false));
+        using var next = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), _folder.File("q"), [], _folder.File("frozen.json"));
+        next.Adopt();
+        Assert.False(IsFrozen(other));
+        Assert.Empty(next.Frozen);
+        Assert.Empty(new FrozenList(_folder.File("frozen.json")).Load());
     }
 
     [Fact]

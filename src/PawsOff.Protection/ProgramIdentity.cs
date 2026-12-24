@@ -86,6 +86,9 @@ internal sealed class ProgramIdentity
             return _modules.TryGetValue(key, out var state) && state.Bad is { } bad ? new(DenialReason.ForeignModule, bad) : null;
     }
 
+    /// <summary>С запасом на медленный диск и антивирус сразу после включения компьютера.</summary>
+    internal static readonly TimeSpan FileLimit = TimeSpan.FromSeconds(30);
+
     private Rejection? CheckFile(SafeProcessHandle process, string path, string key, long start)
     {
         lock (_verified)
@@ -94,8 +97,9 @@ internal sealed class ProgramIdentity
                 return null;
         }
 
-        if (Verify(process, path) is { } bad)
-            return new Rejection(DenialReason.BadSignature, bad);
+        // Мы внутри запроса к тому: держать его открытием файла никто не должен.
+        if ((Limited.Run(FileLimit, () => Verify(process, path), out var bad) ? bad : "файл программы не открывается") is not null)
+            return new Rejection(DenialReason.BadSignature, bad ?? "файл программы не открывается");
         if (start < Interlocked.Read(ref _guardedSince))
             return new Rejection(DenialReason.StartedBeforeGuard);
         if (_require is not null && !LaunchRule.Holds(WindowsSources.CommandLine(process), _require))

@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using PawsOff.Core;
+using PawsOff.Ipc;
 using PawsOff.Protection;
 using PawsOff.Hosting;
 using PawsOff.Service;
@@ -230,7 +231,7 @@ public sealed class AccessTests : IDisposable
 
         async Task<string> Ask(string text)
         {
-            await using var pipe = new NamedPipeClientStream(".", RecoveryServer.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await using var pipe = new NamedPipeClientStream(".", PipeAddress.Find(RecoveryServer.PipeName), PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(stop.Token);
             await using var writer = new StreamWriter(pipe) { AutoFlush = true, NewLine = "\n" };
             await writer.WriteLineAsync(text);

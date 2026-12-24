@@ -76,15 +76,19 @@ public class SelfTests
         using (var log = new PawsOff.Hosting.ServiceLog(folder.File("s.log")))
         {
             log.Write("ТРЕВОГА");
+            for (var i = 0; i < 10; i++)
+                log.Write("ТРЕВОГА ещё раз");
             for (var i = 0; i < 10_000; i++)
                 log.Write("Отклонено подключение к каналу.");
             log.Write("дальше");
         }
 
         var lines = File.ReadAllLines(folder.File("s.log"));
-        Assert.Equal(7, lines.Length);
+        // Тревоги все, повторы пять раз и строка о том, сколько их было.
+        Assert.Equal(18, lines.Length);
         Assert.EndsWith("ТРЕВОГА", lines[0]);
-        Assert.EndsWith("дальше", lines[^1]);
+        Assert.EndsWith("дальше", lines[^2]);
+        Assert.EndsWith("(и ещё 9995 раз)", lines[^1]);
     }
 
     [Fact]

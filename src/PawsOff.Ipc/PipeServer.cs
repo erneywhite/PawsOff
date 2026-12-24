@@ -18,7 +18,7 @@ public sealed class PipeServer(
     private const int QueueLimit = 2048;
 
     private readonly ConcurrentDictionary<Channel<IpcMessage>, NamedPipeServerStream> _clients = new();
-    private ProcessKey? _squatter;
+    private PipeAddress? _address;
 
     /// <summary>Имя канала занял кто-то другой.</summary>
     public event Action<ProcessKey>? Taken;
@@ -49,14 +49,7 @@ public sealed class PipeServer(
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        // Имя занято: возможно, чужой процесс изображает службу. Охрана работает дальше.
                         log?.Invoke($"Канал {pipeName} не создан: {ex.Message}");
-                        if (PipeSquatter.Find(pipeName) is { } other && other != _squatter)
-                        {
-                            _squatter = other;
-                            Taken?.Invoke(other);
-                        }
-
                         await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
                         continue;
                     }
@@ -340,16 +333,16 @@ public sealed class PipeServer(
     }
 
     private NamedPipeServerStream Create(bool first) =>
-        NamedPipeServerStreamAcl.Create(
-            pipeName,
+        (_address ??= new(pipeName, PipeSquatter.Report(o => Taken?.Invoke(o), log))).Open(first, (name, alone) => NamedPipeServerStreamAcl.Create(
+            name,
             PipeDirection.InOut,
             NamedPipeServerStream.MaxAllowedServerInstances,
             PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | (first ? PipeOptions.FirstPipeInstance : PipeOptions.None),
+            PipeOptions.Asynchronous | (alone ? PipeOptions.FirstPipeInstance : PipeOptions.None),
             // С нулевым буфером запись ждёт читающего, и встречные сообщения блокируют друг друга.
             inBufferSize: 4096,
             outBufferSize: 4096,
-            pipeSecurity: PipeAcl.Create());
+            pipeSecurity: PipeAcl.Create()));
 }
 
 public static class PipeNames

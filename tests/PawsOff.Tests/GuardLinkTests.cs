@@ -37,6 +37,7 @@ public sealed class GuardLinkTests : IDisposable
 
         public GuardActionResult Remove(string id) => new(List.RemoveAll(p => p.Id == id) > 0);
         public bool Refuse;
+        public bool Answers { get; set; } = true;
         public ManualResetEventSlim Slow { get; } = new(true);
         public IReadOnlyList<ProcessKey> Frozen { get; set; } = [];
         public bool SetPaused(bool paused)
@@ -204,6 +205,21 @@ public sealed class GuardLinkTests : IDisposable
         Assert.False(adding.IsCompleted);
         _fake.Slow.Set();
         Assert.True((await adding).Success);
+    }
+
+    [Fact]
+    public async Task Taken_name_does_not_cut_the_service_off()
+    {
+        var name = _name + "busy";
+        using var squatter = new NamedPipeServerStream(name, PipeDirection.InOut, 1);
+        var server = new GuardServer(_fake, _access, new Verdict(true), name, time: _time);
+        var serving = server.RunAsync(_stop.Token);
+        Assert.True(SpinWait.SpinUntil(() => PipeAddress.Find(name) != name, 5000));
+        var remote = new RemoteGuard(name, requireSystemServer: false);
+        _remotes.Add(remote);
+        remote.Start();
+        Assert.True(remote.IsConnected);
+        Assert.True((await Task.Run(() => remote.Add(Request("a")))).Success);
     }
 
     [Fact]

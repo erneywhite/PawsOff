@@ -12,7 +12,7 @@ namespace PawsOff.Ipc;
 public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool requireSystemServer = true, Action<string>? log = null, Action? missing = null)
     : IVaultGuard, IAccess
 {
-    private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(15), Answer = TimeSpan.FromSeconds(30), LongAnswer = TimeSpan.FromMinutes(10), PingEvery = TimeSpan.FromSeconds(5), PingAnswer = TimeSpan.FromSeconds(15), Retry = TimeSpan.FromMilliseconds(300), Patience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(15), Answer = TimeSpan.FromSeconds(30), LongAnswer = TimeSpan.FromHours(1), PingEvery = TimeSpan.FromSeconds(5), PingAnswer = TimeSpan.FromSeconds(15), Retry = TimeSpan.FromMilliseconds(300), Patience = TimeSpan.FromSeconds(5);
 
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<int, TaskCompletionSource<IpcMessage>> _asked = new();
@@ -28,8 +28,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     private int _guardPid;
     private DateTimeOffset _guardStart;
     private volatile bool _silent;
-    private ProcessKey? _squatter;
     private int _lastId;
+    private ProcessKey? _impostor;
     private volatile IReadOnlyList<ProcessKey> _windows = [];
 
     public event Action<DenialAttempt>? Denied;
@@ -41,9 +41,6 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     public event Action<SelfEventKind, int, DateTime>? Broken;
 
     public event Action<AccessState>? StateChanged;
-
-    /// <summary>Канал стража держит кто-то другой.</summary>
-    public event Action<ProcessKey>? Taken;
 
     /// <summary>Связь пропала: стража завершили, он упал или его остановили. Номер его процесса и время запуска.</summary>
     public event Action<int, DateTime>? Lost;
@@ -94,7 +91,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
                 await Task.Delay(PingEvery, ct).ConfigureAwait(false);
                 if (_client is not { } client)
                     continue;
-                var alive = await AskAsync(id => new GuardPing(id), PingAnswer, ct).ConfigureAwait(false) is not null;
+                var alive = await AskAsync(id => new GuardPing(id), PingAnswer, ct).ConfigureAwait(false) is DecisionResult { Success: true };
                 if (_client != client || alive != _silent)
                     continue;
                 _silent = !alive;
@@ -143,11 +140,9 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
                 if (ex is UnauthorizedAccessException or IpcProtocolException)
                 {
                     log?.Invoke("страж: " + ex.Message);
-                    if (PipeSquatter.Find(pipeName) is { } other && other != _squatter)
-                    {
-                        _squatter = other;
-                        _events.Writer.TryWrite(() => Taken?.Invoke(other));
-                    }
+                    // Скажем стражу, как только найдём его самого: мы подключились первыми, и ему занявшего уже не увидеть.
+                    if (ex.Data[PipeClient.Impostor] is ProcessKey other)
+                        _impostor = other;
                 }
             }
 
@@ -214,6 +209,12 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
             _events.Writer.TryWrite(() => SetPaused(false));
         else if (_paused && !state.Paused)
             _events.Writer.TryWrite(() => PauseLost?.Invoke());
+        if (_impostor is { } other)
+        {
+            _impostor = null;
+            _events.Writer.TryWrite(() => Accuse(other, DenialReason.TookPipe));
+        }
+
         TellWindows();
         TellPrograms(state);
         _connected.TrySetResult();
@@ -275,7 +276,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         _asked[id] = waiting;
         try
         {
-            await client.SendAsync(ask(id), ct).ConfigureAwait(false);
+            // Зависший страж не читает, и запись встала бы навсегда. Прерывать её нельзя: оборвалась бы на полуслове.
+            await client.SendAsync(ask(id), CancellationToken.None).WaitAsync(limit, ct).ConfigureAwait(false);
             return await waiting.Task.WaitAsync(limit, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or ObjectDisposedException or InvalidOperationException or IpcProtocolException)
@@ -325,7 +327,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         TellWindows();
     }
 
-    private void TellWindows() => _events.Writer.TryWrite(() => DoAsync(r => new GuardWindows(r, _windows)).GetAwaiter().GetResult());
+    // Не ждём и не через очередь новостей: окно уже запускается и сразу пойдёт к стражу.
+    private void TellWindows() => _ = DoAsync(r => new GuardWindows(r, _windows));
 
     public void Dispose()
     {

@@ -39,7 +39,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
 
     // Перенос и возврат папки идут секунды. Решения по замороженным и пауза их не ждут.
     private readonly Channel<Action> _work = Channel.CreateUnbounded<Action>(new() { SingleReader = true });
-    private ProcessKey? _squatter;
+    private PipeAddress? _address;
 
     /// <summary>Имя канала занял кто-то другой.</summary>
     public event Action<ProcessKey>? Taken;
@@ -143,7 +143,6 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                     log?.Invoke($"канал стража: {ex.Message}");
                     listener?.Dispose();
                     listener = null;
-                    LookForSquatter();
                     await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
                 }
             }
@@ -160,18 +159,10 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
         }
     }
 
-    private void LookForSquatter()
-    {
-        if (PipeSquatter.Find(pipeName) is not { } other || other == _squatter)
-            return;
-        _squatter = other;
-        Taken?.Invoke(other);
-    }
-
     private async Task WorkAsync()
     {
         await foreach (var act in _work.Reader.ReadAllAsync().ConfigureAwait(false))
-            act();
+            Background.Run(act, m => log?.Invoke(m));
     }
 
     private void Later(Client client, int id, Func<GuardActionResult> act) => _work.Writer.TryWrite(() =>
@@ -342,7 +333,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                 Done(client, windows.RequestId, GuardActionResult.Ok);
                 break;
             case GuardPing ping:
-                Done(client, ping.RequestId, GuardActionResult.Ok);
+                Done(client, ping.RequestId, guard.Answers ? GuardActionResult.Ok : Refused);
                 break;
             default:
                 throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение страж не принимает.");
@@ -435,7 +426,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
         }
     }
 
-    private NamedPipeServerStream Create(bool first) => NamedPipeServerStreamAcl.Create(
-        pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
-        PipeOptions.Asynchronous | (first ? PipeOptions.FirstPipeInstance : PipeOptions.None), 4096, 4096, PipeAcl.CreateForSystem());
+    private NamedPipeServerStream Create(bool first) => (_address ??= new(pipeName, PipeSquatter.Report(o => Taken?.Invoke(o), log))).Open(first, (name, alone) => NamedPipeServerStreamAcl.Create(
+        name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
+        PipeOptions.Asynchronous | (alone ? PipeOptions.FirstPipeInstance : PipeOptions.None), 4096, 4096, PipeAcl.CreateForSystem()));
 }

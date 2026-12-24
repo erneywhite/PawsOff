@@ -16,6 +16,7 @@ namespace PawsOff.Hosting;
 public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<string>> dismantle, Action<string> log)
 {
     public const string PipeName = "PawsOff.recovery.v1";
+    private readonly PipeAddress _address = new(PipeName, name => log($"имя канала {name} занято, переехал на другое"));
     private static readonly TimeSpan WrongKeyDelay = TimeSpan.FromSeconds(1);
 
     /// <summary>Возвращает true, когда охрана снята и службе пора остановиться.</summary>
@@ -26,9 +27,9 @@ public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<string>
             try
             {
                 // Подключения по одному: ключ длинный, но и очередь из попыток ни к чему.
-                await using var pipe = NamedPipeServerStreamAcl.Create(
-                    PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance, 4096, 4096, PipeAcl.Create(administratorsOnly: true));
+                await using var pipe = _address.Open(first: true, (name, _) => NamedPipeServerStreamAcl.Create(
+                    name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance, 4096, 4096, PipeAcl.Create(administratorsOnly: true)));
                 await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
                 if (await ServeAsync(pipe, ct).ConfigureAwait(false))
                     return true;
@@ -140,9 +141,18 @@ public static class RecoveryCommand
         {
             ServiceRecovery.StartForRecovery(service);
             await using var pipe = new NamedPipeClientStream(
-                ".", RecoveryServer.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+                ".", PipeAddress.Find(RecoveryServer.PipeName), PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
             await pipe.ConnectAsync(TimeSpan.FromSeconds(20), CancellationToken.None).ConfigureAwait(false);
-            PipeClient.VerifyServerIsSystem(pipe);
+            try
+            {
+                PipeClient.VerifyServerIsSystem(pipe);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine(T("Вместо Pawsoff ответила другая программа. Ключ ей не отправлен. Перезагрузи компьютер и повтори.", "Another program answered instead of Pawsoff. The key was not sent. Restart the computer and try again."));
+                return 1;
+            }
+
             await pipe.WriteAsync(Encoding.UTF8.GetBytes(RecoveryKey.Normalize(key) + "\n")).ConfigureAwait(false);
             using var reader = new StreamReader(pipe, Encoding.UTF8);
             using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(5));

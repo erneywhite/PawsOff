@@ -9,8 +9,8 @@ using PawsOff.Protection;
 // живёт в основной службе: чем меньше здесь кода, тем реже он падает и обновляется, а его падение видят программы.
 var here = AppContext.BaseDirectory;
 using var defense = new SelfDefense(ServiceNames.Guard, here);
-Action? loggedOn = null;
-if (WindowsService.Run(ServiceNames.Guard, (arguments, ct) => GuardAsync(arguments, defense, ct), defense, () => loggedOn?.Invoke()))
+Action<string>? returned = null;
+if (WindowsService.Run(ServiceNames.Guard, (arguments, ct) => GuardAsync(arguments, defense, ct), defense, why => returned?.Invoke(why)))
     return 0;
 Console.Error.WriteLine("Запуск не из диспетчера служб.");
 return 1;
@@ -71,7 +71,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         }, log.Write);
         server.Taken += Accuse;
         pins.Taken += Accuse;
-        loggedOn = () => Background.Start(() => server.EndPause("кто-то вошёл в Windows"), log.Write);
+        returned = why => Background.Start(() => server.EndPause(why), log.Write);
         var recovery = new RecoveryServer(access, () =>
         {
             server.Note(SelfEventKind.Emergency);
@@ -81,7 +81,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             // Основная служба могла не ответить, а её папку после этого человек захочет удалить.
             using (var main = new SelfDefense(ServiceNames.Main, Path.GetFullPath(Path.Combine(here, ".."))) { Log = log.Write })
                 main.Apply();
-            return [.. Dismantle(guard, configPath), .. StopForGood()];
+            return [.. Dismantle(guard, configPath), .. StopForGood(), .. guard.StillFrozen.Select(p => "Осталась заморожена, заверши её в диспетчере задач: " + p)];
         }, log.Write);
         if (arguments.Contains(ServiceRecovery.RecoverArgument))
         {

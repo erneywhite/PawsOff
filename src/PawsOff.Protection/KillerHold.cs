@@ -22,7 +22,8 @@ public sealed class KillerHold : IDisposable
 
     // Чужие руки: ими охрану завершают по чьей-то просьбе. Все подписаны Microsoft.
     private static readonly HashSet<string> Hands = new(StringComparer.OrdinalIgnoreCase)
-        { "taskkill.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "wmic.exe", "sc.exe", "net.exe", "net1.exe" };
+        { "taskkill.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "wmic.exe", "sc.exe", "net.exe", "net1.exe",
+          "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe" };
 
     /// <summary>
     /// Сам убийца, если он без подписи. За taskkill или PowerShell смотрим, кто их запустил, но на первой же
@@ -37,8 +38,10 @@ public sealed class KillerHold : IDisposable
             // Пока описатель открыт, номер процесса не достанется другому.
             using var process = Processes.Open(suspect.Pid, Native.ProcessQueryLimited);
             long? start = process.IsInvalid ? null : Processes.StartTime(process);
-            var alive = start is { } time && DateTime.FromFileTimeUtc(time) <= suspect.Before;
-            if ((alive ? Processes.ImagePath(process) : suspect.Path) is not { } path)
+            // Пути нет у вышедшего: сам процесс Windows помнит, пока его описатель держит тот, кто его запустил.
+            var running = start is { } time && DateTime.FromFileTimeUtc(time) <= suspect.Before ? Processes.ImagePath(process) : null;
+            var alive = running is not null;
+            if ((running ?? suspect.Path) is not { } path)
                 return null;
             if (!Signatures.IsUnsigned(path))
             {
@@ -47,8 +50,9 @@ public sealed class KillerHold : IDisposable
                 return null;
             }
 
+            // Загрузчик сделал дело и вышел: смотрим, кто его запустил.
             if (!alive)
-                return null;
+                continue;
             var frozen = Incidents.Freeze(suspect.Pid, ours);
             return frozen.Count == 0 ? null : new(new(suspect.Pid, DateTimeOffset.FromFileTime(start!.Value)), path, frozen);
         }

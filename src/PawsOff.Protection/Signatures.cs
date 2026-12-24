@@ -49,24 +49,52 @@ internal static class Signatures
     /// Издатель для показа: встроенная подпись или каталог Windows (так подписаны cmd.exe и другие).
     /// null — подписи нет или она недействительна.
     /// </summary>
-    public static string? Publisher(string path) => Publisher(path, out _);
+    public static string? Publisher(string path) => Publisher(path, out _, null);
 
-    /// <summary>
-    /// Точно без подписи. Программу из папки Windows, которую проверить не вышло (например, не отвечает служба
-    /// каталогов), такой не считаем: заморозить cmd.exe или WmiPrvSE.exe значит подвесить полсистемы.
-    /// </summary>
-    public static bool IsUnsigned(string path) => Publisher(path, out var known) is null && (known || !InWindows(path));
+    /// <param name="Unsigned">
+    /// Точно без подписи. Программу из папки Windows, на которую не ответила служба каталогов, такой не считаем:
+    /// заморозить cmd.exe или WmiPrvSE.exe значит подвесить полсистемы. Но это поблажка службе, а не программе:
+    /// не дала открыть свой файл, значит, без подписи.
+    /// </param>
+    public readonly record struct Verdict(string? Publisher, bool Unsigned, bool InTime);
+
+    public static Verdict Look(string path, TimeSpan limit)
+    {
+        var opened = false;
+        var (publisher, known, inTime) = (default(string), false, false);
+        try
+        {
+            inTime = Limited.Run(limit, () => (Publisher(path, out var sure, () => Volatile.Write(ref opened, true)), sure), out var found);
+            (publisher, known) = found;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Битый файл: подписи нет.
+        }
+
+        return new(publisher, publisher is null && (known || !Volatile.Read(ref opened) || !InWindows(path)), inTime);
+    }
+
+    public static bool IsUnsigned(string path) => Look(path, TimeSpan.FromSeconds(10)).Unsigned;
 
     public static bool InWindows(string path) =>
         path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Место, куда без прав администратора программу не положить (кроме папок, чьи права раздали вручную).</summary>
+    public static bool IsInstalled(string path) => InWindows(path)
+        || Inside(path, Environment.SpecialFolder.ProgramFiles) || Inside(path, Environment.SpecialFolder.ProgramFilesX86);
+
+    private static bool Inside(string path, Environment.SpecialFolder folder) =>
+        Environment.GetFolderPath(folder) is { Length: > 0 } root && path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase);
+
     /// <param name="known">Проверить удалось.</param>
-    public static string? Publisher(string path, out bool known)
+    private static string? Publisher(string path, out bool known, Action? opened)
     {
         known = false;
         using var file = Native.CreateFile(path, Native.GenericRead, Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
         if (file.IsInvalid)
             return null;
+        opened?.Invoke();
         known = true;
         if (Embedded(file, path, out var organization) == 0)
             return organization;

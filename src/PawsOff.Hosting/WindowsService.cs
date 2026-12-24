@@ -11,8 +11,8 @@ public static class WindowsService
 {
     private const uint OwnProcess = 0x10;
     private const uint Stopped = 1, StartPending = 2, StopPending = 3, Running = 4;
-    private const uint AcceptStop = 0x1, AcceptShutdown = 0x4, AcceptSessions = 0x80;
-    private const uint ControlStop = 1, ControlInterrogate = 4, ControlShutdown = 5, ControlSession = 14, SessionLogon = 5;
+    private const uint AcceptStop = 0x1, AcceptShutdown = 0x4, AcceptPower = 0x40, AcceptSessions = 0x80;
+    private const uint ControlStop = 1, ControlInterrogate = 4, ControlShutdown = 5, ControlPower = 13, ControlSession = 14, SessionLogon = 5, Resumed = 0x12;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Status
@@ -32,10 +32,10 @@ public static class WindowsService
 
     /// <param name="defense">Пока закрыта, остановку служба не принимает вовсе. Принять и отказать нельзя: Windows
     /// запоминает такую просьбу, и потом службу не остановить и после PIN. Выключению Windows это не мешает.</param>
-    /// <param name="loggedOn">Кто-то вошёл в Windows. После быстрого запуска это единственный признак, что компьютер
-    /// выключали: службы его переживают. Не ждать.</param>
+    /// <param name="returned">Кто-то вошёл в Windows, или компьютер проснулся. После быстрого запуска это единственный
+    /// признак, что его выключали: службы такое переживают. Не ждать.</param>
     /// <returns>false, если процесс запущен не диспетчером служб.</returns>
-    public static bool Run(string name, Func<string[], CancellationToken, Task> body, SelfDefense defense, Action? loggedOn = null)
+    public static bool Run(string name, Func<string[], CancellationToken, Task> body, SelfDefense defense, Action<string>? returned = null)
     {
         using var stop = new CancellationTokenSource();
         var handle = IntPtr.Zero;
@@ -50,7 +50,7 @@ public static class WindowsService
             {
                 Type = OwnProcess,
                 State = state,
-                Accepted = state != Running ? 0 : AcceptShutdown | (defense.Locked ? 0 : AcceptStop) | (loggedOn is null ? 0 : AcceptSessions),
+                Accepted = state != Running ? 0 : AcceptShutdown | (defense.Locked ? 0 : AcceptStop) | (returned is null ? 0 : AcceptSessions | AcceptPower),
                 ExitCode = exitCode,
                 WaitHint = state is StartPending or StopPending ? 20_000u : 0,
             };
@@ -69,7 +69,14 @@ public static class WindowsService
             if (control == ControlSession)
             {
                 if (kind == SessionLogon)
-                    loggedOn?.Invoke();
+                    returned?.Invoke("кто-то вошёл в Windows");
+                return 0;
+            }
+
+            if (control == ControlPower)
+            {
+                if (kind == Resumed)
+                    returned?.Invoke("компьютер проснулся");
                 return 0;
             }
 

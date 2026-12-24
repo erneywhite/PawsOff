@@ -19,7 +19,7 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
 
     private readonly ConcurrentDictionary<Channel<IpcMessage>, byte> _clients = new();
     private int _alarmWaits;
-    private ProcessKey? _squatter;
+    private PipeAddress? _address;
 
     /// <summary>Имя канала занял кто-то другой.</summary>
     public event Action<ProcessKey>? Taken;
@@ -63,12 +63,6 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     log?.Invoke($"канал PIN: {ex.Message}");
-                    if (PipeSquatter.Find(pipeName) is { } other && other != _squatter)
-                    {
-                        _squatter = other;
-                        Taken?.Invoke(other);
-                    }
-
                     listener?.Dispose();
                     listener = null;
                     await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
@@ -155,7 +149,7 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
         }
     }
 
-    private NamedPipeServerStream Create(bool first) => NamedPipeServerStreamAcl.Create(
-        pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
-        PipeOptions.Asynchronous | (first ? PipeOptions.FirstPipeInstance : PipeOptions.None), 4096, 4096, PipeAcl.Create());
+    private NamedPipeServerStream Create(bool first) => (_address ??= new(pipeName, PipeSquatter.Report(o => Taken?.Invoke(o), log))).Open(first, (name, alone) => NamedPipeServerStreamAcl.Create(
+        name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
+        PipeOptions.Asynchronous | (alone ? PipeOptions.FirstPipeInstance : PipeOptions.None), 4096, 4096, PipeAcl.Create()));
 }

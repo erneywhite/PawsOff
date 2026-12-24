@@ -116,7 +116,6 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
         else
             Background.Start(() => inquest.ServiceKilled(previousPid, previousSince.UtcDateTime), log.Write);
         guard.Lost += (pid, since) => Background.Start(() => inquest.GuardLost(pid, since), log.Write);
-        guard.Taken += other => log.Write($"канал стража занял {ExePathClientVerifier.TryGetImagePath(other.Pid)}, pid {other.Pid}");
         guard.Broken += (kind, pid, since) => Background.Start(() => inquest.GuardBroken(kind, pid, since), log.Write);
         guard.Ended += () =>
         {

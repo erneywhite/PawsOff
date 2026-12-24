@@ -79,18 +79,20 @@ internal static class Processes
         return !a.IsInvalid && !b.IsInvalid && StartTime(a) >= StartTime(b);
     }
 
-    public static IReadOnlyList<ProcessInfo> Ancestry(int pid, int limit = 6)
+    /// <summary>Родители по одному: подпись у каждого читается сколько угодно, и уже найденных терять не хочется.</summary>
+    public static int Ancestry(int pid, Action<ProcessInfo> found, int limit = 6)
     {
         var parents = Parents();
-        var result = new List<ProcessInfo>();
-        while (result.Count < limit && parents.TryGetValue(pid, out var parent) && parent > 4 && StartedAfter(pid, parent)
+        var count = 0;
+        while (count < limit && parents.TryGetValue(pid, out var parent) && parent > 4 && StartedAfter(pid, parent)
                && Describe(parent) is { } info)
         {
-            result.Add(info);
+            found(info);
+            count++;
             pid = parent;
         }
 
-        return result;
+        return count;
     }
 
     /// <summary>Установленные соединения TCP процесса, адреса получателей.</summary>

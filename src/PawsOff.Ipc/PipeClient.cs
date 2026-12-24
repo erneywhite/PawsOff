@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using PawsOff.Core;
 
 namespace PawsOff.Ipc;
 
@@ -9,6 +10,9 @@ public sealed class PipeClient : IAsyncDisposable
 {
     private readonly NamedPipeClientStream _stream;
     private readonly SemaphoreSlim _write = new(1, 1);
+
+    /// <summary>Под этим ключом в ошибке лежит, кто открыл канал вместо нас.</summary>
+    internal const string Impostor = "PawsOff.Impostor";
 
     private PipeClient(NamedPipeClientStream stream) => _stream = stream;
 
@@ -22,7 +26,7 @@ public sealed class PipeClient : IAsyncDisposable
     {
         // Identification: даже поддельный сервер не сможет действовать от нашего имени.
         var stream = new NamedPipeClientStream(
-            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+            ".", PipeAddress.Find(pipeName), PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         var client = new PipeClient(stream);
         try
         {
@@ -30,7 +34,19 @@ public sealed class PipeClient : IAsyncDisposable
             limit.CancelAfter(timeout ?? TimeSpan.FromSeconds(3));
             await stream.ConnectAsync(limit.Token).ConfigureAwait(false);
             if (requireSystemServer)
-                VerifyServerIsSystem(stream);
+            {
+                try
+                {
+                    VerifyServerIsSystem(stream);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    if (ProcessClock.Of(ServerPidOf(stream)) is { } start)
+                        ex.Data[Impostor] = new ProcessKey(ServerPidOf(stream), start);
+                    throw;
+                }
+            }
+
             await client.SendAsync(new Hello(), limit.Token).ConfigureAwait(false);
             var answer = await client.ReadAsync(limit.Token).ConfigureAwait(false);
             if (answer is Error error)

@@ -221,7 +221,7 @@ public sealed class WinFspGuard : IVaultGuard
             {
                 _plugins.Release(vault.Config.Id);
                 Lower(vault);
-                if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault)) is { } problem)
+                if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault), vault.Config.Stage != VaultStage.Taking) is { } problem)
                     problems[vault.Config.Id] = problem;
                 Set(vault, ProtectionStatus.Off, null);
                 _log($"{vault.Config.Id}: {problems.GetValueOrDefault(vault.Config.Id, "охрана снята, папка на месте")}");
@@ -405,7 +405,7 @@ public sealed class WinFspGuard : IVaultGuard
         }
 
         Lower(vault);
-        if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault)) is { } problem)
+        if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault), wasTaken: true) is { } problem)
         {
             if (vault.Problem != problem)
                 _log($"{vault.Config.Id}: {problem}");
@@ -577,6 +577,39 @@ public sealed class WinFspGuard : IVaultGuard
         vault.Host?.Unmount();
         vault.Host?.Dispose();
         vault.Host = null;
+    }
+
+    /// <summary>После аварийного выхода отпустить их будет некому.</summary>
+    public IReadOnlyList<string> StillFrozen => _incidents.FrozenNames;
+
+    private static readonly TimeSpan VolumeAnswers = TimeSpan.FromSeconds(10);
+    private readonly Dictionary<string, (long Since, Task Probe)> _probes = [];
+
+    /// <summary>Отвечают ли тома: их потоки могут встать, а канал при этом работать.</summary>
+    public bool Answers
+    {
+        get
+        {
+            lock (_probes)
+            {
+                var ok = true;
+                foreach (var vault in _vaults.Where(v => v.Host is not null))
+                {
+                    // Прошлая проба ещё ждёт: вторую к ней не добавляем.
+                    if (_probes.TryGetValue(vault.Config.Id, out var last) && !last.Probe.IsCompleted)
+                    {
+                        ok &= Environment.TickCount64 - last.Since < VolumeAnswers.TotalMilliseconds;
+                        continue;
+                    }
+
+                    var mount = Mount(vault);
+                    _probes[vault.Config.Id] = (Environment.TickCount64, Task.Factory.StartNew(
+                        () => Directory.Exists(mount), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default));
+                }
+
+                return ok;
+            }
+        }
     }
 
     public IReadOnlyList<ProcessKey> Frozen => _incidents.Frozen;

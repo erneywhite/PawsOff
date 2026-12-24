@@ -294,7 +294,8 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
         }
 
         return provider == ProcessStarts && id == Started
-            ? new(false, Number(record, "ProcessID"), Number(record, "ParentProcessID"), time,
+            ? // Кто создал процесс на самом деле. ParentProcessID назначает создатель, и так подставляют невиновного.
+              new(false, Number(record, "ProcessID"), Marshal.ReadInt32(record, 12), time,
                 DosPath(Encoding.Unicode.GetString(Property(record, "ImageName")).TrimEnd('\0')), null)
             : null;
     }
