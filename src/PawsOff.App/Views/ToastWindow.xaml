@@ -140,17 +140,18 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Border Height="14" />
+                    <Border Height="16" />
                 </StackPanel>
-                <!-- Сколько ещё осталось. Поля по скруглению углов. -->
-                <Border VerticalAlignment="Bottom" Height="2" Margin="11,0" x:Name="LifeTrack">
-                    <Rectangle x:Name="Life" Fill="{DynamicResource Look.Muted}" RenderTransformOrigin="0,0.5">
-                        <Rectangle.RenderTransform>
-                            <ScaleTransform x:Name="LifeScale" />
-                        </Rectangle.RenderTransform>
-                    </Rectangle>
-                </Border>
             </Grid>
         </Border>
+        <!-- Сколько ещё осталось. Это нижний край самой карточки: во всю ширину, поверх рамки, обрезан по её углам. -->
+        <Grid x:Name="LifeTrack" Margin="0,66,0,0" IsHitTestVisible="False" SizeChanged="OnTrackSize">
+            <Rectangle Height="4" VerticalAlignment="Bottom" Fill="{DynamicResource Look.Edge}" />
+            <Rectangle x:Name="Life" Height="4" VerticalAlignment="Bottom" Fill="{DynamicResource Look.Muted}" RenderTransformOrigin="0,0.5">
+                <Rectangle.RenderTransform>
+                    <ScaleTransform x:Name="LifeScale" />
+                </Rectangle.RenderTransform>
+            </Rectangle>
+        </Grid>
     </Grid>
 </Window>

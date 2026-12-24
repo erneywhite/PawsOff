@@ -388,6 +388,7 @@ public class WindowTests
                 // Окно каждый раз новое: у непоказанного раскладка прошлого уведомления остаётся.
                 var window = new ToastWindow(new ToastQueue(() => false), (_, _) => { });
                 window.Fill(ToastView.For(toast));
+                ((ScaleTransform)window.FindName("LifeScale")).ScaleX = name == "denied" ? 1 : 0.6;
                 Render(window, $"toast-{language}-{name}");
                 problems.AddRange(Cut((FrameworkElement)window.Content).Select(text => $"{language} {name}: {text}"));
                 if (((UIElement)window.FindName("Paw")).Visibility == Visibility.Visible)
@@ -729,7 +730,9 @@ public class WindowTests
         using (var context = visual.RenderOpen())
         {
             context.DrawRectangle(window.Background, null, new Rect(size));
-            context.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None }, null,
+            // Без своей рамки кисть равняется по всему нарисованному, и лапа над карточкой сдвигала бы снимок.
+            var box = new Rect((Point)VisualTreeHelper.GetOffset(content), content.RenderSize);
+            context.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, Viewbox = box, ViewboxUnits = BrushMappingMode.Absolute }, null,
                 new Rect(content.Margin.Left, content.Margin.Top, content.ActualWidth, content.ActualHeight));
         }
 

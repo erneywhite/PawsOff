@@ -204,6 +204,9 @@ public partial class ToastWindow : Window
         target.BeginAnimation(property, move);
     }
 
+    private void OnTrackSize(object sender, SizeChangedEventArgs e) =>
+        LifeTrack.Clip = new RectangleGeometry(new Rect(e.NewSize), Card.CornerRadius.TopLeft, Card.CornerRadius.TopLeft);
+
     private void OnClose(object sender, RoutedEventArgs e) => _queue.Dismiss();
 
     private void OnAction(object sender, RoutedEventArgs e)
