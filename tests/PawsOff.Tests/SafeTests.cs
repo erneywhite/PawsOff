@@ -429,6 +429,9 @@ public sealed class SafeTests
             using var store = SafeStore.Open(read, phrase)!;
             Assert.Equal("Привет из Cryptomator", Get(store, @"Обратно\привет.txt").Trim('\uFEFF', '\r', '\n'));
             Assert.Equal("", Get(store, @"Обратно\пусто.txt"));
+            // Наш файл, который Cryptomator перенёс из корня.
+            Assert.Equal("Привет из Pawsoff", Get(store, @"Папка\переехал.txt"));
+            Assert.Null(store.Find("привет.txt"));
             Assert.Equal("длинное имя", Get(store, @"Обратно\" + longName));
             using var file = store.OpenFile(store.Find(@"Обратно\big.bin")!, write: false);
             Assert.True(ReadAll(file).AsSpan().SequenceEqual(big));
