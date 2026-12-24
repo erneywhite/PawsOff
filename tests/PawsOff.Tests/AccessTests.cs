@@ -82,6 +82,23 @@ public sealed class AccessTests : IDisposable
     }
 
     [Fact]
+    public void Each_lock_is_longer_until_the_right_pin()
+    {
+        CreatePin(Open(), "4071");
+        int LockUp() => Enumerable.Range(0, 3).Select(_ => Open().Check("0000")).ToArray()[^1].RetrySeconds;
+        foreach (var minutes in new[] { 15, 60, 240, 480, 480 })
+        {
+            Assert.Equal(minutes * 60, LockUp());
+            _time.Advance(minutes * 60 - 5);
+            Assert.Equal(PinOutcome.Locked, Open().Check("4071").Outcome);
+            _time.Advance(10);
+        }
+
+        Assert.Equal(PinOutcome.Ok, Open().Check("4071").Outcome);
+        Assert.Equal(15 * 60, LockUp());
+    }
+
+    [Fact]
     public void Pin_is_changed_only_with_the_old_one()
     {
         var gate = Open();

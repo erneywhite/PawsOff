@@ -273,7 +273,7 @@
   <data name="Self_WrongPin" xml:space="preserve"><value>Ввели неверный PIN</value></data>
   <data name="SelfAnswer_WrongPin" xml:space="preserve"><value>Не принял</value></data>
   <data name="Self_PinLocked" xml:space="preserve"><value>Три неверных PIN подряд</value></data>
-  <data name="SelfAnswer_PinLocked" xml:space="preserve"><value>15 минут не принимал PIN</value></data>
+  <data name="SelfAnswer_PinLocked" xml:space="preserve"><value>На время перестал принимать PIN</value></data>
   <data name="Self_WrongKey" xml:space="preserve"><value>В аварийную команду ввели неверный ключ</value></data>
   <data name="SelfAnswer_WrongKey" xml:space="preserve"><value>Ничего не выключил</value></data>
   <data name="Self_Killed" xml:space="preserve"><value>Мою службу завершили силой</value></data>

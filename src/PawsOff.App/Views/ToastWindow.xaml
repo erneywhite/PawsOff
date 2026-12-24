@@ -31,15 +31,18 @@
         <Grid.RenderTransform>
             <TranslateTransform x:Name="Slide" />
         </Grid.RenderTransform>
-        <v:PawSticker x:Name="Paw" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,52,0" RenderTransformOrigin="0.5,0.92" IsHitTestVisible="False">
-            <v:PawSticker.RenderTransform>
-                <TransformGroup>
-                    <RotateTransform x:Name="Lean" Angle="-10" />
-                    <RotateTransform x:Name="Lag" />
-                    <TranslateTransform x:Name="Peek" />
-                </TransformGroup>
-            </v:PawSticker.RenderTransform>
-        </v:PawSticker>
+        <!-- Лапа выше короткой карточки: всё, что ниже верхнего края карточки, обрезаем, иначе спрятанная вылезает снизу. -->
+        <Canvas x:Name="PawSlot" Height="92" VerticalAlignment="Top" IsHitTestVisible="False" Clip="M-60,-60 H420 V76 H-60 Z">
+            <v:PawSticker x:Name="Paw" Canvas.Right="52" RenderTransformOrigin="0.5,0.92" IsHitTestVisible="False">
+                <v:PawSticker.RenderTransform>
+                    <TransformGroup>
+                        <RotateTransform x:Name="Lean" Angle="-10" />
+                        <RotateTransform x:Name="Lag" />
+                        <TranslateTransform x:Name="Peek" />
+                    </TransformGroup>
+                </v:PawSticker.RenderTransform>
+            </v:PawSticker>
+        </Canvas>
         <Border x:Name="Card" Margin="0,66,0,0" CornerRadius="12" BorderThickness="1" Background="{DynamicResource Look.Window}">
             <Border.Style>
                 <Style TargetType="Border">

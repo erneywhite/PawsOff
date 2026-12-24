@@ -32,6 +32,7 @@ public partial class WizardPanel : UserControl
     {
         _still = still;
         InitializeComponent();
+        PinField.TypeOnly(Pin, Again);
         Ticks.ItemsSource = new[] { "Wiz_TickPin", "Wiz_TickKey", "Wiz_TickStart" }.Select(Loc.T).ToArray();
         Veil.SizeChanged += (_, e) => Fit(e.NewSize);
     }

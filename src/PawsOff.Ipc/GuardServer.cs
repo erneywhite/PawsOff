@@ -226,7 +226,17 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                 _ = Task.Run(async () =>
                 {
                     var key = new ProcessKey(apply.Pid, apply.StartTime);
-                    var result = await guard.ApplyAsync(key, apply.Decision, ct).ConfigureAwait(false);
+                    GuardActionResult result;
+                    try
+                    {
+                        result = await guard.ApplyAsync(key, apply.Decision, ct).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        log?.Invoke($"решение по {apply.Pid}: {ex}");
+                        result = Refused;
+                    }
+
                     if (result.Success && apply.Decision != UserDecision.KeepFrozen)
                     {
                         lock (_gate)

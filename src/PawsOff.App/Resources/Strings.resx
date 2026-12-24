@@ -273,7 +273,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Self_WrongPin" xml:space="preserve"><value>Wrong PIN entered</value></data>
   <data name="SelfAnswer_WrongPin" xml:space="preserve"><value>Did not accept it</value></data>
   <data name="Self_PinLocked" xml:space="preserve"><value>Three wrong PINs in a row</value></data>
-  <data name="SelfAnswer_PinLocked" xml:space="preserve"><value>Took no PIN for 15 minutes</value></data>
+  <data name="SelfAnswer_PinLocked" xml:space="preserve"><value>Stopped taking the PIN for a while</value></data>
   <data name="Self_WrongKey" xml:space="preserve"><value>Wrong key in the emergency command</value></data>
   <data name="SelfAnswer_WrongKey" xml:space="preserve"><value>Turned nothing off</value></data>
   <data name="Self_Killed" xml:space="preserve"><value>My service was killed</value></data>

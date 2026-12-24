@@ -219,6 +219,13 @@ public class WindowTests
         foreach (var purpose in Enum.GetValues<PinWindow.Purpose>())
             Render(new PinWindow(new PinClient(), purpose), "pin-" + purpose);
         Render(new PinWindow(new PinClient(), PinWindow.Purpose.Skip, [new("a", "Telegram Desktop")]), "pin-skip-one");
+        foreach (var field in new[] { "Old", "New", "Again" })
+        {
+            var paste = new DataObjectPastingEventArgs(new DataObject("4071"), false, DataFormats.UnicodeText);
+            ((UIElement)new PinWindow(new PinClient(), PinWindow.Purpose.Change).FindName(field)).RaiseEvent(paste);
+            Assert.True(paste.CommandCancelled, field);
+        }
+
         Render(new PinWindow(new PinClient(), PinWindow.Purpose.Skip, [.. Enumerable.Range(1, 6).Select(i => new SkipItem("p" + i, "Program " + i))]), "pin-skip-many");
         var locked = new PinWindow(new PinClient(), PinWindow.Purpose.Exit);
         Press(locked);
@@ -381,6 +388,18 @@ public class WindowTests
                 window.Fill(ToastView.For(toast));
                 Render(window, $"toast-{language}-{name}");
                 problems.AddRange(Cut((FrameworkElement)window.Content).Select(text => $"{language} {name}: {text}"));
+                if (((UIElement)window.FindName("Paw")).Visibility == Visibility.Visible)
+                {
+                    var peek = (TranslateTransform)window.FindName("Peek");
+                    foreach (var down in new[] { 25, 50, 76 })
+                    {
+                        peek.Y = down;
+                        Render(window, $"paw-{language}-{name}-{down}");
+                        if (IsPainted((FrameworkElement)window.Content, below: (FrameworkElement)window.FindName("Card")))
+                            problems.Add($"{language} {name}: лапа видна под карточкой");
+                    }
+                }
+
                 window.Close();
             }
         }
@@ -669,6 +688,21 @@ public class WindowTests
         public Task<PinResult> PauseGuardAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Locked, 0, 900));
         public Task<PinResult> NewRecoveryKeyAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Ok, RecoveryKey: "7K2M-9XQ4-C0TW-H8VN-3JRA-E5ZD-1BGS"));
         public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => Task.FromResult(new PinResult(PinOutcome.Ok));
+    }
+
+    private static bool IsPainted(FrameworkElement content, FrameworkElement below)
+    {
+        var bitmap = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight + 200, 96, 96, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+            context.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(VisualTreeHelper.GetDescendantBounds(content).Size));
+        bitmap.Render(visual);
+        // Рисунок начинается там, где начинается видимое, а не там, где раскладка.
+        var top = (int)Math.Ceiling(below.TranslatePoint(new Point(0, below.ActualHeight), content).Y - VisualTreeHelper.GetDescendantBounds(content).Top) + 2;
+        var width = bitmap.PixelWidth * 4;
+        var pixels = new byte[width * bitmap.PixelHeight];
+        bitmap.CopyPixels(pixels, width, 0);
+        return pixels.Skip(top * width).Any(b => b != 0);
     }
 
     private static void Render(Window window, string name)

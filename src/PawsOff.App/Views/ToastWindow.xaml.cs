@@ -89,7 +89,8 @@ public partial class ToastWindow : Window
         {
             if (!hadPaw)
                 RaisePaw(TimeSpan.Zero);
-            else if (change == ToastChange.Bumped)
+            // Лапа ещё в движении: начали бы сверху, и она дёрнулась бы.
+            else if (change == ToastChange.Bumped && Peek.Y < 1)
                 Animate(Peek, TranslateTransform.YProperty, TimeSpan.Zero, (0, 0, null), (81, 12, Out), (180, 0, Out));
         }
 

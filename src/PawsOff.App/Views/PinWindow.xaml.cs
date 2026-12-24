@@ -47,6 +47,7 @@ public partial class PinWindow : Window
         _client = client;
         _purpose = purpose;
         InitializeComponent();
+        PinField.TypeOnly(Old, New, Again);
         _timer.Tick += (_, _) => ShowLock();
 
         var text = "Pin_" + purpose;
@@ -302,7 +303,7 @@ public partial class PinWindow : Window
         var locked = left > TimeSpan.Zero;
         Old.IsEnabled = !locked;
         Ok.IsEnabled = !locked && !_busy;
-        Problem.Text = locked ? Loc.F("Pin_Locked", left.ToString(@"mm\:ss")) : "";
+        Problem.Text = locked ? Loc.F("Pin_Locked", left.ToString(left.TotalHours >= 1 ? @"h\:mm\:ss" : @"mm\:ss")) : "";
         if (!locked)
         {
             _timer.Stop();

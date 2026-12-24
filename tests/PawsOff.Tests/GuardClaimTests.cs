@@ -1,0 +1,76 @@
+using PawsOff.Core;
+using PawsOff.Core.Catalog;
+using PawsOff.Protection;
+
+namespace PawsOff.Tests;
+
+/// <summary>Служба просит стража взять папку под охрану. Взломанная служба не должна выбрать ни папку, ни кого в неё пускать.</summary>
+public sealed class GuardClaimTests
+{
+    private const string Me = @"C:\Users\demo", Usual = Me + @"\AppData\Roaming\Telegram Desktop\tdata", Exe = Me + @"\AppData\Roaming\Telegram Desktop\Telegram.exe";
+    private static readonly IReadOnlyList<CatalogEntry> Catalog = ProgramCatalog.Load();
+    private static readonly string[] Closed = [@"C:\ProgramData\PawsOff", @"C:\Windows", Me + @"\AppData\Roaming\discord\Local Storage"];
+
+    private static VaultConfig? Check(string id, string place, string exe, string? profile = Me) =>
+        GuardClaim.Check(new(id, place, exe, "S-1-5-21-1"), Catalog, profile, Closed);
+
+    [Fact]
+    public void Everything_but_the_place_comes_from_the_catalog()
+    {
+        var config = Check("telegram", Usual, Exe)!;
+        Assert.Equal(("Telegram FZ-LLC", "Telegram Desktop", VaultStage.Taking), (config.Publisher, config.Name, config.Stage));
+
+        const string far = @"D:\Portable\Telegram\tdata";
+        Assert.NotNull(Check(ProgramId.OfCopy("telegram", far), far, @"D:\Portable\Telegram\Telegram.exe"));
+
+        var obs = Check("obs", Me + @"\AppData\Roaming\obs-studio", @"C:\Program Files\obs-studio\bin\64bit\obs64.exe")!;
+        Assert.Equal(2, obs.Masks.Count);
+        Assert.NotEmpty(obs.Plugins);
+        var phoenix = Check("discord-phoenix", Me + @"\AppData\Roaming\discord\phoenix", Me + @"\AppData\Local\Discord\phoenix-1.0.3\Discord.exe")!;
+        Assert.Equal("--secrets file", phoenix.Require);
+        Assert.Contains(phoenix.Masks, m => m.Contains("phoenix-*"));
+    }
+
+    [Theory]
+    [InlineData("evil", Usual, Exe)]
+    [InlineData(@"..\..\x", Usual, Exe)]
+    [InlineData("telegram-00000000", Usual, Exe)]
+    [InlineData("chrome", Usual, Exe)]
+    [InlineData("telegram", Usual, Me + @"\Downloads\thief.exe")]
+    [InlineData("telegram", @"C:\Users\other\AppData\Roaming\Telegram Desktop\tdata", Exe)]
+    [InlineData("telegram", Usual, @"C:\Users\other\Telegram.exe")]
+    [InlineData("telegram", @"\\server\share\tdata", Exe)]
+    [InlineData("telegram", Usual + @"\..\tdata", Exe)]
+    [InlineData("telegram", "tdata", Exe)]
+    [InlineData("telegram", @"D:\", Exe)]
+    [InlineData("telegram", Me, Exe)]
+    [InlineData("telegram", @"C:\Users", Exe)]
+    [InlineData("telegram", @"C:\ProgramData", Exe)]
+    [InlineData("telegram", @"C:\ProgramData\PawsOff\vaults\discord", Exe)]
+    [InlineData("telegram", @"C:\Windows\System32\config", Exe)]
+    [InlineData("telegram", Me + @"\AppData\Roaming\discord", Exe)]
+    [InlineData("telegram", Me + @"\AppData\Roaming\discord\Local Storage\leveldb", Exe)]
+    [InlineData("obs", Me + @"\Documents", @"C:\Program Files\obs-studio\bin\64bit\obs64.exe")]
+    public void Strange_request_is_refused(string id, string place, string exe) => Assert.Null(Check(id, place, exe));
+
+    [Fact]
+    public void Unknown_user_is_refused() => Assert.Null(Check("telegram", Usual, Exe, profile: null));
+
+    [Fact]
+    public void Folder_without_the_marks_is_not_program_data()
+    {
+        using var folder = new TempFolder();
+        var telegram = Catalog.Single(e => e.Id == "telegram");
+        Assert.False(GuardClaim.HasMarks(telegram, folder.Path));
+        File.WriteAllText(folder.File("key_datas"), "");
+        Assert.True(GuardClaim.HasMarks(telegram, folder.Path));
+    }
+
+    [Fact]
+    public void Background_error_goes_to_the_log_and_not_to_the_process()
+    {
+        string? told = null;
+        Background.Run(() => throw new IOException("диск"), m => told = m);
+        Assert.Contains("диск", told);
+    }
+}

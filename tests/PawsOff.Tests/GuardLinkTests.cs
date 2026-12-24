@@ -21,7 +21,7 @@ public sealed class GuardLinkTests : IDisposable
 
         public GuardActionResult Add(GuardRequest r)
         {
-            List.Add(new(r.Id, r.Name, r.Kind, ProtectionStatus.Protected, r.DataPath, r.Publisher, null));
+            List.Add(new(r.Id, r.Id, ProgramKind.Telegram, ProtectionStatus.Protected, r.DataPath, null, null));
             ProgramChanged?.Invoke(List[^1]);
             return GuardActionResult.Ok;
         }
@@ -70,7 +70,7 @@ public sealed class GuardLinkTests : IDisposable
         return remote;
     }
 
-    private static GuardRequest Request(string id) => new(id, "Telegram", ProgramKind.Telegram, @"C:\u\" + id, @"C:\u\a.exe", "Telegram FZ-LLC", "S-1");
+    private static GuardRequest Request(string id) => new(id, @"C:\u\" + id, @"C:\u\a.exe", "S-1");
 
     [Fact]
     public void Answer_comes_after_the_new_state()

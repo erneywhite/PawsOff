@@ -19,6 +19,9 @@ internal static class VaultTake
     private static readonly byte[] Folder = Bytes("O:SYG:SYD:AI(A;OICIID;FA;;;SY)");
     private static readonly byte[] Root = Bytes("O:SYG:SYD:P(A;OICI;FA;;;SY)");
 
+    /// <summary>Папка хранилищ на дисках, кроме системного.</summary>
+    public const string OtherDrives = "PawsOffVaults";
+
     /// <summary>Где хранить данные с этого места. Перенос в пределах диска мгновенный и не бывает наполовину.</summary>
     /// <returns>null, если на диске нельзя закрыть папку.</returns>
     public static string? Place(string view, string id, string data)
@@ -29,7 +32,7 @@ internal static class VaultTake
         if (new DriveInfo(root) is not { DriveType: DriveType.Fixed, IsReady: true, DriveFormat: "NTFS" })
             return null;
         var vaults = string.Equals(root, Path.GetPathRoot(data), StringComparison.OrdinalIgnoreCase)
-            ? Path.Combine(data, "vaults") : Path.Combine(root, "PawsOffVaults");
+            ? Path.Combine(data, "vaults") : Path.Combine(root, OtherDrives);
         var free = Path.Combine(vaults, id);
         // Имя могло остаться от прошлого раза, когда папку не удалось вернуть. Чужие данные не трогаем.
         for (var i = 2; Directory.Exists(free); i++)

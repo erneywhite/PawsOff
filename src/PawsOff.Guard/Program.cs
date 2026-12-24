@@ -104,7 +104,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         {
             defense.Locked = access.State.HasRecoveryKey && !paused;
             // Права на сотни файлов меняются не мгновенно, а ответа на PIN ждёт человек.
-            ThreadPool.QueueUserWorkItem(_ => defense.Apply());
+            Background.Start(defense.Apply, log.Write);
         }
 
         server.PausedChanged += value =>
@@ -118,7 +118,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
                 Refresh();
         };
         Refresh();
-        ThreadPool.QueueUserWorkItem(_ => defense.HoldProgram());
+        Background.Start(defense.HoldProgram, log.Write);
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var emergency = Task.Run(async () =>

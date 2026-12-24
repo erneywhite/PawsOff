@@ -128,7 +128,7 @@ internal sealed class Incidents : IDisposable
         if (incident.Process is not null)
         {
             var handle = new ManualResetEvent(false) { SafeWaitHandle = new SafeWaitHandle(incident.Process.DangerousGetHandle(), false) };
-            incident.Wait = ThreadPool.RegisterWaitForSingleObject(handle, (_, _) => Close(incident), null, -1, true);
+            incident.Wait = ThreadPool.RegisterWaitForSingleObject(handle, (_, _) => Background.Run(() => Close(incident), m => Trace.TraceError(m)), null, -1, true);
         }
     }
 

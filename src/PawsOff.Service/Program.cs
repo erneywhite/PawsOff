@@ -194,7 +194,7 @@ static async Task RunAsync(
         {
             defense.Locked = access.State.HasRecoveryKey && !paused;
             // Права на сотни файлов меняются не мгновенно, а ответа на PIN ждёт человек.
-            ThreadPool.QueueUserWorkItem(_ => defense.Apply());
+            Background.Start(defense.Apply, log);
         }
 
         host.PausedChanged += value =>
@@ -208,7 +208,7 @@ static async Task RunAsync(
                 Refresh();
         };
         Refresh();
-        ThreadPool.QueueUserWorkItem(_ => defense.HoldProgram());
+        Background.Start(defense.HoldProgram, log);
     }
 
     using var recheck = vaults is not null ? new Recheck(() => Recheck.Look(vaults.Vaults.Exes), () =>

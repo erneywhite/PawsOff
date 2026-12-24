@@ -36,7 +36,12 @@ public sealed class AccessGate : IAccess, IDisposable
 {
     public const int MaxAttempts = 3;
     public const int MinPin = 4, MaxPin = 8;
-    public static readonly TimeSpan Pause = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Каждые три ошибки подряд ждать дольше, верный PIN всё обнуляет. С одной паузой в 15 минут четыре цифры
+    /// перебирались бы за месяц, так на это уйдут годы. Забывшему PIN остаётся ключ восстановления.
+    /// </summary>
+    public static readonly IReadOnlyList<TimeSpan> Pauses = [TimeSpan.FromMinutes(15), TimeSpan.FromHours(1), TimeSpan.FromHours(4), TimeSpan.FromHours(8)];
     private const int DefaultIterations = 600_000;
 
     private sealed record Stored
@@ -45,6 +50,8 @@ public sealed class AccessGate : IAccess, IDisposable
         public byte[]? PinHash { get; init; }
         public int Iterations { get; init; }
         public int Failures { get; init; }
+        /// <summary>Сколько пауз было подряд, без верного PIN между ними.</summary>
+        public int Locks { get; init; }
         public DateTimeOffset? LockedUntil { get; init; }
         public byte[]? RecoveryHash { get; init; }
     }
@@ -139,7 +146,7 @@ public sealed class AccessGate : IAccess, IDisposable
             if (_stored.PinHash is not null && Check(oldPin ?? "") is { Outcome: not PinOutcome.Ok } refused)
                 return refused;
             var salt = RandomNumberGenerator.GetBytes(16);
-            var changed = _stored with { PinSalt = salt, PinHash = Hash(newPin, salt, _iterations), Iterations = _iterations, Failures = 0, LockedUntil = null };
+            var changed = _stored with { PinSalt = salt, PinHash = Hash(newPin, salt, _iterations), Iterations = _iterations, Failures = 0, Locks = 0, LockedUntil = null };
             if (_stored.PinHash is null)
             {
                 _pendingPin = changed;
@@ -167,23 +174,28 @@ public sealed class AccessGate : IAccess, IDisposable
             if (_stored.LockedUntil is { } until && until > now)
             {
                 // Часы перевели назад: ждать дольше обычной паузы не заставляем.
-                var left = until - now > Pause ? Pause : until - now;
+                var longest = PauseAfter(_stored.Locks);
+                var left = until - now > longest ? longest : until - now;
                 return new(PinOutcome.Locked, 0, (int)Math.Ceiling(left.TotalSeconds));
             }
 
             var failures = (_stored.LockedUntil is null ? _stored.Failures : 0) + 1;
             var last = failures >= MaxAttempts;
-            if (!Save(_stored with { Failures = failures, LockedUntil = last ? now + Pause : null }))
+            var locks = last ? _stored.Locks + 1 : _stored.Locks;
+            var pause = PauseAfter(locks);
+            if (!Save(_stored with { Failures = failures, Locks = locks, LockedUntil = last ? now + pause : null }))
                 return new(PinOutcome.Unavailable);
             if (!CryptographicOperations.FixedTimeEquals(hash, Hash(pin, salt, _stored.Iterations)))
             {
                 Happened?.Invoke(last ? SelfEventKind.PinLocked : SelfEventKind.WrongPin);
-                return last ? new(PinOutcome.Locked, 0, (int)Pause.TotalSeconds) : new(PinOutcome.Wrong, MaxAttempts - failures);
+                return last ? new(PinOutcome.Locked, 0, (int)pause.TotalSeconds) : new(PinOutcome.Wrong, MaxAttempts - failures);
             }
 
-            return Save(_stored with { Failures = 0, LockedUntil = null }) ? new(PinOutcome.Ok) : new(PinOutcome.Unavailable);
+            return Save(_stored with { Failures = 0, Locks = 0, LockedUntil = null }) ? new(PinOutcome.Ok) : new(PinOutcome.Unavailable);
         }
     }
+
+    private static TimeSpan PauseAfter(int locks) => Pauses[Math.Clamp(locks, 1, Pauses.Count) - 1];
 
     /// <summary>Новый ключ. Старый действует, пока этот не введут обратно.</summary>
     public PinResult NewRecoveryKey(string pin)

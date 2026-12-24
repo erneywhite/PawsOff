@@ -81,7 +81,7 @@ public sealed class WinFspGuard : IVaultGuard
         };
         var vault = new Vault(v, identity);
         // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.
-        identity.PluginsChecked += found => ThreadPool.QueueUserWorkItem(_ => Tell(vault, found));
+        identity.PluginsChecked += found => Background.Start(() => Tell(vault, found), _log);
         return vault;
     }
 
@@ -149,7 +149,7 @@ public sealed class WinFspGuard : IVaultGuard
             }
         }
 
-        _watch = new Timer(_ => Watch(), null, WatchEvery, WatchEvery);
+        _watch = new Timer(_ => Background.Run(Watch, _log), null, WatchEvery, WatchEvery);
         _ = Task.Run(ShowBadge);
     }
 
@@ -216,14 +216,19 @@ public sealed class WinFspGuard : IVaultGuard
 
     public GuardActionResult Add(GuardRequest request)
     {
-        // Подпись смотрим до блокировки: это чтение всего файла программы.
-        if (!string.Equals(Signatures.Publisher(request.Exe), request.Publisher, StringComparison.Ordinal))
-            return new(false, GuardProblem.BadSignature);
-        var rules = new VaultConfig
+        var catalog = ProgramCatalog.Load();
+        var others = _vaults.Where(v => v.Config.Id != request.Id).Select(v => v.Config.ViewPath);
+        if (GuardClaim.Check(request, catalog, UserProfiles.Folder(request.User), [.. Own(request.DataPath), .. others]) is not { } rules
+            // В закрытую папку сами не заглядываем: спросили бы собственный том.
+            || _vaults.All(v => v.Config.Id != request.Id) && !GuardClaim.HasMarks(ProgramId.Find(catalog, request.Id, request.DataPath)!, request.DataPath))
         {
-            Id = request.Id, Name = request.Name, Kind = request.Kind, RealPath = "", ViewPath = request.DataPath,
-            Exe = request.Exe, Masks = request.Masks, Publisher = request.Publisher, UserSid = request.User, Stage = VaultStage.Taking,
-        }.WithRules(ProgramCatalog.Load());
+            _log($"{request.Id}: просят сторожить {request.DataPath} для {request.Exe}, это не похоже на данные программы, отказано");
+            return new(false, GuardProblem.Unknown);
+        }
+
+        // Подпись смотрим до блокировки: это чтение всего файла программы.
+        if (!string.Equals(Signatures.Publisher(request.Exe), rules.Publisher, StringComparison.Ordinal))
+            return new(false, GuardProblem.BadSignature);
         // Эти плагины уже работали с открытыми данными: отказ им ничего бы не спас, а программу сломал бы.
         rules = rules with { Modules = PawsOff.Protection.Plugins.Unsigned(rules.Plugins) };
         lock (_gate)
@@ -257,6 +262,12 @@ public sealed class WinFspGuard : IVaultGuard
             return GuardActionResult.Ok;
         }
     }
+
+    private IEnumerable<string> Own(string place) =>
+    [
+        _data, _mounts, Environment.GetFolderPath(Environment.SpecialFolder.Windows), Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")).TrimEnd('\\'),
+        Path.Combine(Path.GetPathRoot(place) ?? "", VaultTake.OtherDrives),
+    ];
 
     public GuardActionResult Remove(string id)
     {
