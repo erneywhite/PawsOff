@@ -51,23 +51,13 @@ public sealed class GuardHost : IDisposable
     /// <summary>Список программ и выбор человека; null, если искать программы некому.</summary>
     public ProgramRegistry? Registry { get; init; }
 
-    /// <summary>Перестать сторожить программы: один PIN на все отмеченные.</summary>
-    public PinResult Skip(string user, IReadOnlyCollection<string> ids, string pin)
-    {
-        if (Access is null || Registry is null)
-            return new PinResult(PinOutcome.Unavailable);
-        var result = Access.Check(pin);
-        return result.Outcome != PinOutcome.Ok || Registry.Skip(user, ids).Success ? result : new PinResult(PinOutcome.Unavailable);
-    }
+    /// <summary>Перестать сторожить программы. PIN человек уже ввёл, его проверил страж.</summary>
+    public bool Skip(string user, IReadOnlyList<string> ids) =>
+        Registry is not null && Access?.IsAllowed(PinAction.Skip(ids)) == true && Registry.Skip(user, ids).Success;
 
     /// <summary>Признать плагины своими. Плагин видит всё, что видит программа, поэтому нужен PIN.</summary>
-    public PinResult Trust(string id, IReadOnlyCollection<string> hashes, string pin)
-    {
-        if (Access is null)
-            return new PinResult(PinOutcome.Unavailable);
-        var result = Access.Check(pin);
-        return result.Outcome != PinOutcome.Ok || _guard.Trust(id, hashes).Success ? result : new PinResult(PinOutcome.Unavailable);
-    }
+    public bool Trust(string id, IReadOnlyList<string> hashes) =>
+        Access?.IsAllowed(PinAction.Trust(id, hashes)) == true && _guard.Trust(id, hashes).Success;
 
     /// <summary>Журнал о самом стороже.</summary>
     public SelfJournal? Self { get; }
@@ -76,17 +66,14 @@ public sealed class GuardHost : IDisposable
     public Func<int, bool>? IsOwnWindow { get; set; }
 
     /// <summary>Выключить охрану до перезагрузки или до следующего запуска программы.</summary>
-    public PinResult Pause(string pin)
+    public bool Pause()
     {
-        var result = Access?.Check(pin) ?? new PinResult(PinOutcome.Unavailable);
-        if (result.Outcome == PinOutcome.Ok)
-        {
-            _guard.SetPaused(true);
-            Self?.Add(SelfEventKind.Paused);
-            PausedChanged?.Invoke(true);
-        }
-
-        return result;
+        if (Access?.IsAllowed(PinAction.Pause) != true)
+            return false;
+        _guard.SetPaused(true);
+        Self?.Add(SelfEventKind.Paused);
+        PausedChanged?.Invoke(true);
+        return true;
     }
 
     /// <summary>Включить охрану может кто угодно, PIN для этого не нужен.</summary>

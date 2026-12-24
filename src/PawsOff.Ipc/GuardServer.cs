@@ -6,25 +6,20 @@ namespace PawsOff.Ipc;
 
 /// <summary>
 /// Сторона стража. Служба подключается одна; пока её нет, охрана работает сама, а новости копятся.
-/// PIN проверяет страж: взломанная служба не снимет охрану без верного PIN.
+/// Снять охрану служба может, только если человек ввёл на это PIN в канал <see cref="PinServer"/>.
 /// </summary>
 public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVerifier verifier, string pipeName = GuardServer.PipeName,
-    Action<string>? log = null, TimeProvider? time = null)
+    Action<string>? log = null)
 {
     public const string PipeName = "PawsOff.guard.v1";
     private const int MostMissed = 500, QueueLimit = 8192;
-
-    /// <summary>Столько после верного PIN служба может снять охрану: «Не сторожить» отмечают сразу у нескольких программ.</summary>
-    public static readonly TimeSpan PinHolds = TimeSpan.FromSeconds(30);
 
     private sealed class Client(NamedPipeServerStream pipe)
     {
         public readonly NamedPipeServerStream Pipe = pipe;
         public readonly Channel<IpcMessage> Queue = Channel.CreateBounded<IpcMessage>(QueueLimit);
-        public DateTimeOffset UnlockedUntil = DateTimeOffset.MinValue;
     }
 
-    private readonly TimeProvider _time = time ?? TimeProvider.System;
     // Порядок блокировок: охрана, _stateGate, PIN, _gate.
     private readonly Lock _stateGate = new();
     private readonly Lock _gate = new();
@@ -32,9 +27,15 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
     private readonly Dictionary<ProcessKey, GuardDenied> _frozen = [];
     private Client? _client;
     private volatile bool _paused;
+    private volatile IReadOnlyList<int> _windows = [];
 
     /// <summary>Самозащите тоже надо знать о паузе.</summary>
     public event Action<bool>? PausedChanged;
+
+    /// <summary>Служба просила открыть доступ, на который человек PIN не вводил. Исправная служба так не делает.</summary>
+    public event Action? Forged;
+
+    public bool OwnsWindow(int pid) => _windows.Contains(pid);
 
     /// <summary>До запуска охраны: иначе первые отказы потерялись бы.</summary>
     public void Listen()
@@ -63,7 +64,18 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
             lock (_gate)
                 Tell(new ProgramChanged(state), keep: false);
         };
-        access.Happened += kind => Note(kind);
+        access.Happened += kind =>
+        {
+            if (kind is not (SelfEventKind.PinSet or SelfEventKind.PinChanged or SelfEventKind.KeyChanged))
+                Note(kind);
+            else
+                // Сначала новое состояние: по записи служба решает, включать ли самозащиту. Здесь PIN ещё под блокировкой.
+                Background.Start(() =>
+                {
+                    SendState();
+                    Note(kind);
+                }, m => log?.Invoke(m));
+        };
     }
 
     /// <summary>Запись о самом стороже: журнал ведёт служба.</summary>
@@ -184,6 +196,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                 if (_client == client)
                 {
                     _client = null;
+                    _windows = [];
                     log?.Invoke("служба отключилась, охрана работает без неё");
                 }
             }
@@ -204,14 +217,14 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                 Done(client, add.RequestId, guard.Add(add.Request));
                 break;
             case GuardRemove remove:
-                Done(client, remove.RequestId, Unlocked(client, "не сторожить " + remove.Id) ? guard.Remove(remove.Id) : Refused);
+                Done(client, remove.RequestId, Spent(PinAction.Skip(remove.Id)) ? guard.Remove(remove.Id) : Refused);
                 break;
             case GuardTrust trust:
-                Done(client, trust.RequestId, Unlocked(client, "признать плагины " + trust.Id) ? guard.Trust(trust.Id, trust.Hashes) : Refused);
+                Done(client, trust.RequestId, Spent(PinAction.Trust(trust.Id, trust.Hashes)) ? guard.Trust(trust.Id, trust.Hashes) : Refused);
                 break;
             case GuardPause pause:
                 // Включить охрану можно и без PIN.
-                var allowed = !pause.Paused || Unlocked(client, "пауза");
+                var allowed = !pause.Paused || _paused || Spent(PinAction.Pause);
                 if (allowed && _paused != pause.Paused)
                 {
                     _paused = pause.Paused;
@@ -246,20 +259,12 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                     Done(client, apply.RequestId, result);
                 }, CancellationToken.None);
                 break;
-            case CheckPin check:
-                var checkedPin = access.Check(check.Pin);
-                if (checkedPin.Outcome == PinOutcome.Ok)
-                    client.UnlockedUntil = _time.GetUtcNow() + PinHolds;
-                Answer(client, check.RequestId, checkedPin);
+            case GuardAllowed ask:
+                Done(client, ask.RequestId, access.IsAllowed(ask.Action) || Forgery(ask.Action) ? GuardActionResult.Ok : Refused);
                 break;
-            case SetPin set:
-                Answer(client, set.RequestId, access.SetPin(set.OldPin, set.NewPin));
-                break;
-            case NewRecoveryKey create:
-                Answer(client, create.RequestId, access.NewRecoveryKey(create.Pin));
-                break;
-            case ConfirmRecoveryKey confirm:
-                Answer(client, confirm.RequestId, access.ConfirmRecoveryKey(confirm.Key));
+            case GuardWindows windows:
+                _windows = windows.Pids;
+                Done(client, windows.RequestId, GuardActionResult.Ok);
                 break;
             default:
                 throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение страж не принимает.");
@@ -268,11 +273,13 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
 
     private static readonly GuardActionResult Refused = new(false, GuardProblem.Unknown);
 
-    private bool Unlocked(Client client, string what)
+    private bool Spent(PinAction action) => access.Spend(action) || Forgery(action);
+
+    private bool Forgery(PinAction action)
     {
-        if (_time.GetUtcNow() < client.UnlockedUntil)
-            return true;
-        log?.Invoke($"{what}: без верного PIN отказано");
+        log?.Invoke($"ТРЕВОГА: служба просит {action.Kind} {string.Join(", ", action.Ids)}, а PIN на это не вводили. Отказано");
+        Note(SelfEventKind.Forged);
+        Forged?.Invoke();
         return false;
     }
 
@@ -280,12 +287,6 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
     {
         SendState();
         client.Queue.Writer.TryWrite(new DecisionResult(id, result.Success, result.Error));
-    }
-
-    private void Answer(Client client, int id, PinResult result)
-    {
-        SendState();
-        client.Queue.Writer.TryWrite(new PinAnswer(id, result, access.State));
     }
 
     private GuardState State() => new(guard.Programs, guard.Vaults.All, guard.Settings, access.State, _paused);

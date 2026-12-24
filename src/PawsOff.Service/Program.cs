@@ -180,7 +180,7 @@ static async Task RunAsync(
                 self?.Add(SelfEventKind.WindowCrashed);
             else
                 self?.Add(SelfEventKind.WindowKilled, whoKilled?.Invoke(pid));
-        }));
+        }), pids => (guard as RemoteGuard)?.SetWindows(pids));
     if (keeper is not null)
     {
         host.PausedChanged += keeper.SetPaused;
@@ -220,9 +220,12 @@ static async Task RunAsync(
         host.PausedChanged += value => recheck.Paused = value;
     recheck?.Start();
 
-    var server = new PipeServer(
-        host, new ExePathClientVerifier(options.AppPath, keeper is null ? null : keeper.Owns), options.PipeName, log);
+    var verifier = new ExePathClientVerifier(options.AppPath, keeper is null ? null : keeper.Owns);
+    var server = new PipeServer(host, verifier, options.PipeName, log);
     keeper?.Start();
+    // В консоли стража нет, PIN принимаем сами.
+    if (access is AccessGate gate)
+        _ = new PinServer(gate, verifier, PinServer.NameFor(options.PipeName), log).RunAsync(ct);
     await server.RunAsync(ct);
     if (closeWindows?.Invoke() == true)
         keeper?.CloseWindows();

@@ -12,7 +12,7 @@ public sealed record PinResult(PinOutcome Outcome, int AttemptsLeft = 0, int Ret
 /// <summary>Что уже настроено. Самих PIN и ключа здесь нет.</summary>
 public sealed record AccessState(bool HasPin, bool HasRecoveryKey);
 
-/// <summary>PIN и ключ восстановления. У службы за этим стоит страж, в демонстрации сам <see cref="AccessGate"/>.</summary>
+/// <summary>Что о PIN знает служба. За этим стоит страж, в демонстрации сам <see cref="AccessGate"/>.</summary>
 public interface IAccess
 {
     AccessState State { get; }
@@ -20,10 +20,8 @@ public interface IAccess
     /// <summary>Для журнала сторожа. Обработчик не должен ждать.</summary>
     event Action<SelfEventKind>? Happened;
 
-    PinResult Check(string pin);
-    PinResult SetPin(string? oldPin, string newPin);
-    PinResult NewRecoveryKey(string pin);
-    PinResult ConfirmRecoveryKey(string key);
+    /// <summary>Согласился ли на это человек, введя PIN.</summary>
+    bool IsAllowed(PinAction action);
 }
 
 /// <summary>
@@ -65,6 +63,10 @@ public sealed class AccessGate : IAccess, IDisposable
     private string? _pendingKey;
     private Stored? _pendingPin;
     private readonly bool _hold;
+
+    /// <summary>Столько служба может выполнять то, на что человек согласился.</summary>
+    public static readonly TimeSpan PermitHolds = TimeSpan.FromSeconds(30);
+    private readonly List<(PinAction Action, DateTimeOffset Until)> _permits = [];
     private FileStream? _held;
 
     /// <summary>Для журнала сторожа. Вызывается под блокировкой: обработчик не должен ждать.</summary>
@@ -192,6 +194,44 @@ public sealed class AccessGate : IAccess, IDisposable
             }
 
             return Save(_stored with { Failures = 0, Locks = 0, LockedUntil = null }) ? new(PinOutcome.Ok) : new(PinOutcome.Unavailable);
+        }
+    }
+
+    /// <summary>Верный PIN разрешает только это действие.</summary>
+    public PinResult Allow(PinAction action, string pin)
+    {
+        lock (_gate)
+        {
+            var result = Check(pin);
+            if (result.Outcome == PinOutcome.Ok)
+                _permits.Add((action, _time.GetUtcNow() + PermitHolds));
+            return result;
+        }
+    }
+
+    public bool IsAllowed(PinAction action)
+    {
+        lock (_gate)
+        {
+            _permits.RemoveAll(p => p.Until <= _time.GetUtcNow());
+            return _permits.Any(p => p.Action.Covers(action));
+        }
+    }
+
+    /// <summary>Воспользоваться согласием: второй раз оно не сработает.</summary>
+    public bool Spend(PinAction action)
+    {
+        lock (_gate)
+        {
+            if (!IsAllowed(action))
+                return false;
+            var i = _permits.FindIndex(p => p.Action.Covers(action));
+            var (permit, until) = _permits[i];
+            _permits.RemoveAt(i);
+            // «Не сторожить» отмечают сразу у нескольких программ, а снимает их служба по одной.
+            if (permit.Ids.Except(action.Ids).ToArray() is { Length: > 0 } left)
+                _permits.Add((permit with { Ids = left }, until));
+            return true;
         }
     }
 

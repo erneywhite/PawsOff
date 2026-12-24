@@ -61,6 +61,8 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             }
         });
         var server = new GuardServer(guard, access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.Service.exe"))), log: log.Write);
+        var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write);
+        server.Forged += pins.Alarm;
         var recovery = new RecoveryServer(access, () =>
         {
             server.Note(SelfEventKind.Emergency);
@@ -128,7 +130,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             await server.EndAsync();
             stop.Cancel();
         }, CancellationToken.None);
-        await server.RunAsync(stop.Token);
+        await Task.WhenAll(server.RunAsync(stop.Token), pins.RunAsync(stop.Token));
         stop.Cancel();
         await emergency;
         marker.Clear();

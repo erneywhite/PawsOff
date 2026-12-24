@@ -16,6 +16,9 @@ public interface IGuardClient : IDisposable
     event Action<AccessState>? AccessChanged;
     event Action<SelfEvent>? SelfChanged;
 
+    /// <summary>Службу просили или заставили снять охрану без PIN. Говорит об этом страж, мимо службы.</summary>
+    event Action? Forged { add { } remove { } }
+
     /// <summary>Поиск программ закончился или изменился выбор.</summary>
     event Action<ProgramList>? ProgramsFound;
 

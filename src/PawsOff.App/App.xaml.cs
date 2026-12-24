@@ -155,6 +155,12 @@ public partial class App : Application
         });
         _client.EventChanged += entry => Post(() => OnEvent(entry));
         _client.SelfChanged += entry => Post(() => OnSelf(entry));
+        _client.Forged += () => Post(() =>
+        {
+            var now = DateTimeOffset.Now;
+            _toasts.Self(new() { Id = Guid.NewGuid(), Time = now, LastTime = now, Kind = SelfEventKind.Forged }, fresh: true);
+            _toastWindow!.Wake();
+        });
         _client.Start();
         // После выхода по PIN служба замечает эту копию, включает охрану и открывает своё окно, а копию
         // закрывает. Если за три секунды не закрыла, службы нет: показываем окно, чтобы это было видно.
@@ -333,8 +339,8 @@ public partial class App : Application
     private void OnSelf(SelfEvent entry)
     {
         _main!.UpdateSelf(entry);
-        // Запас в минуту: после убийства службы окно открывается позже записи.
-        _toasts.Self(entry, entry.LastTime >= _startedAt.AddMinutes(-1));
+        // О подделке страж говорит окну сам, а это запись службы о ней же. Запас в минуту: после убийства службы окно открывается позже записи.
+        _toasts.Self(entry, entry.Kind != SelfEventKind.Forged && entry.LastTime >= _startedAt.AddMinutes(-1));
         _toastWindow!.Wake();
     }
 

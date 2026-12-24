@@ -129,7 +129,7 @@ public sealed record ToastView
             Title = Loc.T("Self_" + e.Kind),
             Rows = rows,
             Extra = !killed ? "" : e.By is null ? Loc.T("Toast_ByUnknown") : e.By.Parent is null ? Loc.T("Toast_ParentUnknown") : "",
-            Note = (again ? Loc.F("Toast_At", e.LastTime.ToLocalTime().ToString("t", Loc.Culture)) + " " : "") + (killed ? Loc.T("Toast_" + e.Kind + (broken ? "Broken" : "")) + " " : "") + Loc.T("Toast_NotYou"),
+            Note = (again ? Loc.F("Toast_At", e.LastTime.ToLocalTime().ToString("t", Loc.Culture)) + " " : "") + (killed ? Loc.T("Toast_" + e.Kind + (broken ? "Broken" : "")) + " " : "") + Loc.T(e.Kind == SelfEventKind.Forged ? "Toast_Forged" : "Toast_NotYou"),
             Buttons = [new(ToastAction.SelfJournal, Loc.T("Toast_Details"))],
         };
     }

@@ -5,7 +5,7 @@ using PawsOff.Core;
 namespace PawsOff.Ipc;
 
 /// <summary>
-/// Страж глазами службы: та же охрана и тот же PIN, только в другом процессе. Связь пропала, значит, служба
+/// Страж глазами службы: та же охрана, только в другом процессе. Связь пропала, значит, служба
 /// подключается заново, а папки всё это время под охраной.
 /// </summary>
 /// <param name="missing">Стража нет несколько секунд: попробовать его запустить.</param>
@@ -26,6 +26,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     private Task? _loop;
     private int _guardPid;
     private int _lastId;
+    private volatile IReadOnlyList<int> _windows = [];
 
     public event Action<DenialAttempt>? Denied;
     public event Action<ProcessKey>? ProcessExited;
@@ -153,6 +154,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
             _events.Writer.TryWrite(() => SetPaused(false));
         else if (_paused && !state.Paused)
             _events.Writer.TryWrite(() => PauseLost?.Invoke());
+        _events.Writer.TryWrite(() => SetWindows(_windows));
         TellPrograms(state);
         _connected.TrySetResult();
     }
@@ -195,9 +197,6 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
             case DecisionResult result when _asked.TryRemove(result.RequestId, out var waiting):
                 waiting.TrySetResult(result);
                 break;
-            case PinAnswer answer when _asked.TryRemove(answer.RequestId, out var waiting):
-                waiting.TrySetResult(answer);
-                break;
         }
     }
 
@@ -227,9 +226,6 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     private async Task<GuardActionResult> DoAsync(Func<int, IpcMessage> ask, CancellationToken ct = default) =>
         await AskAsync(ask, ct).ConfigureAwait(false) is DecisionResult answer ? new(answer.Success, answer.Message) : new(false, GuardProblem.NoGuard);
 
-    private PinResult Pin(Func<int, IpcMessage> ask) =>
-        AskAsync(ask).GetAwaiter().GetResult() is PinAnswer answer ? answer.Result : new(PinOutcome.Unavailable);
-
     public GuardActionResult Add(GuardRequest request) => DoAsync(id => new GuardAdd(id, request)).GetAwaiter().GetResult();
     public GuardActionResult Remove(string id) => DoAsync(r => new GuardRemove(r, id)).GetAwaiter().GetResult();
     public GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes) => DoAsync(r => new GuardTrust(r, id, [.. hashes])).GetAwaiter().GetResult();
@@ -244,10 +240,14 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     public Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default) =>
         DoAsync(r => new GuardApply(r, process.Pid, process.StartTime, decision), ct);
 
-    public PinResult Check(string pin) => Pin(r => new CheckPin(r, pin));
-    public PinResult SetPin(string? oldPin, string newPin) => Pin(r => new SetPin(r, oldPin, newPin));
-    public PinResult NewRecoveryKey(string pin) => Pin(r => new NewRecoveryKey(r, pin));
-    public PinResult ConfirmRecoveryKey(string key) => Pin(r => new ConfirmRecoveryKey(r, key));
+    public bool IsAllowed(PinAction action) => DoAsync(r => new GuardAllowed(r, action)).GetAwaiter().GetResult().Success;
+
+    /// <summary>Сказать стражу, от каких окон принимать PIN.</summary>
+    public void SetWindows(IReadOnlyList<int> pids)
+    {
+        _windows = pids;
+        DoAsync(r => new GuardWindows(r, pids)).GetAwaiter().GetResult();
+    }
 
     public void Dispose()
     {

@@ -4,8 +4,8 @@ using PawsOff.Core;
 namespace PawsOff.Ipc;
 
 /// <summary>
-/// Сообщения канала. Доступ к данным открывают только <see cref="PauseGuard"/>, <see cref="SkipPrograms"/> и <see cref="TrustPlugins"/>, и
-/// только с верным PIN: проверяет его служба, она же считает попытки.
+/// Сообщения каналов. Доступ к данным открывают только <see cref="PauseGuard"/>, <see cref="SkipPrograms"/> и <see cref="TrustPlugins"/>, и
+/// только после <see cref="Allow"/>: PIN окно отдаёт стражу по отдельному каналу, служба его не видит.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(Hello), "hello")]
@@ -36,7 +36,10 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GuardTrust), "guardTrust")]
 [JsonDerivedType(typeof(GuardPause), "guardPause")]
 [JsonDerivedType(typeof(GuardApply), "guardApply")]
-[JsonDerivedType(typeof(CheckPin), "checkPin")]
+[JsonDerivedType(typeof(Allow), "allow")]
+[JsonDerivedType(typeof(GuardAlarm), "guardAlarm")]
+[JsonDerivedType(typeof(GuardAllowed), "guardAllowed")]
+[JsonDerivedType(typeof(GuardWindows), "guardWindows")]
 [JsonDerivedType(typeof(GuardState), "guardState")]
 [JsonDerivedType(typeof(GuardDenied), "guardDenied")]
 [JsonDerivedType(typeof(GuardExited), "guardExited")]
@@ -48,21 +51,29 @@ public abstract record IpcMessage;
 public sealed record Hello : IpcMessage;
 public sealed record GetSnapshot : IpcMessage;
 public sealed record Decide(int RequestId, Guid EventId, UserDecision Decision) : IpcMessage;
-public sealed record SetPin(int RequestId, string? OldPin, string NewPin) : IpcMessage;
-public sealed record PauseGuard(int RequestId, string Pin) : IpcMessage;
-public sealed record NewRecoveryKey(int RequestId, string Pin) : IpcMessage;
-public sealed record ConfirmRecoveryKey(int RequestId, string Key) : IpcMessage;
+public sealed record PauseGuard(int RequestId) : IpcMessage;
 /// <summary>Поискать программы заново. Ответ приходит, когда поиск закончится.</summary>
 public sealed record GetPrograms : IpcMessage;
 /// <summary>Взять под охрану. Папку служба знает сама, поэтому здесь только имя из её же списка.</summary>
 public sealed record GuardProgram(int RequestId, string Id) : IpcMessage;
-public sealed record SkipPrograms(int RequestId, IReadOnlyList<string> Ids, string Pin) : IpcMessage;
+public sealed record SkipPrograms(int RequestId, IReadOnlyList<string> Ids) : IpcMessage;
 /// <summary>Человек признал плагины своими. Хеши те, что служба сама прислала в <see cref="ProgramChanged"/>.</summary>
-public sealed record TrustPlugins(int RequestId, string Id, IReadOnlyList<string> Hashes, string Pin) : IpcMessage;
+public sealed record TrustPlugins(int RequestId, string Id, IReadOnlyList<string> Hashes) : IpcMessage;
 /// <summary>Копии данных, которые окно нашло на дисках. Служба проверяет каждую сама. Перед ответом приходит новый список программ.</summary>
 public sealed record AddPlaces(int RequestId, IReadOnlyList<string> Paths) : IpcMessage;
 /// <summary>Программа переехала, и человек согласен сторожить её на новом месте. Отказ это <see cref="SkipPrograms"/> с PIN.</summary>
 public sealed record KeepMove(int RequestId, string Id) : IpcMessage;
+
+// Приложение → страж.
+public sealed record SetPin(int RequestId, string? OldPin, string NewPin) : IpcMessage;
+public sealed record NewRecoveryKey(int RequestId, string Pin) : IpcMessage;
+public sealed record ConfirmRecoveryKey(int RequestId, string Key) : IpcMessage;
+/// <summary>PIN вместе с тем, на что человек его ввёл.</summary>
+public sealed record Allow(int RequestId, PinAction Action, string Pin) : IpcMessage;
+
+// Страж → приложение.
+/// <summary>Служба просила снять охрану, а PIN на это никто не вводил.</summary>
+public sealed record GuardAlarm : IpcMessage;
 
 // Служба → приложение.
 public sealed record Welcome : IpcMessage;

@@ -3,7 +3,8 @@ namespace PawsOff.Core;
 /// <summary>Что случилось с самим сторожем. Имена лежат в журнале, не переименовывать.</summary>
 public enum SelfEventKind
 {
-    WrongPin, PinLocked, WrongKey, Killed, WindowKilled,
+    // Forged: служба просила снять охрану, а PIN на это никто не вводил.
+    WrongPin, PinLocked, WrongKey, Forged, Killed, WindowKilled,
     Paused, Resumed, PinSet, PinChanged, KeyChanged, Emergency, Crashed, WindowCrashed,
 }
 

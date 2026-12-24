@@ -92,12 +92,13 @@ public sealed class PipeTests : IDisposable
     private readonly string _name = "PawsOff.test." + Guid.NewGuid().ToString("N");
     private readonly DemoGuard _guard = new();
     private readonly GuardHost _host;
+    private readonly AccessGate _access;
     private Task _server = Task.CompletedTask;
 
     public PipeTests()
     {
         _host = new GuardHost(_guard, new Journal(_folder.File("j.jsonl")), flushEvery: TimeSpan.FromHours(1),
-            access: new AccessGate(_folder.File("access.json"), iterations: 1000));
+            access: _access = new AccessGate(_folder.File("access.json"), iterations: 1000));
         _host.Start();
     }
 
@@ -127,26 +128,62 @@ public sealed class PipeTests : IDisposable
     }
 
     [Fact]
-    public async Task Guard_is_paused_only_with_the_right_pin()
+    public async Task Pin_goes_past_the_service_and_allows_one_action_once()
     {
         var paused = new List<bool>();
         _host.PausedChanged += paused.Add;
         Serve(new Verdict(true));
-        await using var client = await Connect();
+        var pinName = PinServer.NameFor(_name);
+        var pins = new PinServer(_access, new Verdict(true), pinName);
+        var serving = pins.RunAsync(_stop.Token);
+        await using var service = await Connect();
+        await using var guard = await PipeClient.ConnectAsync(pinName, false, TimeSpan.FromSeconds(10), _stop.Token);
         async Task<PinAnswer> Ask(IpcMessage message)
         {
-            await client.SendAsync(message, _stop.Token);
-            return Assert.IsType<PinAnswer>(await client.ReadAsync(_stop.Token));
+            await guard.SendAsync(message, _stop.Token);
+            return Assert.IsType<PinAnswer>(await guard.ReadAsync(_stop.Token));
         }
 
-        Assert.Equal(PinOutcome.NotSet, (await Ask(new PauseGuard(1, ""))).Result.Outcome);
+        async Task<bool> Pause()
+        {
+            await service.SendAsync(new PauseGuard(1), _stop.Token);
+            return Assert.IsType<DecisionResult>(await service.ReadAsync(_stop.Token)).Success;
+        }
+
+        Assert.Equal(PinOutcome.NotSet, (await Ask(new Allow(1, PinAction.Pause, ""))).Result.Outcome);
         var created = await Ask(new SetPin(2, null, "4071"));
         Assert.Equal(new AccessState(false, false), created.Access);
         Assert.Equal(new AccessState(true, true), (await Ask(new ConfirmRecoveryKey(5, created.Result.RecoveryKey!))).Access);
-        Assert.Equal(PinOutcome.Wrong, (await Ask(new PauseGuard(3, "1704"))).Result.Outcome);
+        Assert.Equal(PinOutcome.Wrong, (await Ask(new Allow(3, PinAction.Pause, "1704"))).Result.Outcome);
+        Assert.False(await Pause());
+        Assert.Equal(PinOutcome.Ok, (await Ask(new Allow(3, PinAction.Skip("telegram"), "4071"))).Result.Outcome);
+        Assert.False(await Pause());
         Assert.Empty(paused);
-        Assert.Equal(PinOutcome.Ok, (await Ask(new PauseGuard(4, "4071"))).Result.Outcome);
+        Assert.Equal(PinOutcome.Ok, (await Ask(new Allow(4, PinAction.Pause, "4071"))).Result.Outcome);
+        Assert.True(await Pause());
         Assert.Equal([true], paused);
+
+        pins.Alarm();
+        Assert.IsType<GuardAlarm>(await guard.ReadAsync(_stop.Token));
+        // PIN в канале службы это нарушение: соединение закрыто.
+        await service.SendAsync(new SetPin(6, null, "4071"), _stop.Token);
+        Assert.IsType<Error>(await service.ReadAsync(_stop.Token));
+        _stop.Cancel();
+        await serving;
+    }
+
+    [Fact]
+    public async Task Alarm_waits_for_the_window_and_a_stranger_cannot_try_pins()
+    {
+        var pins = new PinServer(_access, new Verdict(true), _name + ".a");
+        pins.Alarm();
+        var serving = pins.RunAsync(_stop.Token);
+        await using (var window = await PipeClient.ConnectAsync(_name + ".a", false, TimeSpan.FromSeconds(10), _stop.Token))
+            Assert.IsType<GuardAlarm>(await window.ReadAsync(_stop.Token));
+        var closed = new PinServer(_access, new Verdict(false), _name + ".b").RunAsync(_stop.Token);
+        await Assert.ThrowsAnyAsync<Exception>(() => PipeClient.ConnectAsync(_name + ".b", false, TimeSpan.FromSeconds(5), _stop.Token));
+        _stop.Cancel();
+        await Task.WhenAll(serving, closed);
     }
 
     [Fact]

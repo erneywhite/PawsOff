@@ -5,12 +5,15 @@ namespace PawsOff.Ipc;
 // Служба → страж. Этот канал открыт только SYSTEM, окно в него не ходит.
 
 public sealed record GuardAdd(int RequestId, GuardRequest Request) : IpcMessage;
-/// <summary>Страж выполнит это только вскоре после верного <see cref="CheckPin"/>, как и <see cref="GuardTrust"/> и паузу.</summary>
+/// <summary>Страж выполнит это, только если человек ввёл на это PIN (<see cref="Allow"/>), как и <see cref="GuardTrust"/> и паузу.</summary>
 public sealed record GuardRemove(int RequestId, string Id) : IpcMessage;
 public sealed record GuardTrust(int RequestId, string Id, IReadOnlyList<string> Hashes) : IpcMessage;
 public sealed record GuardPause(int RequestId, bool Paused) : IpcMessage;
 public sealed record GuardApply(int RequestId, int Pid, DateTimeOffset StartTime, UserDecision Decision) : IpcMessage;
-public sealed record CheckPin(int RequestId, string Pin) : IpcMessage;
+/// <summary>Разрешил ли это человек. Ничего не тратит.</summary>
+public sealed record GuardAllowed(int RequestId, PinAction Action) : IpcMessage;
+/// <summary>Окна, которые запустила служба: от других процессов страж PIN не примет.</summary>
+public sealed record GuardWindows(int RequestId, IReadOnlyList<int> Pids) : IpcMessage;
 
 // Страж → служба.
 

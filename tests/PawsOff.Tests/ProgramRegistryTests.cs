@@ -123,12 +123,16 @@ public sealed class ProgramRegistryTests : IDisposable
             var created = access.SetPin(null, "2580963");
             access.ConfirmRecoveryKey(created.RecoveryKey!);
             using var host = new GuardHost(_guard, new Journal(_path + ".journal"), access: access) { Registry = registry };
-            Assert.Equal(PinOutcome.Wrong, host.Skip("u", ["telegram"], "0000").Outcome);
+            Assert.Equal(PinOutcome.Wrong, access.Allow(PinAction.Skip("telegram"), "0000").Outcome);
+            Assert.False(host.Skip("u", ["telegram"]));
             Assert.Single(_guard.Programs);
-            Assert.Equal(PinOutcome.Wrong, host.Trust("telegram", ["A1"], "0000").Outcome);
+            Assert.False(host.Trust("telegram", ["A1"]));
             // PIN верный, но такого плагина охрана не показывала.
-            Assert.Equal(PinOutcome.Unavailable, host.Trust("telegram", ["A1"], "2580963").Outcome);
-            Assert.Equal(PinOutcome.Ok, host.Skip("u", ["telegram"], "2580963").Outcome);
+            access.Allow(PinAction.Trust("telegram", ["A1"]), "2580963");
+            Assert.False(host.Trust("telegram", ["A1"]));
+            Assert.False(host.Skip("u", ["telegram"]));
+            access.Allow(PinAction.Skip("telegram"), "2580963");
+            Assert.True(host.Skip("u", ["telegram"]));
             Assert.Empty(_guard.Programs);
         }
         finally

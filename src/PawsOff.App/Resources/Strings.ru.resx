@@ -642,4 +642,7 @@
   <data name="Steal_Streaming" xml:space="preserve"><value>ключ трансляции</value></data>
   <data name="Reason_WrongStart" xml:space="preserve"><value>Программа запущена без моего параметра</value></data>
   <data name="Problem_NoGuard" xml:space="preserve"><value>Мой процесс, который держит папки, не отвечает. Пробую запустить его снова.</value></data>
+  <data name="Self_Forged" xml:space="preserve"><value>Охрану пытались снять без PIN</value></data>
+  <data name="SelfAnswer_Forged" xml:space="preserve"><value>Отказал, файлы закрыты</value></data>
+  <data name="Toast_Forged" xml:space="preserve"><value>Я отказал, файлы закрыты. Похоже, на компьютере вирус с правами администратора, проверь его антивирусом.</value></data>
 </root>

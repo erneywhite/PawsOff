@@ -45,6 +45,7 @@ public sealed class GuardLinkTests : IDisposable
     private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(30));
     private readonly string _name = "PawsOff.test." + Guid.NewGuid().ToString("N");
     private readonly FakeTime _time = new();
+    private int _forged;
     private readonly FakeGuard _fake = new();
     private readonly AccessGate _access;
     private readonly GuardServer _server;
@@ -53,9 +54,10 @@ public sealed class GuardLinkTests : IDisposable
 
     public GuardLinkTests()
     {
-        _access = new(_folder.File("access.json"), iterations: 1000);
+        _access = new(_folder.File("access.json"), _time, iterations: 1000);
         _access.ConfirmRecoveryKey(_access.SetPin(null, Good).RecoveryKey!);
-        _server = new(_fake, _access, new Verdict(true), _name, time: _time);
+        _server = new(_fake, _access, new Verdict(true), _name);
+        _server.Forged += () => _forged++;
         _server.Listen();
         _serving = _server.RunAsync(_stop.Token);
     }
@@ -85,37 +87,67 @@ public sealed class GuardLinkTests : IDisposable
         Assert.Equal(@"C:\real\p3\x.ini", remote.Vaults.RealPath(@"C:\u\p3\x.ini"));
     }
 
+    private void Allow(PinAction action) => Assert.Equal(PinOutcome.Ok, _access.Allow(action, Good).Outcome);
+
     [Fact]
-    public void Nothing_opens_without_the_right_pin()
+    public void Service_can_do_only_what_the_pin_was_for_and_an_attempt_at_more_is_an_alarm()
     {
-        var remote = Remote();
-        remote.Add(Request("a"));
-        remote.Add(Request("b"));
+        using var happened = new BlockingCollection<SelfEventKind>();
+        var remote = Remote(happened: happened);
+        foreach (var id in new[] { "a", "b", "c" })
+            remote.Add(Request(id));
         Assert.False(remote.Remove("a").Success);
+        Assert.Equal(1, _forged);
+        while (happened.TryTake(out var kind, 5000) && kind != SelfEventKind.Forged)
+        {
+        }
+
+        Allow(PinAction.Skip("a", "b"));
+        Assert.True(remote.IsAllowed(PinAction.Skip("a", "b")));
+        Assert.False(remote.IsAllowed(PinAction.Skip("a", "c")));
+        Assert.False(remote.Remove("c").Success);
         remote.SetPaused(true);
         Assert.False(_fake.Paused);
-        Assert.Equal(PinOutcome.Wrong, remote.Check("0000").Outcome);
-        Assert.False(remote.Remove("a").Success);
-
-        Assert.Equal(PinOutcome.Ok, remote.Check(Good).Outcome);
         Assert.True(remote.Remove("a").Success);
-        Assert.Equal("b", Assert.Single(remote.Programs).Id);
-        _time.Advance(GuardServer.PinHolds.TotalSeconds + 1);
+        Assert.True(remote.Remove("b").Success);
         Assert.False(remote.Remove("b").Success);
-        // Включить обратно можно всегда.
-        _fake.Paused = false;
+        Assert.Equal("c", Assert.Single(remote.Programs).Id);
+        Assert.Equal(5, _forged);
+
+        Allow(PinAction.Skip("c"));
+        _time.Advance(AccessGate.PermitHolds.TotalSeconds + 1);
+        Assert.False(remote.Remove("c").Success);
+
+        Allow(PinAction.Pause);
+        remote.SetPaused(true);
+        Assert.True(_fake.Paused);
+        // Включить обратно можно всегда, а выключить снова уже нет.
         remote.SetPaused(false);
+        Assert.False(_fake.Paused);
+        remote.SetPaused(true);
         Assert.False(_fake.Paused);
     }
 
     [Fact]
-    public void Second_connection_does_not_inherit_the_pin()
+    public void Trust_covers_only_the_shown_plugins()
     {
-        var first = Remote();
-        first.Add(Request("a"));
-        Assert.Equal(PinOutcome.Ok, first.Check(Good).Outcome);
-        first.Dispose();
-        Assert.False(Remote().Remove("a").Success);
+        Allow(PinAction.Trust("obs", ["A1", "B2"]));
+        Assert.False(_access.IsAllowed(PinAction.Trust("obs", ["C3"])));
+        Assert.False(_access.IsAllowed(PinAction.Trust("telegram", ["A1"])));
+        Assert.False(_access.IsAllowed(new(PinActionKind.Trust, [], [])));
+        Assert.True(_access.Spend(PinAction.Trust("obs", ["A1"])));
+        Assert.False(_access.Spend(PinAction.Trust("obs", ["B2"])));
+    }
+
+    [Fact]
+    public void Guard_learns_the_windows_of_the_service_and_forgets_them_with_it()
+    {
+        var remote = Remote();
+        remote.SetWindows([42]);
+        Assert.True(_server.OwnsWindow(42));
+        Assert.False(_server.OwnsWindow(43));
+        remote.Dispose();
+        Assert.True(SpinWait.SpinUntil(() => !_server.OwnsWindow(42), 5000));
     }
 
     [Fact]

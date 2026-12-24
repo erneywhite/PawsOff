@@ -91,12 +91,12 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
 
     public async Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin)
     {
-        var result = await AskAsync(() => _host.Skip(User, ids, pin));
+        var result = await AllowAsync(PinAction.Skip(ids), pin, () => _host.Skip(User, ids));
         ProgramsFound?.Invoke(_registry.Get(User, fresh: false));
         return result;
     }
 
-    public Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin) => AskAsync(() => _host.Trust(id, hashes, pin));
+    public Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin) => AllowAsync(PinAction.Trust(id, hashes), pin, () => _host.Trust(id, hashes));
 
     private async Task MoveAsync()
     {
@@ -172,9 +172,17 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         _host.DecideAsync(eventId, decision);
 
     public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => AskAsync(() => _access.SetPin(oldPin, newPin));
-    public Task<PinResult> PauseGuardAsync(string pin) => AskAsync(() => _host.Pause(pin));
+    public Task<PinResult> PauseGuardAsync(string pin) => AllowAsync(PinAction.Pause, pin, _host.Pause);
     public Task<PinResult> NewRecoveryKeyAsync(string pin) => AskAsync(() => _access.NewRecoveryKey(pin));
     public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => AskAsync(() => _access.ConfirmRecoveryKey(key));
+
+    private Task<PinResult> AllowAsync(PinAction action, string pin, Func<bool> act) => AskAsync(() =>
+    {
+        var result = _access.Allow(action, pin);
+        var done = result.Outcome != PinOutcome.Ok || act();
+        _access.Spend(action);
+        return done ? result : new(PinOutcome.Unavailable);
+    });
 
     private async Task<PinResult> AskAsync(Func<PinResult> ask)
     {

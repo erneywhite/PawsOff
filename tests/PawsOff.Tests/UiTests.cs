@@ -360,6 +360,7 @@ public class WindowTests
             ("killed-broken", new SelfToast(Self(SelfEventKind.Killed, null), true)),
             ("killed-again", new SelfToast(Self(SelfEventKind.Killed, null), true, true)),
             ("pin", new SelfToast(Self(SelfEventKind.PinLocked, null))),
+            ("forged", new SelfToast(Self(SelfEventKind.Forged, null))),
             ("failed", new FailedToast(["t"], ["Telegram"], GuardProblem.NoDriver)),
             ("failed-many", new FailedToast(["t", "s"], ["Telegram", strange.Target], null)),
             ("still", new StillFailedToast(["t"], ["Telegram"])),

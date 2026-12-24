@@ -79,11 +79,10 @@ public sealed class PipeServer(
 
         AccessState State() => host.Access?.State ?? new AccessState(false, false);
 
-        void Answer(int id, string what, Func<IAccess, PinResult> ask)
+        void Answer(int id, string what, bool done)
         {
-            var result = host.Access is { } access ? ask(access) : new PinResult(PinOutcome.Unavailable);
-            log?.Invoke($"{what}: {result.Outcome}");
-            Send(queue, new PinAnswer(id, result, State()));
+            log?.Invoke($"{what}: {(done ? "сделано" : "отказано")}");
+            Send(queue, new DecisionResult(id, done, null));
         }
 
         string? user = null;
@@ -157,17 +156,8 @@ public sealed class PipeServer(
                         var result = await host.DecideAsync(decide.EventId, decide.Decision, stop.Token).ConfigureAwait(false);
                         Send(queue, new DecisionResult(decide.RequestId, result.Success, result.Error));
                         break;
-                    case SetPin set:
-                        Answer(set.RequestId, "смена PIN", a => a.SetPin(set.OldPin, set.NewPin));
-                        break;
                     case PauseGuard pause:
-                        Answer(pause.RequestId, "выключение охраны", _ => host.Pause(pause.Pin));
-                        break;
-                    case NewRecoveryKey create:
-                        Answer(create.RequestId, "новый ключ восстановления", a => a.NewRecoveryKey(create.Pin));
-                        break;
-                    case ConfirmRecoveryKey confirm:
-                        Answer(confirm.RequestId, "проверка нового ключа восстановления", a => a.ConfirmRecoveryKey(confirm.Key));
+                        Answer(pause.RequestId, "выключение охраны", host.Pause());
                         break;
                     case GetPrograms:
                         SendPrograms(fresh: true);
@@ -205,12 +195,11 @@ public sealed class PipeServer(
                         break;
                     case SkipPrograms skip:
                         user ??= ClientUser.Sid(pipe);
-                        Answer(skip.RequestId, "не сторожить " + string.Join(", ", skip.Ids),
-                            _ => user is null ? new PinResult(PinOutcome.Unavailable) : host.Skip(user, skip.Ids, skip.Pin));
+                        Answer(skip.RequestId, "не сторожить " + string.Join(", ", skip.Ids), user is not null && host.Skip(user, skip.Ids));
                         SendPrograms(fresh: false);
                         break;
                     case TrustPlugins trust:
-                        Answer(trust.RequestId, "признать плагины " + trust.Id, _ => host.Trust(trust.Id, trust.Hashes, trust.Pin));
+                        Answer(trust.RequestId, "признать плагины " + trust.Id, host.Trust(trust.Id, trust.Hashes));
                         break;
                     default:
                         throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение служба не принимает.");

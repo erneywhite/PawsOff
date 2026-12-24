@@ -13,7 +13,7 @@ namespace PawsOff.Service;
 /// служба, поэтому у администратора оно получает полные права: обычная программа не может ни закрыть
 /// его, ни нажать в нём кнопку. Команды по каналу служба принимает только от своих окон.
 /// </summary>
-public sealed class AppKeeper(string appPath, Action<string> log, Action resume, Action<bool, int> windowLost) : IDisposable
+public sealed class AppKeeper(string appPath, Action<string> log, Action resume, Action<bool, int> windowLost, Action<IReadOnlyList<int>>? windowsChanged = null) : IDisposable
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -129,8 +129,11 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume,
         log($"окно в сеансе {session} запущено, pid {window.Pid}");
     }
 
-    private void RememberPids() =>
+    private void RememberPids()
+    {
         _pids = [.. _windows.Values.Where(w => w.Process is not null).Select(w => w.Pid)];
+        windowsChanged?.Invoke(_pids);
+    }
 
     private List<int> Strangers()
     {

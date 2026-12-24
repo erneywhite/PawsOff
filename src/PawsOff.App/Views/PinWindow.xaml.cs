@@ -202,6 +202,13 @@ public partial class PinWindow : Window
                 return;
         }
 
+        // Недобранный PIN заведомо неверный: попытку на него не тратим.
+        if (_purpose != Purpose.Create && !AccessGate.IsValidPin(Old.Password))
+        {
+            Fail(Loc.T("Pin_BadFormat"), Old);
+            return;
+        }
+
         if (_purpose is Purpose.Create or Purpose.Change)
         {
             if (!AccessGate.IsValidPin(New.Password))
