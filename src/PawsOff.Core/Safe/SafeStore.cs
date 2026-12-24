@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace PawsOff.Core.Safe;
 
@@ -97,10 +98,19 @@ public sealed class SafeStore : IDisposable
             return [.. Children(FolderAt(path)).Values];
     }
 
+    /// <summary>Где на диске лежат даты и атрибуты: у файла сам файл, у папки место с её содержимым.</summary>
+    public string DiskOf(SafeNode node) => node.FolderId is not { } id ? node.Data : id == RootId ? _root : Place(id);
+
+    /// <summary>Место с содержимым корня: у него, в отличие от других папок, оно не совпадает с <see cref="DiskOf"/>.</summary>
+    public string RootPlace => Place(RootId);
+
     /// <summary>Открыть содержимое. Второй раз тот же файл не открывать, см. <see cref="SafeFile"/>.</summary>
-    public SafeFile OpenFile(SafeNode file, bool write)
+    public SafeFile OpenFile(SafeNode file, bool write) => OpenFile(file, write, out _);
+
+    /// <param name="handle">Файл на диске, чтобы менять ему даты: через другой описатель Windows их потом перепишет.</param>
+    public SafeFile OpenFile(SafeNode file, bool write, out SafeFileHandle handle)
     {
-        var handle = File.OpenHandle(file.Data, FileMode.Open, write ? FileAccess.ReadWrite : FileAccess.Read, FileShare.Read | FileShare.Delete);
+        handle = File.OpenHandle(file.Data, FileMode.Open, write ? FileAccess.ReadWrite : FileAccess.Read, FileShare.Read | FileShare.Delete);
         try
         {
             return new(new SafeDiskBytes(handle), _key);
@@ -158,7 +168,9 @@ public sealed class SafeStore : IDisposable
             if (node.FolderId is not { } id)
                 return;
             _folders.Remove(id);
-            Directory.Delete(Place(id), recursive: true);
+            var place = Place(id);
+            Writable(place);
+            Directory.Delete(place, recursive: true);
         }
     }
 
@@ -182,6 +194,8 @@ public sealed class SafeStore : IDisposable
             var (cipher, data) = MakeContainer(folder, name, node.IsFolder);
             if (!string.Equals(data, node.Data, StringComparison.Ordinal))
             {
+                if (File.Exists(data))
+                    Writable(data);
                 File.Move(node.Data, data, overwrite: true);
                 Drop(node);
                 // Заменяемый мог лежать под другим именем на диске: «Отчёт.txt» и «отчёт.txt» там разные файлы.
@@ -319,8 +333,16 @@ public sealed class SafeStore : IDisposable
 
     private static void Remove(SafeNode node)
     {
+        Writable(node.Data);
         File.Delete(node.Data);
         Drop(node);
+    }
+
+    // Можно ли удалять файл «только для чтения», решает тот, кто нас зовёт.
+    private static void Writable(string path)
+    {
+        if (File.GetAttributes(path) is var now && now.HasFlag(FileAttributes.ReadOnly))
+            File.SetAttributes(path, now & ~FileAttributes.ReadOnly);
     }
 
     // Файл с содержимым уже ушёл, осталась его обёртка.
