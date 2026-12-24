@@ -21,6 +21,10 @@ public sealed record ProgramCard(
 
     /// <summary>Программа сменила папку, я взял новую под охрану сам и жду, что скажет человек.</summary>
     public DataMove? Move { get; init; }
+
+    /// <summary>Папки других версий этой программы; окну они не нужны.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<string> Masks { get; init; } = [];
 }
 
 /// <param name="Id">Карточка нового места.</param>
@@ -33,7 +37,11 @@ public sealed record ProgramList(
 
 /// <summary>Что взять под охрану.</summary>
 /// <param name="User">SID того, чьи это данные.</param>
-public sealed record GuardRequest(string Id, string Name, ProgramKind Kind, string DataPath, string Exe, string Publisher, string User);
+public sealed record GuardRequest(string Id, string Name, ProgramKind Kind, string DataPath, string Exe, string Publisher, string User)
+{
+    /// <summary>Где ещё может лежать эта же программа: см. <see cref="ExeMask"/>.</summary>
+    public IReadOnlyList<string> Masks { get; init; } = [];
+}
 
 /// <summary>Запомненные отказы. Файл лежит в папке службы: иначе вор отметил бы «не сторожить» сам.</summary>
 public sealed record ProgramChoices
@@ -246,7 +254,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
                 return GuardActionResult.Ok;
             if (!card.Ready || card.Places is not [var place] || card.ExePath is not { } exe || card.Publisher is not { } publisher)
                 return new(false, GuardProblem.Unknown);
-            var result = guard.Add(new(id, card.Name, card.Kind, place, exe, publisher, user));
+            var result = guard.Add(new(id, card.Name, card.Kind, place, exe, publisher, user) { Masks = card.Masks });
             if (result.Success && _choices.Skipped.Remove(Key(user, place)))
                 Save();
             return result;
@@ -308,7 +316,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
                 var choice = state is not null ? ProgramChoice.Guard : since is not null || links.Any(l => Same(l, place)) ? ProgramChoice.Skip : ProgramChoice.Undecided;
                 cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || stray || IsCopy(id, place), entry.Publisher, ExeFor(f, place), [place],
                     i == 0 ? f.Unclear : null, choice, choice == ProgramChoice.Skip ? since : null)
-                    { Move = choice == ProgramChoice.Guard ? Moves(user).FirstOrDefault(m => m.Id == id) : null });
+                    { Masks = ExeFor(f, place) is { } exe ? ExeMask.For(exe, entry.Exe) : [], Move = choice == ProgramChoice.Guard ? Moves(user).FirstOrDefault(m => m.Id == id) : null });
             }
         }
 

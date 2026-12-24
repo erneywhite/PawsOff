@@ -150,19 +150,19 @@
     "publisher": "Discord Inc.",
     "publisherSource": "https://www.freefixer.com/library/publisher/Discord%20Inc./",
     "exe": [
-      "%LOCALAPPDATA%\\Discord\\app-*\\Discord.exe"
+      "%LOCALAPPDATA%\\Discord\\app-*\\Discord.exe",
+      "%LOCALAPPDATA%\\Discord\\phoenix-*\\Discord.exe"
     ],
     "data": [
-      "%APPDATA%\\discord\\Local Storage",
-      "%APPDATA%\\discord\\Local State"
+      "%APPDATA%\\discord\\Local Storage"
     ],
     "marks": [
       "leveldb"
     ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
+    "note": "Обновления ставятся в новую папку app-<версия>: разрешать по маске и подписи. Local State отдельно не закрываем: без Local Storage его ключ бесполезен. Phoenix (phoenix-<версия>) читает Local Storage тоже, а свой токен держит в диспетчере учётных данных Windows",
     "source": "https://isc.sans.edu/diary/26384"
   },
   {

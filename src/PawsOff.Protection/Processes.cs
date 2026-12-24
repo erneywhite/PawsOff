@@ -30,8 +30,11 @@ internal static class Processes
         return new ProcessInfo(pid, DateTimeOffset.FromFileTime(start), path, Signatures.Publisher(path));
     }
 
-    /// <summary>Открыта ли сейчас программа из этого файла.</summary>
-    public static bool IsRunning(string exe)
+    public static bool IsSame(string path, string exe, IReadOnlyList<string> masks) =>
+        string.Equals(path, exe, StringComparison.OrdinalIgnoreCase) || masks.Any(m => ExeMask.Matches(m, path));
+
+    /// <summary>Открыта ли сейчас программа из этого файла или другая её версия.</summary>
+    public static bool IsRunning(string exe, IReadOnlyList<string> masks)
     {
         var name = Path.GetFileNameWithoutExtension(exe);
         foreach (var process in System.Diagnostics.Process.GetProcessesByName(name))
@@ -39,7 +42,7 @@ internal static class Processes
             using (process)
             using (var handle = Open(process.Id, Native.ProcessQueryLimited))
             {
-                if (!handle.IsInvalid && string.Equals(ImagePath(handle), exe, StringComparison.OrdinalIgnoreCase))
+                if (!handle.IsInvalid && ImagePath(handle) is { } path && IsSame(path, exe, masks))
                     return true;
             }
         }

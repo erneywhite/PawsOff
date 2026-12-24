@@ -13,6 +13,7 @@ internal sealed class ProgramIdentity
     private const int ModuleCheckEveryMs = 250;
 
     private readonly string _exe;
+    private readonly IReadOnlyList<string> _masks;
     private readonly string? _publisher;
     private readonly string? _knownFile;
     // Помним только удачные проверки: временный сбой в начале загрузки не должен запереть программу до перезапуска.
@@ -29,8 +30,10 @@ internal sealed class ProgramIdentity
 
     /// <param name="publisher">null — программа без подписи, проверяется только путь.</param>
     /// <param name="knownFile">Проверенные до перезапуска службы процессы; файл доступен только SYSTEM.</param>
-    public ProgramIdentity(string exe, string? publisher, string? knownFile = null)
+    /// <param name="masks">Папки других версий, см. <see cref="ExeMask"/>. Без издателя не действуют.</param>
+    public ProgramIdentity(string exe, string? publisher, string? knownFile = null, IReadOnlyList<string>? masks = null)
     {
+        _masks = publisher is null ? [] : masks ?? [];
         _exe = exe;
         _publisher = publisher;
         _knownFile = knownFile;
@@ -54,7 +57,7 @@ internal sealed class ProgramIdentity
             return new Rejection(DenialReason.OtherProgram);
         }
 
-        if (!string.Equals(path, _exe, StringComparison.OrdinalIgnoreCase))
+        if (!Processes.IsSame(path, _exe, _masks))
             return new Rejection(DenialReason.OtherProgram);
         if (Processes.StartTime(process) is not { } start)
             return new Rejection(DenialReason.OtherProgram);

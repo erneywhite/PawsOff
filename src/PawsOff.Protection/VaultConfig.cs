@@ -32,6 +32,9 @@ public sealed record VaultConfig
     public required string ViewPath { get; init; }
     public required string Exe { get; init; }
 
+    /// <summary>Та же программа в папках других версий, со звёздочкой вместо номера.</summary>
+    public IReadOnlyList<string> Masks { get; init; } = [];
+
     /// <summary>Организация из подписи.</summary>
     public string? Publisher { get; init; }
 
@@ -67,6 +70,9 @@ public sealed record GuardConfig
                 throw new InvalidDataException($"Недопустимое имя хранилища: {vault.Id}");
             if (vault.Publisher is null && !vault.AllowUnsigned)
                 throw new InvalidDataException($"Не указан издатель программы: {vault.Id}");
+            // Маска без подписи пустила бы любой файл с подходящим именем.
+            if (vault.Masks.Count > 0 && vault.Publisher is null || !vault.Masks.All(Path.IsPathFullyQualified))
+                throw new InvalidDataException($"Недопустимые маски программы: {vault.Id}");
             if (!Path.IsPathFullyQualified(vault.RealPath) || !Path.IsPathFullyQualified(vault.ViewPath) || !Path.IsPathFullyQualified(vault.Exe))
                 throw new InvalidDataException($"Нужны полные пути: {vault.Id}");
         }

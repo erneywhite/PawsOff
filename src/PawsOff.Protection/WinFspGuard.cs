@@ -67,7 +67,7 @@ public sealed class WinFspGuard : IGuard
         _vaults = [.. config.Vaults.Select(Create)];
     }
 
-    private Vault Create(VaultConfig v) => new(v, new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt")));
+    private Vault Create(VaultConfig v) => new(v, new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks));
 
     /// <summary>Настройки, как они есть сейчас, вместе с добавленным на ходу.</summary>
     public GuardConfig Config => _config with { Vaults = [.. _vaults.Select(v => v.Config)] };
@@ -205,7 +205,7 @@ public sealed class WinFspGuard : IGuard
             var vault = Create(new VaultConfig
             {
                 Id = request.Id, Name = request.Name, Kind = request.Kind, RealPath = real, ViewPath = request.DataPath,
-                Exe = request.Exe, Publisher = request.Publisher, UserSid = request.User, Stage = VaultStage.Taking,
+                Exe = request.Exe, Masks = request.Masks, Publisher = request.Publisher, UserSid = request.User, Stage = VaultStage.Taking,
             });
             _vaults = [.. before, vault];
             if (Save() is { } notSaved)
@@ -303,7 +303,7 @@ public sealed class WinFspGuard : IGuard
             else if (!Directory.Exists(config.ViewPath))
                 problem = GuardProblem.NoData;
             // Программа держит файлы открытыми: перенос всё равно бы не прошёл, а она осталась бы без данных.
-            else if (Processes.IsRunning(config.Exe))
+            else if (Processes.IsRunning(config.Exe, config.Masks))
                 problem = GuardProblem.Running;
             else
                 VaultTake.Run(config.ViewPath, config.RealPath);
@@ -327,7 +327,7 @@ public sealed class WinFspGuard : IGuard
     // Пока программа открыта, её файлы лежат на томе: снять его значит выдернуть их у неё из рук.
     private void Release(Vault vault)
     {
-        if (Processes.IsRunning(vault.Config.Exe))
+        if (Processes.IsRunning(vault.Config.Exe, vault.Config.Masks))
         {
             if (vault.Host is null)
                 Raise(vault);

@@ -58,8 +58,8 @@ public class CatalogDataTests
         Assert.Equal(level, Catalog.Single(e => e.Id == id).Level);
 
     [Fact]
-    public void Only_telegram_desktop_is_ready() =>
-        Assert.Equal(["telegram"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
+    public void Only_checked_programs_are_ready() =>
+        Assert.Equal(["telegram", "discord"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
 }
 
 public class ProgramScannerTests

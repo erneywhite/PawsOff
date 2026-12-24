@@ -24,7 +24,13 @@ public sealed class ProtectionTests : IDisposable
     }
 
     [Fact]
-    public void Config_survives_save() => Assert.Equal(Vault(), Assert.Single(RoundTrip(Vault()).Vaults));
+    public void Config_survives_save()
+    {
+        var vault = Vault() with { Masks = [@"C:\u\app-*\Telegram.exe"] };
+        Assert.Equivalent(vault, Assert.Single(RoundTrip(vault).Vaults), strict: true);
+        // Маска без издателя пустила бы кого угодно.
+        Assert.Throws<InvalidDataException>(() => RoundTrip(vault with { Publisher = null, AllowUnsigned = true }));
+    }
 
     [Fact]
     public void Config_rejects_dangerous_values()
