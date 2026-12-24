@@ -5,6 +5,8 @@
     <UseWPF>true</UseWPF>
     <!-- Только ради значка в трее. -->
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Это имя Windows пишет в шапке уведомлений и в диспетчере задач. -->
+    <AssemblyTitle>Pawsoff</AssemblyTitle>
     <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NeutralLanguage>en</NeutralLanguage>
