@@ -189,10 +189,10 @@
   <data name="Pin_Again" xml:space="preserve"><value>Новый PIN ещё раз</value></data>
   <data name="Pin_Cancel" xml:space="preserve"><value>Отмена</value></data>
   <data name="Pin_CreateTitle" xml:space="preserve"><value>Придумай PIN</value></data>
-  <data name="Pin_CreateNote" xml:space="preserve"><value>От 4 до 8 цифр, но не 1111, не 1234 и не год. Он понадобится, чтобы выключить охрану и выйти. Не бери PIN от Windows или карты. Дальше покажу ключ на случай, если забудешь PIN.</value></data>
+  <data name="Pin_CreateNote" xml:space="preserve"><value>От 4 до 8 цифр, но не 1111 и не 1234. Он понадобится, чтобы выключить охрану и выйти. Не бери PIN от Windows или карты. Дальше покажу ключ на случай, если забудешь PIN.</value></data>
   <data name="Pin_CreateButton" xml:space="preserve"><value>Продолжить</value></data>
   <data name="Pin_ChangeTitle" xml:space="preserve"><value>Сменить PIN</value></data>
-  <data name="Pin_ChangeNote" xml:space="preserve"><value>От 4 до 8 цифр, но не 1111, не 1234 и не год. Ключ восстановления не изменится.</value></data>
+  <data name="Pin_ChangeNote" xml:space="preserve"><value>От 4 до 8 цифр, но не 1111 и не 1234. Ключ восстановления не изменится.</value></data>
   <data name="Pin_ChangeButton" xml:space="preserve"><value>Сменить</value></data>
   <data name="Pin_ExitTitle" xml:space="preserve"><value>Выключить охрану и выйти?</value></data>
   <data name="Pin_ExitNote" xml:space="preserve"><value>Файлы всех охраняемых программ сможет прочитать кто угодно. Охрана вернётся сама, когда ты снова откроешь Pawsoff или перезагрузишь компьютер.</value></data>

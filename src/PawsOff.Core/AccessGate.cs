@@ -94,25 +94,19 @@ public sealed class AccessGate : IDisposable
 
     public static bool IsValidPin(string pin) => pin.Length is >= MinPin and <= MaxPin && pin.All(char.IsAsciiDigit);
 
-    // Столбцы и углы клавиатуры и другие PIN, которые люди берут чаще всего и правила ниже не ловят.
+    // Самые частые PIN, кроме одинаковых цифр и цифр подряд.
     private static readonly HashSet<string> Popular =
-        ["2580", "0852", "1478", "3698", "1470", "1397", "7913", "1122", "2211", "1221", "2112", "1112", "1123", "1004", "4200", "6969",
-         "112233", "332211", "147258", "258456", "159753", "159357", "789456", "456123", "123654", "123321", "11223344", "14725836", "14789632"];
+        ["1212", "1313", "1010", "1122", "6969", "2580", "0852", "121212", "123123", "112233", "123321", "147258", "159753", "11223344", "12341234"];
 
     /// <summary>
-    /// PIN, который угадают с первых попыток: 1111, 1234, 2468, 1212, год рождения и другие ходовые.
-    /// Проверяем только новый PIN.
+    /// PIN, который угадают с первых попыток: 1111, 1234, 8765 и самые частые. Строже нельзя: годы и
+    /// другие удобные числа человек вправе взять. Проверяем только новый PIN.
     /// </summary>
     public static bool IsWeakPin(string pin)
     {
-        // Шаг между цифрами один и тот же: 1111, 1234, 8765, 2468, 7890.
         var step = (pin[1] - pin[0] + 10) % 10;
-        if (Enumerable.Range(1, pin.Length - 1).All(i => (pin[i] - pin[i - 1] + 10) % 10 == step))
-            return true;
-        // Повтор куска: 1212, 123123.
-        if (Enumerable.Range(1, pin.Length / 2).Any(n => pin.Length % n == 0 && Enumerable.Range(n, pin.Length - n).All(i => pin[i] == pin[i - n])))
-            return true;
-        return pin.Length == 4 && (pin.StartsWith("19", StringComparison.Ordinal) || pin.StartsWith("20", StringComparison.Ordinal))
+        // 7890 и 3210 тоже подряд: на клавиатуре за девяткой идёт ноль.
+        return step is 0 or 1 or 9 && Enumerable.Range(1, pin.Length - 1).All(n => (pin[n] - pin[n - 1] + 10) % 10 == step)
             || Popular.Contains(pin);
     }
 

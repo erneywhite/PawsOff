@@ -189,10 +189,10 @@
   <data name="Pin_Again" xml:space="preserve"><value>New PIN again</value></data>
   <data name="Pin_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Pin_CreateTitle" xml:space="preserve"><value>Create a PIN</value></data>
-  <data name="Pin_CreateNote" xml:space="preserve"><value>4 to 8 digits, but not 1111, 1234 or a year. You will need it to turn protection off and exit. Do not reuse your Windows or card PIN. Next I will show a key in case you forget the PIN.</value></data>
+  <data name="Pin_CreateNote" xml:space="preserve"><value>4 to 8 digits, but not 1111 or 1234. You will need it to turn protection off and exit. Do not reuse your Windows or card PIN. Next I will show a key in case you forget the PIN.</value></data>
   <data name="Pin_CreateButton" xml:space="preserve"><value>Continue</value></data>
   <data name="Pin_ChangeTitle" xml:space="preserve"><value>Change PIN</value></data>
-  <data name="Pin_ChangeNote" xml:space="preserve"><value>4 to 8 digits, but not 1111, 1234 or a year. The recovery key stays the same.</value></data>
+  <data name="Pin_ChangeNote" xml:space="preserve"><value>4 to 8 digits, but not 1111 or 1234. The recovery key stays the same.</value></data>
   <data name="Pin_ChangeButton" xml:space="preserve"><value>Change</value></data>
   <data name="Pin_ExitTitle" xml:space="preserve"><value>Turn protection off and exit?</value></data>
   <data name="Pin_ExitNote" xml:space="preserve"><value>Anyone will be able to read the files of all guarded programs. Protection comes back by itself when you open Pawsoff again or restart the computer.</value></data>
