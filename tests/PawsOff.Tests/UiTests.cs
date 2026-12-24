@@ -11,6 +11,7 @@ using PawsOff.App.ViewModels;
 using PawsOff.App.Views;
 using PawsOff.Core;
 using PawsOff.Core.Catalog;
+using PawsOff.Hosting;
 using PawsOff.Service;
 
 namespace PawsOff.Tests;

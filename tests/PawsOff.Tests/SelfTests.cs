@@ -1,4 +1,5 @@
 using PawsOff.Core;
+using PawsOff.Hosting;
 using PawsOff.Service;
 
 namespace PawsOff.Tests;

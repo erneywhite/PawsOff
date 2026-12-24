@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace PawsOff.Service;
+namespace PawsOff.Hosting;
 
 /// <summary>
 /// Просит Windows поднимать службу после падения. Служба ставит это сама при каждом запуске, поэтому
@@ -50,6 +50,20 @@ public static class ServiceRecovery
     }
 
     public const string RecoverArgument = "recover";
+
+    /// <summary>Запустить службу, если она стоит, хотя должна работать. Снятую с автозапуска не трогаем: её выключил человек.</summary>
+    /// <returns>true, если пришлось запускать.</returns>
+    public static bool StartIfStopped(string service)
+    {
+        if (Microsoft.Win32.Registry.GetValue($@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{service}", "Start", null) is not 2)
+            return false;
+        var manager = OpenSCManager(null, null, Connect);
+        var handle = OpenService(manager, service, StartAccess);
+        CloseServiceHandle(manager);
+        var started = handle != IntPtr.Zero && StartService(handle, 0, []);
+        CloseServiceHandle(handle);
+        return started;
+    }
 
     /// <summary>После аварийного выхода служба сама больше не запускается.</summary>
     public static void DisableAutostart(string service)
@@ -155,4 +169,13 @@ public static class ServiceRecovery
     [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfig2W", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ChangeServiceConfig2(IntPtr service, uint level, ref int info);
+}
+
+public static class ServiceNames
+{
+    /// <summary>Журнал, поиск программ, окно.</summary>
+    public const string Main = "PawsOff";
+
+    /// <summary>Страж: папки, PIN, заморозка. Запускается первым, и основная служба от него зависит.</summary>
+    public const string Guard = "PawsOff.Guard";
 }

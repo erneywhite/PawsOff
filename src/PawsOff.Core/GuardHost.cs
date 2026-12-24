@@ -32,7 +32,7 @@ public sealed class GuardHost : IDisposable
 
     public event Action<bool>? PausedChanged;
 
-    public GuardHost(IGuard guard, Journal journal, TimeProvider? time = null, TimeSpan? flushEvery = null, AccessGate? access = null, SelfJournal? self = null)
+    public GuardHost(IGuard guard, Journal journal, TimeProvider? time = null, TimeSpan? flushEvery = null, IAccess? access = null, SelfJournal? self = null)
     {
         Access = access;
         Self = self;
@@ -46,7 +46,7 @@ public sealed class GuardHost : IDisposable
     public GuardSettings Settings => _guard.Settings;
 
     /// <summary>Без него выключить охрану нельзя совсем.</summary>
-    public AccessGate? Access { get; }
+    public IAccess? Access { get; }
 
     /// <summary>Список программ и выбор человека; null, если искать программы некому.</summary>
     public ProgramRegistry? Registry { get; init; }

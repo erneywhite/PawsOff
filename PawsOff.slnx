@@ -2,6 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/PawsOff.App/PawsOff.App.csproj" />
     <Project Path="src/PawsOff.Core/PawsOff.Core.csproj" />
+    <Project Path="src/PawsOff.Guard/PawsOff.Guard.csproj" />
+    <Project Path="src/PawsOff.Hosting/PawsOff.Hosting.csproj" />
     <Project Path="src/PawsOff.Ipc/PawsOff.Ipc.csproj" />
     <Project Path="src/PawsOff.Protection/PawsOff.Protection.csproj" />
     <Project Path="src/PawsOff.Service/PawsOff.Service.csproj" />

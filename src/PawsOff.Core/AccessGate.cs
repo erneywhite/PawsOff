@@ -12,13 +12,27 @@ public sealed record PinResult(PinOutcome Outcome, int AttemptsLeft = 0, int Ret
 /// <summary>Что уже настроено. Самих PIN и ключа здесь нет.</summary>
 public sealed record AccessState(bool HasPin, bool HasRecoveryKey);
 
+/// <summary>PIN и ключ восстановления. У службы за этим стоит страж, в демонстрации сам <see cref="AccessGate"/>.</summary>
+public interface IAccess
+{
+    AccessState State { get; }
+
+    /// <summary>Для журнала сторожа. Обработчик не должен ждать.</summary>
+    event Action<SelfEventKind>? Happened;
+
+    PinResult Check(string pin);
+    PinResult SetPin(string? oldPin, string newPin);
+    PinResult NewRecoveryKey(string pin);
+    PinResult ConfirmRecoveryKey(string key);
+}
+
 /// <summary>
-/// PIN и ключ восстановления. Проверяет их только служба, хранит в папке, открытой одной SYSTEM.
+/// PIN и ключ восстановления. Проверяет их только страж, хранит в папке, открытой одной SYSTEM.
 /// Попытки записываются на диск до проверки: перезапуск службы новых попыток не даёт.
 /// shortcut: PBKDF2 вместо Argon2id, которого нет в .NET; короткий PIN от перебора защищает закрытая
 /// папка и счётчик попыток. Пересмотреть, если файл начнёт покидать эту папку.
 /// </summary>
-public sealed class AccessGate : IDisposable
+public sealed class AccessGate : IAccess, IDisposable
 {
     public const int MaxAttempts = 3;
     public const int MinPin = 4, MaxPin = 8;

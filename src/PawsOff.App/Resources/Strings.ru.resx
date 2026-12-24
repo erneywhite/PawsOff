@@ -641,4 +641,5 @@
   <data name="Risk_Streaming" xml:space="preserve"><value>С ключом трансляции можно вести эфир на твоём канале. Если он мог утечь, сбрось ключ на Twitch или YouTube и заново привяжи аккаунт в программе.</value></data>
   <data name="Steal_Streaming" xml:space="preserve"><value>ключ трансляции</value></data>
   <data name="Reason_WrongStart" xml:space="preserve"><value>Программа запущена без моего параметра</value></data>
+  <data name="Problem_NoGuard" xml:space="preserve"><value>Мой процесс, который держит папки, не отвечает. Пробую запустить его снова.</value></data>
 </root>

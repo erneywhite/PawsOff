@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace PawsOff.Service;
+namespace PawsOff.Hosting;
 
 /// <summary>
 /// Служебный журнал. Папка открыта только SYSTEM, а файл держим открытым: пока служба жива, его никто

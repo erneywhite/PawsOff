@@ -1,7 +1,7 @@
 using System.Security.AccessControl;
 using Microsoft.Win32;
 
-namespace PawsOff.Service;
+namespace PawsOff.Hosting;
 
 /// <summary>
 /// Не даёт администратору убрать сторожа в обход PIN: остановить или перенастроить службу, подменить
@@ -120,20 +120,20 @@ public sealed class SelfDefense(string service, string programFolder) : IDisposa
 public enum PreviousRun { Finished, Killed, Crashed }
 
 /// <summary>
-/// Метка «служба работает» во временном ключе реестра: Windows сама стирает его при перезагрузке.
+/// Метка «процесс работает» во временном ключе реестра: Windows сама стирает его при перезагрузке.
 /// Осталась с прошлого раза, значит, служба кончила не по-хорошему, а не просто выключили компьютер.
 /// </summary>
-public static class RunMarker
+public sealed class RunMarker(string name)
 {
-    private const string Parent = @"SOFTWARE\PawsOff", Name = "Running", Started = "Started", Crashed = "Crashed", Pid = "Pid";
+    private const string Parent = @"SOFTWARE\PawsOff", Started = "Started", Crashed = "Crashed", Pid = "Pid";
 
     /// <summary>Поставить метку и узнать, чем кончился прошлый запуск.</summary>
-    public static (PreviousRun Run, int Pid) Set(string exe)
+    public (PreviousRun Run, int Pid) Set(string exe)
     {
         using var parent = Registry.LocalMachine.CreateSubKey(Parent);
         var previous = PreviousRun.Finished;
         var pid = 0;
-        using (var old = parent.OpenSubKey(Name))
+        using (var old = parent.OpenSubKey(name))
         {
             if (old is not null)
             {
@@ -143,19 +143,19 @@ public static class RunMarker
             }
         }
 
-        parent.DeleteSubKey(Name, throwOnMissingSubKey: false);
-        using var marker = parent.CreateSubKey(Name, RegistryKeyPermissionCheck.Default, RegistryOptions.Volatile);
+        parent.DeleteSubKey(name, throwOnMissingSubKey: false);
+        using var marker = parent.CreateSubKey(name, RegistryKeyPermissionCheck.Default, RegistryOptions.Volatile);
         marker.SetValue(Started, DateTimeOffset.UtcNow.Ticks, RegistryValueKind.QWord);
         marker.SetValue(Pid, Environment.ProcessId);
         return (previous, pid);
     }
 
     /// <summary>Служба сама видит, что падает.</summary>
-    public static void Crash()
+    public void Crash()
     {
-        using var marker = Registry.LocalMachine.OpenSubKey($@"{Parent}\{Name}", writable: true);
+        using var marker = Registry.LocalMachine.OpenSubKey($@"{Parent}\{name}", writable: true);
         marker?.SetValue(Crashed, 1);
     }
 
-    public static void Clear() => Registry.LocalMachine.DeleteSubKey($@"{Parent}\{Name}", throwOnMissingSubKey: false);
+    public void Clear() => Registry.LocalMachine.DeleteSubKey($@"{Parent}\{name}", throwOnMissingSubKey: false);
 }

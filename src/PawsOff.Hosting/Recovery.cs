@@ -7,7 +7,7 @@ using System.Text;
 using PawsOff.Core;
 using PawsOff.Ipc;
 
-namespace PawsOff.Service;
+namespace PawsOff.Hosting;
 
 /// <summary>
 /// Аварийный выход, сторона службы: отдельный канал только для администраторов. Одно подключение

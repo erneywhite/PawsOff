@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Win32;
+using PawsOff.Core;
 using PawsOff.Core.Catalog;
 using PawsOff.Protection;
 
@@ -23,13 +24,13 @@ public static class UserScan
     private static string? ProfileFolder(string sid) => Registry.GetValue(
         $@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\{sid}", "ProfileImagePath", null) as string;
 
-    public static ScanResult Run(string sid, WinFspGuard? guard, Action<string> log)
+    public static ScanResult Run(string sid, VaultMap? vaults, Action<string> log)
     {
         if (ProfileFolder(sid) is not { } folder)
             return new([], []);
         var clock = Stopwatch.StartNew();
         var profile = ProfileEnvironment.For(folder);
-        var result = new ProgramScanner(new PhysicalFileSystem(), profile, new WindowsSources(sid, profile, guard is null ? null : guard.RealPath), guard?.Places)
+        var result = new ProgramScanner(new PhysicalFileSystem(), profile, new WindowsSources(sid, profile, vaults is null ? null : vaults.RealPath), vaults?.Places)
             .Scan(ProgramCatalog.Load(), ProgramCatalog.LoadHarmless());
         log($"поиск программ: нашёл {result.Found.Count}, остальных {result.Others.Count}, {clock.ElapsedMilliseconds} мс");
         return result;

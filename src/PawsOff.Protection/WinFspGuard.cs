@@ -13,7 +13,7 @@ namespace PawsOff.Protection;
 /// данных программы стоит ссылка на него. Если служба упадёт, ссылка останется и данные не откроются.
 /// Работает только под SYSTEM.
 /// </summary>
-public sealed class WinFspGuard : IGuard
+public sealed class WinFspGuard : IVaultGuard
 {
     private static readonly TimeSpan WatchEvery = TimeSpan.FromMilliseconds(500);
     // Повторная попытка поднять том каждые полсекунды забила бы диск и журнал.
@@ -124,34 +124,8 @@ public sealed class WinFspGuard : IGuard
     /// <summary>Настройки, как они есть сейчас, вместе с добавленным на ходу.</summary>
     public GuardConfig Config => _config with { Vaults = [.. _vaults.Select(v => v.Config)] };
 
-    /// <summary>Все папки, на месте которых может стоять наша ссылка, и те, что ещё не вернулись, тоже.</summary>
-    public IReadOnlyList<string> Places => [.. _vaults.Where(v => v.Config.Stage != VaultStage.Taking).Select(v => v.Config.ViewPath)];
-
-    /// <summary>Где на самом деле файл, который программа видит по этому пути. Себя охрана тоже не пускает.</summary>
-    public string RealPath(string path) =>
-        _vaults.FirstOrDefault(v => v.Config.Stage != VaultStage.Taking && DataLocator.Contains(v.Config.ViewPath, path)) is { Config: var c }
-            ? c.RealPath + path[c.ViewPath.Length..] : path;
-
-    /// <summary>Чьи папки под охраной: SID пользователя и имена его программ.</summary>
-    public ILookup<string, string> Owners => _vaults.Where(IsWanted).ToLookup(v => v.Config.UserSid, v => v.Config.Id);
-
-    /// <summary>Чем запускают то, что под охраной.</summary>
-    public IReadOnlyList<string> Exes => [.. _vaults.Where(IsWanted).Select(v => v.Config.Exe)];
-
-    /// <summary>Лежит ли в папке что-нибудь. Пока её не перенесли, смотрим на обычном месте.</summary>
-    public bool HasFiles(string id)
-    {
-        if (_vaults.FirstOrDefault(v => v.Config.Id == id) is not { Config: var config })
-            return false;
-        try
-        {
-            return Directory.EnumerateFileSystemEntries(config.Stage == VaultStage.Taking ? config.ViewPath : config.RealPath).Any();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
+    public VaultMap Vaults => new([.. _vaults.Select(v => new VaultPlace(
+        v.Config.Id, v.Config.ViewPath, v.Config.RealPath, v.Config.Exe, v.Config.UserSid, v.Config.Stage != VaultStage.Taking, IsWanted(v)))]);
 
     public GuardSettings Settings { get; }
 

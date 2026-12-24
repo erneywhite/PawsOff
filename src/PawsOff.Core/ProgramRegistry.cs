@@ -271,6 +271,10 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             foreach (var place in cards.SelectMany(c => c.Places))
                 _choices.Skipped[Key(user, place)] = _time.GetUtcNow();
             Moves(user).RemoveAll(m => ids.Contains(m.Id));
+            // Копию могли найти по запущенной программе. Закроют её, и вернуть охрану было бы неоткуда.
+            var places = _choices.Places.GetValueOrDefault(user) ?? [];
+            var copies = cards.Where(c => IsCopy(c.Id, c.Places[0]) && !places.Any(p => Same(p.Path, c.Places[0]))).Select(c => new KnownPlace(BaseId(c.Id, c.Places[0]), c.Places[0]));
+            _choices.Places[user] = [.. places.Concat(copies).TakeLast(MostPlaces)];
             Save();
             // Пока папка была закрыта, поиск мог её не видеть: старый список тут уже не годится.
             _scans.Remove(user);

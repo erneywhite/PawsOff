@@ -1,0 +1,182 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using PawsOff.Core;
+using PawsOff.Hosting;
+using PawsOff.Ipc;
+using PawsOff.Protection;
+
+// Страж: держит тома, решает, кого пустить, замораживает чужих и один проверяет PIN. Всё, без чего можно обойтись,
+// живёт в основной службе: чем меньше здесь кода, тем реже он падает и обновляется, а его падение видят программы.
+var here = AppContext.BaseDirectory;
+using var defense = new SelfDefense(ServiceNames.Guard, here);
+if (WindowsService.Run(ServiceNames.Guard, (arguments, ct) => GuardAsync(arguments, defense, ct), defense))
+    return 0;
+Console.Error.WriteLine("Запуск не из диспетчера служб.");
+return 1;
+
+async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken ct)
+{
+    // Охрана должна подняться раньше программ из автозапуска.
+    Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High;
+    var common = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+    var data = Path.Combine(common, "PawsOff");
+    SystemFolders.EnsurePrivate(data);
+    var log = new ServiceLog(Path.Combine(data, "guard.log"));
+    var marker = new RunMarker("GuardRunning");
+    try
+    {
+        log.Write("страж стартует");
+        defense.Log = log.Write;
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            marker.Crash();
+            log.Write("страж падает: " + e.ExceptionObject);
+        };
+        try
+        {
+            ServiceRecovery.Ensure(ServiceNames.Guard);
+        }
+        catch (Win32Exception ex)
+        {
+            log.Write("автоперезапуск не настроен: " + ex.Message);
+        }
+
+        var configPath = Path.Combine(data, "guard.json");
+        var config = GuardConfig.Load(configPath);
+        using var access = new AccessGate(Path.Combine(data, "access.json"), hold: true);
+        // Раньше всего долгого: до этой строки службу можно остановить.
+        defense.Locked = access.State.HasRecoveryKey;
+        defense.Hold([configPath]);
+        using var guard = new WinFspGuard(config, data, Path.Combine(common, "PawsOffMnt"), log.Write, changed =>
+        {
+            // Мы сами держим файл открытым, чтобы его не подменили; на миг записи отпускаем.
+            defense.Release(configPath);
+            try
+            {
+                changed.Save(configPath);
+            }
+            finally
+            {
+                defense.Hold([configPath]);
+            }
+        });
+        var server = new GuardServer(guard, access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.Service.exe"))), log: log.Write);
+        var recovery = new RecoveryServer(access, () =>
+        {
+            server.Note(SelfEventKind.Emergency);
+            defense.Release(configPath);
+            defense.Locked = false;
+            defense.Apply();
+            // Основная служба могла не ответить, а её папку после этого человек захочет удалить.
+            using (var main = new SelfDefense(ServiceNames.Main, Path.GetFullPath(Path.Combine(here, ".."))) { Log = log.Write })
+                main.Apply();
+            return [.. Dismantle(guard, configPath), .. StopForGood()];
+        }, log.Write);
+        if (arguments.Contains(ServiceRecovery.RecoverArgument))
+        {
+            log.Write("охрана не включается: ждём ключ восстановления");
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromMinutes(5));
+            // Выход с ошибкой: Windows поднимет службу заново, уже с охраной.
+            if (!await recovery.RunAsync(limit.Token) && !ct.IsCancellationRequested)
+                throw new TimeoutException("ключ не ввели, возвращаюсь к обычной работе");
+            return;
+        }
+
+        var (previous, previousPid) = marker.Set(Environment.ProcessPath!);
+        if (previous != PreviousRun.Finished)
+        {
+            log.Write(previous == PreviousRun.Crashed ? "прошлый раз страж упал" : "прошлый раз стража закрыли силой");
+            server.Note(previous == PreviousRun.Crashed ? SelfEventKind.Crashed : SelfEventKind.Killed, previousPid);
+        }
+
+        server.Listen();
+        // «Запущен» докладываем после включения охраны: вход в Windows не должен её обогнать. Но зависшая
+        // охрана не должна и запереть компьютер, поэтому ждём не дольше 15 секунд: данные при этом закрыты.
+        var started = Task.Run(guard.Start, CancellationToken.None);
+        if (started.Wait(TimeSpan.FromSeconds(15), CancellationToken.None))
+            await started;
+        else
+            log.Write("охрана поднимается дольше 15 секунд");
+
+        var paused = false;
+        void Refresh()
+        {
+            defense.Locked = access.State.HasRecoveryKey && !paused;
+            // Права на сотни файлов меняются не мгновенно, а ответа на PIN ждёт человек.
+            ThreadPool.QueueUserWorkItem(_ => defense.Apply());
+        }
+
+        server.PausedChanged += value =>
+        {
+            paused = value;
+            Refresh();
+        };
+        access.Happened += kind =>
+        {
+            if (kind is SelfEventKind.PinSet or SelfEventKind.KeyChanged)
+                Refresh();
+        };
+        Refresh();
+        ThreadPool.QueueUserWorkItem(_ => defense.HoldProgram());
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var emergency = Task.Run(async () =>
+        {
+            if (!await recovery.RunAsync(stop.Token))
+                return;
+            await server.EndAsync();
+            stop.Cancel();
+        }, CancellationToken.None);
+        await server.RunAsync(stop.Token);
+        stop.Cancel();
+        await emergency;
+        marker.Clear();
+        log.Write("страж остановлен");
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        log.Write(ex.ToString());
+        marker.Crash();
+        throw;
+    }
+}
+
+// Что вернулось на место, из настроек убираем, прежний файл остаётся рядом. Что не вернулось, остаётся
+// в настройках: команду можно повторить.
+static IReadOnlyList<string> Dismantle(WinFspGuard guard, string configPath)
+{
+    var config = guard.Config;
+    var problems = guard.Dismantle();
+    try
+    {
+        if (File.Exists(configPath))
+            File.Copy(configPath, $"{configPath}.{DateTime.Now:yyyyMMdd-HHmmss}");
+        (config with { Vaults = [.. config.Vaults.Where(v => problems.ContainsKey(v.Id))] }).Save(configPath);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+        return [.. problems.Values, "Настройки охраны не записались: " + ex.Message];
+    }
+
+    return [.. problems.Values];
+}
+
+static IEnumerable<string> StopForGood()
+{
+    foreach (var service in new[] { ServiceNames.Main, ServiceNames.Guard })
+    {
+        string? failed = null;
+        try
+        {
+            ServiceRecovery.DisableAutostart(service);
+        }
+        catch (Win32Exception ex)
+        {
+            failed = $"Автозапуск службы {service} не выключился: {ex.Message}";
+        }
+
+        if (failed is not null)
+            yield return failed;
+    }
+}

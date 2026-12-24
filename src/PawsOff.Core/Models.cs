@@ -37,8 +37,10 @@ public static class GuardProblem
     public const string NotSaved = "NotSaved";
     /// <summary>Человек не согласился на то, без чего охраны не будет.</summary>
     public const string Declined = "Declined";
+    /// <summary>Служба не достучалась до стража. Папки при этом закрыты: без него их не открыть никому.</summary>
+    public const string NoGuard = "NoGuard";
 
-    public static readonly IReadOnlyList<string> All = [NoData, NoDriver, Running, Busy, BadDisk, BadSignature, Unknown, NotSaved, Declined];
+    public static readonly IReadOnlyList<string> All = [NoData, NoDriver, Running, Busy, BadDisk, BadSignature, Unknown, NotSaved, Declined, NoGuard];
 }
 
 public sealed record ProtectedProgramState(

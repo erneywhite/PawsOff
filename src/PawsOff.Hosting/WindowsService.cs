@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace PawsOff.Service;
+namespace PawsOff.Hosting;
 
 /// <summary>
 /// Минимальная обвязка диспетчера служб Windows.

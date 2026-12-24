@@ -52,6 +52,23 @@ public sealed class ProgramRegistryTests : IDisposable
     }
 
     [Fact]
+    public void Copy_found_only_while_it_was_running_does_not_vanish_after_a_refusal()
+    {
+        var running = true;
+        ProgramRegistry Fresh() => new(_guard, _path, _ => new(running ? [new FoundProgram(_telegram, @"C:\Telegram\Telegram.exe",
+            [new(Usual, FoundBy.UsualPlace), new(Portable, FoundBy.UsualPlace)])] : [], []), recognize: (_, path) => path == Portable ? _telegram : null);
+        var registry = Fresh();
+        var id = registry.Get("u", true).Programs[1].Id;
+        Assert.True(registry.Guard("u", id).Success);
+        running = false;
+
+        registry = Fresh();
+        Assert.True(registry.Skip("u", [id]).Success);
+        var card = Assert.Single(registry.Get("u", true).Programs);
+        Assert.Equal((id, ProgramChoice.Skip), (card.Id, card.Choice));
+    }
+
+    [Fact]
     public void Copy_from_the_drives_is_checked_remembered_and_never_takes_the_place_of_the_program()
     {
         const string stray = @"E:\old\tdata";

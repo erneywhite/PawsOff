@@ -79,7 +79,7 @@ public sealed class PipeServer(
 
         AccessState State() => host.Access?.State ?? new AccessState(false, false);
 
-        void Answer(int id, string what, Func<AccessGate, PinResult> ask)
+        void Answer(int id, string what, Func<IAccess, PinResult> ask)
         {
             var result = host.Access is { } access ? ask(access) : new PinResult(PinOutcome.Unavailable);
             log?.Invoke($"{what}: {result.Outcome}");
@@ -330,6 +330,14 @@ public static class PipeNames
 /// <summary>Права на канал (приём из eBackup).</summary>
 public static class PipeAcl
 {
+    /// <summary>Канал между службой и стражем: даже администратору там делать нечего.</summary>
+    public static PipeSecurity CreateForSystem()
+    {
+        var security = Create(administratorsOnly: true);
+        security.PurgeAccessRules(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
+        return security;
+    }
+
     public static PipeSecurity Create(bool administratorsOnly = false)
     {
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);

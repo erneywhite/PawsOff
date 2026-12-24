@@ -641,4 +641,5 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Risk_Streaming" xml:space="preserve"><value>With your stream key someone can go live on your channel. If it may have leaked, reset the key on Twitch or YouTube and reconnect your account in the program.</value></data>
   <data name="Steal_Streaming" xml:space="preserve"><value>stream key</value></data>
   <data name="Reason_WrongStart" xml:space="preserve"><value>The program was started without my option</value></data>
+  <data name="Problem_NoGuard" xml:space="preserve"><value>My process that holds the folders isn't responding. I'm trying to start it again.</value></data>
 </root>

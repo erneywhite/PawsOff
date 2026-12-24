@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using PawsOff.Hosting;
 using PawsOff.Ipc;
 
 namespace PawsOff.Service;

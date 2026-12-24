@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace PawsOff.Service;
+namespace PawsOff.Hosting;
 
 /// <summary>
 /// Упала программа или её убили: о падении Windows пишет в журнал «Приложение» ещё до конца процесса,

@@ -31,6 +31,17 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(ProgramChanged), "program")]
 [JsonDerivedType(typeof(DecisionResult), "decisionResult")]
 [JsonDerivedType(typeof(Error), "error")]
+[JsonDerivedType(typeof(GuardAdd), "guardAdd")]
+[JsonDerivedType(typeof(GuardRemove), "guardRemove")]
+[JsonDerivedType(typeof(GuardTrust), "guardTrust")]
+[JsonDerivedType(typeof(GuardPause), "guardPause")]
+[JsonDerivedType(typeof(GuardApply), "guardApply")]
+[JsonDerivedType(typeof(CheckPin), "checkPin")]
+[JsonDerivedType(typeof(GuardState), "guardState")]
+[JsonDerivedType(typeof(GuardDenied), "guardDenied")]
+[JsonDerivedType(typeof(GuardExited), "guardExited")]
+[JsonDerivedType(typeof(GuardNote), "guardNote")]
+[JsonDerivedType(typeof(GuardEnded), "guardEnded")]
 public abstract record IpcMessage;
 
 // Приложение → служба.

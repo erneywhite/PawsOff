@@ -3,6 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using PawsOff.Core;
 using PawsOff.Protection;
+using PawsOff.Hosting;
 using PawsOff.Service;
 
 namespace PawsOff.Tests;
