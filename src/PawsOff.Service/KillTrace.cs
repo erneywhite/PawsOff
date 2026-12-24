@@ -6,6 +6,9 @@ using PawsOff.Core;
 
 namespace PawsOff.Service;
 
+/// <param name="Chain">Сам убийца, за ним его родители, начиная с ближайшего.</param>
+public sealed record Killing(Culprit By, IReadOnlyList<Protection.Suspect> Chain);
+
 /// <summary>
 /// Кто завершил нашу службу или окно. Пишет сама Windows (сеанс ETW), поэтому запись переживает смерть
 /// службы: новая останавливает старый сеанс, читает файл и начинает следующий. Администратор может
@@ -16,9 +19,11 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
     private static readonly Guid AuditCalls = new("e02a841c-75a3-4fa7-afc8-ae09cf9b7f23");
     private static readonly Guid ProcessStarts = new("22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716");
     private const ushort Terminated = 2, Started = 1;
-    private const int FileMegabytes = 4;
+    private const int FileMegabytes = 4, KeptEntries = 5000, ChainLimit = 8;
 
     private readonly Lock _gate = new();
+    // Чтение начинает запись заново, а завершить могли и стража, и службу подряд.
+    private IReadOnlyList<Entry> _earlier = [];
 
     /// <summary>Событие из записи. Для запуска Target это новый процесс, Actor его родитель.</summary>
     public sealed record Entry(bool IsKill, int Target, int Actor, DateTime Time, string? Path, string? User);
@@ -31,16 +36,17 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
 
     /// <summary>Читает записанное и начинает сеанс заново.</summary>
     /// <returns>null, если узнать не вышло.</returns>
-    public Culprit? WhoKilled(int pid)
+    public Killing? WhoKilled(int pid)
     {
         lock (_gate)
         {
-            Culprit? found = null;
+            Killing? found = null;
             Try(() =>
             {
                 End();
                 if (File.Exists(file))
-                    found = Find(Read(file), pid, ExePathOf);
+                    _earlier = [.. _earlier.Concat(Read(file)).TakeLast(KeptEntries)];
+                found = Find(_earlier, pid, Running);
             });
             Try(Begin);
             return found;
@@ -66,7 +72,7 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
     }
 
     /// <summary>Номера процессов Windows раздаёт повторно, поэтому берём последний запуск перед нужным моментом.</summary>
-    public static Culprit? Find(IReadOnlyList<Entry> entries, int pid, Func<int, DateTime, string?> running)
+    public static Killing? Find(IReadOnlyList<Entry> entries, int pid, Func<int, DateTime, (string Path, int Parent)?> running)
     {
         // Процесс, который завершился сам, числится собственным убийцей.
         if (entries.LastOrDefault(e => e.IsKill && e.Target == pid && e.Actor != pid) is not { } kill)
@@ -74,19 +80,32 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
         Entry? StartOf(int id, DateTime before) => entries.LastOrDefault(e => !e.IsKill && e.Target == id && e.Time <= before);
 
         var start = StartOf(kill.Actor, kill.Time);
-        if ((start?.Path ?? running(kill.Actor, kill.Time)) is not { } path)
+        if ((start?.Path ?? running(kill.Actor, kill.Time)?.Path) is not { } path)
             return null;
-        var parent = start is null ? null : StartOf(start.Actor, start.Time)?.Path ?? running(start.Actor, start.Time);
-        return new Culprit(path, parent, kill.User);
+        var parent = start is null ? null : StartOf(start.Actor, start.Time)?.Path ?? running(start.Actor, start.Time)?.Path;
+        var chain = new List<Protection.Suspect>();
+        var next = new Protection.Suspect(kill.Actor, kill.Time);
+        while (chain.Count < ChainLimit && next.Pid > 4)
+        {
+            chain.Add(next);
+            next = StartOf(next.Pid, next.Before) is { } known ? new(known.Actor, known.Time)
+                : new(running(next.Pid, next.Before)?.Parent ?? 0, next.Before);
+        }
+
+        return new Killing(new Culprit(path, parent, kill.User), chain);
     }
 
     // Процесс, запущенный до начала записи: спрашиваем Windows, пока он жив и номер ещё его.
-    private static string? ExePathOf(int pid, DateTime before)
+    private static (string, int)? Running(int pid, DateTime before)
     {
         try
         {
             using var process = System.Diagnostics.Process.GetProcessById(pid);
-            return process.StartTime.ToUniversalTime() <= before ? Ipc.ExePathClientVerifier.TryGetImagePath(pid) : null;
+            if (process.StartTime.ToUniversalTime() > before || Ipc.ExePathClientVerifier.TryGetImagePath(pid) is not { } path)
+                return null;
+            // Номер родителя мог достаться другому: настоящий родитель старше.
+            var parent = Protection.Processes.Parents().GetValueOrDefault(pid);
+            return (path, parent > 4 && Protection.Processes.StartedAfter(pid, parent) ? parent : 0);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
         {

@@ -36,6 +36,9 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     /// <summary>Прошлый страж кончил не по-хорошему: упал или завершили. Номер его процесса.</summary>
     public event Action<SelfEventKind, int>? Broken;
 
+    /// <summary>Связь пропала: стража завершили, он упал или его остановили. Номер его процесса.</summary>
+    public event Action<int>? Lost;
+
     /// <summary>Страж перезапустился и паузу забыл.</summary>
     public event Action? PauseLost;
 
@@ -102,6 +105,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
                 _client = null;
                 lostAt = Environment.TickCount64;
                 log?.Invoke("связь со стражем пропала");
+                var pid = _guardPid;
+                _events.Writer.TryWrite(() => Lost?.Invoke(pid));
                 foreach (var id in _asked.Keys)
                 {
                     if (_asked.TryRemove(id, out var waiting))
@@ -239,6 +244,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
 
     public Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default) =>
         DoAsync(r => new GuardApply(r, process.Pid, process.StartTime, decision), ct);
+
+    public GuardActionResult Accuse(ProcessKey process) => DoAsync(r => new GuardAccuse(r, process.Pid, process.StartTime)).GetAwaiter().GetResult();
 
     public bool IsAllowed(PinAction action) => DoAsync(r => new GuardAllowed(r, action)).GetAwaiter().GetResult().Success;
 

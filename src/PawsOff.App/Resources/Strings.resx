@@ -645,4 +645,8 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Self_Forged" xml:space="preserve"><value>Something tried to turn protection off without the PIN</value></data>
   <data name="SelfAnswer_Forged" xml:space="preserve"><value>Refused, the files stay locked</value></data>
   <data name="Toast_Forged" xml:space="preserve"><value>I refused, and the files stay locked. There may be malware with administrator rights on this computer. Run an antivirus scan.</value></data>
+  <data name="Reason_KilledGuard" xml:space="preserve"><value>Killed Pawsoff protection</value></data>
+  <data name="Alert_TargetGuard" xml:space="preserve"><value>killed my guard</value></data>
+  <data name="Alert_ExplainGuard" xml:space="preserve"><value>The program is frozen</value></data>
+  <data name="Alert_GoneGuard" xml:space="preserve"><value>The program has already exited</value></data>
 </root>

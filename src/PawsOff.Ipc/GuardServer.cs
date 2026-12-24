@@ -259,6 +259,9 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                     Done(client, apply.RequestId, result);
                 }, CancellationToken.None);
                 break;
+            case GuardAccuse accuse:
+                Done(client, accuse.RequestId, guard.Accuse(new(accuse.Pid, accuse.StartTime)));
+                break;
             case GuardAllowed ask:
                 Done(client, ask.RequestId, access.IsAllowed(ask.Action) || Forgery(ask.Action) ? GuardActionResult.Ok : Refused);
                 break;

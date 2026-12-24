@@ -11,6 +11,9 @@ public sealed record VaultPlace(string Id, string View, string Real, string Exe,
 public interface IVaultGuard : IGuard
 {
     VaultMap Vaults { get; }
+
+    /// <summary>Этот процесс завершил охрану. Успех значит, что он без подписи и заморожен, решает человек.</summary>
+    GuardActionResult Accuse(ProcessKey process) => new(false, GuardProblem.Unknown);
 }
 
 public sealed class VaultMap(IReadOnlyList<VaultPlace> places)

@@ -8,6 +8,7 @@
     <PackageReference Include="winfsp.net" Version="2.2.26323" />
     <Content Include="..\..\assets\PawsOff.Badge.ico" Link="PawsOff.Badge.ico" CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="PawsOff.Tests" />
+    <InternalsVisibleTo Include="PawsOff.Service" />
     <ProjectReference Include="..\PawsOff.Core\PawsOff.Core.csproj" />
   </ItemGroup>
 </Project>

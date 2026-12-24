@@ -645,4 +645,8 @@
   <data name="Self_Forged" xml:space="preserve"><value>Охрану пытались снять без PIN</value></data>
   <data name="SelfAnswer_Forged" xml:space="preserve"><value>Отказал, файлы закрыты</value></data>
   <data name="Toast_Forged" xml:space="preserve"><value>Я отказал, файлы закрыты. Похоже, на компьютере вирус с правами администратора, проверь его антивирусом.</value></data>
+  <data name="Reason_KilledGuard" xml:space="preserve"><value>Завершил охрану Pawsoff</value></data>
+  <data name="Alert_TargetGuard" xml:space="preserve"><value>завершил охрану</value></data>
+  <data name="Alert_ExplainGuard" xml:space="preserve"><value>Программа заморожена</value></data>
+  <data name="Alert_GoneGuard" xml:space="preserve"><value>Программа уже завершилась</value></data>
 </root>

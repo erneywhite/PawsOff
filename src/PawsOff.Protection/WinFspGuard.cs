@@ -560,6 +560,9 @@ public sealed class WinFspGuard : IVaultGuard
     }
 
     // Завершение и копирование файла занимают до пары секунд, канал в это время не держим.
+    public GuardActionResult Accuse(ProcessKey process) =>
+        _incidents.Accuse(process, Environment.ProcessPath!) ? GuardActionResult.Ok : new(false, GuardProblem.Unknown);
+
     public Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default) =>
         Task.Run(() => _incidents.Apply(process, decision), ct);
 

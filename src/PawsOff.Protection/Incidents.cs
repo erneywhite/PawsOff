@@ -81,6 +81,33 @@ internal sealed class Incidents : IDisposable
         _queue.Writer.TryWrite(() => Denied?.Invoke(attempt));
     }
 
+    /// <summary>Служба говорит, что этот процесс завершил охрану. Верим ей только в этом: подпись смотрим сами.</summary>
+    /// <returns>Заморожен ли он.</returns>
+    public bool Accuse(ProcessKey key, string guardPath)
+    {
+        using (var process = Processes.Open(key.Pid, Native.ProcessQueryLimited))
+        {
+            if (process.IsInvalid || Processes.StartTime(process) is not { } start || DateTimeOffset.FromFileTime(start) != key.StartTime)
+                return false;
+        }
+
+        var incident = Get(key.Pid);
+        lock (incident)
+        {
+            if (incident.Closed || incident.Key != key)
+                return false;
+            if (incident.Info is null)
+                Examine(incident, new Rejection(DenialReason.KilledGuard));
+            else if (incident.Frozen.Count == 0 && incident.Info.Publisher is null && _settings.FreezeUnsignedPrograms)
+                incident.Frozen = Freeze(key.Pid);
+            if (incident.Frozen.Count == 0)
+                return false;
+            var attempt = new DenialAttempt(DateTimeOffset.Now, incident.Info!, DenialAttempt.GuardItself, guardPath, incident.FirstSeen,
+                incident.Ancestry, true, incident.Connections) { Reason = DenialReason.KilledGuard };
+            return _queue.Writer.TryWrite(() => Denied?.Invoke(attempt));
+        }
+    }
+
     private Incident Get(int pid)
     {
         const int query = Native.ProcessQueryLimited | Native.ProcessSynchronize;
@@ -111,7 +138,9 @@ internal sealed class Incidents : IDisposable
         // Морозим новое и подозрительное: без подписи и из места, куда пишет пользователь. Остальным
         // хватает отказа. Свою программу с непрошедшей проверкой не морозим: сбой запер бы её саму.
         // shortcut: возраст программы и её хеш ещё не учитываем.
-        if (suspicious && _settings.FreezeUnsignedPrograms && rejection.Reason == DenialReason.OtherProgram)
+        // Завершившему охрану хватит и отсутствия подписи: с правами администратора он мог лечь куда угодно.
+        if (_settings.FreezeUnsignedPrograms && (suspicious && rejection.Reason == DenialReason.OtherProgram
+            || publisher is null && rejection.Reason == DenialReason.KilledGuard))
             incident.Frozen = Freeze(pid);
 
         incident.Info = new ProcessInfo(pid, incident.Key.StartTime, path ?? "?", publisher);
@@ -188,7 +217,7 @@ internal sealed class Incidents : IDisposable
     }
 
     // Процесс вместе с потомками. Повторяем, пока список растёт: потомок мог родиться во время обхода.
-    private static List<(int, SafeProcessHandle)> Freeze(int root)
+    internal static List<(int, SafeProcessHandle)> Freeze(int root)
     {
         var frozen = new List<(int Pid, SafeProcessHandle Handle)>();
         for (var round = 0; round < 5; round++)

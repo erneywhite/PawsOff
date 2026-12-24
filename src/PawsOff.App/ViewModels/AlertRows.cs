@@ -39,13 +39,17 @@ public sealed partial class EventText
             new(Loc.T("Alert_Appeared"), false,
                 [new([new(Ago(e.Time - e.FirstSeen, e.FirstSeen), signs.HasFlag(TheftSigns.JustAppeared) ? PieceKind.Mark : PieceKind.Plain)])]),
             new(Loc.T("Alert_StartedBy"), true, Chain(e)),
-            new(Loc.T("Alert_Wanted"), true, Wanted(e)),
-            new(Loc.T("Alert_Risk"), false, [.. e.ProgramIds.Select(ShortRisk).Distinct().Select(r => new AlertLine([new(r)]))]),
+            // Завершил охрану: файлов он не просил.
+            .. e.Reason == DenialReason.KilledGuard ? Array.Empty<AlertRow>() :
+            [
+                new(Loc.T("Alert_Wanted"), true, Wanted(e)),
+                new(Loc.T("Alert_Risk"), false, [.. e.ProgramIds.Select(ShortRisk).Distinct().Select(r => new AlertLine([new(r)]))]),
+            ],
             new(Loc.T("Alert_Connections"), true, e.Connections.Count == 0
                 ? [new([new(Loc.T("Alert_NoConnections"))])]
                 : [.. e.Connections.Select(c => new AlertLine([new(c)]))]),
             // Своя программа, которой отказали: без причины человек решит, что сломалась охрана.
-            .. e.Reason == DenialReason.OtherProgram ? Array.Empty<AlertRow>()
+            .. e.Reason is DenialReason.OtherProgram or DenialReason.KilledGuard ? Array.Empty<AlertRow>()
                 : [new(Loc.T("Alert_Reason"), false, [new([new(Loc.T("Reason_" + e.Reason) + (e.Detail is null ? "" : ": " + Visible(e.Detail)))])])],
         ];
     }

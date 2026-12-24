@@ -25,7 +25,8 @@ public sealed class DenialAggregator
         var key = attempt.Process.Key;
         var file = Clip(attempt.FilePath);
         var program = Clip(attempt.ProgramId);
-        if (!_states.TryGetValue(key, out var state))
+        // Завершил охрану: новый случай, даже если раньше этот процесс уже отпустили.
+        if (!_states.TryGetValue(key, out var state) || attempt.Reason == DenialReason.KilledGuard && state.Event is not { Reason: DenialReason.KilledGuard, CanDecide: true })
         {
             state = new State
             {
@@ -47,7 +48,7 @@ public sealed class DenialAggregator
                 },
             };
             state.Seen.Add(file);
-            _states.Add(key, state);
+            _states[key] = state;
             return (state.Event, true);
         }
 

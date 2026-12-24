@@ -57,10 +57,12 @@ public class SelfTests
             Start(1, 20, 1, "old.exe"), Start(2, 10, 1, "cmd.exe"), Start(3, 20, 10, "taskkill.exe"),
             Kill(4, 500, 20), Kill(5, 500, 500), Start(6, 20, 1, "later.exe"), Kill(7, 600, 30), Kill(8, 700, 40),
         ];
-        string? Running(int pid, DateTime before) => pid == 30 ? "Taskmgr.exe" : null;
+        (string, int)? Running(int pid, DateTime before) => pid == 30 ? ("Taskmgr.exe", 50) : null;
 
-        Assert.Equal(new Culprit("taskkill.exe", "cmd.exe", "User"), KillTrace.Find(entries, 500, Running));
-        Assert.Equal(new Culprit("Taskmgr.exe", null, "User"), KillTrace.Find(entries, 600, Running));
+        Assert.Equal(new Culprit("taskkill.exe", "cmd.exe", "User"), KillTrace.Find(entries, 500, Running)!.By);
+        Assert.Equal([new(20, at.AddSeconds(4)), new(10, at.AddSeconds(3))], KillTrace.Find(entries, 500, Running)!.Chain);
+        Assert.Equal(new Culprit("Taskmgr.exe", null, "User"), KillTrace.Find(entries, 600, Running)!.By);
+        Assert.Equal([30, 50], KillTrace.Find(entries, 600, Running)!.Chain.Select(s => s.Pid));
         Assert.Null(KillTrace.Find(entries, 700, Running));
         Assert.Null(KillTrace.Find(entries, 1, Running));
     }

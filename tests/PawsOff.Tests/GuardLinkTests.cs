@@ -18,6 +18,12 @@ public sealed class GuardLinkTests : IDisposable
         public GuardSettings Settings { get; } = new();
         public VaultMap Vaults => new([.. List.Select(p => new VaultPlace(p.Id, p.DataPath, @"C:\real\" + p.Id, "a.exe", "S-1", true, true))]);
         public bool Paused;
+        public ProcessKey? Accused;
+        public GuardActionResult Accuse(ProcessKey process)
+        {
+            Accused = process;
+            return GuardActionResult.Ok;
+        }
 
         public GuardActionResult Add(GuardRequest r)
         {
@@ -137,6 +143,21 @@ public sealed class GuardLinkTests : IDisposable
         Assert.False(_access.IsAllowed(new(PinActionKind.Trust, [], [])));
         Assert.True(_access.Spend(PinAction.Trust("obs", ["A1"])));
         Assert.False(_access.Spend(PinAction.Trust("obs", ["B2"])));
+    }
+
+    [Fact]
+    public void Lost_guard_is_reported_at_once_and_the_killer_goes_to_the_next_one()
+    {
+        var remote = Remote();
+        using var lost = new BlockingCollection<int>();
+        remote.Lost += lost.Add;
+        var killer = new ProcessKey(77, DateTimeOffset.Now);
+        Assert.True(remote.Accuse(killer).Success);
+        Assert.Equal(killer, _fake.Accused);
+        _stop.Cancel();
+        Assert.True(lost.TryTake(out var pid, 5000));
+        Assert.Equal(Environment.ProcessId, pid);
+        Assert.Equal(GuardProblem.NoGuard, remote.Accuse(killer).Error);
     }
 
     [Fact]

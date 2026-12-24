@@ -255,7 +255,8 @@ public class WindowTests
             FirstSeen = entry.Time.AddDays(-30),
             Files = [entry.Files[^1]],
         };
-        foreach (var (e, name, height) in new[] { (full, "alert-long", 648.0), (few, "alert-few", 900.0) })
+        var killer = few with { Id = Guid.NewGuid(), Reason = DenialReason.KilledGuard, ProgramIds = [DenialAttempt.GuardItself] };
+        foreach (var (e, name, height) in new[] { (full, "alert-long", 648.0), (few, "alert-few", 900.0), (killer, "alert-killer", 900.0) })
         {
             var model = new AlertViewModel((_, _) => Task.FromResult(GuardActionResult.Ok), main.Text);
             model.Update(e);

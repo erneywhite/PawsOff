@@ -102,21 +102,6 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
                 self.Add(SelfEventKind.Crashed);
         }
 
-        // В стороне: окно и журнал не должны ждать чтения записи.
-        var traced = Task.Run(() =>
-        {
-            if (previous == PreviousRun.Killed)
-                self.Add(SelfEventKind.Killed, Named(kills.WhoKilled(previousPid)));
-            else
-                kills.Start();
-        }, CancellationToken.None);
-
-        Culprit? Named(Culprit? by)
-        {
-            log.Write(by is null ? "кто завершил, неизвестно" : $"завершил {by.Path}, запущен из {by.Parent}, от имени {by.User}");
-            return by;
-        }
-
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var ended = false;
         var guard = new RemoteGuard(log: log.Write, missing: () =>
@@ -124,12 +109,25 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
             if (ServiceRecovery.StartIfStopped(ServiceNames.Guard))
                 log.Write("страж не работал, запускаю");
         });
-        guard.Broken += (kind, pid) => ThreadPool.QueueUserWorkItem(_ =>
+        var inquest = new Inquest(kills, guard, self,
+            [Environment.ProcessPath!, options.AppPath, Path.Combine(AppContext.BaseDirectory, "Guard", "PawsOff.Guard.exe")], log.Write, stop.Token);
+        // В стороне: окно и журнал не должны ждать чтения записи.
+        if (previous != PreviousRun.Killed)
+            kills.Start();
+        else
+            Background.Start(() => inquest.ServiceKilled(previousPid), log.Write);
+        guard.Lost += pid => Background.Start(() => inquest.GuardLost(pid), log.Write);
+        guard.Broken += (kind, pid) => Background.Start(() =>
         {
-            log.Write(kind == SelfEventKind.Crashed ? "страж упал и запустился заново" : "стража закрыли силой");
-            traced.Wait();
-            self.Add(kind, kind == SelfEventKind.Killed ? Named(kills.WhoKilled(pid)) : null);
-        });
+            if (kind == SelfEventKind.Killed)
+            {
+                inquest.GuardKilled(pid);
+                return;
+            }
+
+            log.Write("страж упал и запустился заново");
+            self.Add(kind);
+        }, log.Write);
         guard.Ended += () =>
         {
             log.Write("аварийный выход: останавливаюсь");
@@ -138,8 +136,7 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
             ended = true;
             stop.Cancel();
         };
-        await RunAsync(guard, options, stop.Token, log.Write, guard, () => ended, self, defense, pid => Named(kills.WhoKilled(pid)));
-        await traced;
+        await RunAsync(guard, options, stop.Token, log.Write, guard, () => ended, self, defense, pid => kills.WhoKilled(pid)?.By);
         marker.Clear();
         log.Write("служба остановлена");
     }

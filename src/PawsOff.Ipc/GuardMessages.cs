@@ -10,6 +10,8 @@ public sealed record GuardRemove(int RequestId, string Id) : IpcMessage;
 public sealed record GuardTrust(int RequestId, string Id, IReadOnlyList<string> Hashes) : IpcMessage;
 public sealed record GuardPause(int RequestId, bool Paused) : IpcMessage;
 public sealed record GuardApply(int RequestId, int Pid, DateTimeOffset StartTime, UserDecision Decision) : IpcMessage;
+/// <summary>Этот процесс завершил охрану: заморозить, если он без подписи.</summary>
+public sealed record GuardAccuse(int RequestId, int Pid, DateTimeOffset StartTime) : IpcMessage;
 /// <summary>Разрешил ли это человек. Ничего не тратит.</summary>
 public sealed record GuardAllowed(int RequestId, PinAction Action) : IpcMessage;
 /// <summary>Окна, которые запустила служба: от других процессов страж PIN не примет.</summary>

@@ -39,6 +39,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(Allow), "allow")]
 [JsonDerivedType(typeof(GuardAlarm), "guardAlarm")]
 [JsonDerivedType(typeof(GuardAllowed), "guardAllowed")]
+[JsonDerivedType(typeof(GuardAccuse), "guardAccuse")]
 [JsonDerivedType(typeof(GuardWindows), "guardWindows")]
 [JsonDerivedType(typeof(GuardState), "guardState")]
 [JsonDerivedType(typeof(GuardDenied), "guardDenied")]

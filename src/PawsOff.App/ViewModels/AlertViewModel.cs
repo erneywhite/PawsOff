@@ -44,8 +44,8 @@ public sealed class AlertViewModel : ViewModelBase
     public string ClockText => Current is { } e ? "    " + EventText.Clock(e.Time) : "";
     public string FileTitle => Current is { } e ? EventText.TitleName(e.Process.ImagePath) : "";
     public string FileTip => Current is { } e ? e.Process.ImagePath : "";
-    public string Target => Current is { } e ? Loc.F("Alert_Target", _text.Programs(e)) : "";
-    public string State => Loc.T(Current?.ProcessGone == true ? "Alert_Gone" : "Alert_Explain");
+    public string Target => Current is not { } e ? "" : e.Reason == DenialReason.KilledGuard ? Loc.T("Alert_TargetGuard") : Loc.F("Alert_Target", _text.Programs(e));
+    public string State => Loc.T((Current?.ProcessGone == true ? "Alert_Gone" : "Alert_Explain") + (Current?.Reason == DenialReason.KilledGuard ? "Guard" : ""));
     public IReadOnlyList<AlertRow> Rows => Current is { } e ? _text.AlertRows(e) : [];
 
     /// <summary>Подсказка под кнопками. Пояснение к кнопке важнее сообщения: по нему решают.</summary>
