@@ -54,7 +54,7 @@ public sealed class WinFspGuard : IVaultGuard
         public bool HasLogin;
         public IReadOnlyList<string> Survivors = [];
         public long SurvivorsAt;
-        public bool Stale, LosesLogins;
+        public bool Stale, LosesLogins, Loose;
         public long NetworkAt;
     }
 
@@ -79,17 +79,21 @@ public sealed class WinFspGuard : IVaultGuard
         };
         _incidents.Denied += a => Denied?.Invoke(a);
         _incidents.Exited += k => ProcessExited?.Invoke(k);
-        _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(ProgramCatalog.LoadAll())))];
+        var catalog = ProgramCatalog.LoadAll();
+        _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(catalog).WithoutOldPlace()))];
+        _movedExe = _vaults.Where((v, i) => v.Config.Exe != config.Vaults[i].Exe).Select(v => $"{v.Config.Id}: программу переставили, теперь {v.Config.Exe}").ToArray();
     }
+
+    private readonly string[] _movedExe;
 
     private Vault Create(VaultConfig v)
     {
         var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
         {
-            User = v.UserSid, OnlyFrom = v.Kind == ProgramKind.Browser ? v.Publisher ?? "" : null,
+            User = v.UserSid, Product = v.Product, OnlyFrom = v.Kind == ProgramKind.Browser ? v.Publisher ?? "" : null,
             Forbid = v.Forbid, ForbidEnv = v.ForbidEnv, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
         };
-        var vault = new Vault(v, identity);
+        var vault = new Vault(v, identity) { Loose = v.IsLoose() };
         // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.
         identity.PluginsChecked += found => Background.Start(() => Tell(vault, found), _log);
         return vault;
@@ -144,7 +148,7 @@ public sealed class WinFspGuard : IVaultGuard
     private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Stale = v.Stale, LosesLogins = v.LosesLogins, Loose = v.Config.IsLoose() };
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Stale = v.Stale, LosesLogins = v.LosesLogins, Loose = v.Loose };
 
     public void Start()
     {
@@ -153,6 +157,11 @@ public sealed class WinFspGuard : IVaultGuard
         Background.Run(_incidents.Adopt, _log);
         lock (_gate)
         {
+            foreach (var line in _movedExe)
+                _log(line);
+            // Не записалось, так запишется со следующей правкой: работаем уже с новым местом.
+            if (_movedExe.Length > 0)
+                Save();
             foreach (var vault in _vaults)
             {
                 try
@@ -245,7 +254,8 @@ public sealed class WinFspGuard : IVaultGuard
         var folder = UserProfiles.Folder(request.User);
         var others = _vaults.Where(v => v.Config.Id != request.Id).Select(v => v.Config.ViewPath);
         if (GuardClaim.Check(request, catalog, folder, [.. Own(request.DataPath), .. others],
-                exe => BrowserFork.Look(exe, ProfileEnvironment.For(folder!), new PhysicalFileSystem(), WindowsSources.ReadText)) is not { } rules
+                exe => Limited.Run("fork " + exe, ProgramIdentity.FileLimit, () => BrowserFork.Look(exe, ProfileEnvironment.For(folder!), new PhysicalFileSystem(), WindowsSources.ReadText), out var fork) ? fork : null,
+                WindowsSources.NameInside) is not { } rules
             // В закрытую папку сами не заглядываем: спросили бы собственный том.
             || _vaults.All(v => v.Config.Id != request.Id) && !GuardClaim.HasMarks(ProgramId.Find(catalog, request.Id, request.DataPath)!, request.DataPath))
         {
@@ -257,7 +267,7 @@ public sealed class WinFspGuard : IVaultGuard
         if (ProgramId.IsFork(request.Id))
         {
             var look = Signatures.Look(request.Exe, ProgramIdentity.FileLimit);
-            if (!look.InTime || GuardClaim.Sign(rules, look.Publisher, look.Unsigned, folder!) is not { } signed)
+            if (!look.InTime || GuardClaim.Sign(rules, look.Publisher, look.Unsigned, WindowsSources.IsProtected(request.Exe), WindowsSources.ProductOf(request.Exe), folder!) is not { } signed)
                 return new(false, GuardProblem.BadSignature);
             rules = signed;
         }
@@ -589,6 +599,12 @@ public sealed class WinFspGuard : IVaultGuard
         if (vault.Config.Kind != ProgramKind.Browser || Environment.TickCount64 - vault.NetworkAt < 10_000)
             return;
         vault.NetworkAt = Environment.TickCount64;
+        if (vault.Config.IsLoose() is var loose && loose != vault.Loose)
+        {
+            vault.Loose = loose;
+            Set(vault, vault.Status, vault.Problem, always: true);
+        }
+
         var found = Processes.CommandLines(vault.Config.Exe, vault.Config.Masks).Any(LaunchRule.HasNetworkSandbox);
         if (found == vault.LosesLogins)
             return;

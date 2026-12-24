@@ -669,4 +669,10 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Fork_Signed" xml:space="preserve"><value>This browser isn't on my list, I recognized it by how it's built. I'll let only a file signed by the publisher below reach its data. If you don't know that publisher, find out where this program came from first.</value></data>
   <data name="Fork_NoSignature" xml:space="preserve"><value>This browser isn't on my list, I recognized it by how it's built. It has no digital signature, so I'll let only the file from its folder in Program Files reach its data: only an administrator can change files there.</value></data>
   <data name="Wiz_ForkFrom" xml:space="preserve"><value>Publisher: {0}</value></data>
+  <data name="Programs_Rivals" xml:space="preserve"><value>Can't guard: disputed profile</value></data>
+  <data name="Page_Rivals" xml:space="preserve"><value>Can't guard: two programs claim this profile</value></data>
+  <data name="Page_RivalsTail" xml:space="preserve"><value>They're signed differently, and I can't see which one is the real browser. If you didn't install one of them, remove it, and I'll be able to guard the other.</value></data>
+  <data name="Detail_Rivals" xml:space="preserve"><value>Who claims it</value></data>
+  <data name="Page_NoUacTail" xml:space="preserve"><value>It's in Program Files, but User Account Control (UAC) is off in Windows, so any program can replace files there. I have no way to tell the browser from a fake, and guarding it would be just for show. Turn UAC on and restart the computer, and I'll be able to guard it.</value></data>
+  <data name="Wiz_Cannot" xml:space="preserve"><value>Can't guard</value></data>
 </root>

@@ -12,7 +12,7 @@ public sealed class BrowserForkTests
     private const string Local = FakeProfile.Local, Roaming = FakeProfile.Roaming, Programs = @"C:\Program Files";
     private const string Thorium = Local + @"\Thorium\Application\thorium.exe", ThoriumData = Local + @"\Thorium\User Data";
     private const string Fox = Programs + @"\Waterfox\waterfox.exe", FoxData = Roaming + @"\Waterfox\Profiles";
-    private const string Ini = "[App]\r\nVendor=WaterfoxLimited\r\nName=Waterfox\r\n";
+    private const string Ini = "[App]\r\nVendor=WaterfoxLimited\r\nName=Waterfox\r\nProfile=Waterfox\r\n";
     private static readonly IReadOnlyList<CatalogEntry> Catalog = ProgramCatalog.LoadAll();
 
     private static FakeFileSystem Disk() => new FakeFileSystem()
@@ -21,8 +21,8 @@ public sealed class BrowserForkTests
 
     private static FakeSources Sources(params string[] browsers) => new() { Browsers = browsers, Settings = { [Programs + @"\Waterfox\application.ini"] = Ini } };
 
-    private static IReadOnlyList<FoundProgram> Scan(FakeFileSystem disk, FakeSources sources) =>
-        new ProgramScanner(disk, FakeProfile.Environment, sources, sources.Guarded).Scan(ProgramCatalog.Load()).Found;
+    private static IReadOnlyList<FoundProgram> Scan(FakeFileSystem disk, IScanSources sources, string[]? guarded = null) =>
+        new ProgramScanner(disk, FakeProfile.Environment, sources, guarded ?? (sources as FakeSources)?.Guarded).Scan(ProgramCatalog.Load()).Found;
 
     [Fact]
     public void Families_give_rules_to_known_browsers()
@@ -106,12 +106,13 @@ public sealed class BrowserForkTests
     public void Without_a_signature_only_program_files_will_do()
     {
         VaultConfig Rules(string exe) => new() { Id = "x", Name = "x", Exe = exe, RealPath = "", ViewPath = "", UserSid = "" };
-        var signed = GuardClaim.Sign(Rules(Thorium), "Someone", false, FakeProfile.User)!;
+        var signed = GuardClaim.Sign(Rules(Thorium), "Someone", false, false, "Thorium|t.exe", FakeProfile.User)!;
         Assert.Contains(Programs + @"\Thorium\Application\thorium.exe", signed.Masks);
-        Assert.Equal("Someone", signed.Publisher);
-        Assert.True(GuardClaim.Sign(Rules(Fox), null, true, FakeProfile.User)!.AllowUnsigned);
-        Assert.Null(GuardClaim.Sign(Rules(Fox), null, false, FakeProfile.User));
-        Assert.Null(GuardClaim.Sign(Rules(Thorium), null, true, FakeProfile.User));
+        Assert.DoesNotContain(Thorium, signed.Masks);
+        Assert.Equal(("Someone", "Thorium|t.exe"), (signed.Publisher, signed.Product));
+        Assert.True(GuardClaim.Sign(Rules(Fox), null, true, true, null, FakeProfile.User)!.AllowUnsigned);
+        Assert.Null(GuardClaim.Sign(Rules(Fox), null, false, true, null, FakeProfile.User));
+        Assert.Null(GuardClaim.Sign(Rules(Thorium), null, true, false, null, FakeProfile.User));
     }
 
     [Fact]
@@ -153,6 +154,35 @@ public sealed class BrowserForkTests
     }
 
     [Fact]
+    public void Two_publishers_on_one_profile_are_shown_and_not_chosen()
+    {
+        const string fake = Local + @"\Fake\fake.exe", other = Local + @"\Other\other.exe";
+        var disk = Disk().File(fake).File(Local + @"\Fake\xul.dll").File(other).File(Local + @"\Other\xul.dll");
+        FakeSources With(params string[] browsers) => new()
+        {
+            Browsers = browsers, Signatures = { [fake] = "Thief", [other] = "Waterfox Ltd", [Fox] = "Waterfox Ltd" },
+            Settings = { [Local + @"\Fake\application.ini"] = Ini, [Local + @"\Other\application.ini"] = Ini, [Programs + @"\Waterfox\application.ini"] = Ini },
+        };
+        var disputed = Assert.Single(Scan(disk, With(fake, other)));
+        Assert.Equal((2, SupportState.Planned), (disputed.Rivals.Count, disputed.Program.Support));
+        // Настоящий стоит там, куда пишет только администратор: спора нет.
+        var clear = Assert.Single(Scan(disk, With(fake, Fox)));
+        Assert.Equal((Fox, 0, SupportState.Ready), (clear.ExePath, clear.Rivals.Count, clear.Program.Support));
+        // Уже под охраной: подделка её не сорвёт.
+        Assert.Equal((0, SupportState.Ready), (Assert.Single(Scan(disk, With(fake, other), [FoxData])) is var kept ? kept.Rivals.Count : -1, kept.Program.Support));
+    }
+
+    [Fact]
+    public void Same_publisher_is_not_enough_when_the_product_is_remembered()
+    {
+        // Проверка подписи идёт раньше, чем вопрос, кто запустился первым.
+        var exe = Environment.ProcessPath!;
+        Rejection Check(string? product) => new ProgramIdentity(exe, Signatures.Publisher(exe)) { Product = product }.Check(Environment.ProcessId)!;
+        Assert.Equal(DenialReason.StartedBeforeGuard, Check(WindowsSources.ProductOf(exe)!).Reason);
+        Assert.Contains("другая программа", Check("LibreWolf|librewolf.exe").Detail);
+    }
+
+    [Fact]
     public void Page_says_why_it_cannot_guard()
     {
         ProgramCard Card(string id, bool ready, string? publisher) => new(id, "Thorium", ProgramKind.Browser, ProtectionLevel.Must, ready, false, publisher, Thorium, [ThoriumData], null, ProgramChoice.Undecided, null);
@@ -166,6 +196,11 @@ public sealed class BrowserForkTests
         model.Load(new([Card("chromium-fork-1a2b3c4d", true, "Someone")], [], []), new Dictionary<string, ProtectedProgramState>());
         Assert.True(model.Page!.HasChoice);
         Assert.Contains(model.Page.Facts, f => f.Value == Loc.T("Fork_Signed"));
+        var disputed = Card("chromium-fork-1a2b3c4d", false, "Someone") with { Rivals = [Thorium, Fox] };
+        model.Load(new([disputed], [], []), new Dictionary<string, ProtectedProgramState>());
+        Assert.Equal(Loc.T("Page_Rivals"), model.Page.Status);
+        Assert.DoesNotContain(model.Page.Facts, f => f.Value == "Someone");
+        model.Load(new([Card("chromium-fork-1a2b3c4d", true, "Someone")], [], []), new Dictionary<string, ProtectedProgramState>());
         Assert.Contains(model.Page.Facts, f => f.Value == "Someone");
     }
 }

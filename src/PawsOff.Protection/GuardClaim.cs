@@ -13,7 +13,7 @@ public static class GuardClaim
     /// <param name="closed">Папки, которые под охрану не берём: Windows, наши собственные и уже закрытые.</param>
     /// <param name="fork">Что за браузер лежит в этом exe; null, если не браузер.</param>
     /// <returns>null, если просьбе верить нельзя. Без издателя, если его надо взять из подписи.</returns>
-    public static VaultConfig? Check(GuardRequest request, IReadOnlyList<CatalogEntry> catalog, string? profile, IEnumerable<string> closed, Func<string, Fork?>? fork = null)
+    public static VaultConfig? Check(GuardRequest request, IReadOnlyList<CatalogEntry> catalog, string? profile, IEnumerable<string> closed, Func<string, Fork?>? fork = null, Func<string, string?>? name = null)
     {
         var place = request.DataPath;
         if (profile is null || !UserProfiles.MayHold(profile, place) || !UserProfiles.MayHold(profile, request.Exe))
@@ -35,7 +35,7 @@ public static class GuardClaim
                 return null;
             return new VaultConfig
             {
-                Id = request.Id, Name = BrowserFork.NameOf(request.Exe, WindowsSources.NameInside(request.Exe), catalog), Kind = entry.Kind, RealPath = "", ViewPath = place,
+                Id = request.Id, Name = BrowserFork.NameOf(request.Exe, name?.Invoke(request.Exe), catalog), Kind = entry.Kind, RealPath = "", ViewPath = place,
                 Exe = request.Exe, UserSid = request.User, Stage = VaultStage.Taking,
             }.WithRules(catalog);
         }
@@ -54,10 +54,11 @@ public static class GuardClaim
 
     /// <summary>Издателя форка берём из подписи в тот миг, когда человек включил охрану.</summary>
     /// <param name="unsigned">Подписи точно нет, а не «проверить не вышло».</param>
+    /// <param name="safe">Поменять этот файл может только администратор.</param>
     /// <returns>null, если отличить настоящий файл от подделки будет нечем.</returns>
-    public static VaultConfig? Sign(VaultConfig rules, string? publisher, bool unsigned, string profile) =>
-        publisher is not null ? rules with { Publisher = publisher, Masks = BrowserFork.SamePlaces(rules.Exe, ProfileEnvironment.For(profile)) }
-        : unsigned && ExeMask.IsForAll(rules.Exe) ? rules with { AllowUnsigned = true } : null;
+    public static VaultConfig? Sign(VaultConfig rules, string? publisher, bool unsigned, bool safe, string? product, string profile) =>
+        publisher is not null ? rules with { Publisher = publisher, Product = product, Masks = BrowserFork.SamePlaces(rules.Exe, ProfileEnvironment.For(profile)) }
+        : unsigned && safe ? rules with { AllowUnsigned = true } : null;
 
     /// <summary>В папке лежит то, по чему узнают данные этой программы.</summary>
     public static bool HasMarks(CatalogEntry entry, string place)

@@ -49,9 +49,9 @@ public static class BrowserFork
         bool IsFile(string path) => files.GetAttributes(path) is { } a && !a.HasFlag(FileAttributes.Directory) && !a.HasFlag(FileAttributes.ReparsePoint);
     }
 
-    /// <summary>Тот же браузер, поставленный «для всех» или только для себя. Подпись всё равно сверяют.</summary>
+    /// <summary>Тот же браузер, поставленный «для всех». Папку пользователя не добавляем: скрипты рядом с exe там подменит кто угодно.</summary>
     public static IReadOnlyList<string> SamePlaces(string exe, ProfileEnvironment profile) =>
-        Roots(profile).FirstOrDefault(r => DataLocator.Contains(r, exe)) is { } root ? [.. Roots(profile).Select(r => r + exe[root.Length..])] : [];
+        Roots(profile).FirstOrDefault(r => DataLocator.Contains(r, exe)) is { } root ? [.. Roots(profile).Select(r => r + exe[root.Length..]).Where(ExeMask.IsForAll)] : [];
 
     /// <summary>Профили этой папки принадлежат программе из каталога, и форк её себе не возьмёт.</summary>
     public static bool IsTaken(string place, IEnumerable<CatalogEntry> catalog, ProfileEnvironment profile) =>
@@ -76,8 +76,8 @@ public static class BrowserFork
     {
         string? Value(string name) => DataLocator.IniPath(ini, "App", name);
         var (own, vendor, app) = (Value("Profile"), Value("Vendor"), Value("Name"));
-        return [.. new[] { own, vendor is null || app is null ? null : vendor + "\\" + app, app }.OfType<string>()
-            .Where(n => !n.Contains("..") && !n.Contains(':') && !n.StartsWith('\\'))
-            .Select(n => $@"{profile.AppData}\{n}\Profiles").Distinct(StringComparer.OrdinalIgnoreCase)];
+        // Место одно, и выбирает его сам движок: Profile, а без него Vendor и Name.
+        var name = own ?? (app is null ? null : vendor is null ? app : vendor + "\\" + app);
+        return name is null || name.Contains("..") || name.Contains(':') || name.StartsWith('\\') ? [] : [$@"{profile.AppData}\{name}\Profiles"];
     }
 }

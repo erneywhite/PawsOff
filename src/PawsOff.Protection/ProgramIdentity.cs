@@ -32,6 +32,9 @@ internal sealed class ProgramIdentity
     /// <summary>Чьи это файлы. Та же программа другого пользователя к ним не попадёт.</summary>
     public string? User { get; init; }
 
+    /// <summary>См. <see cref="VaultConfig.Product"/>.</summary>
+    public string? Product { get; init; }
+
     /// <summary>Из папок пользователя годятся модули только этого издателя и Microsoft; null, если любого.</summary>
     public string? OnlyFrom { get; init; }
 
@@ -134,7 +137,7 @@ internal sealed class ProgramIdentity
         if (start < Interlocked.Read(ref _guardedSince))
             return new Rejection(DenialReason.StartedBeforeGuard);
         if (User is not null && Processes.UserOf(process) is var user && user != User)
-            return new Rejection(DenialReason.OtherProgram, user);
+            return new Rejection(DenialReason.OtherProgram, user ?? "владелец процесса неизвестен");
         if (_require is not null && !LaunchRule.Holds(WindowsSources.CommandLine(process), _require))
             return new Rejection(DenialReason.WrongStart, _require);
         if (Forbid.Count > 0 && LaunchRule.Forbidden(WindowsSources.CommandLine(process), Forbid) is { } risky)
@@ -192,7 +195,9 @@ internal sealed class ProgramIdentity
         var code = Signatures.Embedded(file, path, out var organization);
         if (code != 0)
             return $"подпись не прошла, 0x{code:X}";
-        return organization == _publisher ? null : "другой издатель: " + organization;
+        if (organization != _publisher)
+            return "другой издатель: " + organization;
+        return Product is null || WindowsSources.ProductOf(path) is var product && product == Product ? null : "другая программа того же издателя: " + product;
     }
 
     /// <summary>Процесс запущен именно из этого файла, а не из переименованного после старта.</summary>

@@ -26,7 +26,10 @@ public sealed record ProgramCard(
     public bool IsFork => ProgramId.IsFork(Id);
 
     /// <summary>Сторожить не можем: подписи нет, а файлы может подменить кто угодно.</summary>
-    public bool NoSignature => IsFork && !Ready;
+    public bool NoSignature => IsFork && !Ready && Rivals.Count == 0;
+
+    /// <summary>Exe разных издателей, которые считают эту папку своей. Кого пускать, не ясно.</summary>
+    public IReadOnlyList<string> Rivals { get; init; } = [];
 }
 
 /// <param name="Id">Карточка нового места.</param>
@@ -304,7 +307,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             {
                 cards.Add(new(entry.Id, entry.Name, entry.Kind, entry.Level, entry.Support == SupportState.Ready,
                     f.Data.Count > 0 && f.Data.All(d => d.By == FoundBy.DiskSearch), entry.Publisher,
-                    f.ExePath, [.. f.Data.Select(d => d.Path)], f.Unclear, ProgramChoice.Undecided, null));
+                    f.ExePath, [.. f.Data.Select(d => d.Path)], f.Unclear, ProgramChoice.Undecided, null) { Rivals = f.Rivals });
                 continue;
             }
 
@@ -316,7 +319,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
                 var id = state?.Id ?? (i == 0 && !stray && guarded.All(g => g.Id != entry.Id) ? entry.Id : ProgramId.OfCopy(entry.Id, place));
                 DateTimeOffset? since = _choices.Skipped.TryGetValue(Key(user, place), out var when) ? when : null;
                 var choice = state is not null ? ProgramChoice.Guard : since is not null || links.Any(l => Same(l, place)) ? ProgramChoice.Skip : ProgramChoice.Undecided;
-                cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || stray || !entry.IsFork && ProgramId.IsCopy(id, place), entry.Publisher, ExeFor(f, place), [place],
+                cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || stray || !entry.IsFork && ProgramId.IsCopy(id, place), entry.IsFork && state is not null ? state.ExpectedPublisher : entry.Publisher, ExeFor(f, place), [place],
                     i == 0 ? f.Unclear : null, choice, choice == ProgramChoice.Skip ? since : null)
                     { Move = choice == ProgramChoice.Guard ? Moves(user).FirstOrDefault(m => m.Id == id) : null });
             }

@@ -15,6 +15,9 @@ public interface IScanSources
     /// <summary>Exe браузеров, которые сами записались в Windows.</summary>
     IReadOnlyList<string> Browsers { get; }
 
+    /// <summary>Поменять этот файл может только администратор.</summary>
+    bool IsSafe(string exe) => ExeMask.IsForAll(exe);
+
     /// <summary>Название из свойств файла.</summary>
     string? ProductName(string exe);
 

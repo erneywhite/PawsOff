@@ -59,10 +59,23 @@ public sealed record VaultConfig
     public string? LoginFile { get; init; }
 
     // Программу переставили «для всех пользователей», и exe теперь в другой папке, а данные те же. Подпись всё равно сверяем.
+    // Место в профиле не добавляем: вор положил бы туда настоящий браузер со своими скриптами, а их страж не видит.
     // Копию со своими данными и программы с плагинами или особым запуском это не касается: там важно, кто именно пришёл.
     private IEnumerable<string> Places(CatalogEntry entry) =>
         entry.Id != Id || entry.Plugins.Count > 0 || entry.Require is not null || UserProfiles.Folder(UserSid) is not { } profile ? []
-        : entry.Exe.Select(ProfileEnvironment.For(profile).Expand).OfType<string>().Where(e => !e[(e.LastIndexOf('\\') + 1)..].Contains('*'));
+        : entry.Exe.Select(ProfileEnvironment.For(profile).Expand).OfType<string>().Where(e => ExeMask.IsForAll(e) && !e[(e.LastIndexOf('\\') + 1)..].Contains('*'));
+
+    /// <summary>
+    /// Браузер переставили в Program Files, а прежнего файла в профиле больше нет. Старое место забываем: иначе туда
+    /// можно было бы положить подмену.
+    /// </summary>
+    public VaultConfig WithoutOldPlace()
+    {
+        if (Kind != ProgramKind.Browser || Publisher is null || ExeMask.IsForAll(Exe) || File.Exists(Exe))
+            return this;
+        return Masks.FirstOrDefault(m => !m.Contains('*') && ExeMask.IsForAll(m) && File.Exists(m)) is { } moved
+            ? this with { Exe = moved, Masks = [.. Masks.Where(ExeMask.IsForAll)] } : this;
+    }
 
     /// <summary>Хоть одна установка браузера лежит вне Program Files.</summary>
     public bool IsLoose() => Kind == ProgramKind.Browser && Masks.Append(Exe).Any(e => !e.Contains('*') && !ExeMask.IsForAll(e) && File.Exists(e));
@@ -74,13 +87,19 @@ public sealed record VaultConfig
         var entry = catalog.FirstOrDefault(e => e.Id == Id) ?? catalog.FirstOrDefault(e => Id.LastIndexOf('-') is > 0 and var dash && e.Id == Id[..dash]);
         return entry is null ? this : this with
         {
-            Masks = [.. Masks.Concat(Places(entry)).Distinct(StringComparer.OrdinalIgnoreCase)],
+            Masks = [.. Masks.Where(m => Kind != ProgramKind.Browser || m.Contains('*') || ExeMask.IsForAll(m)).Concat(Places(entry)).Distinct(StringComparer.OrdinalIgnoreCase)],
             Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
         };
     }
 
     /// <summary>Организация из подписи.</summary>
     public string? Publisher { get; init; }
+
+    /// <summary>
+    /// Название и исходное имя из сведений о версии. Они внутри подписи, и с ними одну программу издателя не выдать за другую:
+    /// подписью OSSign, например, подписаны десятки чужих друг другу проектов. Записываем у форков, у остальных null.
+    /// </summary>
+    public string? Product { get; init; }
 
     /// <summary>Программа без подписи: подделать её проще, поэтому это надо указать явно.</summary>
     public bool AllowUnsigned { get; init; }

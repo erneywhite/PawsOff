@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
 using Microsoft.Win32;
+using PawsOff.Core;
 using PawsOff.Core.Catalog;
 
 namespace PawsOff.Protection;
@@ -27,7 +28,22 @@ public sealed partial class WindowsSources(string userSid, ProfileEnvironment pr
 
     public string? ProductName(string exe) => NameInside(exe);
 
-    internal static string? NameInside(string exe) => Quiet(() => FileVersionInfo.GetVersionInfo(exe).ProductName);
+    public bool IsSafe(string exe) => IsProtected(exe);
+
+    /// <summary>Файл стоит в Program Files, и вошедший пользователь поменять его и правда не может: без UAC он может всё.</summary>
+    internal static bool IsProtected(string exe) => ExeMask.IsForAll(exe)
+        && Limited.Run("rights " + exe, ReadLimit, () => PawsOff.Protection.Processes.UserWritable(exe, Environment.ProcessId), out var writable) && !writable;
+
+    // Поиск чужих exe не должен повиснуть из-за одного запертого файла.
+    private static readonly TimeSpan ReadLimit = TimeSpan.FromSeconds(5);
+
+    internal static string? NameInside(string exe) => VersionOf(exe)?.ProductName;
+
+    /// <summary>См. <see cref="VaultConfig.Product"/>.</summary>
+    internal static string? ProductOf(string exe) => VersionOf(exe) is { } v && (v.ProductName ?? "") + "|" + (v.OriginalFilename ?? "") is { Length: > 1 } product ? product : null;
+
+    private static FileVersionInfo? VersionOf(string exe) =>
+        Limited.Run("version " + exe, ReadLimit, () => Quiet(() => FileVersionInfo.GetVersionInfo(exe)), out var info) ? info : null;
 
     public string? Publisher(string exe) => Signatures.Publisher(exe);
 

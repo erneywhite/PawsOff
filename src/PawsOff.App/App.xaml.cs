@@ -187,6 +187,18 @@ public partial class App : Application
             _openRequests = OpenRequest.Listen(ShowMainWindow);
         if (options.Open || !options.FromService && !waitsForService)
             ShowMainWindow();
+
+        // Ярлык нажали, пока окно службы ещё открывалось. Наше она не признает, и оно так и висело бы без связи.
+        if (!options.FromService && !options.Demo)
+        {
+            var twin = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            twin.Tick += (_, _) =>
+            {
+                if (_main is { HasLink: false } && OpenRequest.Send())
+                    Shutdown();
+            };
+            twin.Start();
+        }
     }
 
     // Цвета лежат первым словарём, окна берут их через DynamicResource и перекрашиваются сразу.

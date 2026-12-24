@@ -34,7 +34,7 @@ internal static class LaunchRule
         // Кавычки каждая программа разбирает по-своему, поэтому смотрим ещё и на строку как есть.
         return arguments.Where(a => a.Length > 1 && a[0] is '-' or '/')
             .Select(a => a.TrimStart('-', '/').Split('=')[0])
-            .Concat(line.Split([' ', '\t', '"', '\'', '='], StringSplitOptions.RemoveEmptyEntries).Where(a => a[0] is '-' or '/').Select(a => a.TrimStart('-', '/')))
+            .Concat(line.Split([' ', '\t', '"'], StringSplitOptions.RemoveEmptyEntries).Where(a => a[0] is '-' or '/').Select(a => a.TrimStart('-', '/').Split('=')[0]))
             .FirstOrDefault(a => wanted.Contains(a, StringComparer.OrdinalIgnoreCase));
     }
 

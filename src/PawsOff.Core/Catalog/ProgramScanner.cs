@@ -65,6 +65,9 @@ public sealed record FoundData(string Path, FoundBy By);
 /// <param name="TwoPlaces">Папка с данными есть и на обычном месте, и в другом.</param>
 public sealed record FoundProgram(CatalogEntry Program, string? ExePath, IReadOnlyList<FoundData> Data, string? Unclear = null, bool TwoPlaces = false)
 {
+    /// <summary>Несколько программ разных издателей называют эту папку своей, и кто из них прав, не видно.</summary>
+    public IReadOnlyList<string> Rivals { get; init; } = [];
+
     /// <summary>Программа стоит, но данных входа ещё нет: охранять пока нечего.</summary>
     public bool HasData => Data.Count > 0;
 
@@ -119,20 +122,25 @@ public sealed partial class ProgramScanner(
             .Where(f => f.Fork is not null && !f.Fork.Places.Any(p => BrowserFork.IsTaken(p, catalog, profile)))
             // Один браузер может стоять дважды. Туда, где файлы меняет только администратор, верим больше.
             .GroupBy(f => f.Fork!.Places[0], StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.OrderByDescending(f => ExeMask.IsForAll(f.Exe)).First())
-            .Select(f => Make(f.Exe, f.Fork!)).OfType<FoundProgram>().ToList();
+            .Select(g => (Exes: g.Any(f => _sources.IsSafe(f.Exe)) ? g.Where(f => _sources.IsSafe(f.Exe)).Select(f => f.Exe).ToArray() : [.. g.Select(f => f.Exe)], Fork: g.First().Fork!))
+            .Select(g => Make(g.Exes, g.Fork)).OfType<FoundProgram>().ToList();
 
-        FoundProgram? Make(string exe, Fork fork)
+        FoundProgram? Make(string[] exes, Fork fork)
         {
+            var exe = exes[0];
+            // Кого пускать, под охраной уже решено.
+            var closed = guarded is not null && fork.Places.Any(p => guarded.Contains(p, StringComparer.OrdinalIgnoreCase));
+            // Записаться в браузеры может кто угодно, и порядок в реестре ничего не доказывает.
+            string[] rivals = closed || exes.Select(_sources.Publisher).Distinct().Count() == 1 ? [] : exes;
             var publisher = _sources.Publisher(exe);
             var entry = families.Single(e => e.Id == fork.Family) with
             {
                 Name = BrowserFork.NameOf(exe, _sources.ProductName(exe), catalog), Exe = [exe], Publisher = publisher, IsFork = true,
                 // Без подписи отличить настоящий файл от подделки нечем, остаётся место, куда пишет только администратор.
-                Support = publisher is not null || ExeMask.IsForAll(exe) ? SupportState.Ready : SupportState.Planned,
+                Support = closed || rivals.Length == 0 && (publisher is not null || _sources.IsSafe(exe)) ? SupportState.Ready : SupportState.Planned,
             };
             var looks = fork.Places.Select(p => Look(entry with { Id = ProgramId.OfCopy(fork.Family, p), Data = [p] })).OfType<FoundProgram>().ToArray();
-            return looks.FirstOrDefault(l => l.HasData) ?? looks.FirstOrDefault();
+            return (looks.FirstOrDefault(l => l.HasData) ?? looks.FirstOrDefault()) is { } look ? look with { Rivals = rivals } : null;
         }
     }
 

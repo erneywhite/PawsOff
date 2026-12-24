@@ -308,9 +308,9 @@ public sealed class ProgramsViewModel(
                 continue;
             foreach (var p in all.Where(p => p.Ready))
                 yield return new ItemRow(p.Id, Name(p.Id), IconOf(p), Mark(p), LockOf(p));
-            foreach (var group in all.Where(p => !p.Ready).GroupBy(p => p.NoSignature).OrderBy(g => g.Key))
+            foreach (var group in all.Where(p => !p.Ready).GroupBy(NoteOf).OrderByDescending(g => g.Key == "Programs_Soon"))
             {
-                yield return new NoteRow(Loc.T(group.Key ? "Programs_NoSignature" : "Programs_Soon"));
+                yield return new NoteRow(Loc.T(group.Key));
                 foreach (var p in group)
                     yield return new ItemRow(p.Id, Name(p.Id), IconOf(p), "", "");
             }
@@ -334,6 +334,8 @@ public sealed class ProgramsViewModel(
         string LockOf(ProgramCard p) => _marked.Contains(p.Id) || p.Choice != ProgramChoice.Guard ? ""
             : IsClosed(p) ? "closed" : "open";
     }
+
+    internal static string NoteOf(ProgramCard p) => p.Rivals.Count > 0 ? "Programs_Rivals" : p.NoSignature ? "Programs_NoSignature" : "Programs_Soon";
 
     private bool IsClosed(ProgramCard p) => p.Choice == ProgramChoice.Guard
         && _states.GetValueOrDefault(p.Id)?.Status is null or ProtectionStatus.Protected;
@@ -359,16 +361,18 @@ public sealed class ProgramsViewModel(
         if (card is { IsFork: true, Ready: true })
             facts.Add(new(Loc.T("Detail_Fork"), Loc.T(card.Publisher is null ? "Fork_NoSignature" : "Fork_Signed")));
         // Без подписи то же самое уже сказано внизу страницы.
-        if (state?.Loose == true || !card.NoSignature && card.Kind == ProgramKind.Browser && card.ExePath is { } exe && !ExeMask.IsForAll(exe))
+        if (state?.Loose == true || !card.NoSignature && card.Rivals.Count == 0 && card.Kind == ProgramKind.Browser && card.ExePath is { } exe && !ExeMask.IsForAll(exe))
             facts.Add(new(Loc.T("Detail_Loose"), Loc.T("Problem_Loose")));
         facts.Add(new(Loc.T("Detail_Risk"), Loc.T("Risk_" + card.Kind)));
         if (card.Places.Count > 0)
             facts.Add(new(Loc.T("Detail_Places"), string.Join('\n', card.Places.Select(EventText.ShortFolder)), IsCode: true));
+        if (card.Rivals.Count > 0)
+            facts.Add(new(Loc.T("Detail_Rivals"), string.Join('\n', card.Rivals.Select(EventText.ShortFolder)), IsCode: true));
         if (card.Move is { } move)
             facts.Add(new(Loc.T("Detail_Was"), EventText.ShortFolder(move.From), IsCode: true));
         if (card.Unclear is { } unclear)
             facts.Add(new(Loc.T("Detail_Unclear"), EventText.ShortFolder(unclear), IsCode: true));
-        if (card.Publisher is { } publisher)
+        if (card.Rivals.Count == 0 && card.Publisher is { } publisher)
             facts.Add(new(Loc.T("Detail_Publisher"), publisher));
         if (state is { Plugins.Count: > 0 })
             facts.Add(new(Loc.T("Detail_Plugins"), string.Join('\n', state.Plugins.Select(EventText.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Select(EventText.Visible)), IsCode: true));
@@ -380,7 +384,8 @@ public sealed class ProgramsViewModel(
             Name = Name(card.Id),
             Icon = IconOf(card),
             IsBad = bad && !marked,
-            Status = card.NoSignature ? Loc.T("Page_NoSignature")
+            Status = card.Rivals.Count > 0 ? Loc.T("Page_Rivals")
+                : card.NoSignature ? Loc.T("Page_NoSignature")
                 : !card.Ready ? Loc.T("Page_Soon")
                 : !card.CanChoose ? Loc.T("Page_NoLogin")
                 : _busy == card.Id ? Loc.T("Page_Busy")
@@ -403,7 +408,7 @@ public sealed class ProgramsViewModel(
             Facts = facts,
             PluginSay = fresh.Count == 0 ? "" : Loc.F(fresh.Count == 1 ? "Page_Plugin" : "Page_Plugins", string.Join(", ", fresh.Select(p => EventText.Visible(EventText.FileName(p.Path)))), card.Name),
             PluginMine = Loc.T(fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
-            Tail = card.Ready ? "" : Loc.T(card.NoSignature ? "Page_NoSignatureTail" : "Page_SoonTail"),
+            Tail = card.Ready ? "" : Loc.T(card.Rivals.Count > 0 ? "Page_RivalsTail" : !card.NoSignature ? "Page_SoonTail" : card.ExePath is { } place && ExeMask.IsForAll(place) ? "Page_NoUacTail" : "Page_NoSignatureTail"),
             HasPaw = guarded && !bad && !marked && !moved && !HasBar && fresh.Count == 0,
         };
     }

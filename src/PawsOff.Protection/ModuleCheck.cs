@@ -60,8 +60,11 @@ internal static class ModuleCheck
 
     // Подпись можно купить или взять чужой уязвимый модуль. Рядом с браузером, поставленным в профиль, таким не место.
     // Без UAC пользователь пишет везде, а в общих папках лежат драйверы и антивирусы: их не трогаем.
-    internal static bool IsTrusted(string path, string? publisher, string? onlyFrom) => onlyFrom is null || publisher == onlyFrom
-        || publisher is "Microsoft Corporation" or "Microsoft Windows" || PawsOff.Core.ExeMask.IsForAll(path);
+    // Издателям из каталога верим: «Захват игры» OBS кладёт свою dll в чужие окна, и браузер посреди эфира лишился бы данных.
+    private static readonly HashSet<string> Known = [.. PawsOff.Core.Catalog.ProgramCatalog.Load().Where(e => e.Support == PawsOff.Core.Catalog.SupportState.Ready).Select(e => e.Publisher).OfType<string>()];
+
+    internal static bool IsTrusted(string path, string? publisher, string? onlyFrom) => onlyFrom is null || publisher == onlyFrom || publisher is not null && Known.Contains(publisher)
+        || publisher is "Microsoft Corporation" or "Microsoft Windows" || PawsOff.Core.ExeMask.IsForAll(path) || Signatures.InWindows(path);
 
     // Опасен файл без подписи в месте, куда пользователь может писать без прав администратора.
     internal static string? Suspicious(string device, int pid, Plugins plugins, string? onlyFrom = null)

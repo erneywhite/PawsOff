@@ -669,4 +669,10 @@
   <data name="Fork_Signed" xml:space="preserve"><value>Этого браузера нет в моём списке, я узнал его по устройству. К его данным пущу только файл с подписью издателя, который указан ниже. Если издатель тебе незнаком, сначала выясни, откуда взялась эта программа.</value></data>
   <data name="Fork_NoSignature" xml:space="preserve"><value>Этого браузера нет в моём списке, я узнал его по устройству. Цифровой подписи у него нет, поэтому к данным пущу только файл из его папки в Program Files: там файлы меняет только администратор.</value></data>
   <data name="Wiz_ForkFrom" xml:space="preserve"><value>Издатель: {0}</value></data>
+  <data name="Programs_Rivals" xml:space="preserve"><value>Не могу охранять: спорный профиль</value></data>
+  <data name="Page_Rivals" xml:space="preserve"><value>Не могу охранять: на этот профиль претендуют две программы</value></data>
+  <data name="Page_RivalsTail" xml:space="preserve"><value>Они подписаны по-разному, и кто из них настоящий браузер, я не вижу. Если какую-то из них ставил не ты, удали её, и я смогу сторожить оставшуюся.</value></data>
+  <data name="Detail_Rivals" xml:space="preserve"><value>Кто претендует</value></data>
+  <data name="Page_NoUacTail" xml:space="preserve"><value>Он стоит в Program Files, но контроль учётных записей (UAC) в Windows выключен, и файлы там может подменить любая программа. Отличить браузер от подделки мне нечем, и охрана была бы только для вида. Если включить UAC и перезагрузить компьютер, я смогу его сторожить.</value></data>
+  <data name="Wiz_Cannot" xml:space="preserve"><value>Не могу охранять</value></data>
 </root>

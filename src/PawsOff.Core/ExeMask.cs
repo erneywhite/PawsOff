@@ -27,10 +27,13 @@ public static class ExeMask
         return masks.Any(m => Matches(m, exe)) ? masks : [];
     }
 
-    private static readonly string[] Common = [.. new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.Windows }
+    private static readonly string[] Common = [.. new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }
         .Select(f => Environment.GetFolderPath(f) + "\\")];
 
-    /// <summary>В этих папках файлы меняет только администратор. В остальных обычно может любая программа.</summary>
+    /// <summary>
+    /// В Program Files файлы меняет только администратор, если не выключен UAC. Папки Windows здесь нет: в C:\Windows\Tasks
+    /// и ещё в нескольких местах пишет кто угодно.
+    /// </summary>
     public static bool IsForAll(string path) => Common.Any(c => path.StartsWith(c, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Точные пути помощников: у OBS встроенный браузер это отдельный exe.</summary>

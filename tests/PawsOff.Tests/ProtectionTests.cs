@@ -89,7 +89,19 @@ public sealed class ProtectionTests : IDisposable
         File.WriteAllText(here, "");
         Assert.True((Vault("a") with { Kind = ProgramKind.Browser, Exe = here }).IsLoose());
         Assert.False((Vault("a") with { Kind = ProgramKind.Messenger, Exe = here }).IsLoose());
-        Assert.False((Vault("a") with { Kind = ProgramKind.Browser, Exe = Environment.ExpandEnvironmentVariables(@"%WINDIR%\explorer.exe") }).IsLoose());
+        // Место в профиле само не появляется, а записанное прошлой версией уходит.
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        Assert.All(Mine("firefox").Masks, m => Assert.False(m.StartsWith(local, StringComparison.OrdinalIgnoreCase), m));
+        var old = Vault("firefox") with { UserSid = me.User!.Value, Kind = ProgramKind.Browser, Publisher = "x", Masks = [local + @"\Mozilla Firefox\firefox.exe"] };
+        Assert.DoesNotContain(old.Masks[0], old.WithRules(catalog).Masks);
+
+        // Прежний файл исчез, а в Program Files есть новый: старое место больше не действует.
+        var installed = Directory.EnumerateFiles(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + @"\dotnet", "dotnet.exe").First();
+        var moved = Vault("a") with { Kind = ProgramKind.Browser, Exe = here, Masks = [installed, @"C:\u\*\a.exe"] };
+        Assert.Equal(here, moved.WithoutOldPlace().Exe);
+        File.Delete(here);
+        Assert.Equal(installed, moved.WithoutOldPlace().Exe);
+        Assert.Equal([installed], moved.WithoutOldPlace().Masks);
     }
 
     [Theory]
@@ -242,6 +254,8 @@ public sealed class ProtectionTests : IDisposable
     [InlineData("firefox.exe -- -marionette", "marionette")]
     [InlineData("firefox.exe -osint -url https://example.com/?marionette=1", null)]
     [InlineData("firefox.exe marionette", null)]
+    [InlineData("firefox.exe -osint -url https://example.com/?next=/marionette&a=-marionette", null)]
+    [InlineData("firefox.exe \"a\"\" -marionette=1 \"", "marionette")]
     [InlineData("firefox.exe -contentproc -greomni a.ja", null)]
     [InlineData("firefox.exe -contentproc -marionette", "marionette")]
     [InlineData("firefox.exe \"a\"\" -marionette \"", "marionette")]
@@ -273,6 +287,7 @@ public sealed class ProtectionTests : IDisposable
     [InlineData(@"C:\Users\u\AppData\Local\Vivaldi\a.dll", "Some Company", false)]
     [InlineData(@"C:\Users\u\AppData\Local\Vivaldi\a.dll", null, false)]
     [InlineData(@"C:\Program Files\Antivirus\a.dll", "Some Company", true)]
+    [InlineData(@"C:\ProgramData\obs-studio-hook\graphics-hook64.dll", "OBS Project, LLC", true)]
     public void Strange_signature_does_not_pass_next_to_a_browser(string path, string? publisher, bool trusted)
     {
         Assert.Equal(trusted, ModuleCheck.IsTrusted(path, publisher, "Vivaldi Technologies AS"));

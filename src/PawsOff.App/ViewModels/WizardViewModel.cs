@@ -269,7 +269,7 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
             foreach (var card in all.Where(c => c.CanChoose))
                 yield return Row(card, names[card.Id]);
             if (all.Any(c => !c.CanChoose))
-                yield return new SoonRow(Loc.T(all.Where(c => !c.CanChoose).All(c => c.NoSignature) ? "Programs_NoSignature" : "Wiz_Soon"), [.. all.Where(c => !c.CanChoose).Select(c => new SoonItem(names[c.Id], ProgramsViewModel.IconOf(c), Loc.T(c.NoSignature ? "Programs_NoSignature" : "Steal_" + c.Kind)))]);
+                yield return new SoonRow(Loc.T(all.Where(c => !c.CanChoose).All(c => c.NoSignature || c.Rivals.Count > 0) ? "Wiz_Cannot" : "Wiz_Soon"), [.. all.Where(c => !c.CanChoose).Select(c => new SoonItem(names[c.Id], ProgramsViewModel.IconOf(c), Loc.T(c.NoSignature || c.Rivals.Count > 0 ? ProgramsViewModel.NoteOf(c) : "Steal_" + c.Kind)))]);
         }
 
         foreach (var (key, known) in new[] { (Unknown, false), (Harmless, true) })
