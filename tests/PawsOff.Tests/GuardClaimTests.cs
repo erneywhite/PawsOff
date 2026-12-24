@@ -89,6 +89,14 @@ public sealed class GuardClaimTests
     public void Only_the_real_helper_is_refused_silently(string path, string? publisher, bool quiet) =>
         Assert.Equal(quiet, Check("firefox", Me + @"\AppData\Roaming\Mozilla\Firefox\Profiles", @"C:\Program Files\Mozilla Firefox\firefox.exe")!.IsQuiet(path, publisher));
 
+    [Theory]
+    [InlineData(@"C:\Program Files\Google\Chrome\Application\159.0.8154.113\Installer\setup.exe", "Google LLC", true)]
+    [InlineData(@"C:\Program Files\Google\Chrome\Application\159.0.8154.113\Installer\setup.exe", null, false)]
+    [InlineData(@"C:\Program Files\Google\Chrome\Application\setup.exe", "Google LLC", false)]
+    [InlineData(@"C:\Temp\159\Installer\setup.exe", "Google LLC", false)]
+    public void Installer_of_any_version_is_refused_silently(string path, string? publisher, bool quiet) =>
+        Assert.Equal(quiet, Check("chrome", Me + @"\AppData\Local\Google\Chrome\User Data", @"C:\Program Files\Google\Chrome\Application\chrome.exe")!.IsQuiet(path, publisher));
+
     [Fact]
     public void Background_error_goes_to_the_log_and_not_to_the_process()
     {

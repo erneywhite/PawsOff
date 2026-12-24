@@ -265,8 +265,25 @@
     "marks": [
       "Local State"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "load-extension",
+      "disable-extensions-except",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "headless",
+      "dump-dom",
+      "allow-file-access-from-files",
+      "disable-web-security"
+    ],
+    "quiet": [
+      "*\\Installer\\setup.exe"
+    ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
     "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
     "source": "https://chromium.googlesource.com/chromium/src/+/HEAD/docs/user_data_dir.md"

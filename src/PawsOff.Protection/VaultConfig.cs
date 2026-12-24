@@ -47,8 +47,8 @@ public sealed record VaultConfig
 
     /// <summary>Свой помощник, о котором незачем говорить. Имени мало: сверяем и папку, и подпись.</summary>
     public bool IsQuiet(string path, string? publisher) => Publisher is not null && publisher == Publisher
-        && Quiet.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
-        && string.Equals(Path.GetDirectoryName(path), Path.GetDirectoryName(Exe), StringComparison.OrdinalIgnoreCase);
+        && Quiet.Any(q => ExeMask.Matches(Path.GetDirectoryName(Exe) + '\\' + q, path));
+
     public string? LoginFile { get; init; }
 
     /// <summary>Правила из каталога. Берём их при каждом запуске: в новой версии они могут стать строже.</summary>

@@ -59,7 +59,8 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
     public static ScanResult DemoPrograms(params string[] more)
     {
         const string home = @"C:\Users\demo";
-        var catalog = ProgramCatalog.Load().ToDictionary(p => p.Id);
+        // Готов здесь один Telegram: иначе с каждой новой программой в каталоге менялись бы и демо, и снимки окна.
+        var catalog = ProgramCatalog.Load().ToDictionary(p => p.Id, p => p with { Support = p.Id == "telegram" ? SupportState.Ready : SupportState.Planned });
         FoundProgram Found(string id, params string[] places) => new(catalog[id], id == "telegram" ? home + @"\AppData\Roaming\Telegram Desktop\Telegram.exe" : null, [.. places.Select(p => new FoundData(p, FoundBy.UsualPlace))]);
         return new(
             [

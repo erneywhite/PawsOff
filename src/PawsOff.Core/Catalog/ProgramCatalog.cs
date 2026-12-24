@@ -34,7 +34,7 @@ public sealed record CatalogEntry
     /// Имена без черточек.</summary>
     public IReadOnlyList<string> Forbid { get; init; } = [];
 
-    /// <summary>Exe рядом с программой, которым отказываем молча: они приходят при каждом запуске, а пускать их нельзя.</summary>
+    /// <summary>Exe от папки программы, которым отказываем молча: они приходят сами, а пускать их нельзя. Звёздочка вместо версии.</summary>
     public IReadOnlyList<string> Quiet { get; init; } = [];
 
     /// <summary>В папке данных лежат профили, и приметы ищем в каждом. Новый профиль сразу окажется под охраной.</summary>

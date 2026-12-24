@@ -44,6 +44,9 @@ internal sealed class VaultRoot
     /// <returns>null, если она уже не внутри.</returns>
     public string? Locate(SafeFileHandle handle) => IsInside(handle, out var path) ? @"\\?\" + path : null;
 
+    /// <summary>То же место, но от корня тома; пусто для самого корня.</summary>
+    public string? Inside(SafeFileHandle handle) => IsInside(handle, out var path) ? path[_final.Length..] : null;
+
     public bool IsRoot(string located) => located.Length == _final.Length + 4;
 
     private bool HasSafeParent(string name)

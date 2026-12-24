@@ -3,7 +3,7 @@ using System.IO.MemoryMappedFiles;
 using PawsOff.Core;
 using PawsOff.Ipc;
 
-// good <папка> <отчёт> | stranger <папка> <отчёт> | tick <файл> | client <решение> <отчёт> <секунд>
+// good <папка> <отчёт> | box <папка> <отчёт> | stranger <папка> <отчёт> | tick <файл> | client <решение> <отчёт> <секунд>
 var report = args[0] == "tick" ? args[1] : args[2];
 void Log(string text) => File.AppendAllText(report, $"{DateTime.Now:HH:mm:ss.fff} {text}{Environment.NewLine}");
 void Try(string what, Func<object?> action)
@@ -15,6 +15,7 @@ void Try(string what, Func<object?> action)
 switch (args[0])
 {
     case "good": Good(args[1]); break;
+    case "box": Box.Run(args[1], Try); Log("КОНЕЦ"); break;
     case "stranger": Stranger(args[1]); break;
     case "tick": Tick(args[1]); break;
     case "client": await Client(Enum.Parse<UserDecision>(args[1]), int.Parse(args[3])); break;

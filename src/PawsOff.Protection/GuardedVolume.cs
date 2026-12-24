@@ -23,8 +23,8 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     private readonly VaultRoot _root = new(root);
 
     // Видимые права как у обычной папки пользователя: решает не ACL, а проверка программы.
-    private readonly byte[] _security = Descriptor(
-        $"O:{userSid}G:{userSid}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{userSid})");
+    private readonly VisibleRights _rights = new(Descriptor(
+        $"O:{userSid}G:{userSid}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{userSid})"));
 
     private readonly byte[] _readOnly = Descriptor("O:SYG:SYD:P(A;;FA;;;SY)(A;;FR;;;WD)");
 
@@ -103,18 +103,29 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         }
 
         if (security is not null)
-            security = ini is null ? _security : _readOnly;
+            security = ini is null ? _rights.Of(name, (attributes & (uint)FileAttributes.Directory) != 0) : _readOnly;
         return STATUS_SUCCESS;
     }
 
     public override int GetSecurity(object node, object desc, ref byte[] security)
     {
-        security = _security;
+        var opened = (Opened)desc;
+        security = _root.Inside(opened.Handle) is { } path ? _rights.Of(path, opened.Directory) : _readOnly;
         return STATUS_SUCCESS;
     }
 
     // Права на настоящих файлах не меняем: они должны оставаться доступны только SYSTEM.
-    public override int SetSecurity(object node, object desc, AccessControlSections sections, byte[] security) => STATUS_SUCCESS;
+    public override int SetSecurity(object node, object desc, AccessControlSections sections, byte[] security)
+    {
+        var opened = (Opened)desc;
+        if (_root.Inside(opened.Handle) is not { } path)
+            return STATUS_ACCESS_DENIED;
+        byte[] changed = null!;
+        var status = ModifySecurityDescriptorEx(_rights.Of(path, opened.Directory), sections, security, ref changed);
+        if (status != STATUS_SUCCESS)
+            return status;
+        return _rights.Set(path, changed) ? STATUS_SUCCESS : STATUS_INSUFFICIENT_RESOURCES;
+    }
 
     public override int Create(string name, uint options, uint access, uint attributes, byte[] security, ulong allocation,
         out object node, out object desc, out FspFileInfo info, out string normalized)
@@ -225,6 +236,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         var handle = ((Opened)desc).Handle;
         SetDisposition(handle, true);
         handle.Dispose();
+        _rights.Remove(name);
     }
 
     public override void Close(object node, object desc) => ((Opened)desc).Handle.Dispose();
@@ -303,7 +315,10 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     {
         if (Badge(from) is not null || Badge(to) is not null)
             return STATUS_ACCESS_DENIED;
-        return _root.Move(from, to, replace) ? STATUS_SUCCESS : LastStatus();
+        if (!_root.Move(from, to, replace))
+            return LastStatus();
+        _rights.Move(from, to);
+        return STATUS_SUCCESS;
     }
 
     public override bool ReadDirectoryEntry(object node, object desc, string pattern, string marker,
