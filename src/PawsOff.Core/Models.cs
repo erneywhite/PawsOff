@@ -16,6 +16,15 @@ public enum ProgramKind { Telegram, Discord, Browser, Ssh, Other, Messenger, Gam
 /// <summary>Состояние охраны одной программы.</summary>
 public enum ProtectionStatus { Off, Observing, Protected, Error }
 
+/// <summary>Причины, по которым охрана не включилась и о которых окно говорит своими словами. Остальные приходят текстом ошибки.</summary>
+public static class GuardProblem
+{
+    /// <summary>Нет папки с данными: обычно отключён диск.</summary>
+    public const string NoData = "NoData";
+    /// <summary>WinFsp не установлен или повреждён.</summary>
+    public const string NoDriver = "NoDriver";
+}
+
 public sealed record ProtectedProgramState(
     string Id,
     string Name,

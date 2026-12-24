@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Fsp;
+using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using PawsOff.Core;
 
@@ -154,8 +156,16 @@ public sealed class WinFspGuard : IGuard
         {
             Lower(vault);
             vault.RetryAt = Environment.TickCount64 + (long)RetryEvery.TotalMilliseconds;
-            Set(vault, ProtectionStatus.Error, ex.Message);
-            _log($"{vault.Config.Id}: охрана не включилась: {ex}");
+            var problem = ex switch
+            {
+                DirectoryNotFoundException when !Directory.Exists(vault.Config.RealPath) => GuardProblem.NoData,
+                DllNotFoundException => GuardProblem.NoDriver,
+                _ => ex.Message,
+            };
+            // Попытки идут каждые пять секунд, одну и ту же причину пишем один раз.
+            if (vault.Status != ProtectionStatus.Error || vault.Problem != problem)
+                _log($"{vault.Config.Id}: охрана не включилась: {ex}");
+            Set(vault, ProtectionStatus.Error, problem);
         }
     }
 
@@ -165,6 +175,7 @@ public sealed class WinFspGuard : IGuard
         if (!Directory.Exists(config.RealPath))
             throw new DirectoryNotFoundException($"Нет папки с данными: {config.RealPath}");
         SystemFolders.EnsurePrivate(config.RealPath);
+        EnsureDriver();
 
         // Пока службы не было, на этом месте могли создать папку или чужую ссылку. Не удаляем, отодвигаем.
         if (Native.GetFileAttributes(config.ViewPath) != Native.InvalidAttributes && !Linked(vault))
@@ -192,6 +203,16 @@ public sealed class WinFspGuard : IGuard
             throw new IOException($"Ссылка ведёт не туда: {config.ViewPath}");
         SystemFolders.MarkLink(config.ViewPath, custom: _badge is not null);
         vault.Identity.GuardedFrom(DateTimeOffset.Now);
+    }
+
+    // Если WinFsp не загрузится внутри своей обёртки, .NET запомнит неудачу до конца процесса, и следующие
+    // попытки будут бесполезны. Поэтому сначала пробуем сами, тем же путём, что и обёртка.
+    private static void EnsureDriver()
+    {
+        var folder = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\WinFsp", "InstallDir", null) as string
+            ?? throw new DllNotFoundException("WinFsp не установлен");
+        if (!NativeLibrary.TryLoad(Path.Combine(folder, "bin", "winfsp-x64.dll"), out _))
+            throw new DllNotFoundException($"WinFsp не загрузился: {folder}");
     }
 
     private bool Linked(Vault vault) =>

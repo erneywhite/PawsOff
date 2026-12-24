@@ -140,6 +140,8 @@
   <data name="Detail_Risk" xml:space="preserve"><value>If it is stolen</value></data>
   <data name="Detail_Publisher" xml:space="preserve"><value>Expected signature</value></data>
   <data name="Detail_Denials" xml:space="preserve"><value>Denials</value></data>
+  <data name="Problem_NoData" xml:space="preserve"><value>I can't find the data folder. If it is on a disconnected drive, connect it and I will carry on by myself.</value></data>
+  <data name="Problem_NoDriver" xml:space="preserve"><value>WinFsp is missing or damaged, and I can't lock folders without it. Reinstall it and I will carry on by myself.</value></data>
   <data name="Detail_Problem" xml:space="preserve"><value>Problem</value></data>
   <data name="Guard_Recent" xml:space="preserve"><value>Latest denials</value></data>
   <data name="Guard_AllJournal" xml:space="preserve"><value>Full journal</value></data>

@@ -136,7 +136,8 @@ public sealed class MainViewModel : ViewModelBase
             if (program.Status != ProtectionStatus.Off)
                 fields.Add(new(Loc.T("Detail_Denials"), Loc.F("Denials_Week", denials)));
             if (program.Problem is { } problem)
-                fields.Add(new(Loc.T("Detail_Problem"), problem));
+                fields.Add(new(Loc.T("Detail_Problem"),
+                    problem is GuardProblem.NoData or GuardProblem.NoDriver ? Loc.T("Problem_" + problem) : problem));
             return fields;
         }
     }

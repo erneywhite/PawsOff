@@ -140,6 +140,8 @@
   <data name="Detail_Risk" xml:space="preserve"><value>Чем грозит кража</value></data>
   <data name="Detail_Publisher" xml:space="preserve"><value>Чью подпись жду</value></data>
   <data name="Detail_Denials" xml:space="preserve"><value>Отказы</value></data>
+  <data name="Problem_NoData" xml:space="preserve"><value>Не вижу папку с данными. Если она на отключённом диске, подключи его, и я продолжу сам.</value></data>
+  <data name="Problem_NoDriver" xml:space="preserve"><value>WinFsp не установлен или повреждён, а без него я не могу закрывать папки. Переустанови его, и я продолжу сам.</value></data>
   <data name="Detail_Problem" xml:space="preserve"><value>Что не так</value></data>
   <data name="Guard_Recent" xml:space="preserve"><value>Последние отказы</value></data>
   <data name="Guard_AllJournal" xml:space="preserve"><value>Весь журнал</value></data>
