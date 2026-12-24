@@ -432,4 +432,5 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Settings_Unmute" xml:space="preserve"><value>Notify about all</value></data>
   <data name="Toast_KilledBroken" xml:space="preserve"><value>I restarted, but protection is not back on everywhere yet.</value></data>
   <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>I opened it again.</value></data>
+  <data name="Toast_At" xml:space="preserve"><value>This happened at {0}, while your screen was busy.</value></data>
 </root>

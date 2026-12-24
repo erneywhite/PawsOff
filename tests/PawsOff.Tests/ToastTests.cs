@@ -150,6 +150,85 @@ public class ToastTests
     }
 
     [Fact]
+    public void Kill_is_shown_over_a_game_and_repeated_after_it()
+    {
+        _busy = true;
+        _queue.Self(Killed(), true);
+        Assert.False(Assert.IsType<SelfToast>(_queue.Current).Again);
+        Wait(14);
+        Assert.NotNull(_queue.Current);
+        Wait(2);
+        Assert.Null(_queue.Current);
+        Wait(60);
+        Assert.Null(_queue.Current);
+        Assert.True(_queue.NeedsTick);
+        _busy = false;
+        Wait(1);
+        Assert.True(Assert.IsType<SelfToast>(_queue.Current).Again);
+        Wait(17);
+        Assert.Null(_queue.Current);
+        Assert.False(_queue.NeedsTick);
+    }
+
+    [Fact]
+    public void Failure_is_shown_over_a_game_and_repeated_after_it()
+    {
+        _busy = true;
+        _queue.Program(State("a", ProtectionStatus.Error));
+        Wait(16);
+        Assert.IsType<FailedToast>(_queue.Current);
+        Wait(16);
+        Assert.Null(_queue.Current);
+        Wait(60);
+        Assert.Null(_queue.Current);
+        _busy = false;
+        Wait(1);
+        Assert.IsType<FailedToast>(_queue.Current);
+        Wait(60);
+        Assert.IsType<FailedToast>(_queue.Current);
+    }
+
+    [Fact]
+    public void Closed_by_hand_over_a_game_is_not_repeated()
+    {
+        _busy = true;
+        _queue.Self(Killed(), true);
+        Wait(1);
+        _queue.Dismiss();
+        _busy = false;
+        Wait(5);
+        Assert.Null(_queue.Current);
+    }
+
+    [Fact]
+    public void Game_closed_while_a_kill_is_on_screen_gives_it_full_time()
+    {
+        _busy = true;
+        _queue.Self(Killed(), true);
+        Wait(12);
+        _busy = false;
+        Wait(14);
+        Assert.NotNull(_queue.Current);
+        Wait(2);
+        Assert.Null(_queue.Current);
+    }
+
+    [Fact]
+    public void Kill_over_a_game_leaves_denials_waiting()
+    {
+        _busy = true;
+        Deny(Chrome);
+        _queue.Self(Killed(), true);
+        Wait(20);
+        Assert.Null(_queue.Current);
+        _busy = false;
+        Wait(1);
+        Assert.IsType<SelfToast>(_queue.Current);
+        Wait(16);
+        Assert.True(Assert.IsType<DeniedToast>(_queue.Current).Away);
+    }
+
+    [Fact]
     public void Failure_waits_for_repair_and_stays_until_fixed()
     {
         _queue.Program(State("telegram", ProtectionStatus.Error, GuardProblem.NoData));

@@ -20,7 +20,8 @@ public sealed record MutedToast(MutedProgram Program) : Toast;
 public sealed record GuardOnToast(string? Name) : Toast;
 
 /// <param name="Broken">Охрана включена не у всех: «снова включена» говорить нельзя.</param>
-public sealed record SelfToast(SelfEvent Event, bool Broken = false) : Toast;
+/// <param name="Again">Повтор после игры: надо сказать, когда это было.</param>
+public sealed record SelfToast(SelfEvent Event, bool Broken = false, bool Again = false) : Toast;
 
 /// <param name="Problem">null, если причины у программ разные или своих слов для неё нет.</param>
 public sealed record FailedToast(IReadOnlyList<string> Ids, IReadOnlyList<string> Names, string? Problem) : Toast;
@@ -34,10 +35,10 @@ public enum ToastChange { Shown, Bumped, Refreshed, Hidden }
 /// Что, когда и сколько показывать. Уведомление всегда одно: повтор той же программы прибавляет счётчик,
 /// другая добавляет строку. Время идёт только в <see cref="Tick"/>, поэтому всё проверяется без окна.
 /// </summary>
-/// <param name="isBusy">Экран занят игрой или показом: молчим, потом расскажем одним уведомлением.</param>
+/// <param name="isBusy">Экран занят игрой или показом: об отказах молчим и потом рассказываем одним уведомлением, а важное показываем сразу и повторяем после.</param>
 public sealed class ToastQueue(Func<bool> isBusy)
 {
-    public static readonly TimeSpan RepairTime = TimeSpan.FromSeconds(15), LongestDenied = TimeSpan.FromSeconds(24);
+    public static readonly TimeSpan RepairTime = TimeSpan.FromSeconds(15), OverGame = TimeSpan.FromSeconds(15), LongestDenied = TimeSpan.FromSeconds(24);
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(300), LongestStep = TimeSpan.FromSeconds(1);
 
     // Через них работают воры, поэтому заглушить их нельзя, хотя подпись у них настоящая.
@@ -51,15 +52,23 @@ public sealed class ToastQueue(Func<bool> isBusy)
         public required ProtectedProgramState State { get; set; }
         public TimeSpan Age { get; set; }
         public bool Told { get; set; }
+
+        /// <summary>Показали только поверх игры, после неё повторить.</summary>
+        public bool Again { get; set; }
     }
 
     private readonly Dictionary<string, Failure> _failures = [];
     private readonly Dictionary<Guid, int> _seen = [];
+    // shortcut: живёт в памяти окна. Если службу убьют посреди игры, окно откроется заново и об этих отказах
+    // расскажет только журнал. Хранить на диске, если на это пожалуются.
     private readonly List<DeniedItem> _waiting = [];
     private readonly Queue<SelfEvent> _self = new();
+    // Показаны поверх игры. Она могла закрыть их собой, поэтому после неё повторяем.
+    private readonly List<SelfEvent> _again = [];
+    private readonly HashSet<Guid> _repeats = [];
     private StillFailedToast? _still;
     private bool _resumed;
-    private TimeSpan _left, _total, _age, _rest;
+    private TimeSpan _left, _total, _age, _rest, _overGame;
 
     public Toast? Current { get; private set; }
 
@@ -69,7 +78,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     /// <summary>Охраны нет дольше, чем нужно на починку: значок у часов красный.</summary>
     public bool IsDown => _failures.Values.Any(IsDue);
 
-    public bool NeedsTick => Current is not null || HasNext || _failures.Values.Any(f => !f.Told);
+    public bool NeedsTick => Current is not null || HasNext || _again.Count > 0 || _failures.Values.Any(f => !f.Told || f.Again);
 
     /// <summary>Сообщать об обычных отказах.</summary>
     public bool TellDenied { get; set; } = true;
@@ -137,11 +146,20 @@ public sealed class ToastQueue(Func<bool> isBusy)
         if (!fresh || !tell || e.Count <= before || Current is SelfToast now && now.Event.Id == e.Id || _self.Any(s => s.Id == e.Id))
             return;
         if (e.Kind == SelfEventKind.Resumed)
+        {
             _resumed = true;
+            if (Current is not null || isBusy())
+                return;
+        }
         else
+        {
+            _again.RemoveAll(s => s.Id == e.Id);
+            _repeats.Remove(e.Id);
             _self.Enqueue(e);
-        if (isBusy() || Current is SelfToast || e.Kind == SelfEventKind.Resumed && Current is not null)
-            return;
+            if (Current is SelfToast)
+                return;
+        }
+
         // Ошибку покажем ещё раз следом: её вытеснили, а не прочитали.
         Forget(Current as FailedToast);
         Next();
@@ -224,12 +242,11 @@ public sealed class ToastQueue(Func<bool> isBusy)
         foreach (var failure in _failures.Values)
             failure.Age += step;
 
-        if (isBusy())
-        {
-            if (Current is not null)
-                PutBack();
-            return;
-        }
+        var busy = isBusy();
+        if (!busy)
+            AfterGame();
+        else if (Current is not (null or SelfToast or FailedToast))
+            PutBack();
 
         if (Current is not (SelfToast or FailedToast) && _failures.Values.Any(f => IsDue(f) && !f.Told))
         {
@@ -244,12 +261,20 @@ public sealed class ToastQueue(Func<bool> isBusy)
         if (Current is null)
         {
             _rest -= step;
-            if (_rest <= TimeSpan.Zero)
+            if (_rest <= TimeSpan.Zero && (!busy || _self.Count > 0))
                 Next();
             return;
         }
 
-        if (held || _total == TimeSpan.Zero)
+        if (held)
+            return;
+        if (busy && (_overGame += step) >= OverGame)
+        {
+            Postpone();
+            return;
+        }
+
+        if (_total == TimeSpan.Zero)
             return;
         _left -= step;
         _age += step;
@@ -322,26 +347,42 @@ public sealed class ToastQueue(Func<bool> isBusy)
     // Началась игра: недочитанное расскажем после неё.
     private void PutBack()
     {
-        switch (Current)
+        if (Current is DeniedToast denied)
+            _waiting.InsertRange(0, denied.Items);
+        Hide();
+    }
+
+    // Поверх игры важное висит недолго и освобождает угол экрана. Убранное руками не повторяем: его видели.
+    private void Postpone()
+    {
+        if (Current is SelfToast self)
+            _again.Add(self.Event);
+        foreach (var id in (Current as FailedToast)?.Ids ?? [])
+            _failures[id].Again = true;
+        Hide();
+    }
+
+    private void AfterGame()
+    {
+        // Игру закрыли, пока уведомление висело: даём ему полное время.
+        if (_overGame > TimeSpan.Zero && Current is SelfToast)
+            _left = _total;
+        _overGame = TimeSpan.Zero;
+        foreach (var e in _again)
         {
-            case DeniedToast denied:
-                _waiting.InsertRange(0, denied.Items);
-                break;
-            case SelfToast self:
-                _self.Enqueue(self.Event);
-                break;
-            case FailedToast failed:
-                Forget(failed);
-                break;
+            _repeats.Add(e.Id);
+            _self.Enqueue(e);
         }
 
-        Hide();
+        _again.Clear();
+        foreach (var failure in _failures.Values.Where(f => f.Again))
+            failure.Again = failure.Told = false;
     }
 
     private void Next()
     {
         if (_self.TryDequeue(out var self))
-            Show(new SelfToast(self, _failures.Count > 0));
+            Show(new SelfToast(self, _failures.Count > 0, _repeats.Remove(self.Id)));
         else if (_still is { } still)
         {
             _still = null;
@@ -371,7 +412,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
             SelfToast => 15,
             _ => 0,
         });
-        _age = TimeSpan.Zero;
+        _age = _overGame = TimeSpan.Zero;
         Changed?.Invoke(change);
     }
 

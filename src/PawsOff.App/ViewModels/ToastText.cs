@@ -62,7 +62,7 @@ public sealed record ToastView
         {
             Title = t.Name is { } name ? Loc.F("Toast_OnName", name) : Loc.T("Toast_On"), Note = Loc.T("Toast_OnNote"),
         },
-        SelfToast t => Self(t.Event, t.Broken),
+        SelfToast t => Self(t.Event, t.Broken, t.Again),
         FailedToast t => new()
         {
             IsBad = true,
@@ -99,7 +99,7 @@ public sealed record ToastView
         };
     }
 
-    private static ToastView Self(SelfEvent e, bool broken)
+    private static ToastView Self(SelfEvent e, bool broken, bool again)
     {
         var killed = e.Kind is SelfEventKind.Killed or SelfEventKind.WindowKilled;
         List<ToastRow> rows = [];
@@ -116,7 +116,7 @@ public sealed record ToastView
             Title = Loc.T("Self_" + e.Kind),
             Rows = rows,
             Extra = !killed ? "" : e.By is null ? Loc.T("Toast_ByUnknown") : e.By.Parent is null ? Loc.T("Toast_ParentUnknown") : "",
-            Note = (killed ? Loc.T("Toast_" + e.Kind + (broken ? "Broken" : "")) + " " : "") + Loc.T("Toast_NotYou"),
+            Note = (again ? Loc.F("Toast_At", e.LastTime.ToLocalTime().ToString("t", Loc.Culture)) + " " : "") + (killed ? Loc.T("Toast_" + e.Kind + (broken ? "Broken" : "")) + " " : "") + Loc.T("Toast_NotYou"),
             Buttons = [new(ToastAction.SelfJournal, Loc.T("Toast_Details"))],
         };
     }

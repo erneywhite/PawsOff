@@ -432,4 +432,5 @@
   <data name="Settings_Unmute" xml:space="preserve"><value>Сообщать обо всех</value></data>
   <data name="Toast_KilledBroken" xml:space="preserve"><value>Запустился заново, но охрана включена ещё не везде.</value></data>
   <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>Открыл его заново.</value></data>
+  <data name="Toast_At" xml:space="preserve"><value>Это было в {0}, пока экран был занят.</value></data>
 </root>

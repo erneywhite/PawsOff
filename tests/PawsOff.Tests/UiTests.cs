@@ -282,6 +282,7 @@ public class WindowTests
             ("killed-long", new SelfToast(Self(SelfEventKind.WindowKilled, new(strange.Program.Path, strange.Program.Path, new string('U', 60))))),
             ("killed-unknown", new SelfToast(Self(SelfEventKind.Killed, null))),
             ("killed-broken", new SelfToast(Self(SelfEventKind.Killed, null), true)),
+            ("killed-again", new SelfToast(Self(SelfEventKind.Killed, null), true, true)),
             ("pin", new SelfToast(Self(SelfEventKind.PinLocked, null))),
             ("failed", new FailedToast(["t"], ["Telegram"], GuardProblem.NoDriver)),
             ("failed-many", new FailedToast(["t", "s"], ["Telegram", strange.Target], null)),

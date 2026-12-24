@@ -121,6 +121,9 @@ public partial class ToastWindow : Window
         Left = area.Right - Width;
         Top = area.Bottom - Height;
         Show();
+        // Полноэкранная программа тоже бывает поверх всех: встаём над ней, фокус не трогаем.
+        Topmost = false;
+        Topmost = true;
         if (!Animated)
             return;
         Animate(Slide, TranslateTransform.XProperty, TimeSpan.Zero, (0, Edge, null), (180, 0, Out));
