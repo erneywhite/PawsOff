@@ -48,6 +48,9 @@ public sealed record DecoyPlan(string Id, string Place, IReadOnlyList<string> Si
 /// <param name="Born">Когда её «создала» программа.</param>
 public sealed record PlacedDecoy(string Id, string UserSid, string ViewPath, DateTimeOffset Since, DateTimeOffset Born);
 
+/// <param name="Created">По времени узнаём, что папка та же самая.</param>
+public sealed record LeftFolder(string Path, DateTime Created);
+
 public sealed record DecoyState
 {
     public bool Enabled { get; init; } = true;
@@ -56,6 +59,9 @@ public sealed record DecoyState
     public int Count { get; init; }
     public DateTimeOffset NextChange { get; init; }
     public IReadOnlyList<PlacedDecoy> Placed { get; init; } = [];
+
+    /// <summary>Пустые папки, оставленные на месте ушедших приманок.</summary>
+    public IReadOnlyList<LeftFolder> Left { get; init; } = [];
 
     /// <summary>Каким должен стать набор. Меняем по одной: пропади все сразу, это бросилось бы в глаза.</summary>
     /// <param name="free">Программы, чьи места сейчас пусты.</param>
@@ -118,7 +124,7 @@ public static class DecoyRule
     {
         if (PathOf(pid) is not { } path || !IsHand(path))
             return [pid];
-        var host = TheftSignsReader.IsScriptHost(path) ? pid : (int?)null;
+        var host = TheftSignsReader.IsRunner(path) ? pid : (int?)null;
         var parents = Processes.Parents();
         int? master = null;
         for (var (at, step) = (pid, 0); step < 8 && parents.TryGetValue(at, out var parent) && parent > 4 && Processes.StartedAfter(at, parent); at = parent, step++)
@@ -127,7 +133,7 @@ public static class DecoyRule
                 break;
             if (IsHand(above))
             {
-                if (TheftSignsReader.IsScriptHost(above))
+                if (TheftSignsReader.IsRunner(above))
                     host = parent;
                 continue;
             }
@@ -141,7 +147,7 @@ public static class DecoyRule
     }
 
     // Explorer лежит прямо в C:\Windows и сюда не попадает: запущенное из него запустил человек.
-    private static bool IsHand(string path) => TheftSignsReader.IsScriptHost(path)
+    private static bool IsHand(string path) => TheftSignsReader.IsRunner(path)
         || Signatures.InWindows(path) && (path.Contains(@"\System32\", StringComparison.OrdinalIgnoreCase) || path.Contains(@"\SysWOW64\", StringComparison.OrdinalIgnoreCase));
 
     internal static string? PathOf(int pid)

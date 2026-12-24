@@ -20,7 +20,7 @@ Some malware steals no passwords at all. It copies the folder where a messenger 
 - Shows an alert with the program's path, signature, who started it, which files it wanted and its network connections. You can **Terminate and quarantine** it, **Release without access** or **Keep frozen**.
 - Keeps a journal of denials, and of attempts to stop or switch off the guard itself.
 - Asks for a PIN before protection is turned off or a program is taken off guard. If you forget the PIN, there is a recovery key and an emergency command.
-- Sets up decoys: fake folders of programs you don't have. Ordinary programs have nothing to read there. An unsigned program or a script that reads a file in one is frozen, and signed installed programs are simply refused. When you install the real program, its decoy goes away. Decoys can be turned off in Settings.
+- Sets up decoys: fake folders of programs you don't have. Ordinary programs have nothing to read there. An unsigned program or a script that reads a file in one is frozen, and signed installed programs are simply refused. When you install the real program, its decoy goes away. A script or an unsigned tool that walks through all of `AppData`, such as a home-made backup, gets frozen too, so exclude the decoy folders there: Settings lists them. Decoys can be turned off with the PIN.
 
 <img src="assets/readme/journal-en.png" width="820" alt="Journal: denials and the details of one of them">
 
@@ -53,7 +53,7 @@ The program list in the app also contains entries marked "coming soon", such as 
 
 - It is not an antivirus. It does not scan the computer and does not block network traffic.
 - It does not stop malware that has administrator rights and is built to get rid of Pawsoff.
-- It guards only the folders of the programs listed above. Your other files stay as they were.
+- It guards only the folders of the programs listed above. Your other files stay as they were, but decoys add a few fake folders to `AppData`.
 - It does not encrypt anything.
 - It guards files on disk. It does not protect the memory of a running program.
 - It trusts the guarded program. Checks on what runs inside that program can't catch everything.

@@ -83,7 +83,7 @@ public partial class ToastWindow : Window
 
         var hadPaw = Paw.Visibility == Visibility.Visible && DataContext is not null;
         Fill(ToastView.For(toast));
-        if (change == ToastChange.Shown || !IsVisible)
+        if (change is ToastChange.Shown or ToastChange.Returned || !IsVisible)
             Enter();
         else if (Paw.Visibility == Visibility.Visible && Animated)
         {
@@ -96,7 +96,7 @@ public partial class ToastWindow : Window
 
         Wake();
         // Окно не берёт фокус, поэтому экранному диктору о нём надо сказать.
-        if (change != ToastChange.Bumped)
+        if (change is not (ToastChange.Bumped or ToastChange.Returned))
             UIElementAutomationPeer.CreatePeerForElement(Heading)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 

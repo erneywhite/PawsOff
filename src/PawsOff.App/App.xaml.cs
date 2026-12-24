@@ -170,7 +170,7 @@ public partial class App : Application
             if (decoys.Left is not { } left || left.At == lastLeft || left.At < _startedAt)
                 return;
             lastLeft = left.At;
-            _toasts.DecoyLeft(EventText.NameOf(left.Id));
+            _toasts.DecoyLeft(EventText.NameOf(left.Id), left.By);
             _toastWindow!.Wake();
         });
         _main.DecoysAsked += on =>

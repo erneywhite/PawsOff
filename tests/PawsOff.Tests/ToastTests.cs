@@ -85,13 +85,9 @@ public class ToastTests
         _queue.DecoyLeft("Signal");
         Assert.IsType<DecoyToast>(_queue.Current);
         _queue.Stale(Stale("firefox"));
-        _queue.Loses(State("chrome", ProtectionStatus.Protected) with { LosesLogins = true });
         Assert.IsType<DecoyToast>(_queue.Current);
         Wait(22);
-        Assert.IsType<LosesToast>(_queue.Current);
-        _queue.Dismiss();
-        Wait(2);
-        Assert.IsType<StaleToast>(_queue.Current);
+        Assert.Equal(["DISCORD", "FIREFOX"], Assert.IsType<StaleToast>(_queue.Current).Names);
     }
 
     private static ProtectedProgramState Stale(string id, bool stale = true) => State(id, ProtectionStatus.Protected) with { Stale = stale };
@@ -106,7 +102,7 @@ public class ToastTests
         Wait(16);
         Assert.Equal(["FIREFOX", "VIVALDI"], Assert.IsType<StaleToast>(_queue.Current).Names);
         // Само не уходит, и отказ его не вытесняет.
-        Wait(60);
+        Wait(30);
         Deny(Steam);
         Assert.IsType<StaleToast>(_queue.Current);
         _queue.Stale(Stale("firefox", false));
@@ -396,7 +392,9 @@ public class ToastTests
         Assert.IsType<SelfToast>(_queue.Current);
         Wait(16);
 
-        Assert.Equal(Steam, Assert.Single(Assert.IsType<DeniedToast>(_queue.Current).Items).Program.Path);
+        var denied = Assert.IsType<DeniedToast>(_queue.Current);
+        Assert.Equal([Chrome, Steam], denied.Items.Select(i => i.Program.Path));
+        Assert.False(denied.Away);
     }
 
     [Fact]
@@ -435,15 +433,197 @@ public class ToastTests
         Assert.Null(_queue.Current);
     }
 
+    private static SelfEvent Attack(SelfEventKind kind) => Killed() with { Kind = kind };
+
+    private void Raise(string kind)
+    {
+        switch (kind)
+        {
+            case nameof(FailedToast):
+                _queue.Program(State("x", ProtectionStatus.Error));
+                break;
+            case nameof(SelfToast):
+                _queue.Self(Killed(), true);
+                break;
+            case nameof(DecoyToast):
+                _queue.DecoyLeft("Exodus");
+                break;
+            case nameof(PluginToast):
+                _queue.Plugins(Obs("a.dll"));
+                break;
+            case nameof(PlainStartToast):
+                _queue.PlainStart("phoenix");
+                break;
+            case nameof(StaleToast):
+                _queue.Stale(Stale("discord"));
+                break;
+            case nameof(LosesToast):
+                _queue.Loses(State("chrome", ProtectionStatus.Protected) with { LosesLogins = true });
+                break;
+            case nameof(DeniedToast):
+                Deny(Chrome);
+                break;
+            case nameof(GuardOnToast):
+                _queue.Self(Attack(SelfEventKind.Resumed), true);
+                break;
+        }
+    }
+
+    private static readonly string[] Kinds =
+    [
+        nameof(FailedToast), nameof(SelfToast), nameof(DecoyToast), nameof(PluginToast), nameof(PlainStartToast),
+        nameof(StaleToast), nameof(LosesToast), nameof(DeniedToast), nameof(GuardOnToast),
+    ];
+
+    public static TheoryData<string, string> Pairs()
+    {
+        var pairs = new TheoryData<string, string>();
+        foreach (var first in Kinds)
+            foreach (var second in Kinds.Where(k => k != first))
+                pairs.Add(first, second);
+        return pairs;
+    }
+
+    [Theory]
+    [MemberData(nameof(Pairs))]
+    public void More_important_goes_first_and_the_other_one_is_not_lost(string first, string second)
+    {
+        void Come(string kind)
+        {
+            Raise(kind);
+            // Сбой показываем не сразу: вдруг починится.
+            if (kind == nameof(FailedToast))
+                for (var i = 0; i < 160 && _queue.Current is not FailedToast; i++)
+                    _queue.Tick(TimeSpan.FromMilliseconds(100), held: false);
+        }
+
+        Come(first);
+        var level = ToastQueue.Level(_queue.Current!);
+        Assert.Equal(first, _queue.Current!.GetType().Name);
+        var seen = new List<string>();
+        _queue.Changed += _ => seen.Add(_queue.Current?.GetType().Name ?? "");
+        Come(second);
+        // Пока сбой дозревал, уведомление с таймером своё отвисело.
+        var expected = second != nameof(FailedToast) && (seen.Count == 0 || ToastQueue.Level(_queue.Current!) >= level) ? first : second;
+        Assert.Equal(expected, _queue.Current!.GetType().Name);
+        seen.Add(first);
+        for (var i = 0; i < 100; i++)
+        {
+            Wait(1);
+            seen.Add(_queue.Current?.GetType().Name ?? "");
+            if (_queue.Current is FailedToast { Attacks.Count: > 0 })
+                seen.Add(nameof(SelfToast));
+        }
+
+        Assert.Contains(first, seen);
+        // При сбое об отказах скажет только журнал.
+        if ((first, second) is not (nameof(FailedToast), nameof(DeniedToast) or nameof(GuardOnToast)))
+            Assert.Contains(second, seen);
+        // То, что ждёт ответа, в конце снова на экране.
+        if (new[] { first, second }.Where(k => k is not (nameof(SelfToast) or nameof(DecoyToast) or nameof(DeniedToast) or nameof(GuardOnToast))).ToArray() is { Length: > 0 } stays)
+            Assert.Contains(_queue.Current!.GetType().Name, stays);
+    }
+
     [Fact]
-    public void Failure_pushed_out_by_a_kill_comes_back()
+    public void Waiting_ones_get_one_turn_each_and_then_it_is_quiet()
+    {
+        _queue.Loses(State("chrome", ProtectionStatus.Protected) with { LosesLogins = true });
+        _queue.Stale(Stale("discord"));
+        _queue.PlainStart("phoenix");
+        _queue.Plugins(Obs("a.dll"));
+        _queue.Program(State("x", ProtectionStatus.Error));
+        Wait(120);
+        Assert.IsType<FailedToast>(_queue.Current);
+        var changes = _changes.Count;
+        Assert.InRange(changes, 5, 14);
+        Assert.Contains(ToastChange.Returned, _changes);
+        Wait(600);
+        Assert.Equal(changes, _changes.Count);
+    }
+
+    [Fact]
+    public void Flood_of_forged_requests_is_one_toast_and_hides_nothing()
+    {
+        _queue.Program(State("x", ProtectionStatus.Error));
+        for (var i = 0; i < 400; i++)
+        {
+            _queue.Self(Attack(SelfEventKind.Forged), true);
+            Wait(0.1);
+        }
+
+        var failed = Assert.IsType<FailedToast>(_queue.Current);
+        Assert.Equal(400, Assert.Single(failed.Attacks).Count);
+        _queue.Program(State("x", ProtectionStatus.Protected));
+        Assert.IsType<SelfToast>(_queue.Current);
+        Wait(16);
+        Assert.IsType<GuardOnToast>(_queue.Current);
+        Wait(7);
+        _queue.Self(Attack(SelfEventKind.Forged), true);
+        Assert.IsType<SelfToast>(_queue.Current);
+        Wait(16);
+        _queue.Self(Attack(SelfEventKind.Forged), true);
+        Assert.Null(_queue.Current);
+    }
+
+    [Fact]
+    public void Different_attacks_share_one_card()
+    {
+        Loc.Use("ru");
+        _queue.Self(Killed(new(@"C:\a\taskkill.exe", null, null)), true);
+        Wait(10);
+        _queue.Self(Attack(SelfEventKind.Forged), true);
+        Wait(10);
+        var view = ToastView.For(Assert.IsType<SelfToast>(_queue.Current));
+        Assert.Equal("2 попытки меня отключить", view.Title);
+        Assert.Equal(["Охрану пытались снять без PIN", "Службу завершил taskkill.exe"], view.Rows.Select(r => r.ToString()));
+        Wait(6);
+        Assert.Null(_queue.Current);
+    }
+
+    [Fact]
+    public void Card_does_not_change_under_the_mouse()
+    {
+        Deny(Chrome);
+        Wait(1, held: true);
+        _queue.DecoyLeft("Exodus");
+        Wait(20, held: true);
+        Assert.IsType<DeniedToast>(_queue.Current);
+        // Важное под мышью ждёт недолго: курсор туда может поставить и вор.
+        Wait(0.1);
+        Assert.IsType<DecoyToast>(_queue.Current);
+        Wait(0.1, held: true);
+        _queue.Self(Killed(), true);
+        Assert.IsType<DecoyToast>(_queue.Current);
+        Wait(4, held: true);
+        Assert.IsType<SelfToast>(_queue.Current);
+    }
+
+    [Fact]
+    public void Decoy_that_waited_too_long_is_not_told_about()
+    {
+        _busy = true;
+        _queue.DecoyLeft("Exodus");
+        Wait(121);
+        _busy = false;
+        Wait(1);
+        Assert.Null(_queue.Current);
+    }
+
+    [Fact]
+    public void Attack_is_added_to_the_failure_on_screen()
     {
         _queue.Program(State("a", ProtectionStatus.Error));
         Wait(16);
         _queue.Self(Killed(), true);
+        var failed = Assert.IsType<FailedToast>(_queue.Current);
+        Assert.Single(failed.Attacks);
+        Assert.Contains(ToastAction.SelfJournal, ToastView.For(failed).Buttons.Select(b => b.Action));
         Wait(16);
-
         Assert.IsType<FailedToast>(_queue.Current);
+        // Второй сбой не ждёт, пока закроют первый.
+        _queue.Program(State("b", ProtectionStatus.Error));
+        Wait(16);
+        Assert.Equal(["a", "b"], Assert.IsType<FailedToast>(_queue.Current).Ids);
     }
 
     [Theory]

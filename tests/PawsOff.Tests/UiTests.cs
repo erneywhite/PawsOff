@@ -388,6 +388,8 @@ public class WindowTests
             ("forged", new SelfToast(Self(SelfEventKind.Forged, null))),
             ("failed", new FailedToast(["t"], ["Telegram"], GuardProblem.NoDriver)),
             ("failed-many", new FailedToast(["t", "s"], ["Telegram", strange.Target], null)),
+            ("attacks", new SelfToast([new Attack(Self(SelfEventKind.Killed, new(@"C:\Windows\System32\taskkill.exe", null, null)), 3), new Attack(Self(SelfEventKind.Forged, null)), new Attack(Self(SelfEventKind.WindowKilled, new(strange.Program.Path, null, null))), new Attack(Self(SelfEventKind.WrongKey, null))])),
+            ("failed-attacks", new FailedToast(["t"], ["Telegram"], GuardProblem.NoDriver) { Attacks = [new Attack(Self(SelfEventKind.Killed, new(@"C:\Windows\System32\taskkill.exe", null, null)), 3), new Attack(Self(SelfEventKind.Forged, null), 40)] }),
             ("still", new StillFailedToast(["t"], ["Telegram"])),
             ("on", new GuardOnToast("Telegram")),
             ("plain", new PlainStartToast(PhoenixStart.Id)),

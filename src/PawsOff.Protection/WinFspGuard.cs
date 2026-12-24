@@ -106,14 +106,14 @@ public sealed class WinFspGuard : IVaultGuard
     {
         const int longest = 400;
         using var process = Processes.Open(pid, Native.ProcessQueryLimited);
-        if (process.IsInvalid || Processes.ImagePath(process) is not { } path || !TheftSignsReader.IsScriptHost(path))
+        if (process.IsInvalid || Processes.ImagePath(process) is not { } path || !TheftSignsReader.IsRunner(path))
             return null;
         var line = WindowsSources.CommandLine(process)?.Trim();
         return line is { Length: > longest } ? line[..longest] + "…" : line is "" ? null : line;
     }
 
     private string? DecoyUser => _vaults.FirstOrDefault(IsWanted)?.Config.UserSid;
-    private string[] GuardedPlaces => [.. _vaults.Select(v => v.Config.ViewPath)];
+    private GuardedPlace[] GuardedPlaces => [.. _vaults.Select(v => new GuardedPlace(v.Config.Id, v.Config.ViewPath))];
 
     private void Caught(int pid, string program, string file)
     {
@@ -348,6 +348,7 @@ public sealed class WinFspGuard : IVaultGuard
             }
 
             _log($"{request.Id}: беру под охрану {request.DataPath}");
+            _decoys.Drop(request.Id);
             Advance(vault);
             // Первая программа: до неё ставить приманки было некому.
             Background.Start(() => _decoys.Start(DecoyUser, GuardedPlaces), _log);

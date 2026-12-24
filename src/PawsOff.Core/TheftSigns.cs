@@ -57,6 +57,15 @@ public static class TheftSignsReader
     public static bool IsLoginKey(string file) =>
         KeyFiles.Contains(Name(file)) || file.Contains(@"\Local Storage\leveldb\", StringComparison.OrdinalIgnoreCase);
 
+    // Подписаны Microsoft, а выполняют то, что им дали.
+    private static readonly HashSet<string> Loaders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "rundll32.exe", "regsvr32.exe", "dotnet.exe", "msbuild.exe", "installutil.exe", "regasm.exe", "regsvcs.exe",
+    };
+
+    /// <summary>Выполняет чужой код: подпись говорит об инструменте, а не о том, что он делает.</summary>
+    public static bool IsRunner(string imagePath) => IsScriptHost(imagePath) || Loaders.Contains(Name(imagePath));
+
     /// <summary>Папка пути, куда попадает скачанное и распакованное: место имени в строке или null.</summary>
     public static Range? DropFolder(string path)
     {

@@ -50,6 +50,13 @@ public sealed class DecoyTests : IDisposable
         Assert.True(sets.Distinct().Count() > 3);
     }
 
+    [Theory]
+    [InlineData(@"C:\Windows\System32\rundll32.exe", true)]
+    [InlineData(@"C:\Program Files\dotnet\dotnet.exe", true)]
+    [InlineData(@"C:\Windows\System32\cmd.exe", true)]
+    [InlineData(@"C:\Windows\System32\Robocopy.exe", false)]
+    public void Signature_does_not_speak_for_those_who_run_other_code(string path, bool runner) => Assert.Equal(runner, TheftSignsReader.IsRunner(path));
+
     [Fact]
     public void Plans_are_in_the_catalog_and_one_level_deep()
     {

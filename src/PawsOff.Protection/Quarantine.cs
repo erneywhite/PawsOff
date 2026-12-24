@@ -27,7 +27,7 @@ internal static class Quarantine
         if (!killed)
             return new(false, "Часть процессов завершить не удалось.");
         // Сценарий читает чужой, подписанный интерпретатор: убрав его, мы сломали бы человеку Python или PowerShell.
-        if (TheftSignsReader.IsScriptHost(info.ImagePath) && ProgramSigned(info))
+        if (TheftSignsReader.IsRunner(info.ImagePath) && ProgramSigned(info))
             return GuardActionResult.Ok;
         if (!ours)
             return new(false, error == 0

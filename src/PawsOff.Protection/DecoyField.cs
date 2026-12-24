@@ -4,6 +4,8 @@ using PawsOff.Core.Catalog;
 
 namespace PawsOff.Protection;
 
+internal sealed record GuardedPlace(string Id, string Path);
+
 /// <summary>
 /// Приманки. Правила обратны хранилищам: своих данных тут нет, поэтому при любом сомнении приманка уходит и ничего
 /// чужого не трогает. Ссылка живёт, только пока жив её том: мёртвая помешала бы поставить настоящую программу.
@@ -21,6 +23,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
         public readonly IReadOnlyList<string> Signs = signs;
         public FileSystemHost? Host;
         public int Gone;
+        public LeftFolder? Folder;
     }
 
     private readonly Lock _gate = new();
@@ -43,7 +46,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
 
     /// <param name="user">Чей профиль. shortcut: приманки ставим одному человеку, даже если за компьютером работают двое.</param>
     /// <param name="guarded">Папки под охраной.</param>
-    public void Start(string? user, IReadOnlyList<string> guarded)
+    public void Start(string? user, IReadOnlyList<GuardedPlace> guarded)
     {
         lock (_gate)
         {
@@ -51,7 +54,8 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
                 return;
             // Стража могли завершить силой, тогда ссылки остались без томов.
             foreach (var old in _state.Placed)
-                Unlink(old);
+                Unlink(old.Id, old.ViewPath);
+            CleanLeft();
             if (!_state.Enabled || user is null || UserProfiles.Folder(user) is not { } folder)
             {
                 Change(_state with { Placed = [] });
@@ -59,13 +63,18 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
             }
 
             var profile = ProfileEnvironment.For(folder);
+            // Ссылка могла пережить и свою запись в настройках. Мёртвая не дала бы поставить настоящую программу.
+            foreach (var plan in DecoyPlan.All)
+                if (profile.Expand(plan.Place) is { } place)
+                    Unlink(plan.Id, place);
             var free = DecoyPlan.All.Where(p => IsFree(p, profile, guarded)).Select(p => p.Id).ToList();
             // Пока нас не было, на место могла встать настоящая программа.
             var kept = _state with { Placed = [.. _state.Placed.Where(p => p.UserSid == user && free.Contains(p.Id))] };
             // Пустышки прежних приманок: даты у новых будут другие.
-            foreach (var plan in DecoyPlan.All.Where(p => kept.Placed.All(k => k.Id != p.Id)))
+            var next = kept.Next(free, user, id => profile.Expand(Plan(id)!.Place)!, DateTimeOffset.Now, Random.Shared);
+            foreach (var plan in DecoyPlan.All.Where(p => !next.Placed.Any(n => n.Id == p.Id && kept.Placed.Contains(n))))
                 Erase(plan.Id);
-            Change(kept.Next(free, user, id => profile.Expand(Plan(id)!.Place)!, DateTimeOffset.Now, Random.Shared));
+            Change(next);
             foreach (var placed in _state.Placed)
             {
                 var plan = Plan(placed.Id)!;
@@ -77,7 +86,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
     }
 
     /// <returns>false, если это не записалось.</returns>
-    public bool SetEnabled(bool on, string? user, IReadOnlyList<string> guarded)
+    public bool SetEnabled(bool on, string? user, IReadOnlyList<GuardedPlace> guarded)
     {
         lock (_gate)
         {
@@ -108,20 +117,52 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
             }
 
             _standing.Clear();
+            CleanLeft();
             Change(_state with { Placed = [] });
             return true;
         }
     }
 
+    /// <summary>Эту программу берут под охрану: изображать, что она стоит ещё где-то, больше незачем.</summary>
+    public void Drop(string id)
+    {
+        lock (_gate)
+            if (_standing.Find(d => IsSame(d.Plan, id)) is { } decoy)
+                Leave(decoy, "настоящую программу берут под охрану");
+    }
+
+    // Пустую папку оставляли тому, кто писал. Она так и пуста: место снова свободно.
+    private void CleanLeft()
+    {
+        foreach (var left in _state.Left)
+        {
+            try
+            {
+                using var parent = SystemFolders.HoldParent(left.Path);
+                if (Directory.Exists(left.Path) && Directory.GetCreationTimeUtc(left.Path) == left.Created)
+                    Native.RemoveDirectory(left.Path);
+            }
+            catch (IOException ex)
+            {
+                log($"пустая папка {left.Path} осталась: {ex.Message}");
+            }
+        }
+
+        Change(_state with { Left = [] });
+    }
+
+    private static bool IsSame(DecoyPlan plan, string id) => id == plan.Id || id.StartsWith(plan.Id + "-", StringComparison.Ordinal);
+
     private static DecoyPlan? Plan(string id) => DecoyPlan.All.FirstOrDefault(p => p.Id == id);
 
-    private static bool IsFree(DecoyPlan plan, ProfileEnvironment profile, IReadOnlyList<string> guarded) =>
-        profile.Expand(plan.Place) is { } place && !Exists(place) && !guarded.Any(g => DataLocator.Contains(place, g))
+    private static bool IsFree(DecoyPlan plan, ProfileEnvironment profile, IReadOnlyList<GuardedPlace> guarded) =>
+        profile.Expand(plan.Place) is { } place && !Exists(place) && !guarded.Any(g => IsSame(plan, g.Id) || DataLocator.Contains(place, g.Path))
         && !plan.Signs.Select(profile.Expand).OfType<string>().Any(Exists);
 
     private static bool Exists(string path) => Native.GetFileAttributes(path) != Native.InvalidAttributes;
 
-    private string Mount(string id) => Path.Combine(mounts, id);
+    // Не как у хранилища той же программы: Telegram может стоять под охраной в другом месте.
+    private string Mount(string id) => Path.Combine(mounts, "x-" + id);
     private string Body(string id) => Path.Combine(data, id);
 
     private void Raise(Standing decoy)
@@ -187,7 +228,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
         // Своей программе хватит имени: вор, который так назовётся, только уберёт приманку, а красть в ней нечего.
         if (DecoyRule.PathOf(pid) is { } exe && decoy.Plan.IsItsOwn(exe))
         {
-            LeaveNow(decoy, $"пришла сама программа, {exe}");
+            LeaveNow(decoy, "пришла сама программа", exe);
             return false;
         }
 
@@ -199,7 +240,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
                 report(pid, decoy.Placed.Id, decoy.Placed.ViewPath + file);
                 return false;
             case DecoyAnswer.Leave:
-                LeaveNow(decoy, $"на это место пишут, pid {pid}");
+                LeaveNow(decoy, "на это место пишут", DecoyRule.PathOf(pid));
                 return false;
             default:
                 return false;
@@ -207,25 +248,29 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
     }
 
     // Ссылку снимаем до ответа, чтобы повторная попытка попала уже в обычную папку. Том потом: он ждёт, пока мы ответим.
-    private void LeaveNow(Standing decoy, string why)
+    private void LeaveNow(Standing decoy, string why, string? by)
     {
         if (Interlocked.Exchange(ref decoy.Gone, 1) != 0)
             return;
-        Unlink(decoy.Placed, emptyFolder: true);
-        _left = new(decoy.Placed.Id, DateTimeOffset.Now);
+        if (Unlink(decoy.Placed.Id, decoy.Placed.ViewPath, emptyFolder: true))
+            decoy.Folder = new(decoy.Placed.ViewPath, Directory.GetCreationTimeUtc(decoy.Placed.ViewPath));
+        _left = new(decoy.Placed.Id, DateTimeOffset.Now, by);
         Background.Start(() =>
         {
             lock (_gate)
-                Leave(decoy, why);
+                Leave(decoy, $"{why}, {by ?? "кто, не узнал"}");
         }, log);
     }
 
     private void Leave(Standing decoy, string? why)
     {
         decoy.Gone = 1;
+        // Приманки успели выключить: на этом месте может стоять уже другая.
+        if (_stopped || _standing.Count > 0 && !_standing.Contains(decoy) && _state.Placed.All(p => p != decoy.Placed))
+            return;
         Lower(decoy);
         _standing.Remove(decoy);
-        Change(_state with { Placed = [.. _state.Placed.Where(p => p != decoy.Placed)] });
+        Change(_state with { Placed = [.. _state.Placed.Where(p => p != decoy.Placed)], Left = decoy.Folder is { } folder ? [.. _state.Left, folder] : _state.Left });
         if (why is not null)
             log($"приманка {decoy.Placed.Id} убрана: {why}");
         Erase(decoy.Placed.Id);
@@ -239,24 +284,25 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
 
     private void Lower(Standing decoy)
     {
-        Unlink(decoy.Placed);
+        Unlink(decoy.Placed.Id, decoy.Placed.ViewPath);
         decoy.Host?.Unmount();
         decoy.Host?.Dispose();
         decoy.Host = null;
     }
 
     /// <param name="emptyFolder">Тот, кто сюда пишет, ждёт, что папка есть.</param>
-    private void Unlink(PlacedDecoy placed, bool emptyFolder = false)
+    /// <returns>true, если на месте ссылки теперь пустая папка.</returns>
+    private bool Unlink(string id, string place, bool emptyFolder = false)
     {
         try
         {
-            using var parent = SystemFolders.HoldParent(placed.ViewPath);
-            if (SystemFolders.RemoveLink(placed.ViewPath, Mount(placed.Id)) && emptyFolder)
-                Native.CreateDirectory(placed.ViewPath, IntPtr.Zero);
+            using var parent = SystemFolders.HoldParent(place);
+            return SystemFolders.RemoveLink(place, Mount(id)) && emptyFolder && Native.CreateDirectory(place, IntPtr.Zero);
         }
         catch (IOException ex)
         {
-            log($"ссылка приманки {placed.Id} не снята: {ex.Message}");
+            log($"ссылка приманки {id} не снята: {ex.Message}");
+            return false;
         }
     }
 

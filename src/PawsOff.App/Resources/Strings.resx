@@ -431,7 +431,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Settings_Muted" xml:space="preserve"><value>Programs I don't notify about</value></data>
   <data name="Settings_Unmute" xml:space="preserve"><value>Notify about all</value></data>
   <data name="Toast_KilledBroken" xml:space="preserve"><value>I restarted, but protection is not back on everywhere yet.</value></data>
-  <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>I opened it again.</value></data>
+  <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>I opened it again, but protection is not back on everywhere yet.</value></data>
   <data name="Toast_At" xml:space="preserve"><value>This happened at {0}, while your screen was busy.</value></data>
   <data name="Wiz_Header" xml:space="preserve"><value>Pawsoff setup</value></data>
   <data name="Wiz_Step" xml:space="preserve"><value>Step {0} of 7</value></data>
@@ -677,7 +677,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Page_NoUacTail" xml:space="preserve"><value>It's in Program Files, but User Account Control (UAC) is off in Windows, so any program can replace files there. I have no way to tell the browser from a fake, and guarding it would be just for show. Turn UAC on and restart the computer, and I'll be able to guard it.</value></data>
   <data name="Wiz_Cannot" xml:space="preserve"><value>Can't guard</value></data>
   <data name="Settings_Decoys" xml:space="preserve"><value>Decoys</value></data>
-  <data name="Settings_DecoysNote" xml:space="preserve"><value>Fake folders of programs you don't have. Ordinary programs have nothing to read there, so I freeze whoever does. Install the real program, and its decoy goes away by itself.</value></data>
+  <data name="Settings_DecoysNote" xml:space="preserve"><value>Fake folders of programs you don't have. Ordinary programs have nothing to read there, so they give thieves away: I freeze unsigned programs and scripts that read them. That includes a backup script that walks through all of AppData, so exclude these folders there. Install the real program, and its decoy goes away by itself.</value></data>
   <data name="Settings_DecoysNow" xml:space="preserve"><value>In place now: {0}.</value></data>
   <data name="Settings_DecoysNone" xml:space="preserve"><value>None in place now: I set them up after I start guarding the first program.</value></data>
   <data name="Settings_DecoysFailed" xml:space="preserve"><value>Couldn't set up the decoys.</value></data>
@@ -692,4 +692,17 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Alert_EndNote" xml:space="preserve"><value>I'll end the program and everything it started. I'll leave its file alone: it's part of Windows or a tool you may use yourself.</value></data>
   <data name="Decision_End" xml:space="preserve"><value>Ended</value></data>
   <data name="Wiz_Decoys" xml:space="preserve"><value>I also set up decoys for thieves, see the settings.</value></data>
+  <data name="Toast_Attacks_1" xml:space="preserve"><value>{0} attempt to shut me down</value></data>
+  <data name="Toast_Attacks_2" xml:space="preserve"><value>{0} attempts to shut me down</value></data>
+  <data name="Toast_Attacks_5" xml:space="preserve"><value>{0} attempts to shut me down</value></data>
+  <data name="Toast_Broken" xml:space="preserve"><value>Protection is not back on everywhere yet.</value></data>
+  <data name="Toast_Virus" xml:space="preserve"><value>There may be malware with administrator rights on this computer. Run an antivirus scan.</value></data>
+  <data name="Toast_RowKilledBy" xml:space="preserve"><value>Service killed by</value></data>
+  <data name="Toast_RowWindowKilledBy" xml:space="preserve"><value>Window killed by</value></data>
+  <data name="Toast_RowKilled" xml:space="preserve"><value>Service was killed</value></data>
+  <data name="Toast_RowWindowKilled" xml:space="preserve"><value>Window was killed</value></data>
+  <data name="Toast_RowForged" xml:space="preserve"><value>Tried to unlock without the PIN</value></data>
+  <data name="Toast_RowPinLocked" xml:space="preserve"><value>Three wrong PINs in a row</value></data>
+  <data name="Toast_RowWrongKey" xml:space="preserve"><value>Wrong key in the emergency command</value></data>
+  <data name="Settings_DecoysTaken" xml:space="preserve"><value>None in place now: their places are taken. I'll check again after a restart.</value></data>
 </root>

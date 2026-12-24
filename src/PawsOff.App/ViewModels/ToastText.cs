@@ -67,14 +67,19 @@ public sealed record ToastView
         {
             Title = t.Name is { } name ? Loc.F("Toast_OnName", name) : Loc.T("Toast_On"), Note = Loc.T("Toast_OnNote"),
         },
-        SelfToast t => Self(t.Event, t.Broken, t.Again),
+        SelfToast { Attacks: [var one] } t => Self(one, t.Broken, t.Again),
+        SelfToast t => Attacks(t),
         FailedToast t => new()
         {
             IsBad = true,
             Title = t.Names is [var one] ? Loc.F("Toast_Failed", one) : Loc.F("Toast_FailedMany", string.Join(", ", t.Names)),
             Note = Loc.T(t.Problem is { } problem ? "Problem_" + problem : "Toast_Trying") + " "
-                + (t.Names is [var name] ? Loc.F("Toast_Locked", name) : Loc.T("Toast_LockedMany")),
-            Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
+                + (t.Names is [var name] ? Loc.F("Toast_Locked", name) : Loc.T("Toast_LockedMany"))
+                + (t.Attacks.Count == 0 ? "" : " " + Advice(t.Attacks, "Toast_Virus")),
+            Rows = AttackRows(t.Attacks),
+            Extra = MoreAttacks(t.Attacks),
+            Buttons = t.Attacks.Count == 0 ? [new(ToastAction.Guard, Loc.T("Toast_Details"))]
+                : [new(ToastAction.Guard, Loc.T("Toast_Details")), new(ToastAction.SelfJournal, Loc.T("Toast_Journal"))],
         },
         StillFailedToast t => new()
         {
@@ -97,7 +102,7 @@ public sealed record ToastView
             Note = Loc.T(t.Names.Count == 1 ? "Problem_Stale" : "Toast_StaleManyNote"),
             Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
         },
-        DecoyToast t => new() { Title = Loc.F("Toast_Decoy", t.Name), Note = Loc.T("Toast_DecoyNote") },
+        DecoyToast t => new() { Title = Loc.F("Toast_Decoy", t.Name), Rows = t.By is { } by ? [ToastRow.For(by)] : [], Note = Loc.T("Toast_DecoyNote") },
         LosesToast t => new()
         {
             IsHot = true, Title = Loc.F("Toast_Loses", t.Name), Note = Loc.T("Problem_Loses"),
@@ -130,13 +135,42 @@ public sealed record ToastView
         };
     }
 
-    private static ToastView Self(SelfEvent e, bool broken, bool again)
+    private static ToastView Attacks(SelfToast t)
     {
+        var killed = t.Attacks.Any(a => a.Event.Kind == SelfEventKind.Killed);
+        return new()
+        {
+            IsHot = true,
+            Title = Loc.N("Toast_Attacks", t.Attacks.Sum(a => a.Count)),
+            Rows = AttackRows(t.Attacks),
+            Extra = MoreAttacks(t.Attacks),
+            Note = (t.Again ? Loc.F("Toast_At", t.Attacks.Max(a => a.Event.LastTime).ToLocalTime().ToString("t", Loc.Culture)) + " " : "")
+                + (t.Broken ? Loc.T("Toast_Broken") + " " : killed ? Loc.T("Toast_On") + ". " : "") + Advice(t.Attacks, "Toast_Forged"),
+            Buttons = [new(ToastAction.SelfJournal, Loc.T("Toast_Details"))],
+        };
+    }
+
+    private static string Advice(IReadOnlyList<Attack> attacks, string forged) =>
+        Loc.T(attacks.Any(a => a.Event.Kind == SelfEventKind.Forged) ? forged : "Toast_NotYou");
+
+    // Просьба без PIN значит, что вирус уже с правами администратора: она всегда первая. Дальше свежие.
+    private static ToastRow[] AttackRows(IReadOnlyList<Attack> attacks) =>
+    [
+        .. attacks.OrderByDescending(a => a.Event.Kind == SelfEventKind.Forged).ThenByDescending(a => a.Event.LastTime).Take(RowsShown).Select(a =>
+            a.Event.By is { } by ? ToastRow.For(by.Path, Loc.T($"Toast_Row{a.Event.Kind}By"), count: Times(a.Count))
+                : new ToastRow("", "", Loc.T("Toast_Row" + a.Event.Kind), "", Times(a.Count), "")),
+    ];
+
+    private static string MoreAttacks(IReadOnlyList<Attack> attacks) => attacks.Count > RowsShown ? Loc.F("Toast_More", attacks.Count - RowsShown) : "";
+
+    private static ToastView Self(Attack attack, bool broken, bool again)
+    {
+        var e = attack.Event;
         var killed = e.Kind is SelfEventKind.Killed or SelfEventKind.WindowKilled;
         List<ToastRow> rows = [];
         if (e.By is { } by)
         {
-            rows.Add(ToastRow.For(by.Path));
+            rows.Add(ToastRow.For(by.Path, count: Times(attack.Count)));
             if (by.Parent is { } parent)
                 rows.Add(ToastRow.For(parent, Loc.T("Toast_StartedBy"), by.User is { } user ? Loc.F("Toast_As", EventText.Visible(user)) : ""));
         }
@@ -147,7 +181,7 @@ public sealed record ToastView
             Title = Loc.T("Self_" + e.Kind),
             Rows = rows,
             Extra = !killed ? "" : e.By is null ? Loc.T("Toast_ByUnknown") : e.By.Parent is null ? Loc.T("Toast_ParentUnknown") : "",
-            Note = (again ? Loc.F("Toast_At", e.LastTime.ToLocalTime().ToString("t", Loc.Culture)) + " " : "") + (killed ? Loc.T("Toast_" + e.Kind + (broken ? "Broken" : "")) + " " : "") + Loc.T(e.Kind == SelfEventKind.Forged ? "Toast_Forged" : "Toast_NotYou"),
+            Note = (again ? Loc.F("Toast_At", e.LastTime.ToLocalTime().ToString("t", Loc.Culture)) + " " : "") + (killed ? Loc.T("Toast_" + e.Kind + (broken ? "Broken" : "")) + " " : broken ? Loc.T("Toast_Broken") + " " : "") + Loc.T(e.Kind == SelfEventKind.Forged ? "Toast_Forged" : "Toast_NotYou"),
             Buttons = [new(ToastAction.SelfJournal, Loc.T("Toast_Details"))],
         };
     }

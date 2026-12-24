@@ -45,6 +45,9 @@ internal static class Signatures
         }
     }
 
+    /// <summary>Издатель из уже проверенной подписи: чужому такое имя сертификата не выдадут.</summary>
+    public static bool IsMicrosoft(string? publisher) => publisher is "Microsoft Corporation" || publisher?.StartsWith("Microsoft Windows", StringComparison.Ordinal) == true;
+
     /// <summary>
     /// Издатель для показа: встроенная подпись или каталог Windows (так подписаны cmd.exe и другие).
     /// null — подписи нет или она недействительна.

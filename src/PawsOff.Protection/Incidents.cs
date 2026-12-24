@@ -146,7 +146,13 @@ internal sealed class Incidents : IDisposable
 
     // Приманку открывает сценарий: сам интерпретатор подписан, и подпись тут ни о чём не говорит.
     private static bool IsScript(Incident incident) =>
-        incident.Cause.Reason == DenialReason.Decoy && incident.Path is { } path && TheftSignsReader.IsScriptHost(path);
+        incident.Cause.Reason == DenialReason.Decoy && incident.Path is { } path && TheftSignsReader.IsRunner(path);
+
+    // Заходят всюду сами по себе: показывают папку, ищут, проверяют на вирусы. Остальных из Windows пишем в журнал.
+    private static readonly HashSet<string> Strollers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer.exe", "SearchIndexer.exe", "SearchProtocolHost.exe", "SearchFilterHost.exe", "MsMpEng.exe", "MpCmdRun.exe", "MpDefenderCoreService.exe",
+    };
 
     private void StartStudy(Incident incident) =>
         incident.Study = Task.Factory.StartNew(() => Background.Run(() => Examine(incident), _log), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -353,8 +359,7 @@ internal sealed class Incidents : IDisposable
             // Имени мало: вор назовётся explorer.exe. Молчим только о подписанном Microsoft.
             incident.Silent = path is not null && look.Publisher is "Microsoft Corporation" or "Microsoft Windows"
                 && _settings.SilentDeny.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
-                // Проводник и Defender заходят в приманки сами по себе.
-                || incident.Cause.Reason == DenialReason.Decoy && look.Publisher is "Microsoft Corporation" or "Microsoft Windows" && !IsScript(incident)
+                || incident.Cause.Reason == DenialReason.Decoy && path is not null && Signatures.IsMicrosoft(look.Publisher) && Strollers.Contains(Path.GetFileName(path))
                 || path is not null && incident.Cause.Reason == DenialReason.OtherProgram && IsQuiet?.Invoke(incident.Cause.ProgramId, path, look.Publisher) == true;
             if (!incident.Silent)
             {

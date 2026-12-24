@@ -28,7 +28,7 @@ public sealed partial class EventText(Func<string, ProtectedProgramState?> findP
     public static string NameOf(string id) => Names.Value.GetValueOrDefault(id, id);
 
     /// <summary>Файл подписанного интерпретатора в карантин не уносим.</summary>
-    public static bool KeepsFile(DenialEvent e) => e.Process.Publisher is not null && TheftSignsReader.IsScriptHost(e.Process.ImagePath);
+    public static bool KeepsFile(DenialEvent e) => e.Process.Publisher is not null && TheftSignsReader.IsRunner(e.Process.ImagePath);
 
     public string Risk(string id) => Loc.T("Risk_" + (findProgram(id)?.Kind ?? ProgramKind.Other));
 

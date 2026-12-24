@@ -431,7 +431,7 @@
   <data name="Settings_Muted" xml:space="preserve"><value>Программы, о которых не сообщаю</value></data>
   <data name="Settings_Unmute" xml:space="preserve"><value>Сообщать обо всех</value></data>
   <data name="Toast_KilledBroken" xml:space="preserve"><value>Запустился заново, но охрана включена ещё не везде.</value></data>
-  <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>Открыл его заново.</value></data>
+  <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>Открыл его заново, но охрана включена ещё не везде.</value></data>
   <data name="Toast_At" xml:space="preserve"><value>Это было в {0}, пока экран был занят.</value></data>
   <data name="Wiz_Header" xml:space="preserve"><value>Настройка Pawsoff</value></data>
   <data name="Wiz_Step" xml:space="preserve"><value>Шаг {0} из 7</value></data>
@@ -677,7 +677,7 @@
   <data name="Page_NoUacTail" xml:space="preserve"><value>Он стоит в Program Files, но контроль учётных записей (UAC) в Windows выключен, и файлы там может подменить любая программа. Отличить браузер от подделки мне нечем, и охрана была бы только для вида. Если включить UAC и перезагрузить компьютер, я смогу его сторожить.</value></data>
   <data name="Wiz_Cannot" xml:space="preserve"><value>Не могу охранять</value></data>
   <data name="Settings_Decoys" xml:space="preserve"><value>Приманки</value></data>
-  <data name="Settings_DecoysNote" xml:space="preserve"><value>Поддельные папки программ, которых у тебя нет. Обычным программам в них читать нечего, поэтому того, кто полез внутрь, я замораживаю. Поставишь настоящую программу, приманка уйдёт сама.</value></data>
+  <data name="Settings_DecoysNote" xml:space="preserve"><value>Поддельные папки программ, которых у тебя нет. Обычным программам в них читать нечего, а воров они выдают: программу без подписи и скрипт, которые там читают, я замораживаю. Скрипт для бэкапа, который обходит AppData целиком, тоже остановлю, поэтому исключи эти папки. Поставишь настоящую программу, приманка уйдёт сама.</value></data>
   <data name="Settings_DecoysNow" xml:space="preserve"><value>Сейчас стоят: {0}.</value></data>
   <data name="Settings_DecoysNone" xml:space="preserve"><value>Сейчас ни одна не стоит: ставлю их после того, как беру под охрану первую программу.</value></data>
   <data name="Settings_DecoysFailed" xml:space="preserve"><value>Не получилось поставить приманки.</value></data>
@@ -692,4 +692,17 @@
   <data name="Alert_EndNote" xml:space="preserve"><value>Завершу программу и всё, что она запустила. Её файл не трогаю: это часть Windows или инструмент, которым можешь пользоваться и ты.</value></data>
   <data name="Decision_End" xml:space="preserve"><value>Завершён</value></data>
   <data name="Wiz_Decoys" xml:space="preserve"><value>Для воров я ещё расставляю приманки, о них написано в настройках.</value></data>
+  <data name="Toast_Attacks_1" xml:space="preserve"><value>{0} попытка меня отключить</value></data>
+  <data name="Toast_Attacks_2" xml:space="preserve"><value>{0} попытки меня отключить</value></data>
+  <data name="Toast_Attacks_5" xml:space="preserve"><value>{0} попыток меня отключить</value></data>
+  <data name="Toast_Broken" xml:space="preserve"><value>Охрана включена ещё не везде.</value></data>
+  <data name="Toast_Virus" xml:space="preserve"><value>Похоже, на компьютере вирус с правами администратора, проверь его антивирусом.</value></data>
+  <data name="Toast_RowKilledBy" xml:space="preserve"><value>Службу завершил</value></data>
+  <data name="Toast_RowWindowKilledBy" xml:space="preserve"><value>Окно завершил</value></data>
+  <data name="Toast_RowKilled" xml:space="preserve"><value>Службу завершили силой</value></data>
+  <data name="Toast_RowWindowKilled" xml:space="preserve"><value>Окно закрыли силой</value></data>
+  <data name="Toast_RowForged" xml:space="preserve"><value>Охрану пытались снять без PIN</value></data>
+  <data name="Toast_RowPinLocked" xml:space="preserve"><value>Три неверных PIN подряд</value></data>
+  <data name="Toast_RowWrongKey" xml:space="preserve"><value>Неверный ключ в аварийной команде</value></data>
+  <data name="Settings_DecoysTaken" xml:space="preserve"><value>Сейчас ни одна не стоит: их места заняты. Проверю снова после перезагрузки.</value></data>
 </root>

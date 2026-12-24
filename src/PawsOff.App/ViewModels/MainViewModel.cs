@@ -359,7 +359,7 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    public string DecoysNote => Loc.T("Settings_DecoysNote") + (!_decoys.On ? "" : "\n" + (_decoys.Spots.Count == 0 ? Loc.T("Settings_DecoysNone")
+    public string DecoysNote => Loc.T("Settings_DecoysNote") + (!_decoys.On ? "" : "\n" + (_decoys.Spots.Count == 0 ? Loc.T(_programs.Count == 0 ? "Settings_DecoysNone" : "Settings_DecoysTaken")
         : Loc.F("Settings_DecoysNow", string.Join(", ", _decoys.Spots.Select(s => $"{EventText.NameOf(s.Id)} ({EventText.ShortFolder(s.Path)})")))));
 
     public void SetDecoys(DecoyInfo decoys)
