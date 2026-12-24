@@ -38,6 +38,20 @@ public sealed class ProgramRegistryTests : IDisposable
     }
 
     [Fact]
+    public void Guarded_copy_the_search_cannot_see_is_still_a_copy_and_comes_back_after_a_refusal()
+    {
+        var id = Registry(Usual, Portable).Get("u", true).Programs[1].Id;
+        Assert.True(Registry(Usual, Portable).Guard("u", id).Success);
+
+        // Папка закрыта, поиск в неё не заглянул.
+        var registry = new ProgramRegistry(_guard, _path, _ => new([new FoundProgram(_telegram, null,
+            [.. new[] { Usual, Portable }.Where(p => _guard.Programs.All(g => g.DataPath != p)).Select(p => new FoundData(p, FoundBy.UsualPlace))])], []));
+        Assert.Equal([false, true], registry.Get("u", true).Programs.Select(c => c.Copy));
+        Assert.True(registry.Skip("u", [id]).Success);
+        Assert.Equal([ProgramChoice.Undecided, ProgramChoice.Skip], registry.Get("u", false).Programs.Select(c => c.Choice));
+    }
+
+    [Fact]
     public void Refusal_belongs_to_the_user_and_the_folder_and_survives_a_restart()
     {
         Assert.True(Registry(Usual).Skip("u", ["telegram"]).Success);

@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using PawsOff.App.ViewModels;
 
 namespace PawsOff.App.Views;
@@ -33,7 +35,16 @@ public partial class ProgramsPanel : UserControl
         Sync();
     }
 
-    private void OnModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        Sync();
+        // WPF помнит для экранного диктора старые строки отказов, и новую он не находит, хотя на экране она есть.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            foreach (var part in new UIElement[] { this, RefusalsScroll, RefusalsList })
+                UIElementAutomationPeer.FromElement(part)?.ResetChildrenCache();
+        });
+    }
 
     // Выбор в списке идёт за моделью: строки она заменяет целиком, и список сам его бы потерял.
     private void Sync()

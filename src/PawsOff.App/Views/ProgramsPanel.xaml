@@ -126,7 +126,7 @@
 
             <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,1,0">
                 <DockPanel>
-                    <Button DockPanel.Dock="Bottom" Click="OnRefusals" FocusVisualStyle="{StaticResource Look.FocusVisual}">
+                    <Button x:Name="RefusalsButton" DockPanel.Dock="Bottom" Click="OnRefusals" AutomationProperties.Name="{app:T Programs_Refusals}" FocusVisualStyle="{StaticResource Look.FocusVisual}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border x:Name="Back" Height="40" Padding="16,0" Background="Transparent" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1,0,0">
@@ -222,10 +222,10 @@
                                     </Border>
                                     <Border Padding="12,16" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1"
                                             Visibility="{Binding Page.HasChoice, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
-                                        <Grid MaxWidth="816" HorizontalAlignment="Stretch">
+                                        <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition />
-                                                <ColumnDefinition />
+                                                <ColumnDefinition MaxWidth="408" />
+                                                <ColumnDefinition MaxWidth="408" />
                                             </Grid.ColumnDefinitions>
                                             <v:Option x:Name="GuardOption" Style="{StaticResource OptionStyle}" Margin="4,0" IsChecked="{Binding Page.IsGuard, Mode=OneWay}"
                                                       Tag="{Binding Page.GuardNote, Mode=OneWay}" Click="OnGuard"
@@ -278,8 +278,8 @@
                                 </StackPanel>
                             </Border>
                             <Grid>
-                                <ScrollViewer Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
-                                    <ItemsControl ItemsSource="{Binding Skipped, Mode=OneWay}" IsTabStop="False">
+                                <ScrollViewer x:Name="RefusalsScroll" Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsControl x:Name="RefusalsList" ItemsSource="{Binding Skipped, Mode=OneWay}" IsTabStop="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Border MinHeight="44" Padding="16,4" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">

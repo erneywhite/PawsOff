@@ -170,6 +170,12 @@ public class WindowTests
         Render(pageWindow, "programs-unknown");
         page.Catalog.ShowRefusals();
         Render(pageWindow, "programs-refusals");
+        // Вернули под охрану и отказались снова: строка должна появиться опять.
+        page.SetPrograms(List(demo));
+        Render(pageWindow, "programs-refusals-empty");
+        page.SetPrograms(List(demo, "telegram-"));
+        Render(pageWindow, "programs-refusals-again");
+        Assert.Single(page.Catalog.Skipped);
         var about = new AboutWindow();
         Render(about, "about");
         ((System.Windows.Controls.Button)about.FindName("Licenses")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

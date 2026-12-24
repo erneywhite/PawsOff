@@ -196,46 +196,8 @@
                     <RowDefinition />
                 </Grid.RowDefinitions>
                 <DockPanel>
-                    <!-- Ширина по самой длинной надписи: вкладки не должны ездить при смене состояния. -->
-                    <Button Width="250" Height="40" Margin="8,0,4,0" Click="OnHead" ToolTip="{Binding HeadTip, Mode=OneWay}"
-                            FocusVisualStyle="{StaticResource Look.FocusVisual}" WindowChrome.IsHitTestVisibleInChrome="True"
-                            AutomationProperties.Name="{Binding HeadName, Mode=OneWay}">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border x:Name="Back" Padding="8,0" CornerRadius="10" Background="Transparent">
-                                    <DockPanel>
-                                        <v:StateMark Margin="0,0,10,0" VerticalAlignment="Center" State="{Binding State, Mode=OneWay}" />
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontSize="18" LineHeight="22" LineStackingStrategy="BlockLineHeight"
-                                                       FontWeight="Medium" Foreground="{DynamicResource Look.Text}" Text="{app:T AppName}" />
-                                            <TextBlock x:Name="StateLabel" Style="{StaticResource Head}" Foreground="{DynamicResource Look.Text}" FontSize="12" FontWeight="SemiBold"
-                                                       LineHeight="15" LineStackingStrategy="BlockLineHeight" Text="{Binding StateText, Mode=OneWay}" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Back" Property="Background" Value="{DynamicResource Look.Hover}" />
-                                    </Trigger>
-                                    <Trigger Property="IsPressed" Value="True">
-                                        <Setter TargetName="Back" Property="Background" Value="{DynamicResource Look.Pane}" />
-                                    </Trigger>
-                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="On">
-                                        <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.On}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Partial">
-                                        <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Off">
-                                        <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Setup">
-                                        <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
-                                    </DataTrigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Button.Template>
-                    </Button>
+                    <!-- Место под кнопку-шапку: сама она снаружи, внутри шаблона вкладок её не видно экранному диктору. -->
+                    <Border Width="262" />
                     <TabPanel IsItemsHost="True" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 </DockPanel>
                 <!-- По этому имени WPF отдаёт содержимое вкладки программам чтения с экрана. -->
@@ -264,6 +226,46 @@
             </Border>
 
             <Grid>
+            <!-- Ширина по самой длинной надписи: вкладки не должны ездить при смене состояния. -->
+            <Button Width="250" Height="40" Panel.ZIndex="1" Margin="8,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Click="OnHead" ToolTip="{Binding HeadTip, Mode=OneWay}"
+                    FocusVisualStyle="{StaticResource Look.FocusVisual}" WindowChrome.IsHitTestVisibleInChrome="True"
+                    AutomationProperties.Name="{Binding HeadName, Mode=OneWay}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Padding="8,0" CornerRadius="10" Background="Transparent">
+                            <DockPanel>
+                                <v:StateMark Margin="0,0,10,0" VerticalAlignment="Center" State="{Binding State, Mode=OneWay}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontSize="18" LineHeight="22" LineStackingStrategy="BlockLineHeight"
+                                               FontWeight="Medium" Foreground="{DynamicResource Look.Text}" Text="{app:T AppName}" />
+                                    <TextBlock x:Name="StateLabel" Style="{StaticResource Head}" Foreground="{DynamicResource Look.Text}" FontSize="12" FontWeight="SemiBold"
+                                               LineHeight="15" LineStackingStrategy="BlockLineHeight" Text="{Binding StateText, Mode=OneWay}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Look.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Look.Pane}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="On">
+                                <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.On}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Partial">
+                                <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Off">
+                                <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Setup">
+                                <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
             <TabControl x:Name="Tabs" SelectionChanged="OnTab" Template="{StaticResource Shell}" AutomationProperties.Name="{Binding StateText, Mode=OneWay}" Foreground="{DynamicResource Look.Text}">
                 <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Guard}">
                     <Grid>

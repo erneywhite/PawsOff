@@ -89,6 +89,8 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             foreach (var place in cards.SelectMany(c => c.Places))
                 _choices.Skipped[Key(user, place)] = _time.GetUtcNow();
             Save();
+            // Пока папка была закрыта, поиск мог её не видеть: старый список тут уже не годится.
+            _scans.Remove(user);
             foreach (var card in cards.Where(c => guard.Programs.Any(p => p.Id == c.Id)))
             {
                 if (guard.Remove(card.Id) is { Success: false } failed)
@@ -127,14 +129,14 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
                 var id = state?.Id ?? (i == 0 && guarded.All(g => g.Id != entry.Id) ? entry.Id : CopyId(entry.Id, place));
                 DateTimeOffset? since = _choices.Skipped.TryGetValue(Key(user, place), out var when) ? when : null;
                 var choice = state is not null ? ProgramChoice.Guard : since is not null || links.Any(l => Same(l, place)) ? ProgramChoice.Skip : ProgramChoice.Undecided;
-                cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0, entry.Publisher, ExeFor(f, place), [place],
+                cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || IsCopy(id, place), entry.Publisher, ExeFor(f, place), [place],
                     i == 0 ? f.Unclear : null, choice, choice == ProgramChoice.Skip ? since : null));
             }
         }
 
         // Программу могли удалить или переставить, а папка всё ещё под охраной: из списка она пропасть не должна.
         foreach (var g in guarded.Where(g => cards.All(c => c.Id != g.Id)))
-            cards.Add(new(g.Id, g.Name, g.Kind, ProtectionLevel.Must, true, false, g.ExpectedPublisher, null, [g.DataPath], null, ProgramChoice.Guard, null));
+            cards.Add(new(g.Id, g.Name, g.Kind, ProtectionLevel.Must, true, IsCopy(g.Id, g.DataPath), g.ExpectedPublisher, null, [g.DataPath], null, ProgramChoice.Guard, null));
         return new(cards, found.Others, guarded);
     }
 
@@ -153,6 +155,8 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
 
     private static string CopyId(string id, string place) =>
         $"{id}-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(place.ToUpperInvariant())))[..8]}";
+
+    private static bool IsCopy(string id, string place) => id.LastIndexOf('-') is > 0 and var dash && CopyId(id[..dash], place) == id;
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
