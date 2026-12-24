@@ -40,7 +40,7 @@ public sealed partial class EventText
                 [new([new(Ago(e.Time - e.FirstSeen, e.FirstSeen), signs.HasFlag(TheftSigns.JustAppeared) ? PieceKind.Mark : PieceKind.Plain)])]),
             new(Loc.T("Alert_StartedBy"), true, Chain(e)),
             // Завершил охрану: файлов он не просил.
-            .. e.Reason == DenialReason.KilledGuard ? Array.Empty<AlertRow>() :
+            .. e.AgainstGuard ? Array.Empty<AlertRow>() :
             [
                 new(Loc.T("Alert_Wanted"), true, Wanted(e)),
                 new(Loc.T("Alert_Risk"), false, [.. e.ProgramIds.Select(ShortRisk).Distinct().Select(r => new AlertLine([new(r)]))]),
@@ -49,7 +49,7 @@ public sealed partial class EventText
                 ? [new([new(Loc.T("Alert_NoConnections"))])]
                 : [.. e.Connections.Select(c => new AlertLine([new(c)]))]),
             // Своя программа, которой отказали: без причины человек решит, что сломалась охрана.
-            .. e.Reason is DenialReason.OtherProgram or DenialReason.KilledGuard ? Array.Empty<AlertRow>()
+            .. e.Reason == DenialReason.OtherProgram || e.AgainstGuard ? Array.Empty<AlertRow>()
                 : [new(Loc.T("Alert_Reason"), false, [new([new(Loc.T("Reason_" + e.Reason) + (e.Detail is null ? "" : ": " + Visible(e.Detail)))])])],
         ];
     }

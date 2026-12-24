@@ -216,7 +216,9 @@ public sealed class MainViewModel : ViewModelBase
 
     public int PendingCount => Journal.Count(r => r.Event.CanDecide);
     public bool HasPending => PendingCount > 0;
-    public string PendingText => HasPending ? Loc.F("Bar_Frozen", PendingCount) : Loc.T("Bar_NoFrozen");
+    // Завершившийся ждёт решения, но замороженным уже не назовёшь.
+    private int FrozenCount => Journal.Count(r => r.Event is { CanDecide: true, ProcessGone: false });
+    public string PendingText => FrozenCount > 0 ? Loc.F("Bar_Frozen", FrozenCount) : Loc.T("Bar_NoFrozen");
 
     public bool IsJournalEmpty => Journal.Count == 0;
 

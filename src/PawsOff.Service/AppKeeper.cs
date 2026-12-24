@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using PawsOff.Core;
 using PawsOff.Hosting;
 using PawsOff.Ipc;
 
@@ -13,7 +14,7 @@ namespace PawsOff.Service;
 /// служба, поэтому у администратора оно получает полные права: обычная программа не может ни закрыть
 /// его, ни нажать в нём кнопку. Команды по каналу служба принимает только от своих окон.
 /// </summary>
-public sealed class AppKeeper(string appPath, Action<string> log, Action resume, Action<bool, int> windowLost, Action<IReadOnlyList<int>>? windowsChanged = null) : IDisposable
+public sealed class AppKeeper(string appPath, Action<string> log, Action resume, Action<bool, ProcessKey> windowLost, Action<IReadOnlyList<ProcessKey>>? windowsChanged = null) : IDisposable
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -21,6 +22,8 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume,
     {
         public SafeProcessHandle? Process;
         public int Pid;
+        public DateTimeOffset Born;
+        public ProcessKey Key => new(Pid, Born);
         public long StartedAt;
         public RestartDelay Delay = new();
         public long NextStartAt;
@@ -115,7 +118,7 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume,
             RememberPids();
             // 0 это обычный выход, 0x40010004 Windows ставит при завершении сеанса.
             if (code is not (0 or 0x40010004))
-                windowLost(CrashRecord.Exists(appPath, DateTimeOffset.UtcNow.AddMilliseconds(window.StartedAt - now)), window.Pid);
+                windowLost(CrashRecord.Exists(appPath, DateTimeOffset.UtcNow.AddMilliseconds(window.StartedAt - now)), window.Key);
             var delay = window.Delay.Next(TimeSpan.FromMilliseconds(now - window.StartedAt));
             window.NextStartAt = now + (long)delay.TotalMilliseconds;
             log($"окно в сеансе {session} закрылось, код 0x{code:X}, запуск через {delay.TotalSeconds:0} с");
@@ -132,7 +135,7 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume,
     private void RememberPids()
     {
         _pids = [.. _windows.Values.Where(w => w.Process is not null).Select(w => w.Pid)];
-        windowsChanged?.Invoke(_pids);
+        windowsChanged?.Invoke([.. _windows.Values.Where(w => w.Process is not null).Select(w => w.Key)]);
     }
 
     private List<int> Strangers()
@@ -192,6 +195,7 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume,
                     throw new Win32Exception();
                 window.Process = new SafeProcessHandle(info.Process, true);
                 window.Pid = info.ProcessId;
+                window.Born = ProcessClock.Of(window.Process) ?? DateTimeOffset.UtcNow;
                 RememberPids();
                 _open = false;
                 _ = ResumeThread(info.Thread);

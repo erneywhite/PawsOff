@@ -18,13 +18,20 @@ public sealed class PipeServer(
     private const int QueueLimit = 2048;
 
     private readonly ConcurrentDictionary<Channel<IpcMessage>, NamedPipeServerStream> _clients = new();
+    private ProcessKey? _squatter;
+
+    /// <summary>Имя канала занял кто-то другой.</summary>
+    public event Action<ProcessKey>? Taken;
 
     public async Task RunAsync(CancellationToken ct)
     {
         void OnEvent(DenialEvent e) => Broadcast(new EventChanged(e));
         void OnProgram(ProtectedProgramState p) => Broadcast(new ProgramChanged(p));
         void OnSelf(SelfEvent e) => Broadcast(new SelfChanged(e));
+        void OnAccess(AccessState state) => Broadcast(new AccessNow(state));
         host.EventChanged += OnEvent;
+        if (host.Access is not null)
+            host.Access.StateChanged += OnAccess;
         if (host.Self is not null)
             host.Self.Changed += OnSelf;
         host.ProgramChanged += OnProgram;
@@ -44,6 +51,12 @@ public sealed class PipeServer(
                     {
                         // Имя занято: возможно, чужой процесс изображает службу. Охрана работает дальше.
                         log?.Invoke($"Канал {pipeName} не создан: {ex.Message}");
+                        if (PipeSquatter.Find(pipeName) is { } other && other != _squatter)
+                        {
+                            _squatter = other;
+                            Taken?.Invoke(other);
+                        }
+
                         await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
                         continue;
                     }
@@ -63,6 +76,8 @@ public sealed class PipeServer(
         finally
         {
             host.EventChanged -= OnEvent;
+            if (host.Access is not null)
+                host.Access.StateChanged -= OnAccess;
             if (host.Self is not null)
                 host.Self.Changed -= OnSelf;
             host.ProgramChanged -= OnProgram;
@@ -79,10 +94,30 @@ public sealed class PipeServer(
 
         AccessState State() => host.Access?.State ?? new AccessState(false, false);
 
-        void Answer(int id, string what, bool done)
+        void Answer(int id, string what, GuardActionResult done)
         {
-            log?.Invoke($"{what}: {(done ? "сделано" : "отказано")}");
-            Send(queue, new DecisionResult(id, done, null));
+            log?.Invoke($"{what}: {(done.Success ? "сделано" : "отказано, " + done.Error)}");
+            Send(queue, new DecisionResult(id, done.Success, done.Error));
+        }
+
+        // Перенос папок идёт долго. Просьбы окна выполняем по очереди, но решения по замороженным их не ждут.
+        var work = Task.CompletedTask;
+        void Later(Action act) => work = work.ContinueWith(_ => Background.Run(act, m => log?.Invoke(m)), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+        async Task DecideAsync(Decide decide)
+        {
+            GuardActionResult result;
+            try
+            {
+                result = await host.DecideAsync(decide.EventId, decide.Decision, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                log?.Invoke("решение: " + ex);
+                result = new(false, GuardProblem.Unknown);
+            }
+
+            Send(queue, new DecisionResult(decide.RequestId, result.Success, result.Error));
         }
 
         string? user = null;
@@ -153,8 +188,7 @@ public sealed class PipeServer(
                         });
                         break;
                     case Decide decide:
-                        var result = await host.DecideAsync(decide.EventId, decide.Decision, stop.Token).ConfigureAwait(false);
-                        Send(queue, new DecisionResult(decide.RequestId, result.Success, result.Error));
+                        _ = DecideAsync(decide);
                         break;
                     case PauseGuard pause:
                         Answer(pause.RequestId, "выключение охраны", host.Pause());
@@ -164,42 +198,49 @@ public sealed class PipeServer(
                         break;
                     case GuardProgram add:
                         user ??= ClientUser.Sid(pipe);
-                        var added = host.Registry is { } registry && user is not null
-                            ? await Task.Run(() => registry.Guard(user, add.Id), stop.Token).ConfigureAwait(false) : new(false, GuardProblem.Unknown);
-                        log?.Invoke($"сторожить {add.Id}: {(added.Success ? "принято" : added.Error)}");
-                        SendPrograms(fresh: false);
-                        Send(queue, new DecisionResult(add.RequestId, added.Success, added.Error));
+                        Later(() =>
+                        {
+                            var added = host.Registry is { } registry && user is not null ? registry.Guard(user, add.Id) : new(false, GuardProblem.Unknown);
+                            log?.Invoke($"сторожить {add.Id}: {(added.Success ? "принято" : added.Error)}");
+                            SendPrograms(fresh: false);
+                            Send(queue, new DecisionResult(add.RequestId, added.Success, added.Error));
+                        });
                         break;
                     case AddPlaces places:
                         user ??= ClientUser.Sid(pipe);
                         if (host.Registry is { } known && user is not null)
                         {
-                            var list = await Task.Run(() =>
+                            Later(() =>
                             {
                                 known.Learn(user, places.Paths);
-                                return known.Get(user, fresh: false);
-                            }, stop.Token).ConfigureAwait(false);
-                            Send(queue, new Programs(list));
+                                Send(queue, new Programs(known.Get(user, fresh: false)));
+                            });
                         }
 
                         log?.Invoke($"копии с дисков: {places.Paths.Count}");
-                        Send(queue, new DecisionResult(places.RequestId, true, null));
+                        Later(() => Send(queue, new DecisionResult(places.RequestId, true, null)));
                         break;
                     case KeepMove keep:
                         user ??= ClientUser.Sid(pipe);
-                        if (host.Registry is { } asked && user is not null)
-                            asked.KeepMove(user, keep.Id);
-                        log?.Invoke($"сторожить на новом месте: {keep.Id}");
-                        SendPrograms(fresh: false);
-                        Send(queue, new DecisionResult(keep.RequestId, true, null));
+                        Later(() =>
+                        {
+                            if (host.Registry is { } asked && user is not null)
+                                asked.KeepMove(user, keep.Id);
+                            log?.Invoke($"сторожить на новом месте: {keep.Id}");
+                            SendPrograms(fresh: false);
+                            Send(queue, new DecisionResult(keep.RequestId, true, null));
+                        });
                         break;
                     case SkipPrograms skip:
                         user ??= ClientUser.Sid(pipe);
-                        Answer(skip.RequestId, "не сторожить " + string.Join(", ", skip.Ids), user is not null && host.Skip(user, skip.Ids));
-                        SendPrograms(fresh: false);
+                        Later(() =>
+                        {
+                            Answer(skip.RequestId, "не сторожить " + string.Join(", ", skip.Ids), user is null ? new(false, GuardProblem.Unknown) : host.Skip(user, skip.Ids));
+                            SendPrograms(fresh: false);
+                        });
                         break;
                     case TrustPlugins trust:
-                        Answer(trust.RequestId, "признать плагины " + trust.Id, host.Trust(trust.Id, trust.Hashes));
+                        Later(() => Answer(trust.RequestId, "признать плагины " + trust.Id, host.Trust(trust.Id, trust.Hashes)));
                         break;
                     default:
                         throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение служба не принимает.");

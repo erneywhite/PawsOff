@@ -9,7 +9,8 @@ using PawsOff.Protection;
 // живёт в основной службе: чем меньше здесь кода, тем реже он падает и обновляется, а его падение видят программы.
 var here = AppContext.BaseDirectory;
 using var defense = new SelfDefense(ServiceNames.Guard, here);
-if (WindowsService.Run(ServiceNames.Guard, (arguments, ct) => GuardAsync(arguments, defense, ct), defense))
+Action? loggedOn = null;
+if (WindowsService.Run(ServiceNames.Guard, (arguments, ct) => GuardAsync(arguments, defense, ct), defense, () => loggedOn?.Invoke()))
     return 0;
 Console.Error.WriteLine("Запуск не из диспетчера служб.");
 return 1;
@@ -63,6 +64,14 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         var server = new GuardServer(guard, access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.Service.exe"))), log: log.Write);
         var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write);
         server.Forged += pins.Alarm;
+        void Accuse(ProcessKey other) => Background.Start(() =>
+        {
+            log.Write($"канал стража занял {ExePathClientVerifier.TryGetImagePath(other.Pid)}, pid {other.Pid}");
+            guard.Accuse(other, DenialReason.TookPipe);
+        }, log.Write);
+        server.Taken += Accuse;
+        pins.Taken += Accuse;
+        loggedOn = () => Background.Start(() => server.EndPause("кто-то вошёл в Windows"), log.Write);
         var recovery = new RecoveryServer(access, () =>
         {
             server.Note(SelfEventKind.Emergency);
@@ -85,11 +94,11 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             return;
         }
 
-        var (previous, previousPid) = marker.Set(Environment.ProcessPath!);
+        var (previous, previousPid, previousSince) = marker.Set(Environment.ProcessPath!);
         if (previous != PreviousRun.Finished)
         {
             log.Write(previous == PreviousRun.Crashed ? "прошлый раз страж упал" : "прошлый раз стража закрыли силой");
-            server.Note(previous == PreviousRun.Crashed ? SelfEventKind.Crashed : SelfEventKind.Killed, previousPid);
+            server.Note(previous == PreviousRun.Crashed ? SelfEventKind.Crashed : SelfEventKind.Killed, previousPid, previousSince);
         }
 
         server.Listen();
@@ -99,7 +108,10 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         if (started.Wait(TimeSpan.FromSeconds(15), CancellationToken.None))
             await started;
         else
+        {
             log.Write("охрана поднимается дольше 15 секунд");
+            _ = started.ContinueWith(t => log.Write(t.Exception is { } failed ? "охрана не поднялась: " + failed : "охрана поднялась"), TaskScheduler.Default);
+        }
 
         var paused = false;
         void Refresh()

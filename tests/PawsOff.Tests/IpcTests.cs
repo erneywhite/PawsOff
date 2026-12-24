@@ -161,6 +161,7 @@ public sealed class PipeTests : IDisposable
         Assert.Empty(paused);
         Assert.Equal(PinOutcome.Ok, (await Ask(new Allow(4, PinAction.Pause, "4071"))).Result.Outcome);
         Assert.True(await Pause());
+        Assert.False(await Pause());
         Assert.Equal([true], paused);
 
         pins.Alarm();

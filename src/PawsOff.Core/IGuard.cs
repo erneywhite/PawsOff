@@ -30,6 +30,10 @@ public interface IGuard : IDisposable
     /// <summary>Перестать сторожить и вернуть папку на место. Вызывать только после верного PIN.</summary>
     GuardActionResult Remove(string id);
 
+    /// <summary>То же для нескольких сразу: человек отмечает их одним списком и вводит PIN один раз.</summary>
+    GuardActionResult RemoveAll(IReadOnlyList<string> ids) =>
+        ids.Select(Remove).ToArray().FirstOrDefault(r => !r.Success) ?? GuardActionResult.Ok;
+
     /// <summary>Признать плагины своими. Вызывать только после верного PIN; программу после этого надо открыть заново.</summary>
     /// <param name="hashes">Из <see cref="ProtectedProgramState.NewPlugins"/>, которые человек видел.</param>
     GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes) => new(false, GuardProblem.Unknown);
@@ -37,7 +41,8 @@ public interface IGuard : IDisposable
     /// <summary>
     /// На паузе данные открыты всем, программы работают как без охраны. Вызывать только после верного PIN.
     /// </summary>
-    void SetPaused(bool paused);
+    /// <returns>false, если не вышло.</returns>
+    bool SetPaused(bool paused);
 
     /// <summary>
     /// Выполнить решение пользователя над замороженным процессом. Перед любым действием реализация
@@ -58,7 +63,7 @@ public sealed class NullGuard : IGuard
     public GuardSettings Settings { get; } = new();
 
     public void Start() { }
-    public void SetPaused(bool paused) { }
+    public bool SetPaused(bool paused) => false;
     public GuardActionResult Add(GuardRequest request) => new(false, GuardProblem.Unknown);
     public GuardActionResult Remove(string id) => new(false, GuardProblem.Unknown);
 

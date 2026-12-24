@@ -121,6 +121,48 @@ public sealed class AccessTests : IDisposable
     }
 
     [Fact]
+    public void Damaged_file_is_replaced_by_its_copy()
+    {
+        var key = "";
+        using (var gate = Open())
+        {
+            key = gate.SetPin(null, "4071").RecoveryKey!;
+            gate.ConfirmRecoveryKey(key);
+        }
+
+        // Установка, где копий ещё не делали.
+        File.Delete(_folder.File("access.json.bak"));
+        Open().Dispose();
+        File.WriteAllBytes(_folder.File("access.json"), new byte[100]);
+        using (var gate = Open())
+        {
+            Assert.True(gate.CheckRecoveryKey(key));
+            Assert.Equal(PinOutcome.Ok, gate.Check("4071").Outcome);
+        }
+
+        File.Delete(_folder.File("access.json"));
+        using (var gate = Open())
+            Assert.Equal(PinOutcome.Wrong, gate.Check("0000").Outcome);
+    }
+
+    [Fact]
+    public void Moving_the_clock_does_not_end_the_pause_or_prolong_a_permission()
+    {
+        using var gate = Open();
+        gate.ConfirmRecoveryKey(gate.SetPin(null, "4071").RecoveryKey!);
+        gate.Allow(PinAction.Pause, "4071");
+        _time.Shift = TimeSpan.FromHours(-5);
+        _time.Advance(AccessGate.PermitHolds.TotalSeconds + 1);
+        Assert.False(gate.IsAllowed(PinAction.Pause));
+        for (var i = 0; i < AccessGate.MaxAttempts; i++)
+            gate.Check("0000");
+        _time.Shift = TimeSpan.FromDays(3);
+        Assert.Equal(PinOutcome.Locked, gate.Check("4071").Outcome);
+        _time.Advance(AccessGate.Pauses[0].TotalSeconds + 1);
+        Assert.Equal(PinOutcome.Ok, gate.Check("4071").Outcome);
+    }
+
+    [Fact]
     public void New_recovery_key_works_only_after_it_is_confirmed()
     {
         var gate = Open();

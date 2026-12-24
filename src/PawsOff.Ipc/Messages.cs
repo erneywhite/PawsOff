@@ -41,6 +41,8 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GuardAllowed), "guardAllowed")]
 [JsonDerivedType(typeof(GuardAccuse), "guardAccuse")]
 [JsonDerivedType(typeof(GuardWindows), "guardWindows")]
+[JsonDerivedType(typeof(GuardPing), "guardPing")]
+[JsonDerivedType(typeof(AccessNow), "accessNow")]
 [JsonDerivedType(typeof(GuardState), "guardState")]
 [JsonDerivedType(typeof(GuardDenied), "guardDenied")]
 [JsonDerivedType(typeof(GuardExited), "guardExited")]
@@ -81,6 +83,8 @@ public sealed record Welcome : IpcMessage;
 /// <summary>Начало снимка; события идут следом по одному, чтобы не упереться в размер сообщения.</summary>
 public sealed record Snapshot(IReadOnlyList<ProtectedProgramState> Programs, GuardSettings Settings, AccessState Access) : IpcMessage;
 public sealed record SnapshotEnd : IpcMessage;
+/// <summary>Задан ли PIN: служба могла ещё не знать этого, когда слала снимок.</summary>
+public sealed record AccessNow(AccessState Access) : IpcMessage;
 public sealed record EventChanged(DenialEvent Event) : IpcMessage;
 /// <summary>Запись о самом стороже: неверный PIN, попытка остановить службу.</summary>
 public sealed record SelfChanged(SelfEvent Event) : IpcMessage;

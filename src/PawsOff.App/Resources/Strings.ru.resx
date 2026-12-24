@@ -646,7 +646,10 @@
   <data name="SelfAnswer_Forged" xml:space="preserve"><value>Отказал, файлы закрыты</value></data>
   <data name="Toast_Forged" xml:space="preserve"><value>Я отказал, файлы закрыты. Похоже, на компьютере вирус с правами администратора, проверь его антивирусом.</value></data>
   <data name="Reason_KilledGuard" xml:space="preserve"><value>Завершил охрану Pawsoff</value></data>
-  <data name="Alert_TargetGuard" xml:space="preserve"><value>завершил охрану</value></data>
+  <data name="Alert_TargetKilledGuard" xml:space="preserve"><value>завершил охрану</value></data>
   <data name="Alert_ExplainGuard" xml:space="preserve"><value>Программа заморожена</value></data>
   <data name="Alert_GoneGuard" xml:space="preserve"><value>Программа уже завершилась</value></data>
+  <data name="Reason_TookPipe" xml:space="preserve"><value>Занял канал связи Pawsoff</value></data>
+  <data name="Alert_TargetTookPipe" xml:space="preserve"><value>мешает охране</value></data>
+  <data name="Pin_Expired" xml:space="preserve"><value>Прошло слишком много времени. Введи PIN ещё раз.</value></data>
 </root>

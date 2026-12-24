@@ -31,6 +31,7 @@ public sealed class WinFspGuard : IVaultGuard
     private Timer? _watch;
     private bool _stopped;
     private volatile bool _paused;
+    private readonly Lock _pauseGate = new();
     private volatile string? _badge;
 
     public event Action<DenialAttempt>? Denied;
@@ -67,7 +68,8 @@ public sealed class WinFspGuard : IVaultGuard
         _plugins = new(_log);
         var quarantine = Path.Combine(data, "quarantine");
         Directory.CreateDirectory(quarantine);
-        _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), quarantine);
+        _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), quarantine,
+            OwnExes.In(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."))), Path.Combine(data, "frozen.json"), _log);
         _incidents.Denied += a => Denied?.Invoke(a);
         _incidents.Exited += k => ProcessExited?.Invoke(k);
         _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(ProgramCatalog.Load())))];
@@ -140,16 +142,28 @@ public sealed class WinFspGuard : IVaultGuard
     {
         Process.EnterDebugMode(); // иначе процесс с урезанными правами доступа не проверить и не заморозить
         SystemFolders.EnsureReadable(_mounts);
+        Background.Run(_incidents.Adopt, _log);
         lock (_gate)
         {
             foreach (var vault in _vaults)
             {
-                _plugins.Adopt(vault.Config.Id, vault.Config.Plugins);
-                Advance(vault);
+                try
+                {
+                    _plugins.Adopt(vault.Config.Id, vault.Config.Plugins);
+                    Advance(vault);
+                }
+                catch (Exception ex)
+                {
+                    // Остальные папки и повторные попытки от неё не зависят.
+                    _log($"{vault.Config.Id}: охрана не включилась: {ex}");
+                    Set(vault, ProtectionStatus.Error, ex.Message);
+                }
             }
+
+            if (!_stopped)
+                _watch = new Timer(_ => Background.Run(Watch, _log), null, WatchEvery, WatchEvery);
         }
 
-        _watch = new Timer(_ => Background.Run(Watch, _log), null, WatchEvery, WatchEvery);
         _ = Task.Run(ShowBadge);
     }
 
@@ -179,17 +193,20 @@ public sealed class WinFspGuard : IVaultGuard
 
     // Тома остаются на месте и пускают всех: если их снять, программы не найдут своих данных.
     // shortcut: файл, открытый посторонним на паузе, остаётся у него открытым и после неё.
-    public void SetPaused(bool paused)
+    public bool SetPaused(bool paused)
     {
-        lock (_gate)
+        // Не под _gate: его держит перенос большой папки, а вернуть охрану надо сразу.
+        lock (_pauseGate)
         {
             if (_paused == paused)
-                return;
+                return true;
             _paused = paused;
             _log(paused ? "охрана выключена до перезагрузки или запуска программы" : "охрана снова включена");
-            foreach (var vault in _vaults.Where(IsWanted))
-                ProgramChanged?.Invoke(State(vault));
         }
+
+        foreach (var vault in _vaults.Where(IsWanted))
+            ProgramChanged?.Invoke(State(vault));
+        return true;
     }
 
     /// <summary>Снять охрану совсем и вернуть папки программ на место. Только после ключа восстановления.</summary>
@@ -461,6 +478,7 @@ public sealed class WinFspGuard : IVaultGuard
             throw new IOException($"Том не поднялся, 0x{status:X8}");
         if (!Linked(vault))
             SystemFolders.CreateLink(config.ViewPath, mount);
+        ModuleCheck.Volumes[config.Id] = new(SystemFolders.DevicePath(mount), config.RealPath, config.ViewPath);
         vault.Link = SystemFolders.HoldLink(config.ViewPath);
         if (!Linked(vault))
             throw new IOException($"Ссылка ведёт не туда: {config.ViewPath}");
@@ -483,7 +501,8 @@ public sealed class WinFspGuard : IVaultGuard
 
     private bool Allow(Vault vault, int pid, string file)
     {
-        if (_paused || !IsWanted(vault) || vault.Identity.Check(pid) is not { } rejection)
+        // Себя пускаем: страж и так читает хранилище напрямую, а отказать себе значило бы отказать программе.
+        if (_paused || !IsWanted(vault) || pid == Environment.ProcessId || vault.Identity.Check(pid) is not { } rejection)
             return true;
         _incidents.Report(pid, rejection, vault.Config.Id, vault.Config.ViewPath + file);
         return false;
@@ -552,6 +571,7 @@ public sealed class WinFspGuard : IVaultGuard
 
     private static void Lower(Vault vault)
     {
+        ModuleCheck.Volumes.TryRemove(vault.Config.Id, out _);
         vault.Link?.Dispose();
         vault.Link = null;
         vault.Host?.Unmount();
@@ -559,10 +579,12 @@ public sealed class WinFspGuard : IVaultGuard
         vault.Host = null;
     }
 
-    // Завершение и копирование файла занимают до пары секунд, канал в это время не держим.
-    public GuardActionResult Accuse(ProcessKey process) =>
-        _incidents.Accuse(process, Environment.ProcessPath!) ? GuardActionResult.Ok : new(false, GuardProblem.Unknown);
+    public IReadOnlyList<ProcessKey> Frozen => _incidents.Frozen;
 
+    public GuardActionResult Accuse(ProcessKey process, DenialReason reason = DenialReason.KilledGuard) =>
+        _incidents.Accuse(process, Environment.ProcessPath!, reason) ? GuardActionResult.Ok : new(false, GuardProblem.Unknown);
+
+    // Завершение и копирование файла занимают до пары секунд, канал в это время не держим.
     public Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default) =>
         Task.Run(() => _incidents.Apply(process, decision), ct);
 

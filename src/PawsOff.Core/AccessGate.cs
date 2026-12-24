@@ -4,7 +4,10 @@ using System.Text.Json;
 
 namespace PawsOff.Core;
 
-public enum PinOutcome { Ok, Wrong, Locked, NotSet, BadFormat, Unavailable }
+public enum PinOutcome { Ok, Wrong, Locked, NotSet, BadFormat, Unavailable, Expired }
+
+/// <summary>Есть ли согласие человека. Stale: было, но время вышло или его уже потратили.</summary>
+public enum Consent { Given, Stale, None }
 
 /// <param name="RecoveryKey">Только в ответ на просьбу создать ключ: больше он нигде не появляется.</param>
 public sealed record PinResult(PinOutcome Outcome, int AttemptsLeft = 0, int RetrySeconds = 0, string? RecoveryKey = null);
@@ -19,6 +22,9 @@ public interface IAccess
 
     /// <summary>Для журнала сторожа. Обработчик не должен ждать.</summary>
     event Action<SelfEventKind>? Happened;
+
+    /// <summary>PIN или ключ задали, или о них наконец стало известно.</summary>
+    event Action<AccessState>? StateChanged { add { } remove { } }
 
     /// <summary>Согласился ли на это человек, введя PIN.</summary>
     bool IsAllowed(PinAction action);
@@ -66,7 +72,13 @@ public sealed class AccessGate : IAccess, IDisposable
 
     /// <summary>Столько служба может выполнять то, на что человек согласился.</summary>
     public static readonly TimeSpan PermitHolds = TimeSpan.FromSeconds(30);
-    private readonly List<(PinAction Action, DateTimeOffset Until)> _permits = [];
+    // Об этих ещё помним: опоздавшая служба не взломщик.
+    private static readonly TimeSpan StaleHolds = TimeSpan.FromMinutes(5);
+    // Время по часам, которые нельзя перевести.
+    private readonly List<(PinAction Action, long At)> _permits = [], _stale = [];
+    private readonly long _startedAt;
+    private (long At, TimeSpan Pause)? _lock;
+    private const string Copy = ".bak";
     private FileStream? _held;
 
     /// <summary>Для журнала сторожа. Вызывается под блокировкой: обработчик не должен ждать.</summary>
@@ -79,18 +91,26 @@ public sealed class AccessGate : IAccess, IDisposable
         _path = path;
         _time = time ?? TimeProvider.System;
         _iterations = iterations;
+        _startedAt = _time.GetTimestamp();
+        // Не «PIN не задан»: иначе достаточно испортить файл, чтобы придумать свой.
+        if (File.Exists(path) || File.Exists(path + Copy))
+            _broken = (Read(path) ?? Read(path + Copy)) is not { } stored || (_stored = stored) is null;
+        if (!_broken && File.Exists(path) && !File.Exists(path + Copy))
+            KeepCopy();
+
+        Hold();
+    }
+
+    private static Stored? Read(string path)
+    {
         try
         {
-            if (File.Exists(path))
-                _stored = JsonSerializer.Deserialize<Stored>(File.ReadAllBytes(path)) ?? throw new JsonException();
+            return JsonSerializer.Deserialize<Stored>(File.ReadAllBytes(path));
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            // Не «PIN не задан»: иначе достаточно испортить файл, чтобы придумать свой.
-            _broken = true;
+            return null;
         }
-
-        Hold();
     }
 
     private void Hold()
@@ -173,11 +193,14 @@ public sealed class AccessGate : IAccess, IDisposable
                 return new(PinOutcome.NotSet);
 
             var now = _time.GetUtcNow();
-            if (_stored.LockedUntil is { } until && until > now)
+            // Перевод часов вперёд паузу не снимает, пока страж работает.
+            var rest = _lock is { } held ? held.Pause - _time.GetElapsedTime(held.At) : TimeSpan.Zero;
+            if (_stored.LockedUntil is { } until && (until > now || rest > TimeSpan.Zero))
             {
                 // Часы перевели назад: ждать дольше обычной паузы не заставляем.
                 var longest = PauseAfter(_stored.Locks);
                 var left = until - now > longest ? longest : until - now;
+                left = left > rest ? left : rest;
                 return new(PinOutcome.Locked, 0, (int)Math.Ceiling(left.TotalSeconds));
             }
 
@@ -187,12 +210,14 @@ public sealed class AccessGate : IAccess, IDisposable
             var pause = PauseAfter(locks);
             if (!Save(_stored with { Failures = failures, Locks = locks, LockedUntil = last ? now + pause : null }))
                 return new(PinOutcome.Unavailable);
+            _lock = last ? (_time.GetTimestamp(), pause) : null;
             if (!CryptographicOperations.FixedTimeEquals(hash, Hash(pin, salt, _stored.Iterations)))
             {
                 Happened?.Invoke(last ? SelfEventKind.PinLocked : SelfEventKind.WrongPin);
                 return last ? new(PinOutcome.Locked, 0, (int)pause.TotalSeconds) : new(PinOutcome.Wrong, MaxAttempts - failures);
             }
 
+            _lock = null;
             return Save(_stored with { Failures = 0, Locks = 0, LockedUntil = null }) ? new(PinOutcome.Ok) : new(PinOutcome.Unavailable);
         }
     }
@@ -204,34 +229,38 @@ public sealed class AccessGate : IAccess, IDisposable
         {
             var result = Check(pin);
             if (result.Outcome == PinOutcome.Ok)
-                _permits.Add((action, _time.GetUtcNow() + PermitHolds));
+                _permits.Add((action, _time.GetTimestamp()));
             return result;
         }
     }
 
-    public bool IsAllowed(PinAction action)
+    public bool IsAllowed(PinAction action) => Ask(action) == Consent.Given;
+
+    public Consent Ask(PinAction action)
     {
         lock (_gate)
         {
-            _permits.RemoveAll(p => p.Until <= _time.GetUtcNow());
-            return _permits.Any(p => p.Action.Covers(action));
+            _stale.AddRange(_permits.Where(p => _time.GetElapsedTime(p.At) >= PermitHolds));
+            _permits.RemoveAll(p => _time.GetElapsedTime(p.At) >= PermitHolds);
+            _stale.RemoveAll(p => _time.GetElapsedTime(p.At) >= StaleHolds);
+            if (_permits.Any(p => p.Action.Covers(action)))
+                return Consent.Given;
+            // Согласия живут в памяти: сразу после запуска о прошлых мы не знаем.
+            return _stale.Any(p => p.Action.Covers(action)) || _time.GetElapsedTime(_startedAt) < PermitHolds ? Consent.Stale : Consent.None;
         }
     }
 
     /// <summary>Воспользоваться согласием: второй раз оно не сработает.</summary>
-    public bool Spend(PinAction action)
+    public Consent Spend(PinAction action)
     {
         lock (_gate)
         {
-            if (!IsAllowed(action))
-                return false;
+            if (Ask(action) is not Consent.Given and var refused)
+                return refused;
             var i = _permits.FindIndex(p => p.Action.Covers(action));
-            var (permit, until) = _permits[i];
+            _stale.Add(_permits[i]);
             _permits.RemoveAt(i);
-            // «Не сторожить» отмечают сразу у нескольких программ, а снимает их служба по одной.
-            if (permit.Ids.Except(action.Ids).ToArray() is { Length: > 0 } left)
-                _permits.Add((permit with { Ids = left }, until));
-            return true;
+            return Consent.Given;
         }
     }
 
@@ -293,6 +322,20 @@ public sealed class AccessGate : IAccess, IDisposable
     private static byte[] Hash(string pin, byte[] salt, int iterations) =>
         Rfc2898DeriveBytes.Pbkdf2(pin, salt, iterations, HashAlgorithmName.SHA512, 32);
 
+    // Обрыв питания испортит не больше одного из двух.
+    private void KeepCopy()
+    {
+        try
+        {
+            File.Copy(_path, _path + ".tmp", overwrite: true);
+            File.Move(_path + ".tmp", _path + Copy, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Главный файл записан, копию обновит следующая запись.
+        }
+    }
+
     private bool Save(Stored value)
     {
         try
@@ -309,6 +352,7 @@ public sealed class AccessGate : IAccess, IDisposable
             File.Move(_path + ".tmp", _path, overwrite: true);
             Hold();
             _stored = value;
+            KeepCopy();
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

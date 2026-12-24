@@ -8,7 +8,9 @@ internal sealed class FakeTime : TimeProvider
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
     public override long GetTimestamp() => _ticks;
-    public override DateTimeOffset GetUtcNow() => Samples.Start.AddTicks(_ticks);
+    public override DateTimeOffset GetUtcNow() => Samples.Start.AddTicks(_ticks) + Shift;
+    /// <summary>Часы перевели, а времени прошло столько же.</summary>
+    public TimeSpan Shift { get; set; }
     public void Advance(double seconds) => _ticks += (long)(seconds * TimeSpan.TicksPerSecond);
 }
 

@@ -4,7 +4,8 @@ using PawsOff.Core;
 namespace PawsOff.Protection;
 
 /// <param name="Before">В этот момент процесс уже работал: если он моложе, номер достался другому.</param>
-public readonly record struct Suspect(int Pid, DateTime Before);
+/// <param name="Path">Что это было, если процесс уже завершился.</param>
+public readonly record struct Suspect(int Pid, DateTime Before, string? Path = null);
 
 /// <summary>
 /// Тот, кто завершил охрану. Служба приостанавливает его сразу, не дожидаясь нового стража, а потом
@@ -19,24 +20,37 @@ public sealed class KillerHold : IDisposable
     public ProcessKey Key { get; }
     public string Path { get; }
 
+    // Чужие руки: ими охрану завершают по чьей-то просьбе. Все подписаны Microsoft.
+    private static readonly HashSet<string> Hands = new(StringComparer.OrdinalIgnoreCase)
+        { "taskkill.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "wmic.exe", "sc.exe", "net.exe", "net1.exe" };
+
     /// <summary>
-    /// Первый в цепочке, у кого нет подписи. Завершить охрану могли и чужими руками, через taskkill или
-    /// PowerShell: они подписаны, поэтому смотрим, кто их запустил.
+    /// Сам убийца, если он без подписи. За taskkill или PowerShell смотрим, кто их запустил, но на первой же
+    /// обычной программе останавливаемся: её лаунчер или терминал тут ни при чём.
     /// </summary>
     /// <param name="chain">Сам убийца, за ним его родители.</param>
     /// <param name="ours">Наши exe: пока они без подписи, себя не трогаем.</param>
     public static KillerHold? Take(IReadOnlyList<Suspect> chain, IReadOnlyList<string> ours)
     {
-        foreach (var (pid, before) in chain)
+        foreach (var suspect in chain)
         {
             // Пока описатель открыт, номер процесса не достанется другому.
-            using var process = Processes.Open(pid, Native.ProcessQueryLimited);
-            if (process.IsInvalid || Processes.StartTime(process) is not { } start || DateTime.FromFileTimeUtc(start) > before
-                || Processes.ImagePath(process) is not { } path || ours.Contains(path, StringComparer.OrdinalIgnoreCase)
-                || Signatures.Publisher(path) is not null)
-                continue;
-            var frozen = Incidents.Freeze(pid);
-            return frozen.Count == 0 ? null : new(new(pid, DateTimeOffset.FromFileTime(start)), path, frozen);
+            using var process = Processes.Open(suspect.Pid, Native.ProcessQueryLimited);
+            long? start = process.IsInvalid ? null : Processes.StartTime(process);
+            var alive = start is { } time && DateTime.FromFileTimeUtc(time) <= suspect.Before;
+            if ((alive ? Processes.ImagePath(process) : suspect.Path) is not { } path)
+                return null;
+            if (!Signatures.IsUnsigned(path))
+            {
+                if (Hands.Contains(System.IO.Path.GetFileName(path)))
+                    continue;
+                return null;
+            }
+
+            if (!alive)
+                return null;
+            var frozen = Incidents.Freeze(suspect.Pid, ours);
+            return frozen.Count == 0 ? null : new(new(suspect.Pid, DateTimeOffset.FromFileTime(start!.Value)), path, frozen);
         }
 
         return null;

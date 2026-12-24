@@ -11,18 +11,18 @@ public sealed record Killing(Culprit By, IReadOnlyList<Protection.Suspect> Chain
 
 /// <summary>
 /// Кто завершил нашу службу или окно. Пишет сама Windows (сеанс ETW), поэтому запись переживает смерть
-/// службы: новая останавливает старый сеанс, читает файл и начинает следующий. Администратор может
-/// остановить сеанс раньше, тогда виновник останется неизвестным.
+/// службы. Сеансов два, работают по очереди: сначала начинаем новый, потом читаем старый, и завершений
+/// без записи не бывает. Администратор может остановить сеанс раньше, тогда виновник останется неизвестным.
 /// </summary>
 public sealed class KillTrace(string file, Action<string> log, string session = "PawsOffKills") : IDisposable
 {
     private static readonly Guid AuditCalls = new("e02a841c-75a3-4fa7-afc8-ae09cf9b7f23");
     private static readonly Guid ProcessStarts = new("22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716");
     private const ushort Terminated = 2, Started = 1;
-    private const int FileMegabytes = 4, KeptEntries = 5000, ChainLimit = 8;
+    private const int FileMegabytes = 4, KeptEntries = 5000, ChainLimit = 3;
 
     private readonly Lock _gate = new();
-    // Чтение начинает запись заново, а завершить могли и стража, и службу подряд.
+    // Прочитанное из прошлых файлов: завершить могли и стража, и службу подряд.
     private IReadOnlyList<Entry> _earlier = [];
 
     /// <summary>Событие из записи. Для запуска Target это новый процесс, Actor его родитель.</summary>
@@ -31,51 +31,75 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
     public void Start()
     {
         lock (_gate)
-            Try(Begin);
+            Rotate();
     }
 
-    /// <summary>Читает записанное и начинает сеанс заново.</summary>
+    private string FileOf(int slot) => slot == 0 ? file : Path.ChangeExtension(file, "2" + Path.GetExtension(file));
+    private string SessionOf(int slot) => slot == 0 ? session : session + "2";
+
+    private void Rotate()
+    {
+        var spare = IsRunning(0) ? 1 : 0;
+        Collect(spare);
+        if (Try(() => Begin(spare)))
+        {
+            Collect(1 - spare);
+            return;
+        }
+
+        // Новый сеанс не начался: перезапускаем прежний.
+        Collect(1 - spare);
+        Try(() => Begin(1 - spare));
+    }
+
+    // Файл мог остаться и от службы, которая упала.
+    private void Collect(int slot) => Try(() =>
+    {
+        End(slot);
+        if (!File.Exists(FileOf(slot)))
+            return;
+        _earlier = [.. _earlier.Concat(Read(FileOf(slot))).OrderBy(e => e.Time).TakeLast(KeptEntries)];
+        File.Delete(FileOf(slot));
+    });
+
+    /// <param name="since">Время запуска процесса: раньше него тот же номер мог быть у другого.</param>
     /// <returns>null, если узнать не вышло.</returns>
-    public Killing? WhoKilled(int pid)
+    public Killing? WhoKilled(int pid, DateTime since)
     {
         lock (_gate)
         {
-            Killing? found = null;
-            Try(() =>
-            {
-                End();
-                if (File.Exists(file))
-                    _earlier = [.. _earlier.Concat(Read(file)).TakeLast(KeptEntries)];
-                found = Find(_earlier, pid, Running);
-            });
-            Try(Begin);
-            return found;
+            Rotate();
+            var found = Find(_earlier, pid, since, Running);
+            return found is null ? null : found with { By = found.By with { User = NameOf(found.By.User) } };
         }
     }
 
     public void Dispose()
     {
         lock (_gate)
-            Try(End);
+            for (var slot = 0; slot < 2; slot++)
+                Try(() => End(slot));
     }
 
-    private void Try(Action action)
+    private bool Try(Action action)
     {
         try
         {
             action();
+            return true;
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException)
         {
             log("запись о завершениях процессов: " + ex.Message);
+            return false;
         }
     }
 
     /// <summary>Номера процессов Windows раздаёт повторно, поэтому берём последний запуск перед нужным моментом.</summary>
-    public static Killing? Find(IReadOnlyList<Entry> entries, int pid, Func<int, DateTime, (string Path, int Parent)?> running)
+    public static Killing? Find(IReadOnlyList<Entry> entries, int pid, DateTime since, Func<int, DateTime, (string Path, int Parent)?> running)
     {
         // Процесс, который завершился сам, числится собственным убийцей.
-        if (entries.LastOrDefault(e => e.IsKill && e.Target == pid && e.Actor != pid) is not { } kill)
+        if (entries.LastOrDefault(e => e.IsKill && e.Target == pid && e.Actor != pid && e.Time >= since) is not { } kill)
             return null;
         Entry? StartOf(int id, DateTime before) => entries.LastOrDefault(e => !e.IsKill && e.Target == id && e.Time <= before);
 
@@ -84,12 +108,12 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
             return null;
         var parent = start is null ? null : StartOf(start.Actor, start.Time)?.Path ?? running(start.Actor, start.Time)?.Path;
         var chain = new List<Protection.Suspect>();
-        var next = new Protection.Suspect(kill.Actor, kill.Time);
+        var next = new Protection.Suspect(kill.Actor, kill.Time, path);
         while (chain.Count < ChainLimit && next.Pid > 4)
         {
             chain.Add(next);
-            next = StartOf(next.Pid, next.Before) is { } known ? new(known.Actor, known.Time)
-                : new(running(next.Pid, next.Before)?.Parent ?? 0, next.Before);
+            var (id, before) = StartOf(next.Pid, next.Before) is { } known ? (known.Actor, known.Time) : (running(next.Pid, next.Before)?.Parent ?? 0, next.Before);
+            next = new(id, before, StartOf(id, before)?.Path ?? running(id, before)?.Path);
         }
 
         return new Killing(new Culprit(path, parent, kill.User), chain);
@@ -113,14 +137,12 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
         }
     }
 
-    private void Begin()
+    private void Begin(int slot)
     {
-        End();
-        File.Delete(file);
-        var properties = Properties(file);
+        var properties = Properties(FileOf(slot));
         try
         {
-            Check(StartTrace(out var handle, session, properties));
+            Check(StartTrace(out var handle, SessionOf(slot), properties));
             Enable(handle, AuditCalls, 0, Terminated);
             Enable(handle, ProcessStarts, 0x10, Started);
         }
@@ -130,16 +152,30 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
         }
     }
 
-    private void End()
+    private void End(int slot)
     {
         const uint stop = 1;
         const int notFound = 4201;
         var properties = Properties(null);
         try
         {
-            var error = ControlTrace(0, session, properties, stop);
+            var error = ControlTrace(0, SessionOf(slot), properties, stop);
             if (error != notFound)
                 Check(error);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(properties);
+        }
+    }
+
+    private bool IsRunning(int slot)
+    {
+        const uint query = 0;
+        var properties = Properties(null);
+        try
+        {
+            return ControlTrace(0, SessionOf(slot), properties, query) == 0;
         }
         finally
         {
@@ -291,18 +327,23 @@ public sealed class KillTrace(string file, Action<string> log, string session = 
             var item = items + i * 16;
             if (Marshal.ReadInt16(item, 2) != sidType)
                 continue;
-            var sid = new SecurityIdentifier(Marshal.ReadIntPtr(item, 8));
-            try
-            {
-                return sid.Translate(typeof(NTAccount)).Value.Split('\\')[^1];
-            }
-            catch (SystemException)
-            {
-                return sid.Value;
-            }
+            return new SecurityIdentifier(Marshal.ReadIntPtr(item, 8)).Value;
         }
 
         return null;
+    }
+
+    // Имя спрашиваем только для найденного: на каждое событие это долго.
+    private static string? NameOf(string? sid)
+    {
+        try
+        {
+            return sid is null ? null : new SecurityIdentifier(sid).Translate(typeof(NTAccount)).Value.Split('\\')[^1];
+        }
+        catch (SystemException)
+        {
+            return sid;
+        }
     }
 
     private static string DosPath(string path)

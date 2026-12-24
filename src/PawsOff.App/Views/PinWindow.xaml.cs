@@ -298,6 +298,9 @@ public partial class PinWindow : Window
                 _timer.Start();
                 ShowLock();
                 break;
+            case PinOutcome.Expired:
+                Fail(Loc.T("Pin_Expired"), Old);
+                break;
             default:
                 Fail(Loc.T("Pin_Unavailable"), Old);
                 break;

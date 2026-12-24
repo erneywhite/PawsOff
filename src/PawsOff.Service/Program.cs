@@ -94,7 +94,7 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
         var self = new SelfJournal(selfFile);
         self.Faulted += ex => log.Write("Журнал сторожа не записан: " + ex.Message);
         using var kills = new KillTrace(Path.Combine(options.DataDirectory, "kills.etl"), log.Write);
-        var (previous, previousPid) = marker.Set(Environment.ProcessPath!);
+        var (previous, previousPid, previousSince) = marker.Set(Environment.ProcessPath!);
         if (previous != PreviousRun.Finished)
         {
             log.Write(previous == PreviousRun.Crashed ? "прошлый раз служба упала" : "прошлый раз службу закрыли силой");
@@ -109,25 +109,15 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
             if (ServiceRecovery.StartIfStopped(ServiceNames.Guard))
                 log.Write("страж не работал, запускаю");
         });
-        var inquest = new Inquest(kills, guard, self,
-            [Environment.ProcessPath!, options.AppPath, Path.Combine(AppContext.BaseDirectory, "Guard", "PawsOff.Guard.exe")], log.Write, stop.Token);
+        var inquest = new Inquest(kills.WhoKilled, guard, self, OwnExes.In(AppContext.BaseDirectory), log.Write, stop.Token);
         // В стороне: окно и журнал не должны ждать чтения записи.
         if (previous != PreviousRun.Killed)
             kills.Start();
         else
-            Background.Start(() => inquest.ServiceKilled(previousPid), log.Write);
-        guard.Lost += pid => Background.Start(() => inquest.GuardLost(pid), log.Write);
-        guard.Broken += (kind, pid) => Background.Start(() =>
-        {
-            if (kind == SelfEventKind.Killed)
-            {
-                inquest.GuardKilled(pid);
-                return;
-            }
-
-            log.Write("страж упал и запустился заново");
-            self.Add(kind);
-        }, log.Write);
+            Background.Start(() => inquest.ServiceKilled(previousPid, previousSince.UtcDateTime), log.Write);
+        guard.Lost += (pid, since) => Background.Start(() => inquest.GuardLost(pid, since), log.Write);
+        guard.Taken += other => log.Write($"канал стража занял {ExePathClientVerifier.TryGetImagePath(other.Pid)}, pid {other.Pid}");
+        guard.Broken += (kind, pid, since) => Background.Start(() => inquest.GuardBroken(kind, pid, since), log.Write);
         guard.Ended += () =>
         {
             log.Write("аварийный выход: останавливаюсь");
@@ -136,7 +126,7 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
             ended = true;
             stop.Cancel();
         };
-        await RunAsync(guard, options, stop.Token, log.Write, guard, () => ended, self, defense, pid => kills.WhoKilled(pid)?.By);
+        await RunAsync(guard, options, stop.Token, log.Write, guard, () => ended, self, defense, window => kills.WhoKilled(window.Pid, window.StartTime.UtcDateTime)?.By);
         marker.Clear();
         log.Write("служба остановлена");
     }
@@ -151,7 +141,7 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
 static async Task RunAsync(
     IGuard guard, ServiceOptions options, CancellationToken ct, Action<string>? log = null,
     IAccess? access = null, Func<bool>? closeWindows = null,
-    SelfJournal? self = null, SelfDefense? defense = null, Func<int, Culprit?>? whoKilled = null)
+    SelfJournal? self = null, SelfDefense? defense = null, Func<ProcessKey, Culprit?>? whoKilled = null)
 {
     log ??= Console.WriteLine;
     var vaults = guard as IVaultGuard;
@@ -171,13 +161,13 @@ static async Task RunAsync(
         remote.PauseLost += host.Resume;
     // В консольном режиме окно запускает разработчик, служба за ним не следит.
     using var keeper = options.Console ? null : new AppKeeper(
-        options.AppPath, log, host.Resume, (crashed, pid) => ThreadPool.QueueUserWorkItem(_ =>
+        options.AppPath, log, host.Resume, (crashed, window) => Background.Start(() =>
         {
             if (crashed)
                 self?.Add(SelfEventKind.WindowCrashed);
             else
-                self?.Add(SelfEventKind.WindowKilled, whoKilled?.Invoke(pid));
-        }), pids => (guard as RemoteGuard)?.SetWindows(pids));
+                self?.Add(SelfEventKind.WindowKilled, whoKilled?.Invoke(window));
+        }, log), windows => (guard as RemoteGuard)?.SetWindows(windows));
     if (keeper is not null)
     {
         host.PausedChanged += keeper.SetPaused;
@@ -204,6 +194,8 @@ static async Task RunAsync(
             if (kind is SelfEventKind.PinSet or SelfEventKind.KeyChanged)
                 Refresh();
         };
+        // Служба могла стартовать раньше стража и не знать, что ключ уже есть.
+        access.StateChanged += _ => Refresh();
         Refresh();
         Background.Start(defense.HoldProgram, log);
     }
@@ -219,6 +211,11 @@ static async Task RunAsync(
 
     var verifier = new ExePathClientVerifier(options.AppPath, keeper is null ? null : keeper.Owns);
     var server = new PipeServer(host, verifier, options.PipeName, log);
+    server.Taken += other => Background.Start(() =>
+    {
+        log($"канал службы занял {ExePathClientVerifier.TryGetImagePath(other.Pid)}, pid {other.Pid}");
+        vaults?.Accuse(other, DenialReason.TookPipe);
+    }, log);
     keeper?.Start();
     // В консоли стража нет, PIN принимаем сами.
     if (access is AccessGate gate)

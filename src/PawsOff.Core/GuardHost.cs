@@ -52,12 +52,23 @@ public sealed class GuardHost : IDisposable
     public ProgramRegistry? Registry { get; init; }
 
     /// <summary>Перестать сторожить программы. PIN человек уже ввёл, его проверил страж.</summary>
-    public bool Skip(string user, IReadOnlyList<string> ids) =>
-        Registry is not null && Access?.IsAllowed(PinAction.Skip(ids)) == true && Registry.Skip(user, ids).Success;
+    public GuardActionResult Skip(string user, IReadOnlyList<string> ids) =>
+        Registry is null ? Failed : WithConsent(PinAction.Skip(ids), () => Registry.Skip(user, ids));
 
     /// <summary>Признать плагины своими. Плагин видит всё, что видит программа, поэтому нужен PIN.</summary>
-    public bool Trust(string id, IReadOnlyList<string> hashes) =>
-        Access?.IsAllowed(PinAction.Trust(id, hashes)) == true && _guard.Trust(id, hashes).Success;
+    public GuardActionResult Trust(string id, IReadOnlyList<string> hashes) => WithConsent(PinAction.Trust(id, hashes), () => _guard.Trust(id, hashes));
+
+    private static readonly GuardActionResult Failed = new(false, GuardProblem.Unknown);
+
+    private GuardActionResult WithConsent(PinAction action, Func<GuardActionResult> act)
+    {
+        if (Access?.IsAllowed(action) != true)
+            return new(false, GuardProblem.StalePin);
+        var result = act();
+        // Стража тут нет (демонстрация, консоль): согласие тратим сами, как это сделал бы он.
+        (Access as AccessGate)?.Spend(action);
+        return result;
+    }
 
     /// <summary>Журнал о самом стороже.</summary>
     public SelfJournal? Self { get; }
@@ -66,14 +77,15 @@ public sealed class GuardHost : IDisposable
     public Func<int, bool>? IsOwnWindow { get; set; }
 
     /// <summary>Выключить охрану до перезагрузки или до следующего запуска программы.</summary>
-    public bool Pause()
+    public GuardActionResult Pause()
     {
-        if (Access?.IsAllowed(PinAction.Pause) != true)
-            return false;
-        _guard.SetPaused(true);
+        // Страж мог и отказать: тогда охрана работает, и говорить «выключена» нельзя.
+        var result = WithConsent(PinAction.Pause, () => _guard.SetPaused(true) ? GuardActionResult.Ok : Failed);
+        if (!result.Success)
+            return result;
         Self?.Add(SelfEventKind.Paused);
         PausedChanged?.Invoke(true);
-        return true;
+        return result;
     }
 
     /// <summary>Включить охрану может кто угодно, PIN для этого не нужен.</summary>
@@ -202,14 +214,16 @@ public sealed class GuardHost : IDisposable
     {
         lock (_gate)
         {
-            if (_aggregator.Find(key) is not { } current)
-                return;
-            var updated = current with { ProcessGone = true };
-            _events[updated.Id] = updated;
             _aggregator.Remove(key);
-            _dirty.Remove(updated.Id);
-            Write(updated);
-            EventChanged?.Invoke(updated);
+            // У процесса бывает два события: сначала ему отказали, потом он взялся за саму охрану.
+            foreach (var current in _events.Values.Where(e => e.Process.Key == key && !e.ProcessGone).ToArray())
+            {
+                var updated = current with { ProcessGone = true };
+                _events[updated.Id] = updated;
+                _dirty.Remove(updated.Id);
+                Write(updated);
+                EventChanged?.Invoke(updated);
+            }
         }
     }
 

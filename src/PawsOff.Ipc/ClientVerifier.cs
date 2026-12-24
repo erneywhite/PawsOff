@@ -35,6 +35,27 @@ public static class ClientUser
     private static extern bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
 }
 
+/// <summary>Время запуска процесса. Вместе с номером узнаёт его точно: сам номер Windows раздаёт повторно.</summary>
+public static class ProcessClock
+{
+    /// <returns>null, если процесса нет или Windows не говорит.</returns>
+    public static DateTimeOffset? Of(int pid)
+    {
+        using var process = OpenProcess(0x1000, false, pid);
+        return process.IsInvalid ? null : Of(process);
+    }
+
+    public static DateTimeOffset? Of(SafeProcessHandle process) =>
+        GetProcessTimes(process, out var created, out _, out _, out _) ? DateTimeOffset.FromFileTime(created) : null;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int pid);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetProcessTimes(SafeProcessHandle process, out long created, out long exited, out long kernel, out long user);
+}
+
 /// <summary>Решает, наше ли приложение на другом конце канала.</summary>
 public interface IClientVerifier
 {

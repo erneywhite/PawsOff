@@ -49,18 +49,32 @@ internal static class Signatures
     /// Издатель для показа: встроенная подпись или каталог Windows (так подписаны cmd.exe и другие).
     /// null — подписи нет или она недействительна.
     /// </summary>
-    public static string? Publisher(string path)
+    public static string? Publisher(string path) => Publisher(path, out _);
+
+    /// <summary>
+    /// Точно без подписи. Программу из папки Windows, которую проверить не вышло (например, не отвечает служба
+    /// каталогов), такой не считаем: заморозить cmd.exe или WmiPrvSE.exe значит подвесить полсистемы.
+    /// </summary>
+    public static bool IsUnsigned(string path) => Publisher(path, out var known) is null && (known || !InWindows(path));
+
+    public static bool InWindows(string path) =>
+        path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\", StringComparison.OrdinalIgnoreCase);
+
+    /// <param name="known">Проверить удалось.</param>
+    public static string? Publisher(string path, out bool known)
     {
+        known = false;
         using var file = Native.CreateFile(path, Native.GenericRead, Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
         if (file.IsInvalid)
             return null;
+        known = true;
         if (Embedded(file, path, out var organization) == 0)
             return organization;
-        return Catalog(file) is { } catalog && Open(catalog, out var name) ? name : null;
+        return Catalog(file, out known) is { } catalog && Open(catalog, out var name) ? name : null;
     }
 
     /// <summary>Подписан ли файл каталогом Windows, как почти всё в System32.</summary>
-    public static bool InCatalog(SafeFileHandle file) => Catalog(file) is { } catalog && Open(catalog, out _);
+    public static bool InCatalog(SafeFileHandle file) => Catalog(file, out _) is { } catalog && Open(catalog, out _);
 
     private static bool Open(string path, out string? organization)
     {
@@ -70,8 +84,10 @@ internal static class Signatures
     }
 
     // Каталог, в котором записан хеш файла. Положить каталог в системное хранилище может только администратор.
-    private static string? Catalog(SafeFileHandle file)
+    private static string? Catalog(SafeFileHandle file, out bool known)
     {
+        const int notFound = 1168;
+        known = false;
         if (!Native.CryptCATAdminAcquireContext2(out var admin, IntPtr.Zero, "SHA256", IntPtr.Zero, 0))
             return null;
         try
@@ -84,6 +100,7 @@ internal static class Signatures
             if (!Native.CryptCATAdminCalcHashFromFileHandle2(admin, file, ref size, hash, 0))
                 return null;
             var catalog = Native.CryptCATAdminEnumCatalogFromHash(admin, hash, size, 0, IntPtr.Zero);
+            known = catalog != IntPtr.Zero || Marshal.GetLastWin32Error() == notFound;
             if (catalog == IntPtr.Zero)
                 return null;
             try

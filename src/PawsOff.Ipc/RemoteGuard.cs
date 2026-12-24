@@ -12,7 +12,7 @@ namespace PawsOff.Ipc;
 public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool requireSystemServer = true, Action<string>? log = null, Action? missing = null)
     : IVaultGuard, IAccess
 {
-    private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(15), Answer = TimeSpan.FromSeconds(30), Retry = TimeSpan.FromMilliseconds(300), Patience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(15), Answer = TimeSpan.FromSeconds(30), LongAnswer = TimeSpan.FromMinutes(10), PingEvery = TimeSpan.FromSeconds(5), PingAnswer = TimeSpan.FromSeconds(15), Retry = TimeSpan.FromMilliseconds(300), Patience = TimeSpan.FromSeconds(5);
 
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<int, TaskCompletionSource<IpcMessage>> _asked = new();
@@ -20,24 +20,33 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     private readonly Channel<Action> _events = Channel.CreateUnbounded<Action>(new() { SingleReader = true });
     private readonly TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly HashSet<ProcessKey> _frozen = [];
-    private volatile GuardState _state = new([], [], new(), new(false, false), false);
+    // Пока связи не было, о PIN не знаем ничего. «Не задан» открыло бы мастер настройки.
+    private volatile GuardState _state = new([], [], new(), new(true, false), false, []);
     private volatile PipeClient? _client;
     private volatile bool _paused;
     private Task? _loop;
     private int _guardPid;
+    private DateTimeOffset _guardStart;
+    private volatile bool _silent;
+    private ProcessKey? _squatter;
     private int _lastId;
-    private volatile IReadOnlyList<int> _windows = [];
+    private volatile IReadOnlyList<ProcessKey> _windows = [];
 
     public event Action<DenialAttempt>? Denied;
     public event Action<ProcessKey>? ProcessExited;
     public event Action<ProtectedProgramState>? ProgramChanged;
     public event Action<SelfEventKind>? Happened;
 
-    /// <summary>Прошлый страж кончил не по-хорошему: упал или завершили. Номер его процесса.</summary>
-    public event Action<SelfEventKind, int>? Broken;
+    /// <summary>Прошлый страж кончил не по-хорошему: упал или завершили. Номер его процесса и время, раньше которого он не работал.</summary>
+    public event Action<SelfEventKind, int, DateTime>? Broken;
 
-    /// <summary>Связь пропала: стража завершили, он упал или его остановили. Номер его процесса.</summary>
-    public event Action<int>? Lost;
+    public event Action<AccessState>? StateChanged;
+
+    /// <summary>Канал стража держит кто-то другой.</summary>
+    public event Action<ProcessKey>? Taken;
+
+    /// <summary>Связь пропала: стража завершили, он упал или его остановили. Номер его процесса и время запуска.</summary>
+    public event Action<int, DateTime>? Lost;
 
     /// <summary>Страж перезапустился и паузу забыл.</summary>
     public event Action? PauseLost;
@@ -68,9 +77,44 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
             }
         });
         _loop = Task.Run(() => LoopAsync(_stop.Token));
+        _ = Task.Run(() => PingAsync(_stop.Token));
         // Без него служба решила бы, что под охраной ничего нет.
         if (!_connected.Task.Wait(FirstWait))
             log?.Invoke("страж не отвечает, жду дальше");
+    }
+
+    // Страж может и жить, и не отвечать: зависнуть или оказаться замороженным. Перезапускать его не нам, это уронило бы
+    // программы под охраной, но человек должен знать.
+    private async Task PingAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(PingEvery, ct).ConfigureAwait(false);
+                if (_client is not { } client)
+                    continue;
+                var alive = await AskAsync(id => new GuardPing(id), PingAnswer, ct).ConfigureAwait(false) is not null;
+                if (_client != client || alive != _silent)
+                    continue;
+                _silent = !alive;
+                log?.Invoke(alive ? "страж снова отвечает" : "страж на связи, но не отвечает");
+                if (alive)
+                    TellPrograms(_state);
+                else
+                    TellNoGuard();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void TellNoGuard()
+    {
+        var broken = _state with { Programs = [.. _state.Programs.Select(p => p with { Status = ProtectionStatus.Error, Problem = GuardProblem.NoGuard })] };
+        _state = broken;
+        TellPrograms(broken);
     }
 
     private async Task LoopAsync(CancellationToken ct)
@@ -97,7 +141,14 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
             catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException or IpcProtocolException or ObjectDisposedException)
             {
                 if (ex is UnauthorizedAccessException or IpcProtocolException)
+                {
                     log?.Invoke("страж: " + ex.Message);
+                    if (PipeSquatter.Find(pipeName) is { } other && other != _squatter)
+                    {
+                        _squatter = other;
+                        _events.Writer.TryWrite(() => Taken?.Invoke(other));
+                    }
+                }
             }
 
             if (_client is not null)
@@ -105,8 +156,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
                 _client = null;
                 lostAt = Environment.TickCount64;
                 log?.Invoke("связь со стражем пропала");
-                var pid = _guardPid;
-                _events.Writer.TryWrite(() => Lost?.Invoke(pid));
+                var (pid, start) = (_guardPid, _guardStart.UtcDateTime);
+                _events.Writer.TryWrite(() => Lost?.Invoke(pid, start));
                 foreach (var id in _asked.Keys)
                 {
                     if (_asked.TryRemove(id, out var waiting))
@@ -122,9 +173,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
                 if (!told)
                 {
                     told = true;
-                    var broken = _state with { Programs = [.. _state.Programs.Select(p => p with { Status = ProtectionStatus.Error, Problem = GuardProblem.NoGuard })] };
-                    _state = broken;
-                    TellPrograms(broken);
+                    TellNoGuard();
                 }
             }
 
@@ -144,14 +193,20 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         var pid = client.ServerPid;
         if (pid != _guardPid)
         {
-            // Замороженных прошлым стражем новый не знает, решать по ним нечего.
-            foreach (var key in _frozen)
+            // Кого из замороженных прошлым стражем новый не подхватил, тех уже нет.
+            foreach (var key in _frozen.Except(state.Frozen).ToArray())
+            {
+                _frozen.Remove(key);
                 _events.Writer.TryWrite(() => ProcessExited?.Invoke(key));
-            _frozen.Clear();
+            }
         }
 
         _guardPid = pid;
+        // Не сказали: раньше подключения мы его всё равно не знали.
+        _guardStart = ProcessClock.Of(pid) ?? DateTimeOffset.UtcNow;
+        _silent = false;
         _state = state;
+        _events.Writer.TryWrite(() => StateChanged?.Invoke(state.Access));
         _client = client;
         log?.Invoke($"страж на связи, pid {pid}, программ {state.Programs.Count}");
         if (state.Paused && !_paused)
@@ -159,7 +214,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
             _events.Writer.TryWrite(() => SetPaused(false));
         else if (_paused && !state.Paused)
             _events.Writer.TryWrite(() => PauseLost?.Invoke());
-        _events.Writer.TryWrite(() => SetWindows(_windows));
+        TellWindows();
         TellPrograms(state);
         _connected.TrySetResult();
     }
@@ -175,7 +230,13 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         switch (message)
         {
             case GuardState state:
+                var before = _state;
                 _state = state;
+                if (before.Access != state.Access)
+                    _events.Writer.TryWrite(() => StateChanged?.Invoke(state.Access));
+                // Страж сам закончил паузу: вышло время или кто-то вошёл в Windows.
+                if (_paused && before.Paused && !state.Paused)
+                    _events.Writer.TryWrite(() => PauseLost?.Invoke());
                 break;
             case ProgramChanged changed:
                 _events.Writer.TryWrite(() => ProgramChanged?.Invoke(changed.Program));
@@ -191,7 +252,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
                 _events.Writer.TryWrite(() => ProcessExited?.Invoke(key));
                 break;
             case GuardNote { Pid: { } old } note:
-                _events.Writer.TryWrite(() => Broken?.Invoke(note.Kind, old));
+                _events.Writer.TryWrite(() => Broken?.Invoke(note.Kind, old, note.Since.UtcDateTime));
                 break;
             case GuardNote note:
                 _events.Writer.TryWrite(() => Happened?.Invoke(note.Kind));
@@ -205,7 +266,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         }
     }
 
-    private async Task<IpcMessage?> AskAsync(Func<int, IpcMessage> ask, CancellationToken ct = default)
+    private async Task<IpcMessage?> AskAsync(Func<int, IpcMessage> ask, TimeSpan limit, CancellationToken ct = default)
     {
         if (_client is not { } client)
             return null;
@@ -215,7 +276,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         try
         {
             await client.SendAsync(ask(id), ct).ConfigureAwait(false);
-            return await waiting.Task.WaitAsync(Answer, ct).ConfigureAwait(false);
+            return await waiting.Task.WaitAsync(limit, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or ObjectDisposedException or InvalidOperationException or IpcProtocolException)
         {
@@ -228,33 +289,43 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         }
     }
 
-    private async Task<GuardActionResult> DoAsync(Func<int, IpcMessage> ask, CancellationToken ct = default) =>
-        await AskAsync(ask, ct).ConfigureAwait(false) is DecisionResult answer ? new(answer.Success, answer.Message) : new(false, GuardProblem.NoGuard);
+    private async Task<GuardActionResult> DoAsync(Func<int, IpcMessage> ask, CancellationToken ct = default, TimeSpan? limit = null) =>
+        await AskAsync(ask, limit ?? Answer, ct).ConfigureAwait(false) is DecisionResult answer ? new(answer.Success, answer.Message) : new(false, GuardProblem.NoGuard);
 
-    public GuardActionResult Add(GuardRequest request) => DoAsync(id => new GuardAdd(id, request)).GetAwaiter().GetResult();
-    public GuardActionResult Remove(string id) => DoAsync(r => new GuardRemove(r, id)).GetAwaiter().GetResult();
-    public GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes) => DoAsync(r => new GuardTrust(r, id, [.. hashes])).GetAwaiter().GetResult();
+    public GuardActionResult Add(GuardRequest request) => DoAsync(id => new GuardAdd(id, request), limit: LongAnswer).GetAwaiter().GetResult();
+    public GuardActionResult Remove(string id) => RemoveAll([id]);
+    public GuardActionResult RemoveAll(IReadOnlyList<string> ids) => DoAsync(r => new GuardRemove(r, ids), limit: LongAnswer).GetAwaiter().GetResult();
+    public GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes) => DoAsync(r => new GuardTrust(r, id, [.. hashes]), limit: LongAnswer).GetAwaiter().GetResult();
 
-    public void SetPaused(bool paused)
+    public bool SetPaused(bool paused)
     {
-        // Не вышло включить: страж без связи охраняет и так, а паузу он сам не начинает.
-        if (DoAsync(r => new GuardPause(r, paused)).GetAwaiter().GetResult().Success || !paused)
-            _paused = paused;
+        // Включаем сами, а не страж: новость о конце паузы не для нас. Не вышло: без связи он вернёт охрану и так.
+        if (!paused)
+            _paused = false;
+        var done = DoAsync(r => new GuardPause(r, paused)).GetAwaiter().GetResult().Success;
+        if (paused && done)
+            _paused = true;
+        return done;
     }
+
+    public IReadOnlyList<ProcessKey> Frozen => _state.Frozen;
 
     public Task<GuardActionResult> ApplyAsync(ProcessKey process, UserDecision decision, CancellationToken ct = default) =>
         DoAsync(r => new GuardApply(r, process.Pid, process.StartTime, decision), ct);
 
-    public GuardActionResult Accuse(ProcessKey process) => DoAsync(r => new GuardAccuse(r, process.Pid, process.StartTime)).GetAwaiter().GetResult();
+    public GuardActionResult Accuse(ProcessKey process, DenialReason reason = DenialReason.KilledGuard) =>
+        DoAsync(r => new GuardAccuse(r, process.Pid, process.StartTime, reason)).GetAwaiter().GetResult();
 
     public bool IsAllowed(PinAction action) => DoAsync(r => new GuardAllowed(r, action)).GetAwaiter().GetResult().Success;
 
-    /// <summary>Сказать стражу, от каких окон принимать PIN.</summary>
-    public void SetWindows(IReadOnlyList<int> pids)
+    /// <summary>Сказать стражу, от каких окон принимать PIN. Ответа не ждём: окно в это время ещё стоит.</summary>
+    public void SetWindows(IReadOnlyList<ProcessKey> windows)
     {
-        _windows = pids;
-        DoAsync(r => new GuardWindows(r, pids)).GetAwaiter().GetResult();
+        _windows = windows;
+        TellWindows();
     }
+
+    private void TellWindows() => _events.Writer.TryWrite(() => DoAsync(r => new GuardWindows(r, _windows)).GetAwaiter().GetResult());
 
     public void Dispose()
     {

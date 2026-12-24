@@ -8,7 +8,9 @@ namespace PawsOff.App.Backend;
 public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) : IGuardClient
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(45);
+    // Дольше, чем служба ждёт стража: большую папку он переносит минутами.
+    private static readonly TimeSpan LongTimeout = TimeSpan.FromMinutes(11);
 
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<int, TaskCompletionSource<GuardActionResult>> _pending = new();
@@ -76,6 +78,9 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
                 SnapshotStarted?.Invoke(s.Programs, s.Settings);
                 AccessChanged?.Invoke(s.Access);
                 break;
+            case AccessNow now:
+                AccessChanged?.Invoke(now.Access);
+                break;
             case EventChanged e:
                 EventChanged?.Invoke(e.Event);
                 break;
@@ -97,9 +102,9 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
 
     public Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision) => ActAsync(id => new Decide(id, eventId, decision));
 
-    public Task<GuardActionResult> GuardProgramAsync(string id) => ActAsync(request => new GuardProgram(request, id));
+    public Task<GuardActionResult> GuardProgramAsync(string id) => ActAsync(request => new GuardProgram(request, id), LongTimeout);
 
-    public Task<GuardActionResult> KeepMoveAsync(string id) => ActAsync(request => new KeepMove(request, id));
+    public Task<GuardActionResult> KeepMoveAsync(string id) => ActAsync(request => new KeepMove(request, id), LongTimeout);
 
     // Запрос ограничен 16 КБ: длинный список делим.
     public async Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths)
@@ -107,7 +112,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
         var result = GuardActionResult.Ok;
         foreach (var part in paths.Where(p => p.Length < 1000).Chunk(5))
         {
-            result = await ActAsync(id => new AddPlaces(id, part));
+            result = await ActAsync(id => new AddPlaces(id, part), LongTimeout);
             if (!result.Success)
                 break;
         }
@@ -128,7 +133,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
         }
     }
 
-    private async Task<GuardActionResult> ActAsync(Func<int, IpcMessage> message)
+    private async Task<GuardActionResult> ActAsync(Func<int, IpcMessage> message, TimeSpan? limit = null)
     {
         if (_client is not { } client)
             return new(false, Loc.T("Error_NoConnection"));
@@ -139,7 +144,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
         try
         {
             await client.SendAsync(message(id), _stop.Token);
-            return await waiter.Task.WaitAsync(AnswerTimeout, _stop.Token);
+            return await waiter.Task.WaitAsync(limit ?? AnswerTimeout, _stop.Token);
         }
         catch (TimeoutException)
         {
@@ -168,7 +173,10 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
         if (_client is null)
             return new(PinOutcome.Unavailable);
         var result = await _pin.AskAsync(id => new Allow(id, action, pin));
-        return result.Outcome != PinOutcome.Ok || (await ActAsync(act)).Success ? result : new(PinOutcome.Unavailable);
+        if (result.Outcome != PinOutcome.Ok)
+            return result;
+        var done = await ActAsync(act, LongTimeout);
+        return done.Success ? result : new(done.Error == GuardProblem.StalePin ? PinOutcome.Expired : PinOutcome.Unavailable);
     }
 
     private void FailPending()

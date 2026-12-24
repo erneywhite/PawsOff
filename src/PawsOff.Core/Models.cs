@@ -40,6 +40,9 @@ public static class GuardProblem
     /// <summary>Служба не достучалась до стража. Папки при этом закрыты: без него их не открыть никому.</summary>
     public const string NoGuard = "NoGuard";
 
+    /// <summary>PIN вводили, но слишком давно: спросить ещё раз.</summary>
+    public const string StalePin = "StalePin";
+
     public static readonly IReadOnlyList<string> All = [NoData, NoDriver, Running, Busy, BadDisk, BadSignature, Unknown, NotSaved, Declined, NoGuard];
 }
 
@@ -67,7 +70,7 @@ public sealed record ProtectedProgramState(
 public sealed record KnownModule(string Path, string Hash);
 
 /// <summary>Почему отказали. Порядок не менять: значения лежат в журнале.</summary>
-public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule, WrongStart, KilledGuard }
+public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule, WrongStart, KilledGuard, TookPipe }
 
 public enum UserDecision { None, Quarantine, ReleaseWithoutAccess, KeepFrozen }
 
@@ -128,6 +131,9 @@ public sealed record DenialEvent : IJournalEntry
 
     /// <summary>Ждёт решения: заморожен, и окончательного решения ещё нет.</summary>
     public bool CanDecide => Frozen && Decision is UserDecision.None or UserDecision.KeepFrozen;
+
+    /// <summary>Дело не в файлах: мешал самой охране.</summary>
+    public bool AgainstGuard => Reason is DenialReason.KilledGuard or DenialReason.TookPipe;
 
     /// <summary>По этому событию надо показать окно алерта.</summary>
     public bool NeedsAlert => Frozen && Decision == UserDecision.None;

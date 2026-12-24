@@ -9,7 +9,7 @@ namespace PawsOff.Ipc;
 /// Снять охрану служба может, только если человек ввёл на это PIN в канал <see cref="PinServer"/>.
 /// </summary>
 public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVerifier verifier, string pipeName = GuardServer.PipeName,
-    Action<string>? log = null)
+    Action<string>? log = null, TimeProvider? time = null)
 {
     public const string PipeName = "PawsOff.guard.v1";
     private const int MostMissed = 500, QueueLimit = 8192;
@@ -27,7 +27,22 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
     private readonly Dictionary<ProcessKey, GuardDenied> _frozen = [];
     private Client? _client;
     private volatile bool _paused;
-    private volatile IReadOnlyList<int> _windows = [];
+    private volatile IReadOnlyList<ProcessKey> _windows = [];
+
+    /// <summary>Дольше пауза не бывает: о ней могли забыть.</summary>
+    public static readonly TimeSpan LongestPause = TimeSpan.FromHours(12);
+    /// <summary>Столько пауза живёт без службы: вернуть охрану было бы некому.</summary>
+    public static readonly TimeSpan PauseAlone = TimeSpan.FromMinutes(3);
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly Lock _pauseGate = new();
+    private long _pausedAt, _aloneSince = (time ?? TimeProvider.System).GetTimestamp();
+
+    // Перенос и возврат папки идут секунды. Решения по замороженным и пауза их не ждут.
+    private readonly Channel<Action> _work = Channel.CreateUnbounded<Action>(new() { SingleReader = true });
+    private ProcessKey? _squatter;
+
+    /// <summary>Имя канала занял кто-то другой.</summary>
+    public event Action<ProcessKey>? Taken;
 
     /// <summary>Самозащите тоже надо знать о паузе.</summary>
     public event Action<bool>? PausedChanged;
@@ -35,7 +50,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
     /// <summary>Служба просила открыть доступ, на который человек PIN не вводил. Исправная служба так не делает.</summary>
     public event Action? Forged;
 
-    public bool OwnsWindow(int pid) => _windows.Contains(pid);
+    public bool OwnsWindow(int pid) => ProcessClock.Of(pid) is { } start && _windows.Contains(new(pid, start));
 
     /// <summary>До запуска охраны: иначе первые отказы потерялись бы.</summary>
     public void Listen()
@@ -79,10 +94,10 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
     }
 
     /// <summary>Запись о самом стороже: журнал ведёт служба.</summary>
-    public void Note(SelfEventKind kind, int? pid = null)
+    public void Note(SelfEventKind kind, int? pid = null, DateTimeOffset since = default)
     {
         lock (_gate)
-            Tell(new GuardNote(kind, pid), keep: true);
+            Tell(new GuardNote(kind, pid, since), keep: true);
     }
 
     /// <summary>Аварийный выход: сказать службе и дать ей время остановиться.</summary>
@@ -106,6 +121,8 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
     {
         NamedPipeServerStream? listener = null;
         var served = new List<Task>();
+        var working = Task.Run(WorkAsync, CancellationToken.None);
+        using var watch = new Timer(_ => Background.Run(CheckPause, m => log?.Invoke(m)), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
         try
         {
             while (!ct.IsCancellationRequested)
@@ -126,6 +143,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                     log?.Invoke($"канал стража: {ex.Message}");
                     listener?.Dispose();
                     listener = null;
+                    LookForSquatter();
                     await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
                 }
             }
@@ -137,6 +155,63 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
         {
             listener?.Dispose();
             await Task.WhenAll(served).ConfigureAwait(false);
+            _work.Writer.TryComplete();
+            await working.ConfigureAwait(false);
+        }
+    }
+
+    private void LookForSquatter()
+    {
+        if (PipeSquatter.Find(pipeName) is not { } other || other == _squatter)
+            return;
+        _squatter = other;
+        Taken?.Invoke(other);
+    }
+
+    private async Task WorkAsync()
+    {
+        await foreach (var act in _work.Reader.ReadAllAsync().ConfigureAwait(false))
+            act();
+    }
+
+    private void Later(Client client, int id, Func<GuardActionResult> act) => _work.Writer.TryWrite(() =>
+    {
+        var result = Refused;
+        Background.Run(() => result = act(), m => log?.Invoke(m));
+        Done(client, id, result);
+    });
+
+    /// <summary>Не пора ли вернуть охрану.</summary>
+    public void CheckPause()
+    {
+        bool alone;
+        lock (_gate)
+            alone = _client is null;
+        if (_paused && _time.GetElapsedTime(_pausedAt) >= LongestPause)
+            EndPause("пауза слишком долгая");
+        else if (_paused && alone && _time.GetElapsedTime(_aloneSince) >= PauseAlone && _time.GetElapsedTime(_pausedAt) >= PauseAlone)
+            EndPause("пауза без службы");
+    }
+
+    public void EndPause(string why)
+    {
+        if (!_paused)
+            return;
+        log?.Invoke(why + ", включаю охрану");
+        SetPaused(false);
+        SendState();
+    }
+
+    private void SetPaused(bool paused)
+    {
+        lock (_pauseGate)
+        {
+            if (_paused == paused)
+                return;
+            _pausedAt = _time.GetTimestamp();
+            _paused = paused;
+            guard.SetPaused(paused);
+            PausedChanged?.Invoke(paused);
         }
     }
 
@@ -196,6 +271,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                 if (_client == client)
                 {
                     _client = null;
+                    _aloneSince = _time.GetTimestamp();
                     _windows = [];
                     log?.Invoke("служба отключилась, охрана работает без неё");
                 }
@@ -214,25 +290,20 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
         switch (message)
         {
             case GuardAdd add:
-                Done(client, add.RequestId, guard.Add(add.Request));
+                Later(client, add.RequestId, () => guard.Add(add.Request));
                 break;
             case GuardRemove remove:
-                Done(client, remove.RequestId, Spent(PinAction.Skip(remove.Id)) ? guard.Remove(remove.Id) : Refused);
+                Consented(client, remove.RequestId, PinAction.Skip(remove.Ids), () => guard.RemoveAll(remove.Ids));
                 break;
             case GuardTrust trust:
-                Done(client, trust.RequestId, Spent(PinAction.Trust(trust.Id, trust.Hashes)) ? guard.Trust(trust.Id, trust.Hashes) : Refused);
+                Consented(client, trust.RequestId, PinAction.Trust(trust.Id, trust.Hashes), () => guard.Trust(trust.Id, trust.Hashes));
                 break;
             case GuardPause pause:
                 // Включить охрану можно и без PIN.
-                var allowed = !pause.Paused || _paused || Spent(PinAction.Pause);
-                if (allowed && _paused != pause.Paused)
-                {
-                    _paused = pause.Paused;
-                    guard.SetPaused(pause.Paused);
-                    PausedChanged?.Invoke(pause.Paused);
-                }
-
-                Done(client, pause.RequestId, allowed ? GuardActionResult.Ok : Refused);
+                var refused = !pause.Paused || _paused ? null : Refusal(PinAction.Pause);
+                if (refused is null)
+                    SetPaused(pause.Paused);
+                Done(client, pause.RequestId, refused ?? GuardActionResult.Ok);
                 break;
             case GuardApply apply:
                 // Завершение программы занимает секунды, остальные просьбы его не ждут.
@@ -260,14 +331,18 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                 }, CancellationToken.None);
                 break;
             case GuardAccuse accuse:
-                Done(client, accuse.RequestId, guard.Accuse(new(accuse.Pid, accuse.StartTime)));
+                // Подпись чужого файла читается сколько угодно, остальные просьбы её не ждут.
+                Background.Start(() => Done(client, accuse.RequestId, guard.Accuse(new(accuse.Pid, accuse.StartTime), accuse.Reason)), m => log?.Invoke(m));
                 break;
             case GuardAllowed ask:
-                Done(client, ask.RequestId, access.IsAllowed(ask.Action) || Forgery(ask.Action) ? GuardActionResult.Ok : Refused);
+                Done(client, ask.RequestId, access.IsAllowed(ask.Action) ? GuardActionResult.Ok : Refused);
                 break;
             case GuardWindows windows:
-                _windows = windows.Pids;
+                _windows = windows.Windows;
                 Done(client, windows.RequestId, GuardActionResult.Ok);
+                break;
+            case GuardPing ping:
+                Done(client, ping.RequestId, GuardActionResult.Ok);
                 break;
             default:
                 throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение страж не принимает.");
@@ -276,14 +351,30 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
 
     private static readonly GuardActionResult Refused = new(false, GuardProblem.Unknown);
 
-    private bool Spent(PinAction action) => access.Spend(action) || Forgery(action);
-
-    private bool Forgery(PinAction action)
+    // Согласие тратим сразу, а не когда дойдёт очередь: ждать она может дольше, чем оно живёт.
+    private void Consented(Client client, int id, PinAction action, Func<GuardActionResult> act)
     {
+        if (Refusal(action) is { } refused)
+            Done(client, id, refused);
+        else
+            Later(client, id, act);
+    }
+
+    private GuardActionResult? Refusal(PinAction action)
+    {
+        switch (access.Spend(action))
+        {
+            case Consent.Given:
+                return null;
+            case Consent.Stale:
+                log?.Invoke($"{action.Kind} {string.Join(", ", action.Ids)}: PIN вводили слишком давно, отказано");
+                return new(false, GuardProblem.StalePin);
+        }
+
         log?.Invoke($"ТРЕВОГА: служба просит {action.Kind} {string.Join(", ", action.Ids)}, а PIN на это не вводили. Отказано");
         Note(SelfEventKind.Forged);
         Forged?.Invoke();
-        return false;
+        return Refused;
     }
 
     private void Done(Client client, int id, GuardActionResult result)
@@ -292,7 +383,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
         client.Queue.Writer.TryWrite(new DecisionResult(id, result.Success, result.Error));
     }
 
-    private GuardState State() => new(guard.Programs, guard.Vaults.All, guard.Settings, access.State, _paused);
+    private GuardState State() => new(guard.Programs, guard.Vaults.All, guard.Settings, access.State, _paused, guard.Frozen);
 
     private void SendState()
     {

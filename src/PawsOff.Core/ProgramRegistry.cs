@@ -271,11 +271,10 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             Save();
             // Пока папка была закрыта, поиск мог её не видеть: старый список тут уже не годится.
             _scans.Remove(user);
-            foreach (var card in cards.Where(c => guard.Programs.Any(p => p.Id == c.Id)))
-            {
-                if (guard.Remove(card.Id) is { Success: false } failed)
-                    return failed;
-            }
+            // Одной просьбой: на неё и дали согласие, а возврат большой папки бывает долгим.
+            string[] watched = [.. cards.Select(c => c.Id).Where(id => guard.Programs.Any(p => p.Id == id))];
+            if (watched.Length > 0 && guard.RemoveAll(watched) is { Success: false } failed)
+                return failed;
 
             return cards.Length == 0 ? new(false, GuardProblem.Unknown) : GuardActionResult.Ok;
         }

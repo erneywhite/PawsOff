@@ -59,12 +59,32 @@ public class SelfTests
         ];
         (string, int)? Running(int pid, DateTime before) => pid == 30 ? ("Taskmgr.exe", 50) : null;
 
-        Assert.Equal(new Culprit("taskkill.exe", "cmd.exe", "User"), KillTrace.Find(entries, 500, Running)!.By);
-        Assert.Equal([new(20, at.AddSeconds(4)), new(10, at.AddSeconds(3))], KillTrace.Find(entries, 500, Running)!.Chain);
-        Assert.Equal(new Culprit("Taskmgr.exe", null, "User"), KillTrace.Find(entries, 600, Running)!.By);
-        Assert.Equal([30, 50], KillTrace.Find(entries, 600, Running)!.Chain.Select(s => s.Pid));
-        Assert.Null(KillTrace.Find(entries, 700, Running));
-        Assert.Null(KillTrace.Find(entries, 1, Running));
+        Assert.Equal(new Culprit("taskkill.exe", "cmd.exe", "User"), KillTrace.Find(entries, 500, at, Running)!.By);
+        Assert.Equal([new(20, at.AddSeconds(4), "taskkill.exe"), new(10, at.AddSeconds(3), "cmd.exe")], KillTrace.Find(entries, 500, at, Running)!.Chain);
+        Assert.Equal(new Culprit("Taskmgr.exe", null, "User"), KillTrace.Find(entries, 600, at, Running)!.By);
+        Assert.Equal([30, 50], KillTrace.Find(entries, 600, at, Running)!.Chain.Select(s => s.Pid));
+        Assert.Null(KillTrace.Find(entries, 700, at, Running));
+        Assert.Null(KillTrace.Find(entries, 1, at, Running));
+        // Номер раньше был у другого процесса, его и завершили.
+        Assert.Null(KillTrace.Find(entries, 500, at.AddSeconds(4.5), Running));
+    }
+
+    [Fact]
+    public void Same_line_cannot_push_everything_out_of_the_log()
+    {
+        using var folder = new TempFolder();
+        using (var log = new PawsOff.Hosting.ServiceLog(folder.File("s.log")))
+        {
+            log.Write("ТРЕВОГА");
+            for (var i = 0; i < 10_000; i++)
+                log.Write("Отклонено подключение к каналу.");
+            log.Write("дальше");
+        }
+
+        var lines = File.ReadAllLines(folder.File("s.log"));
+        Assert.Equal(7, lines.Length);
+        Assert.EndsWith("ТРЕВОГА", lines[0]);
+        Assert.EndsWith("дальше", lines[^1]);
     }
 
     [Fact]

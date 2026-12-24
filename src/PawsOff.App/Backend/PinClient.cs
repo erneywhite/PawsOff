@@ -31,9 +31,11 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : IDisp
             try
             {
                 await using var client = await PipeClient.ConnectAsync(pipeName, requireSystemServer, ct: ct);
-                // Канал с этим именем могла занять и взломанная служба: она тоже SYSTEM. Без прав администратора путь не узнать.
-                if (requireSystemServer && ExePathClientVerifier.TryGetImagePath(client.ServerPid) is { } server
-                    && !server.Equals(GuardPath, StringComparison.OrdinalIgnoreCase))
+                // Канал с этим именем могла занять и взломанная служба: она тоже SYSTEM. Без прав администратора путь могут и не сказать,
+                // а с ними отказ сам по себе подозрителен.
+                var server = requireSystemServer ? ExePathClientVerifier.TryGetImagePath(client.ServerPid) : null;
+                if (requireSystemServer && (server is not null || Environment.IsPrivilegedProcess)
+                    && !GuardPath.Equals(server, StringComparison.OrdinalIgnoreCase))
                     throw new UnauthorizedAccessException("канал PIN открыл не страж");
                 _client = client;
                 while (await client.ReadAsync(ct) is { } message)

@@ -19,13 +19,20 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
 
     private readonly ConcurrentDictionary<Channel<IpcMessage>, byte> _clients = new();
     private int _alarmWaits;
+    private ProcessKey? _squatter;
+
+    /// <summary>Имя канала занял кто-то другой.</summary>
+    public event Action<ProcessKey>? Taken;
 
     /// <summary>Служба просила открыть доступ без согласия человека. Окну говорим сами: взломанная служба промолчала бы.</summary>
     public void Alarm()
     {
-        Volatile.Write(ref _alarmWaits, 1);
+        var told = false;
         foreach (var queue in _clients.Keys)
-            TellAlarm(queue);
+            told |= queue.Writer.TryWrite(new GuardAlarm());
+        // Окна нет: скажем первому, которое откроется.
+        if (!told)
+            Volatile.Write(ref _alarmWaits, 1);
     }
 
     private void TellAlarm(Channel<IpcMessage> queue)
@@ -56,6 +63,12 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     log?.Invoke($"канал PIN: {ex.Message}");
+                    if (PipeSquatter.Find(pipeName) is { } other && other != _squatter)
+                    {
+                        _squatter = other;
+                        Taken?.Invoke(other);
+                    }
+
                     listener?.Dispose();
                     listener = null;
                     await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);

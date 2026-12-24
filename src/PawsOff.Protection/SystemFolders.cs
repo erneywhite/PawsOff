@@ -91,6 +91,15 @@ public static class SystemFolders
         Native.SetFileAttributes(path, (uint)(FileAttributes.Directory | (custom ? FileAttributes.ReadOnly : 0)));
 
     /// <summary>Пока описатель открыт, ссылку нельзя ни удалить, ни переименовать.</summary>
+    /// <summary>Папка тома, какой её видит ядро: так оно называет файлы, загруженные как код.</summary>
+    internal static string? DevicePath(string folder)
+    {
+        const int backupSemantics = 0x02000000, deviceName = 2;
+        using var handle = Native.CreateFile(folder, Native.ReadAttributes, Native.ShareRead | Native.ShareWrite | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, backupSemantics, IntPtr.Zero);
+        var buffer = new System.Text.StringBuilder(32768);
+        return !handle.IsInvalid && Native.GetFinalPathNameByHandle(handle, buffer, buffer.Capacity, deviceName) > 0 ? buffer.ToString().TrimEnd('\\') : null;
+    }
+
     internal static SafeFileHandle HoldLink(string path)
     {
         var handle = OpenLink(path, 1, Native.ShareRead | Native.ShareWrite);

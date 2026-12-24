@@ -176,12 +176,10 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
     public Task<PinResult> NewRecoveryKeyAsync(string pin) => AskAsync(() => _access.NewRecoveryKey(pin));
     public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => AskAsync(() => _access.ConfirmRecoveryKey(key));
 
-    private Task<PinResult> AllowAsync(PinAction action, string pin, Func<bool> act) => AskAsync(() =>
+    private Task<PinResult> AllowAsync(PinAction action, string pin, Func<GuardActionResult> act) => AskAsync(() =>
     {
         var result = _access.Allow(action, pin);
-        var done = result.Outcome != PinOutcome.Ok || act();
-        _access.Spend(action);
-        return done ? result : new(PinOutcome.Unavailable);
+        return result.Outcome != PinOutcome.Ok || act().Success ? result : new(PinOutcome.Unavailable);
     });
 
     private async Task<PinResult> AskAsync(Func<PinResult> ask)
@@ -198,6 +196,7 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         {
             File.Delete(_journalPath);
             File.Delete(_accessPath);
+            File.Delete(_accessPath + ".bak");
             File.Delete(_selfPath);
             File.Delete(_choicesPath);
         }

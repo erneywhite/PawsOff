@@ -68,7 +68,7 @@ public sealed class DemoGuard : IGuard
 
     public GuardSettings Settings { get; } = new() { SilentDeny = ["explorer.exe", "SearchProtocolHost.exe"] };
 
-    public void SetPaused(bool paused) { }
+    public bool SetPaused(bool paused) => true;
 
     public void Start()
     {

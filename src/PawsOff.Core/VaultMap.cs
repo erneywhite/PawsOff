@@ -12,8 +12,11 @@ public interface IVaultGuard : IGuard
 {
     VaultMap Vaults { get; }
 
-    /// <summary>Этот процесс завершил охрану. Успех значит, что он без подписи и заморожен, решает человек.</summary>
-    GuardActionResult Accuse(ProcessKey process) => new(false, GuardProblem.Unknown);
+    /// <summary>Замороженные сейчас, вместе с теми, кого заморозил прошлый страж.</summary>
+    IReadOnlyList<ProcessKey> Frozen => [];
+
+    /// <summary>Этот процесс завершил охрану или мешает ей. Успех значит, что он без подписи и заморожен, решает человек.</summary>
+    GuardActionResult Accuse(ProcessKey process, DenialReason reason = DenialReason.KilledGuard) => new(false, GuardProblem.Unknown);
 }
 
 public sealed class VaultMap(IReadOnlyList<VaultPlace> places)

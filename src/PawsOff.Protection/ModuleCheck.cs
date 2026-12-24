@@ -9,6 +9,15 @@ namespace PawsOff.Protection;
 /// </summary>
 internal static class ModuleCheck
 {
+    /// <param name="Device">Том охраняемой папки, каким его видит ядро; null, если узнать не вышло.</param>
+    internal sealed record Volume(string? Device, string Real, string View);
+
+    /// <summary>
+    /// Наши тома. Модуль из охраняемой папки (у браузеров такие есть) читаем прямо из хранилища: через свой же том мы
+    /// ждали бы собственный поток.
+    /// </summary>
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Volume> Volumes = [];
+
     private const int ImageMemory = 0x1000000, Executable = 0x10 | 0x20 | 0x40 | 0x80;
 
     /// <param name="seen">Уже проверенные модули этого процесса.</param>
@@ -39,7 +48,7 @@ internal static class ModuleCheck
             var key = info.Allocation + device;
             if (seen.Contains(key))
                 continue;
-            if (Suspicious(@"\\?\GLOBALROOT" + device, pid, plugins) is { } bad
+            if (Suspicious(device, pid, plugins) is { } bad
                 && !string.Equals(bad, main, StringComparison.OrdinalIgnoreCase)) // сам exe уже проверен
                 return bad;
             seen.Add(key);
@@ -49,8 +58,10 @@ internal static class ModuleCheck
     }
 
     // Опасен файл без подписи в месте, куда пользователь может писать без прав администратора.
-    private static string? Suspicious(string path, int pid, Plugins plugins)
+    internal static string? Suspicious(string device, int pid, Plugins plugins)
     {
+        var inside = Volumes.Values.FirstOrDefault(v => v.Device is { } d && device.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase));
+        var path = inside is null ? @"\\?\GLOBALROOT" + device : inside.Real + device[inside.Device!.Length..];
         using var file = Native.CreateFile(path, Native.GenericRead, Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
         if (file.IsInvalid)
             return path;
@@ -59,6 +70,9 @@ internal static class ModuleCheck
         var real = buffer.ToString().Replace(@"\\?\", "");
         // Без UAC у администратора полные права, и «может писать» выходит даже для System32. Её файлы подписаны
         // каталогом Windows, а положить туда каталог может только администратор.
+        // Из охраняемой папки без подписи не пускаем никого, хранилище при этом закрыто и от пользователя.
+        if (inside is not null)
+            return Signatures.Embedded(file, real, out _) != 0 && !Signatures.InCatalog(file) && !plugins.Knows(file) ? inside.View + device[inside.Device!.Length..] : null;
         return Processes.UserWritable(real, pid) && Signatures.Embedded(file, real, out _) != 0 && !Signatures.InCatalog(file) && !plugins.Knows(file) ? real : null;
     }
 }

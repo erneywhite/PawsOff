@@ -47,7 +47,9 @@ public sealed class PipeClient : IAsyncDisposable
     }
 
     /// <summary>Номер процесса на другом конце; 0, если Windows его не сказала.</summary>
-    public int ServerPid => GetNamedPipeServerProcessId(_stream.SafePipeHandle, out var pid) ? (int)pid : 0;
+    public int ServerPid => ServerPidOf(_stream);
+
+    internal static int ServerPidOf(NamedPipeClientStream pipe) => GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var pid) ? (int)pid : 0;
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
