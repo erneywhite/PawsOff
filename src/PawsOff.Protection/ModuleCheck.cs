@@ -58,13 +58,10 @@ internal static class ModuleCheck
         return null;
     }
 
-    private static readonly string[] Common = [.. new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.Windows }
-        .Select(f => Environment.GetFolderPath(f) + "\\")];
-
     // Подпись можно купить или взять чужой уязвимый модуль. Рядом с браузером, поставленным в профиль, таким не место.
     // Без UAC пользователь пишет везде, а в общих папках лежат драйверы и антивирусы: их не трогаем.
     internal static bool IsTrusted(string path, string? publisher, string? onlyFrom) => onlyFrom is null || publisher == onlyFrom
-        || publisher is "Microsoft Corporation" or "Microsoft Windows" || Common.Any(c => path.StartsWith(c, StringComparison.OrdinalIgnoreCase));
+        || publisher is "Microsoft Corporation" or "Microsoft Windows" || PawsOff.Core.ExeMask.IsForAll(path);
 
     // Опасен файл без подписи в месте, куда пользователь может писать без прав администратора.
     internal static string? Suspicious(string device, int pid, Plugins plugins, string? onlyFrom = null)

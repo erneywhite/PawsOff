@@ -27,6 +27,12 @@ public static class ExeMask
         return masks.Any(m => Matches(m, exe)) ? masks : [];
     }
 
+    private static readonly string[] Common = [.. new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.Windows }
+        .Select(f => Environment.GetFolderPath(f) + "\\")];
+
+    /// <summary>В этих папках файлы меняет только администратор. В остальных обычно может любая программа.</summary>
+    public static bool IsForAll(string path) => Common.Any(c => path.StartsWith(c, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Точные пути помощников: у OBS встроенный браузер это отдельный exe.</summary>
     public static IReadOnlyList<string> Helpers(string exe, IEnumerable<string> helpers) =>
         Path.GetDirectoryName(exe) is { } folder ? [.. helpers.Select(h => Path.GetFullPath(h, folder))] : [];

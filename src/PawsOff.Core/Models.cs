@@ -67,6 +67,9 @@ public sealed record ProtectedProgramState(
     /// <summary>Сетевой процесс браузера сидит в песочнице, до тома она не дотягивается, и входы на сайты пропадут.</summary>
     public bool LosesLogins { get; init; }
 
+    /// <summary>Браузер стоит там, где его файлы может подменить любая программа.</summary>
+    public bool Loose { get; init; }
+
     /// <summary>Плагины без подписи, которые пускаем.</summary>
     public IReadOnlyList<string> Plugins { get; init; } = [];
 }

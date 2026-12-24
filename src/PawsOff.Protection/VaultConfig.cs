@@ -54,9 +54,18 @@ public sealed record VaultConfig
 
     /// <summary>Свой помощник, о котором незачем говорить. Имени мало: сверяем и папку, и подпись.</summary>
     public bool IsQuiet(string path, string? publisher) => Publisher is not null && publisher == Publisher
-        && Quiet.Any(q => ExeMask.Matches(Path.GetDirectoryName(Exe) + '\\' + q, path));
+        && Masks.Append(Exe).Any(e => Quiet.Any(q => ExeMask.Matches(Path.GetDirectoryName(e) + '\\' + q, path)));
 
     public string? LoginFile { get; init; }
+
+    // Программу переставили «для всех пользователей», и exe теперь в другой папке, а данные те же. Подпись всё равно сверяем.
+    // Копию со своими данными и программы с плагинами или особым запуском это не касается: там важно, кто именно пришёл.
+    private IEnumerable<string> Places(CatalogEntry entry) =>
+        entry.Id != Id || entry.Plugins.Count > 0 || entry.Require is not null || UserProfiles.Folder(UserSid) is not { } profile ? []
+        : entry.Exe.Select(ProfileEnvironment.For(profile).Expand).OfType<string>().Where(e => !e[(e.LastIndexOf('\\') + 1)..].Contains('*'));
+
+    /// <summary>Хоть одна установка браузера лежит вне Program Files.</summary>
+    public bool IsLoose() => Kind == ProgramKind.Browser && Masks.Append(Exe).Any(e => !e.Contains('*') && !ExeMask.IsForAll(e) && File.Exists(e));
 
     /// <summary>Правила из каталога. Берём их при каждом запуске: в новой версии они могут стать строже.</summary>
     public VaultConfig WithRules(IReadOnlyList<CatalogEntry> catalog)
@@ -65,6 +74,7 @@ public sealed record VaultConfig
         var entry = catalog.FirstOrDefault(e => e.Id == Id) ?? catalog.FirstOrDefault(e => Id.LastIndexOf('-') is > 0 and var dash && e.Id == Id[..dash]);
         return entry is null ? this : this with
         {
+            Masks = [.. Masks.Concat(Places(entry)).Distinct(StringComparer.OrdinalIgnoreCase)],
             Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
         };
     }

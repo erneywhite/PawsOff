@@ -354,6 +354,8 @@ public sealed class ProgramsViewModel(
             facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Stale")));
         if (state is { LosesLogins: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Loses")));
+        if (state?.Loose == true || card.Kind == ProgramKind.Browser && card.ExePath is { } exe && !ExeMask.IsForAll(exe))
+            facts.Add(new(Loc.T("Detail_Loose"), Loc.T("Problem_Loose")));
         facts.Add(new(Loc.T("Detail_Risk"), Loc.T("Risk_" + card.Kind)));
         if (card.Places.Count > 0)
             facts.Add(new(Loc.T("Detail_Places"), string.Join('\n', card.Places.Select(EventText.ShortFolder)), IsCode: true));

@@ -71,6 +71,27 @@ public sealed class ProtectionTests : IDisposable
         Assert.Null(Vault("probe").WithRules(catalog).Require);
     }
 
+    [Fact]
+    public void Reinstalled_browser_is_recognized_in_its_other_folder()
+    {
+        var catalog = PawsOff.Core.Catalog.ProgramCatalog.Load();
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        VaultConfig Mine(string id) => (Vault(id) with { UserSid = me.User!.Value, Kind = ProgramKind.Browser, Publisher = "x" }).WithRules(catalog).WithRules(catalog);
+        var other = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + @"\Vivaldi\Application\vivaldi.exe";
+
+        Assert.Single(Mine("vivaldi").Masks, other);
+        Assert.True(Mine("vivaldi").IsQuiet(Path.Combine(Path.GetDirectoryName(other)!, "update_notifier.exe"), "x"));
+        Assert.DoesNotContain(other, Mine("vivaldi-5a770a88").Masks);
+        // У OBS плагины проверяются только вместе с её собственным exe.
+        Assert.Empty(Mine("obs").Masks);
+
+        var here = Path.Combine(_dir, "vivaldi.exe");
+        File.WriteAllText(here, "");
+        Assert.True((Vault("a") with { Kind = ProgramKind.Browser, Exe = here }).IsLoose());
+        Assert.False((Vault("a") with { Kind = ProgramKind.Messenger, Exe = here }).IsLoose());
+        Assert.False((Vault("a") with { Kind = ProgramKind.Browser, Exe = Environment.ExpandEnvironmentVariables(@"%WINDIR%\explorer.exe") }).IsLoose());
+    }
+
     [Theory]
     [InlineData("a.exe --secrets file", true)]
     [InlineData("\"C:\\x y\\a.exe\" --no-tray --secrets=file", true)]

@@ -660,4 +660,6 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Reason_OwnCopy" xml:space="preserve"><value>The program was made to copy its own database</value></data>
   <data name="Toast_Loses" xml:space="preserve"><value>{0} is losing logins</value></data>
   <data name="Problem_Loses" xml:space="preserve"><value>The browser turned on a protection of its own that doesn't work with mine yet. Site logins may be lost when it closes. For now it's better to stop guarding this browser.</value></data>
+  <data name="Detail_Loose" xml:space="preserve"><value>Weak spot</value></data>
+  <data name="Problem_Loose" xml:space="preserve"><value>The browser is installed only for you, so any program can replace its files. It would then hand over logins and passwords itself, and I wouldn't notice. It's safer to reinstall it for all users. When you uninstall the old one, don't agree to delete browsing data, or you'll lose bookmarks and passwords.</value></data>
 </root>
