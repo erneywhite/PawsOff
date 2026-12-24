@@ -25,6 +25,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     public event Action<AccessState>? AccessChanged;
     public event Action? Forged;
     public event Action<SelfEvent>? SelfChanged;
+    public event Action<DecoyInfo>? DecoysChanged;
     public event Action<ProgramList>? ProgramsFound;
 
     public void Start()
@@ -83,6 +84,9 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
                 break;
             case EventChanged e:
                 EventChanged?.Invoke(e.Event);
+                break;
+            case DecoysNow d:
+                DecoysChanged?.Invoke(d.Decoys);
                 break;
             case SelfChanged e:
                 SelfChanged?.Invoke(e.Event);
@@ -165,6 +169,8 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => _pin.AskAsync(id => new ConfirmRecoveryKey(id, key));
     public Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin) => AllowAsync(PinAction.Skip(ids), pin, id => new SkipPrograms(id, ids));
     public Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin) => AllowAsync(PinAction.Trust(id, hashes), pin, r => new TrustPlugins(r, id, hashes));
+    public Task<GuardActionResult> PlaceDecoysAsync() => ActAsync(id => new SetDecoys(id, true));
+    public Task<PinResult> RemoveDecoysAsync(string pin) => AllowAsync(PinAction.Decoys, pin, id => new SetDecoys(id, false));
     public Task<PinResult> PauseGuardAsync(string pin) => AllowAsync(PinAction.Pause, pin, id => new PauseGuard(id));
 
     // Стражу PIN и действие, службе потом одно действие.

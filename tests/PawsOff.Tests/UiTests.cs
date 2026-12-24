@@ -122,6 +122,7 @@ public class WindowTests
             return registry.Get("u", false);
         }
 
+        main.SetDecoys(guard.Decoys);
         main.SetPrograms(List(guard));
         var mainWindow = new MainWindow(main);
         var tabs = (System.Windows.Controls.TabControl)mainWindow.FindName("Tabs");
@@ -271,8 +272,15 @@ public class WindowTests
             FirstSeen = entry.Time.AddDays(-30),
             Files = [entry.Files[^1]],
         };
+        var bait = few with
+        {
+            Id = Guid.NewGuid(), Reason = DenialReason.Decoy, ProgramIds = ["exodus"],
+            Process = entry.Process with { ImagePath = @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", Publisher = "Microsoft Windows" },
+            Files = [@"C:\Users\demo\AppData\Roaming\Exodus\exodus.wallet\seed.seco"],
+            Detail = "powershell -w hidden -c \"Copy-Item $env:APPDATA\\Exodus $env:TEMP\\x -Recurse; Compress-Archive $env:TEMP\\x $env:TEMP\\x.zip\"",
+        };
         var killer = few with { Id = Guid.NewGuid(), Reason = DenialReason.KilledGuard, ProgramIds = [DenialAttempt.GuardItself] };
-        foreach (var (e, name, height) in new[] { (full, "alert-long", 648.0), (few, "alert-few", 900.0), (killer, "alert-killer", 900.0) })
+        foreach (var (e, name, height) in new[] { (full, "alert-long", 648.0), (few, "alert-few", 900.0), (killer, "alert-killer", 900.0), (bait, "alert-bait", 900.0) })
         {
             var model = new AlertViewModel((_, _) => Task.FromResult(GuardActionResult.Ok), main.Text);
             model.Update(e);
@@ -383,6 +391,7 @@ public class WindowTests
             ("still", new StillFailedToast(["t"], ["Telegram"])),
             ("on", new GuardOnToast("Telegram")),
             ("plain", new PlainStartToast(PhoenixStart.Id)),
+            ("decoy", new DecoyToast("Exodus")),
             ("stale", new StaleToast(["firefox"], ["Mozilla Firefox"])),
             ("stale-many", new StaleToast(["firefox", "vivaldi"], ["Mozilla Firefox", "Vivaldi"])),
             ("plugin", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll")])),
@@ -695,6 +704,9 @@ public class WindowTests
         public event Action<ProtectedProgramState>? ProgramChanged { add { } remove { } }
         public event Action<AccessState>? AccessChanged { add { } remove { } }
         public event Action<SelfEvent>? SelfChanged { add { } remove { } }
+        public event Action<DecoyInfo>? DecoysChanged { add { } remove { } }
+        public Task<GuardActionResult> PlaceDecoysAsync() => Task.FromResult(GuardActionResult.Ok);
+        public Task<PinResult> RemoveDecoysAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public event Action<ProgramList>? ProgramsFound { add { } remove { } }
         public void Start() { }
         public void FindPrograms() { }

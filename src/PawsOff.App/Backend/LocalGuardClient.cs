@@ -51,6 +51,7 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
     public event Action<ProtectedProgramState>? ProgramChanged;
     public event Action<AccessState>? AccessChanged;
     public event Action<SelfEvent>? SelfChanged;
+    public event Action<DecoyInfo>? DecoysChanged;
     public event Action<ProgramList>? ProgramsFound;
 
     private const string User = "demo", NewPlace = @"D:\Telegram\tdata";
@@ -162,6 +163,8 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         ConnectionChanged?.Invoke(true);
         SnapshotStarted?.Invoke(_host.Programs, _host.Settings);
         AccessChanged?.Invoke(_access.State);
+        _host.DecoysChanged += d => DecoysChanged?.Invoke(d);
+        DecoysChanged?.Invoke(_host.Decoys);
         _host.Start();
         if (_moved)
             _ = Task.Run(MoveAsync);
@@ -173,6 +176,8 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         _host.DecideAsync(eventId, decision);
 
     public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => AskAsync(() => _access.SetPin(oldPin, newPin));
+    public Task<GuardActionResult> PlaceDecoysAsync() => Task.Run(() => _host.SetDecoys(true));
+    public Task<PinResult> RemoveDecoysAsync(string pin) => AllowAsync(PinAction.Decoys, pin, () => _host.SetDecoys(false));
     public Task<PinResult> PauseGuardAsync(string pin) => AllowAsync(PinAction.Pause, pin, _host.Pause);
     public Task<PinResult> NewRecoveryKeyAsync(string pin) => AskAsync(() => _access.NewRecoveryKey(pin));
     public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => AskAsync(() => _access.ConfirmRecoveryKey(key));

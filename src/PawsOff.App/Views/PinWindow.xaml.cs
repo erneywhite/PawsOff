@@ -19,7 +19,7 @@ public sealed record PinRequest(string Id, string Name, IReadOnlyList<KnownModul
 /// <summary>PIN: придумать, сменить, выйти из программы, перестать сторожить; и показ ключа восстановления. Проверяет всё служба.</summary>
 public partial class PinWindow : Window
 {
-    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust }
+    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys }
 
     private const int MaxNames = 4;
 
@@ -237,6 +237,7 @@ public partial class PinWindow : Window
             Purpose.Exit => await _client.PauseGuardAsync(Old.Password),
             Purpose.Skip => await _client.SkipProgramsAsync([.. _skip.Select(s => s.Id)], Old.Password),
             Purpose.Trust => await _client.TrustPluginsAsync(_plugins!.Id, [.. _plugins.Plugins.Select(p => p.Hash)], Old.Password),
+            Purpose.Decoys => await _client.RemoveDecoysAsync(Old.Password),
             Purpose.NewKey => await _client.NewRecoveryKeyAsync(Old.Password),
             Purpose.Change => await _client.SetPinAsync(Old.Password, New.Password),
             _ => await _client.SetPinAsync(null, New.Password),

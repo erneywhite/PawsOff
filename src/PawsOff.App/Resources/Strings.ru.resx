@@ -676,4 +676,20 @@
   <data name="Detail_Rivals" xml:space="preserve"><value>Кто претендует</value></data>
   <data name="Page_NoUacTail" xml:space="preserve"><value>Он стоит в Program Files, но контроль учётных записей (UAC) в Windows выключен, и файлы там может подменить любая программа. Отличить браузер от подделки мне нечем, и охрана была бы только для вида. Если включить UAC и перезагрузить компьютер, я смогу его сторожить.</value></data>
   <data name="Wiz_Cannot" xml:space="preserve"><value>Не могу охранять</value></data>
+  <data name="Settings_Decoys" xml:space="preserve"><value>Приманки</value></data>
+  <data name="Settings_DecoysNote" xml:space="preserve"><value>Поддельные папки программ, которых у тебя нет. Обычным программам в них читать нечего, поэтому того, кто полез внутрь, я замораживаю. Поставишь настоящую программу, приманка уйдёт сама.</value></data>
+  <data name="Settings_DecoysNow" xml:space="preserve"><value>Сейчас стоят: {0}.</value></data>
+  <data name="Settings_DecoysNone" xml:space="preserve"><value>Сейчас ни одна не стоит: ставлю их после того, как беру под охрану первую программу.</value></data>
+  <data name="Settings_DecoysFailed" xml:space="preserve"><value>Не получилось поставить приманки.</value></data>
+  <data name="Pin_DecoysTitle" xml:space="preserve"><value>Убрать приманки?</value></data>
+  <data name="Pin_DecoysNote" xml:space="preserve"><value>Охраняемые папки останутся закрыты. Но вора, который пришёл за чем-то ещё, я уже не замечу.</value></data>
+  <data name="Pin_DecoysButton" xml:space="preserve"><value>Убрать</value></data>
+  <data name="Decoy_Of" xml:space="preserve"><value>приманку {0}</value></data>
+  <data name="Toast_Decoy" xml:space="preserve"><value>Убрал приманку {0}</value></data>
+  <data name="Toast_DecoyNote" xml:space="preserve"><value>Её место кому-то понадобилось. Если установка или копирование остановились, повтори: теперь там обычная папка.</value></data>
+  <data name="Alert_Command" xml:space="preserve"><value>Что запустили</value></data>
+  <data name="Alert_End" xml:space="preserve"><value>Завершить</value></data>
+  <data name="Alert_EndNote" xml:space="preserve"><value>Завершу программу и всё, что она запустила. Её файл не трогаю: это часть Windows или инструмент, которым можешь пользоваться и ты.</value></data>
+  <data name="Decision_End" xml:space="preserve"><value>Завершён</value></data>
+  <data name="Wiz_Decoys" xml:space="preserve"><value>Для воров я ещё расставляю приманки, о них написано в настройках.</value></data>
 </root>

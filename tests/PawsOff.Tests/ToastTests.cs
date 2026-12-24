@@ -72,6 +72,28 @@ public class ToastTests
         Assert.Null(_queue.Current);
     }
 
+    [Fact]
+    public void Decoy_that_left_is_told_about_and_goes_away_by_itself()
+    {
+        _queue.DecoyLeft("Exodus");
+        Assert.Equal("Exodus", Assert.IsType<DecoyToast>(_queue.Current).Name);
+        Wait(21);
+        Assert.Null(_queue.Current);
+
+        // Просьба перезапустить программы висит сколько угодно, а об установке надо сказать сейчас.
+        _queue.Stale(Stale("discord"));
+        _queue.DecoyLeft("Signal");
+        Assert.IsType<DecoyToast>(_queue.Current);
+        _queue.Stale(Stale("firefox"));
+        _queue.Loses(State("chrome", ProtectionStatus.Protected) with { LosesLogins = true });
+        Assert.IsType<DecoyToast>(_queue.Current);
+        Wait(22);
+        Assert.IsType<LosesToast>(_queue.Current);
+        _queue.Dismiss();
+        Wait(2);
+        Assert.IsType<StaleToast>(_queue.Current);
+    }
+
     private static ProtectedProgramState Stale(string id, bool stale = true) => State(id, ProtectionStatus.Protected) with { Stale = stale };
 
     [Fact]

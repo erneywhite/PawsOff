@@ -79,8 +79,8 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Button Grid.ColumnSpan="3" Style="{StaticResource Look.PrimaryButton}" Content="{app:T Alert_Quarantine}"
-                        Click="OnQuarantine" Tag="Alert_QuarantineNote" MouseEnter="OnHint" MouseLeave="OnHintEnd" />
+                <Button Grid.ColumnSpan="3" Style="{StaticResource Look.PrimaryButton}" Content="{Binding EndText, Mode=OneWay}"
+                        Click="OnQuarantine" Tag="{Binding EndHint, Mode=OneWay}" MouseEnter="OnHint" MouseLeave="OnHintEnd" />
                 <!-- Выключенная кнопка не получает событий мыши, поэтому наведение ловит обёртка. -->
                 <Border Grid.Row="1" Margin="0,8,0,0" Background="Transparent" Tag="Alert_ReleaseNote"
                         MouseEnter="OnReleaseEnter" MouseLeave="OnReleaseLeave">

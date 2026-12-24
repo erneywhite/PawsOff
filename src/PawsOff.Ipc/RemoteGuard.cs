@@ -21,7 +21,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     private readonly TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly HashSet<ProcessKey> _frozen = [];
     // Пока связи не было, о PIN не знаем ничего. «Не задан» открыло бы мастер настройки.
-    private volatile GuardState _state = new([], [], new(), new(true, false), false, []);
+    private volatile GuardState _state = new([], [], new(), new(true, false), false, [], DecoyInfo.None);
     private volatile PipeClient? _client;
     private volatile bool _paused;
     private Task? _loop;
@@ -35,6 +35,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     public event Action<DenialAttempt>? Denied;
     public event Action<ProcessKey>? ProcessExited;
     public event Action<ProtectedProgramState>? ProgramChanged;
+    public event Action<DecoyInfo>? DecoysChanged;
     public event Action<SelfEventKind>? Happened;
 
     /// <summary>Прошлый страж кончил не по-хорошему: упал или завершили. Номер его процесса и время, раньше которого он не работал.</summary>
@@ -54,6 +55,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     public bool IsConnected => _client is not null;
     public IReadOnlyList<ProtectedProgramState> Programs => _state.Programs;
     public GuardSettings Settings => _state.Settings;
+    public DecoyInfo Decoys => _state.Decoys;
     public VaultMap Vaults => new(_state.Vaults);
     public AccessState State => _state.Access;
 
@@ -202,6 +204,7 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         _silent = false;
         _state = state;
         _events.Writer.TryWrite(() => StateChanged?.Invoke(state.Access));
+        _events.Writer.TryWrite(() => DecoysChanged?.Invoke(state.Decoys));
         _client = client;
         log?.Invoke($"страж на связи, pid {pid}, программ {state.Programs.Count}");
         if (state.Paused && !_paused)
@@ -233,6 +236,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
             case GuardState state:
                 var before = _state;
                 _state = state;
+                if (!before.Decoys.Same(state.Decoys))
+                    _events.Writer.TryWrite(() => DecoysChanged?.Invoke(state.Decoys));
                 if (before.Access != state.Access)
                     _events.Writer.TryWrite(() => StateChanged?.Invoke(state.Access));
                 // Страж сам закончил паузу: вышло время или кто-то вошёл в Windows.
@@ -298,6 +303,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     public GuardActionResult Remove(string id) => RemoveAll([id]);
     public GuardActionResult RemoveAll(IReadOnlyList<string> ids) => DoAsync(r => new GuardRemove(r, ids), limit: LongAnswer).GetAwaiter().GetResult();
     public GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes) => DoAsync(r => new GuardTrust(r, id, [.. hashes]), limit: LongAnswer).GetAwaiter().GetResult();
+
+    public GuardActionResult SetDecoys(bool on) => DoAsync(r => new GuardDecoys(r, on), limit: LongAnswer).GetAwaiter().GetResult();
 
     public bool SetPaused(bool paused)
     {

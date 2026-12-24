@@ -1,4 +1,5 @@
 using Fsp;
+using PawsOff.Core;
 using PawsOff.Core.Catalog;
 
 namespace PawsOff.Protection;
@@ -9,7 +10,7 @@ namespace PawsOff.Protection;
 /// </summary>
 /// <param name="data">Папка только для SYSTEM: здесь файлы-пустышки, у которых есть лишь имена, размеры и даты.</param>
 /// <param name="report">Номер процесса, программа и файл: содержимое просили прочитать.</param>
-internal sealed class DecoyField(DecoyState state, string data, string mounts, Action<int, string, string> report, Action save, Func<bool> paused, Action<string> log) : IDisposable
+internal sealed class DecoyField(DecoyState state, string data, string mounts, Action<int, string, string> report, Func<bool> save, Func<bool> paused, Action<string> log) : IDisposable
 {
     private static readonly TimeSpan WatchEvery = TimeSpan.FromMilliseconds(500);
 
@@ -30,6 +31,13 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
 
     public DecoyState State => _state;
 
+    private volatile DecoyLeft? _left;
+
+    public DecoyInfo Info => new(_state.Enabled, [.. _state.Placed.Select(p => new DecoySpot(p.Id, p.ViewPath))], _left);
+
+    /// <summary>Набор изменился.</summary>
+    public event Action<DecoyInfo>? Changed;
+
     /// <summary>Места, где сейчас стоит приманка: свой поиск программ должен их пропускать.</summary>
     public IReadOnlyList<PlacedDecoy> Placed => _state.Placed;
 
@@ -39,7 +47,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
     {
         lock (_gate)
         {
-            if (_stopped)
+            if (_stopped || _watch is not null)
                 return;
             // Стража могли завершить силой, тогда ссылки остались без томов.
             foreach (var old in _state.Placed)
@@ -64,7 +72,44 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
                 Raise(new(placed, plan, [.. plan.Signs.Select(profile.Expand).OfType<string>()]));
             }
 
-            _watch = new Timer(_ => Core.Background.Run(Watch, log), null, WatchEvery, WatchEvery);
+            _watch = new Timer(_ => Background.Run(Watch, log), null, WatchEvery, WatchEvery);
+        }
+    }
+
+    /// <returns>false, если это не записалось.</returns>
+    public bool SetEnabled(bool on, string? user, IReadOnlyList<string> guarded)
+    {
+        lock (_gate)
+        {
+            if (_state.Enabled == on)
+                return true;
+            var before = _state;
+            _state = _state with { Enabled = on };
+            if (!save())
+            {
+                _state = before;
+                return false;
+            }
+
+            if (on)
+            {
+                Start(user, guarded);
+                Changed?.Invoke(Info);
+                return true;
+            }
+
+            _watch?.Dispose();
+            _watch = null;
+            foreach (var decoy in _standing)
+            {
+                decoy.Gone = 1;
+                Lower(decoy);
+                Erase(decoy.Placed.Id);
+            }
+
+            _standing.Clear();
+            Change(_state with { Placed = [] });
+            return true;
         }
     }
 
@@ -167,7 +212,8 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
         if (Interlocked.Exchange(ref decoy.Gone, 1) != 0)
             return;
         Unlink(decoy.Placed, emptyFolder: true);
-        Core.Background.Start(() =>
+        _left = new(decoy.Placed.Id, DateTimeOffset.Now);
+        Background.Start(() =>
         {
             lock (_gate)
                 Leave(decoy, why);
@@ -185,7 +231,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
         Erase(decoy.Placed.Id);
     }
 
-    private void Erase(string id) => Core.Background.Run(() =>
+    private void Erase(string id) => Background.Run(() =>
     {
         if (Directory.Exists(Body(id)))
             Directory.Delete(Body(id), recursive: true);
@@ -242,6 +288,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
             return;
         _state = state;
         save();
+        Changed?.Invoke(Info);
     }
 
     /// <summary>Аварийный выход: ничего не оставить.</summary>
@@ -250,7 +297,7 @@ internal sealed class DecoyField(DecoyState state, string data, string mounts, A
         Dispose();
         foreach (var plan in DecoyPlan.All)
             Erase(plan.Id);
-        _state = new();
+        _state = new() { Enabled = _state.Enabled };
     }
 
     // Набор в настройках остаётся: после перезагрузки встанут те же.

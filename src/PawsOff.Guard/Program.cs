@@ -166,7 +166,7 @@ static IReadOnlyList<string> Dismantle(WinFspGuard guard, string configPath)
     {
         if (File.Exists(configPath))
             File.Copy(configPath, $"{configPath}.{DateTime.Now:yyyyMMdd-HHmmss}");
-        (config with { Vaults = [.. config.Vaults.Where(v => problems.ContainsKey(v.Id))], Decoys = new() }).Save(configPath);
+        (config with { Vaults = [.. config.Vaults.Where(v => problems.ContainsKey(v.Id))], Decoys = new() { Enabled = config.Decoys.Enabled } }).Save(configPath);
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
     {

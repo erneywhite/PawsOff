@@ -15,6 +15,7 @@ public interface IGuardClient : IDisposable
     event Action<ProtectedProgramState>? ProgramChanged;
     event Action<AccessState>? AccessChanged;
     event Action<SelfEvent>? SelfChanged;
+    event Action<DecoyInfo>? DecoysChanged;
 
     /// <summary>Службу просили или заставили снять охрану без PIN. Говорит об этом страж, мимо службы.</summary>
     event Action? Forged { add { } remove { } }
@@ -42,6 +43,9 @@ public interface IGuardClient : IDisposable
 
     /// <summary>Признать плагины программы своими.</summary>
     Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin);
+
+    Task<GuardActionResult> PlaceDecoysAsync();
+    Task<PinResult> RemoveDecoysAsync(string pin);
 
     Task<PinResult> SetPinAsync(string? oldPin, string newPin);
 

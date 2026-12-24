@@ -45,6 +45,11 @@ public sealed class AlertViewModel : ViewModelBase
     public string FileTitle => Current is { } e ? EventText.TitleName(e.Process.ImagePath) : "";
     public string FileTip => Current is { } e ? e.Process.ImagePath : "";
     public string Target => Current is not { } e ? "" : e.AgainstGuard ? Loc.T("Alert_Target" + e.Reason) : Loc.F("Alert_Target", _text.Programs(e));
+    // Подписанный интерпретатор остаётся на диске: им пользуется и сам человек.
+    private string EndKey => Current is { } e && EventText.KeepsFile(e) ? "Alert_End" : "Alert_Quarantine";
+    public string EndText => Loc.T(EndKey);
+    public string EndHint => EndKey + "Note";
+
     public string State => Loc.T((Current?.ProcessGone == true ? "Alert_Gone" : "Alert_Explain") + (Current?.AgainstGuard == true ? "Guard" : ""));
     public IReadOnlyList<AlertRow> Rows => Current is { } e ? _text.AlertRows(e) : [];
 

@@ -72,7 +72,7 @@ public sealed class DecoyTests : IDisposable
         new GuardConfig { Decoys = state }.Save(path);
         Assert.Equivalent(state, GuardConfig.Load(path).Decoys, strict: true);
         File.WriteAllText(path, "{}");
-        Assert.False(GuardConfig.Load(path).Decoys.Enabled);
+        Assert.True(GuardConfig.Load(path).Decoys.Enabled);
     }
 
     [Fact]

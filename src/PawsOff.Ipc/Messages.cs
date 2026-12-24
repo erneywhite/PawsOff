@@ -35,6 +35,9 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GuardRemove), "guardRemove")]
 [JsonDerivedType(typeof(GuardTrust), "guardTrust")]
 [JsonDerivedType(typeof(GuardPause), "guardPause")]
+[JsonDerivedType(typeof(GuardDecoys), "guardDecoys")]
+[JsonDerivedType(typeof(SetDecoys), "setDecoys")]
+[JsonDerivedType(typeof(DecoysNow), "decoysNow")]
 [JsonDerivedType(typeof(GuardApply), "guardApply")]
 [JsonDerivedType(typeof(Allow), "allow")]
 [JsonDerivedType(typeof(GuardAlarm), "guardAlarm")]
@@ -55,6 +58,8 @@ public sealed record Hello : IpcMessage;
 public sealed record GetSnapshot : IpcMessage;
 public sealed record Decide(int RequestId, Guid EventId, UserDecision Decision) : IpcMessage;
 public sealed record PauseGuard(int RequestId) : IpcMessage;
+/// <summary>Убрать приманки можно только после <see cref="Allow"/>.</summary>
+public sealed record SetDecoys(int RequestId, bool On) : IpcMessage;
 /// <summary>Поискать программы заново. Ответ приходит, когда поиск закончится.</summary>
 public sealed record GetPrograms : IpcMessage;
 /// <summary>Взять под охрану. Папку служба знает сама, поэтому здесь только имя из её же списка.</summary>
@@ -85,6 +90,7 @@ public sealed record Snapshot(IReadOnlyList<ProtectedProgramState> Programs, Gua
 public sealed record SnapshotEnd : IpcMessage;
 /// <summary>Задан ли PIN: служба могла ещё не знать этого, когда слала снимок.</summary>
 public sealed record AccessNow(AccessState Access) : IpcMessage;
+public sealed record DecoysNow(DecoyInfo Decoys) : IpcMessage;
 public sealed record EventChanged(DenialEvent Event) : IpcMessage;
 /// <summary>Запись о самом стороже: неверный PIN, попытка остановить службу.</summary>
 public sealed record SelfChanged(SelfEvent Event) : IpcMessage;

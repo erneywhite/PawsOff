@@ -162,6 +162,24 @@ public partial class App : Application
         });
         _client.EventChanged += entry => Post(() => OnEvent(entry));
         _client.SelfChanged += entry => Post(() => OnSelf(entry));
+        DateTimeOffset? lastLeft = null;
+        _client.DecoysChanged += decoys => Post(() =>
+        {
+            _main.SetDecoys(decoys);
+            // Служба присылает это и при каждом подключении: о старом не говорим.
+            if (decoys.Left is not { } left || left.At == lastLeft || left.At < _startedAt)
+                return;
+            lastLeft = left.At;
+            _toasts.DecoyLeft(EventText.NameOf(left.Id));
+            _toastWindow!.Wake();
+        });
+        _main.DecoysAsked += on =>
+        {
+            if (!on)
+                AskDecoys();
+            else
+                _ = PlaceDecoysAsync();
+        };
         _client.Forged += () => Post(() =>
         {
             var now = DateTimeOffset.Now;
@@ -281,6 +299,20 @@ public partial class App : Application
             AskPin(PinWindow.Purpose.Skip, null, programs);
         else
             AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Skip, null, programs));
+    }
+
+    private void AskDecoys()
+    {
+        if (_main!.HasPin)
+            AskPin(PinWindow.Purpose.Decoys);
+        else
+            AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Decoys));
+    }
+
+    private async Task PlaceDecoysAsync()
+    {
+        var result = await _client!.PlaceDecoysAsync();
+        _main!.Message = result.Success ? "" : Loc.T("Settings_DecoysFailed");
     }
 
     private void AskTrust(PinRequest plugins)

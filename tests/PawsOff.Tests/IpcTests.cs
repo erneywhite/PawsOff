@@ -118,6 +118,7 @@ public sealed class PipeTests : IDisposable
 
         await client.SendAsync(new GetSnapshot(), _stop.Token);
         Assert.Equal(3, Assert.IsType<Snapshot>(await client.ReadAsync(_stop.Token)).Programs.Count);
+        Assert.True(Assert.IsType<DecoysNow>(await client.ReadAsync(_stop.Token)).Decoys.On);
         Assert.Equal(pushed.Id, Assert.IsType<EventChanged>(await client.ReadAsync(_stop.Token)).Event.Id);
         Assert.IsType<SnapshotEnd>(await client.ReadAsync(_stop.Token));
 

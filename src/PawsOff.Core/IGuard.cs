@@ -14,6 +14,12 @@ public interface IGuard : IDisposable
     event Action<DenialAttempt>? Denied;
     event Action<ProcessKey>? ProcessExited;
     event Action<ProtectedProgramState>? ProgramChanged;
+    event Action<DecoyInfo>? DecoysChanged { add { } remove { } }
+
+    DecoyInfo Decoys => DecoyInfo.None;
+
+    /// <summary>Поставить или убрать приманки. Убирать только после верного PIN.</summary>
+    GuardActionResult SetDecoys(bool on) => new(false, GuardProblem.Unknown);
 
     IReadOnlyList<ProtectedProgramState> Programs { get; }
 

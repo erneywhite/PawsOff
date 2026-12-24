@@ -19,7 +19,16 @@ public sealed partial class EventText(Func<string, ProtectedProgramState?> findP
     public static string FileName(string path) => path[(path.LastIndexOf('\\') + 1)..];
 
     public string Programs(DenialEvent e) =>
-        string.Join(", ", e.ProgramIds.Select(id => findProgram(id)?.Name ?? id));
+        e.Reason == DenialReason.Decoy ? Loc.F("Decoy_Of", string.Join(", ", e.ProgramIds.Select(NameOf)))
+        : string.Join(", ", e.ProgramIds.Select(id => findProgram(id)?.Name ?? id));
+
+    private static readonly Lazy<Dictionary<string, string>> Names = new(() => Core.Catalog.ProgramCatalog.Load().ToDictionary(p => p.Id, p => p.Name));
+
+    /// <summary>Программы, на месте которой стоит приманка, у человека нет: имя берём из каталога.</summary>
+    public static string NameOf(string id) => Names.Value.GetValueOrDefault(id, id);
+
+    /// <summary>Файл подписанного интерпретатора в карантин не уносим.</summary>
+    public static bool KeepsFile(DenialEvent e) => e.Process.Publisher is not null && TheftSignsReader.IsScriptHost(e.Process.ImagePath);
 
     public string Risk(string id) => Loc.T("Risk_" + (findProgram(id)?.Kind ?? ProgramKind.Other));
 
@@ -27,6 +36,7 @@ public sealed partial class EventText(Func<string, ProtectedProgramState?> findP
     {
         UserDecision.None when e.Frozen => Loc.T("Decision_Pending"),
         UserDecision.None => Loc.T("Decision_Denied"),
+        UserDecision.Quarantine when KeepsFile(e) => Loc.T("Decision_End"),
         _ => Loc.T("Decision_" + e.Decision),
     };
 

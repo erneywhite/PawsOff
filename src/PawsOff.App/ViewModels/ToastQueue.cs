@@ -23,6 +23,9 @@ public sealed record GuardOnToast(string? Name) : Toast;
 /// <param name="Again">Повтор после игры: надо сказать, когда это было.</param>
 public sealed record SelfToast(SelfEvent Event, bool Broken = false, bool Again = false) : Toast;
 
+/// <summary>На место приманки начали писать, и первую попытку она отклонила.</summary>
+public sealed record DecoyToast(string Name) : Toast;
+
 /// <param name="Problem">null, если причины у программ разные или своих слов для неё нет.</param>
 public sealed record FailedToast(IReadOnlyList<string> Ids, IReadOnlyList<string> Names, string? Problem) : Toast;
 
@@ -82,6 +85,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     private PlainStartToast? _plain;
     private PluginToast? _plugin;
     private LosesToast? _loses;
+    private DecoyToast? _decoy;
     private readonly HashSet<string> _toldLoses = [];
     private readonly Dictionary<string, (string Name, bool Told)> _stale = [];
     private bool _resumed;
@@ -105,7 +109,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     public event Action<ToastChange>? Changed;
     public event Action<IReadOnlyList<MutedProgram>>? MutedChanged;
 
-    private bool HasNext => _plugin is not null || _loses is not null || _plain is not null || _stale.Values.Any(s => !s.Told) || _still is not null || _self.Count > 0 || _resumed || _waiting.Count > 0;
+    private bool HasNext => _decoy is not null || _plugin is not null || _loses is not null || _plain is not null || _stale.Values.Any(s => !s.Told) || _still is not null || _self.Count > 0 || _resumed || _waiting.Count > 0;
 
     public static bool CanMute(MutedProgram program) =>
         // Неподписанный файл по тому же пути может подменить кто угодно.
@@ -149,7 +153,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
             Changed?.Invoke(ToastChange.Bumped);
         }
         // Ошибка охраны важнее, отказ останется в журнале.
-        else if (Current is not (FailedToast or StillFailedToast or PlainStartToast or PluginToast or StaleToast or LosesToast))
+        else if (Current is not (FailedToast or StillFailedToast or PlainStartToast or PluginToast or StaleToast or LosesToast or DecoyToast))
             Show(new DeniedToast([item], false));
     }
 
@@ -177,7 +181,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         }
 
         _plugin = toast;
-        if (Current is not (SelfToast or FailedToast or PluginToast) && !isBusy())
+        if (Current is not (SelfToast or FailedToast or DecoyToast or PluginToast) && !isBusy())
             Next();
     }
 
@@ -187,7 +191,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         {
             if (!_stale.TryAdd(state.Id, (state.Name, false)))
                 return;
-            if (Current is not (SelfToast or FailedToast or PluginToast or PlainStartToast) && !isBusy())
+            if (Current is not (SelfToast or FailedToast or DecoyToast or PluginToast or PlainStartToast) && !isBusy())
                 Next();
             return;
         }
@@ -202,8 +206,20 @@ public sealed class ToastQueue(Func<bool> isBusy)
         if (!state.LosesLogins || !_toldLoses.Add(state.Id))
             return;
         _loses = new(state.Id, state.Name);
-        if (Current is not (SelfToast or FailedToast or PluginToast or PlainStartToast or StaleToast) && !isBusy())
+        if (Current is not (SelfToast or FailedToast or DecoyToast or PluginToast or PlainStartToast or StaleToast) && !isBusy())
             Next();
+    }
+
+    /// <summary>Человек как раз ставит программу или переносит папку: сказать надо сразу, пока ошибка на экране.</summary>
+    public void DecoyLeft(string name)
+    {
+        _decoy = new(name);
+        if (Current is SelfToast or FailedToast || isBusy())
+            return;
+        // Эти висят, пока их не уберут, и подождать могут: вернутся следом.
+        if (Current is PluginToast or PlainStartToast or StaleToast or LosesToast)
+            PutBack();
+        Next();
     }
 
     private void TrimStale()
@@ -227,7 +243,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         if (Current is PlainStartToast)
             return;
         _plain = new(id);
-        if (Current is not (SelfToast or FailedToast) && !isBusy())
+        if (Current is not (SelfToast or FailedToast or DecoyToast) && !isBusy())
             Next();
     }
 
@@ -450,6 +466,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         _plain ??= Current as PlainStartToast;
         _plugin ??= Current as PluginToast;
         _loses ??= Current as LosesToast;
+        _decoy ??= Current as DecoyToast;
         foreach (var id in (Current as StaleToast)?.Ids ?? [])
             _stale[id] = _stale[id] with { Told = false };
         Hide();
@@ -486,6 +503,11 @@ public sealed class ToastQueue(Func<bool> isBusy)
     {
         if (_self.TryDequeue(out var self))
             Show(new SelfToast(self, _failures.Count > 0, _repeats.Remove(self.Id)));
+        else if (_decoy is { } decoy)
+        {
+            _decoy = null;
+            Show(decoy);
+        }
         else if (_plugin is { } plugin)
         {
             _plugin = null;
@@ -531,6 +553,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     public static int Seconds(Toast toast) => toast switch
     {
         DeniedToast => 10,
+        DecoyToast => 20,
         MutedToast or StillFailedToast => 8,
         GuardOnToast => 6,
         SelfToast => 15,

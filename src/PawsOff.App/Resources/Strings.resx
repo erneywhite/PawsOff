@@ -676,4 +676,20 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Detail_Rivals" xml:space="preserve"><value>Who claims it</value></data>
   <data name="Page_NoUacTail" xml:space="preserve"><value>It's in Program Files, but User Account Control (UAC) is off in Windows, so any program can replace files there. I have no way to tell the browser from a fake, and guarding it would be just for show. Turn UAC on and restart the computer, and I'll be able to guard it.</value></data>
   <data name="Wiz_Cannot" xml:space="preserve"><value>Can't guard</value></data>
+  <data name="Settings_Decoys" xml:space="preserve"><value>Decoys</value></data>
+  <data name="Settings_DecoysNote" xml:space="preserve"><value>Fake folders of programs you don't have. Ordinary programs have nothing to read there, so I freeze whoever does. Install the real program, and its decoy goes away by itself.</value></data>
+  <data name="Settings_DecoysNow" xml:space="preserve"><value>In place now: {0}.</value></data>
+  <data name="Settings_DecoysNone" xml:space="preserve"><value>None in place now: I set them up after I start guarding the first program.</value></data>
+  <data name="Settings_DecoysFailed" xml:space="preserve"><value>Couldn't set up the decoys.</value></data>
+  <data name="Pin_DecoysTitle" xml:space="preserve"><value>Remove the decoys?</value></data>
+  <data name="Pin_DecoysNote" xml:space="preserve"><value>Guarded folders stay locked. But I'll no longer notice a thief who came for something else.</value></data>
+  <data name="Pin_DecoysButton" xml:space="preserve"><value>Remove</value></data>
+  <data name="Decoy_Of" xml:space="preserve"><value>the {0} decoy</value></data>
+  <data name="Toast_Decoy" xml:space="preserve"><value>Removed the {0} decoy</value></data>
+  <data name="Toast_DecoyNote" xml:space="preserve"><value>Something needed its place. If an installation or copying stopped, try again: it's an ordinary folder now.</value></data>
+  <data name="Alert_Command" xml:space="preserve"><value>What was run</value></data>
+  <data name="Alert_End" xml:space="preserve"><value>End the program</value></data>
+  <data name="Alert_EndNote" xml:space="preserve"><value>I'll end the program and everything it started. I'll leave its file alone: it's part of Windows or a tool you may use yourself.</value></data>
+  <data name="Decision_End" xml:space="preserve"><value>Ended</value></data>
+  <data name="Wiz_Decoys" xml:space="preserve"><value>I also set up decoys for thieves, see the settings.</value></data>
 </root>

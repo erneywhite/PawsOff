@@ -343,6 +343,32 @@ public sealed class MainViewModel : ViewModelBase
 
     public event Action? ToastsChanged;
 
+    private DecoyInfo _decoys = DecoyInfo.None;
+
+    /// <summary>Просят поставить или убрать приманки. Переключатель сдвинется, когда это сделает страж.</summary>
+    public event Action<bool>? DecoysAsked;
+
+    public bool DecoysOn
+    {
+        get => _decoys.On;
+        set
+        {
+            if (value != _decoys.On)
+                DecoysAsked?.Invoke(value);
+            Raise(nameof(DecoysOn));
+        }
+    }
+
+    public string DecoysNote => Loc.T("Settings_DecoysNote") + (!_decoys.On ? "" : "\n" + (_decoys.Spots.Count == 0 ? Loc.T("Settings_DecoysNone")
+        : Loc.F("Settings_DecoysNow", string.Join(", ", _decoys.Spots.Select(s => $"{EventText.NameOf(s.Id)} ({EventText.ShortFolder(s.Path)})")))));
+
+    public void SetDecoys(DecoyInfo decoys)
+    {
+        _decoys = decoys;
+        Raise(nameof(DecoysOn));
+        Raise(nameof(DecoysNote));
+    }
+
     public string AboutNote => Loc.F("Settings_AboutNote", Views.AboutWindow.AppVersion, Views.AboutWindow.BaseDate("d"));
 
     public string ObservationText => YesNo(_guardSettings?.ObservationMode);

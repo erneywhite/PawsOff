@@ -9,6 +9,8 @@ public sealed record GuardAdd(int RequestId, GuardRequest Request) : IpcMessage;
 public sealed record GuardRemove(int RequestId, IReadOnlyList<string> Ids) : IpcMessage;
 public sealed record GuardTrust(int RequestId, string Id, IReadOnlyList<string> Hashes) : IpcMessage;
 public sealed record GuardPause(int RequestId, bool Paused) : IpcMessage;
+/// <summary>Убирает приманки тоже только по PIN.</summary>
+public sealed record GuardDecoys(int RequestId, bool On) : IpcMessage;
 public sealed record GuardApply(int RequestId, int Pid, DateTimeOffset StartTime, UserDecision Decision) : IpcMessage;
 /// <summary>Отвечает ли страж.</summary>
 public sealed record GuardPing(int RequestId) : IpcMessage;
@@ -24,7 +26,7 @@ public sealed record GuardWindows(int RequestId, IReadOnlyList<ProcessKey> Windo
 /// <summary>Всё сразу: приходит при подключении и после каждого изменения, раньше ответа на просьбу.</summary>
 public sealed record GuardState(
     IReadOnlyList<ProtectedProgramState> Programs, IReadOnlyList<VaultPlace> Vaults, GuardSettings Settings, AccessState Access, bool Paused,
-    IReadOnlyList<ProcessKey> Frozen) : IpcMessage;
+    IReadOnlyList<ProcessKey> Frozen, DecoyInfo Decoys) : IpcMessage;
 public sealed record GuardDenied(DenialAttempt Attempt) : IpcMessage;
 public sealed record GuardExited(int Pid, DateTimeOffset StartTime) : IpcMessage;
 /// <param name="Since">Раньше этого времени прошлый страж не работал.</param>

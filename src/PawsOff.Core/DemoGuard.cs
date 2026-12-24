@@ -70,6 +70,17 @@ public sealed class DemoGuard : IGuard
 
     public bool SetPaused(bool paused) => true;
 
+    private static readonly DecoySpot[] Spots = [new("exodus", Home + @"\AppData\Roaming\Exodus"), new("signal", Home + @"\AppData\Roaming\Signal")];
+    public DecoyInfo Decoys { get; private set; } = new(true, Spots);
+    public event Action<DecoyInfo>? DecoysChanged;
+
+    public GuardActionResult SetDecoys(bool on)
+    {
+        Decoys = new(on, on ? Spots : []);
+        DecoysChanged?.Invoke(Decoys);
+        return GuardActionResult.Ok;
+    }
+
     public void Start()
     {
         if (_interval is { } interval)
@@ -93,7 +104,9 @@ public sealed class DemoGuard : IGuard
             : new ProcessInfo(700, now.AddHours(-5), @"C:\Windows\explorer.exe", "Microsoft Windows");
         var program = thief && number % 4 == 3 && Programs.Count > 1 ? Programs[1] : Programs[0];
         var files = thief
-            ? new[] { @"\key_datas", @"\D877F783D5D3EF8Cs", @"\D877F783D5D3EF8C\maps", @"\settingss" }
+            ? program.Kind == ProgramKind.Discord
+                ? new[] { @"\Local Storage\leveldb\000005.ldb", @"\Local State", @"\Network\Cookies", @"\Preferences" }
+                : [@"\key_datas", @"\D877F783D5D3EF8Cs", @"\D877F783D5D3EF8C\maps", @"\settingss"]
             : [@"\settingss"];
 
         lock (_gate)

@@ -50,8 +50,7 @@ public sealed record PlacedDecoy(string Id, string UserSid, string ViewPath, Dat
 
 public sealed record DecoyState
 {
-    // shortcut: выключено, пока в окне нет переключателя и списка мест.
-    public bool Enabled { get; init; }
+    public bool Enabled { get; init; } = true;
 
     /// <summary>Сколько приманок на этом компьютере; 0, пока не решили.</summary>
     public int Count { get; init; }

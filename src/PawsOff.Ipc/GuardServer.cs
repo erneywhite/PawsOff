@@ -73,6 +73,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                 Tell(new GuardExited(key.Pid, key.StartTime), keep: true);
             }
         };
+        guard.DecoysChanged += _ => SendState();
         guard.ProgramChanged += state =>
         {
             SendState();
@@ -296,6 +297,12 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
                     SetPaused(pause.Paused);
                 Done(client, pause.RequestId, refused ?? GuardActionResult.Ok);
                 break;
+            case GuardDecoys decoys when decoys.On:
+                Later(client, decoys.RequestId, () => guard.SetDecoys(true));
+                break;
+            case GuardDecoys decoys:
+                Consented(client, decoys.RequestId, PinAction.Decoys, () => guard.SetDecoys(false));
+                break;
             case GuardApply apply:
                 // Завершение программы занимает секунды, остальные просьбы его не ждут.
                 _ = Task.Run(async () =>
@@ -374,7 +381,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
         client.Queue.Writer.TryWrite(new DecisionResult(id, result.Success, result.Error));
     }
 
-    private GuardState State() => new(guard.Programs, guard.Vaults.All, guard.Settings, access.State, _paused, guard.Frozen);
+    private GuardState State() => new(guard.Programs, guard.Vaults.All, guard.Settings, access.State, _paused, guard.Frozen, guard.Decoys);
 
     private void SendState()
     {

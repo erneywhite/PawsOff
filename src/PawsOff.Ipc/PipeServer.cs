@@ -29,6 +29,8 @@ public sealed class PipeServer(
         void OnProgram(ProtectedProgramState p) => Broadcast(new ProgramChanged(p));
         void OnSelf(SelfEvent e) => Broadcast(new SelfChanged(e));
         void OnAccess(AccessState state) => Broadcast(new AccessNow(state));
+        void OnDecoys(DecoyInfo d) => Broadcast(new DecoysNow(d));
+        host.DecoysChanged += OnDecoys;
         host.EventChanged += OnEvent;
         if (host.Access is not null)
             host.Access.StateChanged += OnAccess;
@@ -68,6 +70,7 @@ public sealed class PipeServer(
         }
         finally
         {
+            host.DecoysChanged -= OnDecoys;
             host.EventChanged -= OnEvent;
             if (host.Access is not null)
                 host.Access.StateChanged -= OnAccess;
@@ -168,6 +171,7 @@ public sealed class PipeServer(
                 {
                     case GetSnapshot:
                         Send(queue, new Snapshot(host.Programs, host.Settings, State()));
+                        Send(queue, new DecoysNow(host.Decoys));
                         host.Self?.Visit(events =>
                         {
                             foreach (var e in events)
@@ -185,6 +189,9 @@ public sealed class PipeServer(
                         break;
                     case PauseGuard pause:
                         Answer(pause.RequestId, "выключение охраны", host.Pause());
+                        break;
+                    case SetDecoys decoys:
+                        Later(() => Answer(decoys.RequestId, decoys.On ? "поставить приманки" : "убрать приманки", host.SetDecoys(decoys.On)));
                         break;
                     case GetPrograms:
                         SendPrograms(fresh: true);

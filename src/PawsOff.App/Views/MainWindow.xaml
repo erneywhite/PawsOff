@@ -584,6 +584,10 @@
                                                             Visibility="{Binding HasMuted, Mode=OneWay, Converter={StaticResource Visible}}">
                                         <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Settings_Unmute}" Click="OnUnmute" />
                                     </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Decoys}" Tag="{Binding DecoysNote, Mode=OneWay}">
+                                        <CheckBox Style="{StaticResource Look.Switch}" IsChecked="{Binding DecoysOn}" IsEnabled="{Binding HasLink, Mode=OneWay}"
+                                                  AutomationProperties.Name="{app:T Settings_Decoys}" AutomationProperties.HelpText="{Binding DecoysNote, Mode=OneWay}" />
+                                    </HeaderedContentControl>
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Pin}" Tag="{app:T Settings_PinNote}">
                                         <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding PinButton, Mode=OneWay}"
                                                 IsEnabled="{Binding CanSetPin, Mode=OneWay}" Click="OnPin" />

@@ -81,7 +81,8 @@ public sealed class WinFspGuard : IVaultGuard
         _incidents.Exited += k => ProcessExited?.Invoke(k);
         var catalog = ProgramCatalog.LoadAll();
         _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(catalog).WithoutOldPlace()))];
-        _decoys = new(config.Decoys, Path.Combine(_data, "decoys"), _mounts, Caught, () => Save(), () => _paused, _log);
+        _decoys = new(config.Decoys, Path.Combine(_data, "decoys"), _mounts, Caught, () => Save() is null, () => _paused, _log);
+        _decoys.Changed += d => DecoysChanged?.Invoke(d);
         _movedExe = _vaults.Where((v, i) => v.Config.Exe != config.Vaults[i].Exe).Select(v => $"{v.Config.Id}: программу переставили, теперь {v.Config.Exe}").ToArray();
     }
 
@@ -89,11 +90,36 @@ public sealed class WinFspGuard : IVaultGuard
     private readonly DecoyField _decoys;
     private readonly Lock _saveGate = new();
 
+    public event Action<DecoyInfo>? DecoysChanged;
+    public DecoyInfo Decoys => _decoys.Info;
+
+    public GuardActionResult SetDecoys(bool on)
+    {
+        if (!_decoys.SetEnabled(on, DecoyUser, GuardedPlaces))
+            return new(false, GuardProblem.NotSaved);
+        _log(on ? "приманки включены" : "приманки выключены");
+        return GuardActionResult.Ok;
+    }
+
+    // Имя интерпретатора ничего не говорит, важно, что ему велели сделать.
+    private static string? ScriptOf(int pid)
+    {
+        const int longest = 400;
+        using var process = Processes.Open(pid, Native.ProcessQueryLimited);
+        if (process.IsInvalid || Processes.ImagePath(process) is not { } path || !TheftSignsReader.IsScriptHost(path))
+            return null;
+        var line = WindowsSources.CommandLine(process)?.Trim();
+        return line is { Length: > longest } ? line[..longest] + "…" : line is "" ? null : line;
+    }
+
+    private string? DecoyUser => _vaults.FirstOrDefault(IsWanted)?.Config.UserSid;
+    private string[] GuardedPlaces => [.. _vaults.Select(v => v.Config.ViewPath)];
+
     private void Caught(int pid, string program, string file)
     {
         foreach (var culprit in DecoyRule.Culprits(pid))
         {
-            _incidents.Report(culprit, new Rejection(DenialReason.Decoy), program, file);
+            _incidents.Report(culprit, new Rejection(DenialReason.Decoy, ScriptOf(culprit)), program, file);
             if (_incidents.Frozen.Any(f => f.Pid == culprit))
                 return;
         }
@@ -197,7 +223,7 @@ public sealed class WinFspGuard : IVaultGuard
 
         _ = Task.Run(ShowBadge);
         // После хранилищ: данные важнее.
-        Background.Start(() => _decoys.Start(_vaults.FirstOrDefault(IsWanted)?.Config.UserSid, [.. _vaults.Select(v => v.Config.ViewPath)]), _log);
+        Background.Start(() => _decoys.Start(DecoyUser, GuardedPlaces), _log);
     }
 
     // Только после того, как папки закрыты: рисование занимает время, а охрана без значка обойдётся.
@@ -323,6 +349,8 @@ public sealed class WinFspGuard : IVaultGuard
 
             _log($"{request.Id}: беру под охрану {request.DataPath}");
             Advance(vault);
+            // Первая программа: до неё ставить приманки было некому.
+            Background.Start(() => _decoys.Start(DecoyUser, GuardedPlaces), _log);
             return GuardActionResult.Ok;
         }
     }

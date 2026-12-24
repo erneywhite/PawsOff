@@ -45,6 +45,16 @@ public sealed class GuardHost : IDisposable
     public IReadOnlyList<ProtectedProgramState> Programs => _guard.Programs;
     public GuardSettings Settings => _guard.Settings;
 
+    public DecoyInfo Decoys => _guard.Decoys;
+    public event Action<DecoyInfo>? DecoysChanged
+    {
+        add => _guard.DecoysChanged += value;
+        remove => _guard.DecoysChanged -= value;
+    }
+
+    /// <summary>Поставить приманки можно и без PIN.</summary>
+    public GuardActionResult SetDecoys(bool on) => on ? _guard.SetDecoys(true) : WithConsent(PinAction.Decoys, () => _guard.SetDecoys(false));
+
     /// <summary>Без него выключить охрану нельзя совсем.</summary>
     public IAccess? Access { get; }
 

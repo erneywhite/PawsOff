@@ -40,6 +40,15 @@ public sealed class GuardLinkTests : IDisposable
         public bool Answers { get; set; } = true;
         public ManualResetEventSlim Slow { get; } = new(true);
         public IReadOnlyList<ProcessKey> Frozen { get; set; } = [];
+        public event Action<DecoyInfo>? DecoysChanged;
+        public DecoyInfo Decoys { get; private set; } = DecoyInfo.None;
+        public GuardActionResult SetDecoys(bool on)
+        {
+            Decoys = new(on, on ? [new("exodus", @"C:\u\Exodus")] : []);
+            DecoysChanged?.Invoke(Decoys);
+            return GuardActionResult.Ok;
+        }
+
         public bool SetPaused(bool paused)
         {
             Paused = paused;
@@ -108,6 +117,29 @@ public sealed class GuardLinkTests : IDisposable
     }
 
     private void Allow(PinAction action) => Assert.Equal(PinOutcome.Ok, _access.Allow(action, Good).Outcome);
+
+    [Fact]
+    public void Decoys_go_up_freely_and_come_down_only_with_the_pin()
+    {
+        using var seen = new BlockingCollection<DecoyInfo>();
+        var remote = Remote();
+        remote.DecoysChanged += seen.Add;
+        Assert.True(remote.SetDecoys(true).Success);
+        while (seen.TryTake(out var info, 5000) && !info.On)
+        {
+        }
+
+        Assert.Equal("exodus", Assert.Single(remote.Decoys.Spots).Id);
+        Assert.False(remote.SetDecoys(false).Success);
+        Assert.True(_fake.Decoys.On);
+        Assert.Equal(1, _forged);
+        // PIN вводили на другое.
+        Allow(PinAction.Pause);
+        Assert.False(remote.SetDecoys(false).Success);
+        Allow(PinAction.Decoys);
+        Assert.True(remote.SetDecoys(false).Success);
+        Assert.Empty(remote.Decoys.Spots);
+    }
 
     [Fact]
     public void Service_can_do_only_what_the_pin_was_for_and_an_attempt_at_more_is_an_alarm()
