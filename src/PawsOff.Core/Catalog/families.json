@@ -1,0 +1,102 @@
+[
+  {
+    "id": "chromium-fork",
+    "name": "chromium-fork",
+    "kind": "Browser",
+    "exe": [],
+    "data": [
+      "User Data"
+    ],
+    "marks": [
+      "Local State"
+    ],
+    "quiet": [
+      "*\\Installer\\setup.exe"
+    ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "load-extension",
+      "disable-extensions-except",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "headless",
+      "dump-dom",
+      "allow-file-access-from-files",
+      "disable-web-security",
+      "browser-subprocess-path",
+      "renderer-cmd-prefix",
+      "utility-cmd-prefix",
+      "gpu-launcher",
+      "load-component-extension",
+      "load-and-launch-app",
+      "load-apps",
+      "log-file",
+      "remote-debugging-address",
+      "remote-allow-origins"
+    ],
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "CHROME_LOG_FILE"
+    ],
+    "databases": [
+      "Login Data",
+      "Login Data For Account",
+      "Cookies",
+      "Extension Cookies",
+      "Web Data",
+      "Account Web Data",
+      "History",
+      "Favicons"
+    ],
+    "level": "Must",
+    "support": "ready",
+    "unverified": false,
+    "source": "https://chromium.googlesource.com/chromium/src/+/HEAD/docs/user_data_dir.md"
+  },
+  {
+    "id": "firefox-fork",
+    "name": "firefox-fork",
+    "kind": "Browser",
+    "exe": [],
+    "data": [
+      "Profiles"
+    ],
+    "manyProfiles": true,
+    "marks": [
+      "cookies.sqlite"
+    ],
+    "quiet": [
+      "pingsender.exe"
+    ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "marionette",
+      "start-debugger-server",
+      "app",
+      "greomni",
+      "appomni",
+      "xpcshell",
+      "jsdebugger",
+      "jsconsole",
+      "wait-for-jsdebugger",
+      "remote-allow-system-access"
+    ],
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "XUL_APP_FILE",
+      "MOZ_LOG",
+      "MOZ_LOG_FILE",
+      "NSPR_LOG_MODULES",
+      "NSPR_LOG_FILE",
+      "MOZ_MARIONETTE"
+    ],
+    "level": "Must",
+    "support": "ready",
+    "unverified": false,
+    "source": "https://support.mozilla.org/kb/profiles-where-firefox-stores-user-data"
+  }
+]

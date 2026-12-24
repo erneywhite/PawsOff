@@ -79,14 +79,14 @@ public sealed class WinFspGuard : IVaultGuard
         };
         _incidents.Denied += a => Denied?.Invoke(a);
         _incidents.Exited += k => ProcessExited?.Invoke(k);
-        _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(ProgramCatalog.Load())))];
+        _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(ProgramCatalog.LoadAll())))];
     }
 
     private Vault Create(VaultConfig v)
     {
         var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
         {
-            User = v.UserSid, OnlyFrom = v.Kind == ProgramKind.Browser ? v.Publisher : null,
+            User = v.UserSid, OnlyFrom = v.Kind == ProgramKind.Browser ? v.Publisher ?? "" : null,
             Forbid = v.Forbid, ForbidEnv = v.ForbidEnv, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
         };
         var vault = new Vault(v, identity);
@@ -241,9 +241,11 @@ public sealed class WinFspGuard : IVaultGuard
 
     public GuardActionResult Add(GuardRequest request)
     {
-        var catalog = ProgramCatalog.Load();
+        var catalog = ProgramCatalog.LoadAll();
+        var folder = UserProfiles.Folder(request.User);
         var others = _vaults.Where(v => v.Config.Id != request.Id).Select(v => v.Config.ViewPath);
-        if (GuardClaim.Check(request, catalog, UserProfiles.Folder(request.User), [.. Own(request.DataPath), .. others]) is not { } rules
+        if (GuardClaim.Check(request, catalog, folder, [.. Own(request.DataPath), .. others],
+                exe => BrowserFork.Look(exe, ProfileEnvironment.For(folder!), new PhysicalFileSystem(), WindowsSources.ReadText)) is not { } rules
             // В закрытую папку сами не заглядываем: спросили бы собственный том.
             || _vaults.All(v => v.Config.Id != request.Id) && !GuardClaim.HasMarks(ProgramId.Find(catalog, request.Id, request.DataPath)!, request.DataPath))
         {
@@ -252,8 +254,18 @@ public sealed class WinFspGuard : IVaultGuard
         }
 
         // Подпись смотрим до блокировки: это чтение всего файла программы.
-        if (!string.Equals(Signatures.Publisher(request.Exe), rules.Publisher, StringComparison.Ordinal))
+        if (ProgramId.IsFork(request.Id))
+        {
+            var look = Signatures.Look(request.Exe, ProgramIdentity.FileLimit);
+            if (!look.InTime || GuardClaim.Sign(rules, look.Publisher, look.Unsigned, folder!) is not { } signed)
+                return new(false, GuardProblem.BadSignature);
+            rules = signed;
+        }
+        else if (!string.Equals(Signatures.Publisher(request.Exe), rules.Publisher, StringComparison.Ordinal))
+        {
             return new(false, GuardProblem.BadSignature);
+        }
+
         // Эти плагины уже работали с открытыми данными: отказ им ничего бы не спас, а программу сломал бы.
         rules = rules with { Modules = PawsOff.Protection.Plugins.Unsigned(rules.Plugins) };
         lock (_gate)

@@ -11,17 +11,35 @@ public static class GuardClaim
 {
     /// <param name="profile">Папка профиля того, чьи это данные; null, если такого пользователя нет.</param>
     /// <param name="closed">Папки, которые под охрану не берём: Windows, наши собственные и уже закрытые.</param>
-    /// <returns>null, если просьбе верить нельзя.</returns>
-    public static VaultConfig? Check(GuardRequest request, IReadOnlyList<CatalogEntry> catalog, string? profile, IEnumerable<string> closed)
+    /// <param name="fork">Что за браузер лежит в этом exe; null, если не браузер.</param>
+    /// <returns>null, если просьбе верить нельзя. Без издателя, если его надо взять из подписи.</returns>
+    public static VaultConfig? Check(GuardRequest request, IReadOnlyList<CatalogEntry> catalog, string? profile, IEnumerable<string> closed, Func<string, Fork?>? fork = null)
     {
         var place = request.DataPath;
         if (profile is null || !UserProfiles.MayHold(profile, place) || !UserProfiles.MayHold(profile, request.Exe))
             return null;
-        if (ProgramId.Find(catalog, request.Id, place) is not { Support: SupportState.Ready, Publisher: { } publisher } entry)
+        if (ProgramId.Find(catalog, request.Id, place) is not { Support: SupportState.Ready } entry)
+            return null;
+        var isFork = ProgramId.IsFork(request.Id);
+        if (!isFork && entry.Publisher is null)
             return null;
         // И наоборот: внутри папки не должно оказаться ничего закрытого, а целый профиль или диск это не данные программы.
         if (Path.GetPathRoot(place) == place || closed.Append(profile).Any(c => DataLocator.Contains(place, c)) || closed.Any(c => DataLocator.Contains(c, place)))
             return null;
+        if (isFork)
+        {
+            // Место выводим сами из exe: иначе своему подписанному браузеру отдали бы профиль чужого.
+            var environment = ProfileEnvironment.For(profile);
+            if (request.Id != ProgramId.OfCopy(entry.Id, place) || fork?.Invoke(request.Exe) is not { } found || found.Family != entry.Id
+                || !found.Places.Contains(place, StringComparer.OrdinalIgnoreCase) || BrowserFork.IsTaken(place, catalog.Where(e => e.Exe.Count > 0), environment))
+                return null;
+            return new VaultConfig
+            {
+                Id = request.Id, Name = BrowserFork.NameOf(request.Exe, WindowsSources.NameInside(request.Exe), catalog), Kind = entry.Kind, RealPath = "", ViewPath = place,
+                Exe = request.Exe, UserSid = request.User, Stage = VaultStage.Taking,
+            }.WithRules(catalog);
+        }
+
         if (!entry.Exe.Any(e => LastName(e).Equals(Path.GetFileName(request.Exe), StringComparison.OrdinalIgnoreCase)))
             return null;
         // Примет у программы нет, остаётся имя папки.
@@ -29,10 +47,17 @@ public static class GuardClaim
             return null;
         return new VaultConfig
         {
-            Id = request.Id, Name = entry.Name, Kind = entry.Kind, RealPath = "", ViewPath = place, Exe = request.Exe, Publisher = publisher,
+            Id = request.Id, Name = entry.Name, Kind = entry.Kind, RealPath = "", ViewPath = place, Exe = request.Exe, Publisher = entry.Publisher,
             Masks = [.. ExeMask.For(request.Exe, entry.Exe), .. ExeMask.Helpers(request.Exe, entry.Helpers)], UserSid = request.User, Stage = VaultStage.Taking,
         }.WithRules(catalog);
     }
+
+    /// <summary>Издателя форка берём из подписи в тот миг, когда человек включил охрану.</summary>
+    /// <param name="unsigned">Подписи точно нет, а не «проверить не вышло».</param>
+    /// <returns>null, если отличить настоящий файл от подделки будет нечем.</returns>
+    public static VaultConfig? Sign(VaultConfig rules, string? publisher, bool unsigned, string profile) =>
+        publisher is not null ? rules with { Publisher = publisher, Masks = BrowserFork.SamePlaces(rules.Exe, ProfileEnvironment.For(profile)) }
+        : unsigned && ExeMask.IsForAll(rules.Exe) ? rules with { AllowUnsigned = true } : null;
 
     /// <summary>В папке лежит то, по чему узнают данные этой программы.</summary>
     public static bool HasMarks(CatalogEntry entry, string place)

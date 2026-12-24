@@ -41,7 +41,7 @@ public sealed class DemoGuard : IGuard
 
     public GuardActionResult Add(GuardRequest r)
     {
-        var entry = ProgramId.Find(Catalog.ProgramCatalog.Load(), r.Id, r.DataPath);
+        var entry = ProgramId.Find(Catalog.ProgramCatalog.LoadAll(), r.Id, r.DataPath);
         var opened = Opened.Contains(r.Id);
         var state = new ProtectedProgramState(r.Id, entry?.Name ?? r.Id, entry?.Kind ?? ProgramKind.Other, opened ? ProtectionStatus.Off : ProtectionStatus.Protected,
             r.DataPath, entry?.Publisher, opened ? GuardProblem.Running : null);

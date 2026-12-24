@@ -22,6 +22,11 @@ public sealed record ProgramCard(
     /// <summary>Программа сменила папку, я взял новую под охрану сам и жду, что скажет человек.</summary>
     public DataMove? Move { get; init; }
 
+    /// <summary>В каталоге такой нет, узнали по движку.</summary>
+    public bool IsFork => ProgramId.IsFork(Id);
+
+    /// <summary>Сторожить не можем: подписи нет, а файлы может подменить кто угодно.</summary>
+    public bool NoSignature => IsFork && !Ready;
 }
 
 /// <param name="Id">Карточка нового места.</param>
@@ -172,7 +177,8 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
         {
             Remember(user, [card]);
             // Копию с дисков программа не открывала. Чужой профиль и папку без примет recognize не признает.
-            if (before is null || card.Places.Count != 1 || IsFromDrives(user, place) || recognize is not null && recognize(user, place)?.Id != program)
+            // У семейства форков имя общее, а программы разные: Waterfox в LibreWolf не переезжает.
+            if (before is null || card.IsFork || card.Places.Count != 1 || IsFromDrives(user, place) || recognize is not null && recognize(user, place)?.Id != program)
                 return;
             // На один вопрос за раз: иначе подставными папками можно завалить человека алертами.
             var moves = Moves(user);
@@ -266,7 +272,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             Moves(user).RemoveAll(m => ids.Contains(m.Id));
             // Копию могли найти по запущенной программе. Закроют её, и вернуть охрану было бы неоткуда.
             var places = _choices.Places.GetValueOrDefault(user) ?? [];
-            var copies = cards.Where(c => ProgramId.IsCopy(c.Id, c.Places[0]) && !places.Any(p => Same(p.Path, c.Places[0]))).Select(c => new KnownPlace(ProgramId.Base(c.Id, c.Places[0]), c.Places[0]));
+            var copies = cards.Where(c => !c.IsFork && ProgramId.IsCopy(c.Id, c.Places[0]) && !places.Any(p => Same(p.Path, c.Places[0]))).Select(c => new KnownPlace(ProgramId.Base(c.Id, c.Places[0]), c.Places[0]));
             _choices.Places[user] = [.. places.Concat(copies).TakeLast(MostPlaces)];
             Save();
             // Пока папка была закрыта, поиск мог её не видеть: старый список тут уже не годится.
@@ -310,7 +316,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
                 var id = state?.Id ?? (i == 0 && !stray && guarded.All(g => g.Id != entry.Id) ? entry.Id : ProgramId.OfCopy(entry.Id, place));
                 DateTimeOffset? since = _choices.Skipped.TryGetValue(Key(user, place), out var when) ? when : null;
                 var choice = state is not null ? ProgramChoice.Guard : since is not null || links.Any(l => Same(l, place)) ? ProgramChoice.Skip : ProgramChoice.Undecided;
-                cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || stray || ProgramId.IsCopy(id, place), entry.Publisher, ExeFor(f, place), [place],
+                cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || stray || !entry.IsFork && ProgramId.IsCopy(id, place), entry.Publisher, ExeFor(f, place), [place],
                     i == 0 ? f.Unclear : null, choice, choice == ProgramChoice.Skip ? since : null)
                     { Move = choice == ProgramChoice.Guard ? Moves(user).FirstOrDefault(m => m.Id == id) : null });
             }
@@ -318,7 +324,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
 
         // Программу могли удалить или переставить, а папка всё ещё под охраной: из списка она пропасть не должна.
         foreach (var g in guarded.Where(g => cards.All(c => c.Id != g.Id)))
-            cards.Add(new(g.Id, g.Name, g.Kind, ProtectionLevel.Must, true, ProgramId.IsCopy(g.Id, g.DataPath), g.ExpectedPublisher, null, [g.DataPath], null, ProgramChoice.Guard, null) { Move = Moves(user).FirstOrDefault(m => m.Id == g.Id) });
+            cards.Add(new(g.Id, g.Name, g.Kind, ProtectionLevel.Must, true, !ProgramId.IsFork(g.Id) && ProgramId.IsCopy(g.Id, g.DataPath), g.ExpectedPublisher, null, [g.DataPath], null, ProgramChoice.Guard, null) { Move = Moves(user).FirstOrDefault(m => m.Id == g.Id) });
         return new(cards, found.Others, guarded);
     }
 

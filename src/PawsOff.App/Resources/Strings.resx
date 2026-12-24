@@ -662,4 +662,11 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Problem_Loses" xml:space="preserve"><value>The browser turned on a protection of its own that doesn't work with mine yet. Site logins may be lost when it closes. For now it's better to stop guarding this browser.</value></data>
   <data name="Detail_Loose" xml:space="preserve"><value>Weak spot</value></data>
   <data name="Problem_Loose" xml:space="preserve"><value>The browser is installed only for you, so any program can replace its files. It would then hand over logins and passwords itself, and I wouldn't notice. It's safer to reinstall it for all users. When you uninstall the old one, don't agree to delete browsing data, or you'll lose bookmarks and passwords.</value></data>
+  <data name="Programs_NoSignature" xml:space="preserve"><value>Can't guard: not signed</value></data>
+  <data name="Page_NoSignature" xml:space="preserve"><value>Can't guard: this browser has no digital signature</value></data>
+  <data name="Page_NoSignatureTail" xml:space="preserve"><value>It's installed where any program can replace its files, and I have no way to tell it from a fake. Guarding it would be just for show. Install it for all users, in Program Files, and I'll be able to guard it.</value></data>
+  <data name="Detail_Fork" xml:space="preserve"><value>How I know it</value></data>
+  <data name="Fork_Signed" xml:space="preserve"><value>This browser isn't on my list, I recognized it by how it's built. I'll let only a file signed by the publisher below reach its data. If you don't know that publisher, find out where this program came from first.</value></data>
+  <data name="Fork_NoSignature" xml:space="preserve"><value>This browser isn't on my list, I recognized it by how it's built. It has no digital signature, so I'll let only the file from its folder in Program Files reach its data: only an administrator can change files there.</value></data>
+  <data name="Wiz_ForkFrom" xml:space="preserve"><value>Publisher: {0}</value></data>
 </root>

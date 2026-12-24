@@ -248,12 +248,12 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
     {
         ProgramChoice.Guard => ChoiceRow.Yes,
         ProgramChoice.Skip => ChoiceRow.No,
-        // Копию человек мог забыть, а мог и хранить нарочно: за него не решаем.
-        _ => card.Copy || card.Level == ProtectionLevel.Optional ? null : ChoiceRow.Yes,
+        // Копию человек мог забыть, а мог и хранить нарочно: за него не решаем. Незнакомого издателя пусть сначала прочтёт.
+        _ => card.Copy || card.IsFork || card.Level == ProtectionLevel.Optional ? null : ChoiceRow.Yes,
     };
 
     private ChoiceRow Row(ProgramCard card, string name) => new ChoiceRow(card.Id, name, ProgramsViewModel.IconOf(card),
-        card.Copy ? EventText.ShortFolder(card.Places[0]) : Loc.T("Steal_" + card.Kind), card.Copy, Choices.Contains(card), (id, choice) => _picks[id] = choice).With(Pick(card));
+        card.Copy ? EventText.ShortFolder(card.Places[0]) : card.IsFork ? card.Publisher is { } from ? Loc.F("Wiz_ForkFrom", EventText.Visible(from)) : Loc.T("Alert_NoSignature") : Loc.T("Steal_" + card.Kind), card.Copy, Choices.Contains(card), (id, choice) => _picks[id] = choice).With(Pick(card));
 
     private IEnumerable<object> BuildTable()
     {
@@ -269,7 +269,7 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
             foreach (var card in all.Where(c => c.CanChoose))
                 yield return Row(card, names[card.Id]);
             if (all.Any(c => !c.CanChoose))
-                yield return new SoonRow(Loc.T("Wiz_Soon"), [.. all.Where(c => !c.CanChoose).Select(c => new SoonItem(names[c.Id], ProgramsViewModel.IconOf(c), Loc.T("Steal_" + c.Kind)))]);
+                yield return new SoonRow(Loc.T(all.Where(c => !c.CanChoose).All(c => c.NoSignature) ? "Programs_NoSignature" : "Wiz_Soon"), [.. all.Where(c => !c.CanChoose).Select(c => new SoonItem(names[c.Id], ProgramsViewModel.IconOf(c), Loc.T(c.NoSignature ? "Programs_NoSignature" : "Steal_" + c.Kind)))]);
         }
 
         foreach (var (key, known) in new[] { (Unknown, false), (Harmless, true) })

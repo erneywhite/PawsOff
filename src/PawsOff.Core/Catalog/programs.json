@@ -282,6 +282,7 @@
     "kind": "Browser",
     "publisher": "Google LLC",
     "publisherSource": "https://www.freefixer.com/library/file/chrome.exe-323049/",
+    "family": "chromium-fork",
     "exe": [
       "%PROGRAMFILES%\\Google\\Chrome\\Application\\chrome.exe",
       "%PROGRAMFILES(X86)%\\Google\\Chrome\\Application\\chrome.exe",
@@ -309,46 +310,8 @@
     "marks": [
       "Local State"
     ],
-    "forbid": [
-      "remote-debugging-port",
-      "remote-debugging-pipe",
-      "load-extension",
-      "disable-extensions-except",
-      "log-net-log",
-      "ssl-key-log-file",
-      "ignore-certificate-errors",
-      "ignore-certificate-errors-spki-list",
-      "headless",
-      "dump-dom",
-      "allow-file-access-from-files",
-      "disable-web-security",
-      "browser-subprocess-path",
-      "renderer-cmd-prefix",
-      "utility-cmd-prefix",
-      "gpu-launcher",
-      "load-component-extension",
-      "load-and-launch-app",
-      "load-apps",
-      "log-file",
-      "remote-debugging-address",
-      "remote-allow-origins"
-    ],
     "quiet": [
       "*\\Installer\\setup.exe"
-    ],
-    "forbidEnv": [
-      "SSLKEYLOGFILE",
-      "CHROME_LOG_FILE"
-    ],
-    "databases": [
-      "Login Data",
-      "Login Data For Account",
-      "Cookies",
-      "Extension Cookies",
-      "Web Data",
-      "Account Web Data",
-      "History",
-      "Favicons"
     ],
     "level": "Must",
     "support": "ready",
@@ -362,6 +325,7 @@
     "kind": "Browser",
     "publisher": "Microsoft Corporation",
     "publisherSource": "https://www.freefixer.com/library/file/msedge.exe-310233/",
+    "family": "chromium-fork",
     "exe": [
       "%PROGRAMFILES%\\Microsoft\\Edge\\Application\\msedge.exe",
       "%PROGRAMFILES(X86)%\\Microsoft\\Edge\\Application\\msedge.exe"
@@ -388,46 +352,8 @@
     "marks": [
       "Local State"
     ],
-    "forbid": [
-      "remote-debugging-port",
-      "remote-debugging-pipe",
-      "load-extension",
-      "disable-extensions-except",
-      "log-net-log",
-      "ssl-key-log-file",
-      "ignore-certificate-errors",
-      "ignore-certificate-errors-spki-list",
-      "headless",
-      "dump-dom",
-      "allow-file-access-from-files",
-      "disable-web-security",
-      "browser-subprocess-path",
-      "renderer-cmd-prefix",
-      "utility-cmd-prefix",
-      "gpu-launcher",
-      "load-component-extension",
-      "load-and-launch-app",
-      "load-apps",
-      "log-file",
-      "remote-debugging-address",
-      "remote-allow-origins"
-    ],
     "quiet": [
       "*\\Installer\\setup.exe"
-    ],
-    "forbidEnv": [
-      "SSLKEYLOGFILE",
-      "CHROME_LOG_FILE"
-    ],
-    "databases": [
-      "Login Data",
-      "Login Data For Account",
-      "Cookies",
-      "Extension Cookies",
-      "Web Data",
-      "Account Web Data",
-      "History",
-      "Favicons"
     ],
     "level": "Must",
     "support": "ready",
@@ -441,6 +367,7 @@
     "kind": "Browser",
     "publisher": "Mozilla Corporation",
     "publisherSource": "https://www.freefixer.com/library/file/firefox.exe-35033/",
+    "family": "firefox-fork",
     "exe": [
       "%PROGRAMFILES%\\Mozilla Firefox\\firefox.exe",
       "%PROGRAMFILES(X86)%\\Mozilla Firefox\\firefox.exe",
@@ -450,20 +377,6 @@
       "%APPDATA%\\Mozilla\\Firefox\\Profiles"
     ],
     "manyProfiles": true,
-    "forbid": [
-      "remote-debugging-port",
-      "remote-debugging-pipe",
-      "marionette",
-      "start-debugger-server",
-      "app",
-      "greomni",
-      "appomni",
-      "xpcshell",
-      "jsdebugger",
-      "jsconsole",
-      "wait-for-jsdebugger",
-      "remote-allow-system-access"
-    ],
     "quiet": [
       "pingsender.exe"
     ],
@@ -485,15 +398,6 @@
       "cookies.sqlite"
     ],
     "searchable": true,
-    "forbidEnv": [
-      "SSLKEYLOGFILE",
-      "XUL_APP_FILE",
-      "MOZ_LOG",
-      "MOZ_LOG_FILE",
-      "NSPR_LOG_MODULES",
-      "NSPR_LOG_FILE",
-      "MOZ_MARIONETTE"
-    ],
     "level": "Must",
     "support": "ready",
     "unverified": false,
@@ -506,6 +410,7 @@
     "kind": "Browser",
     "publisher": "Brave Software, Inc.",
     "publisherSource": "https://www.freefixer.com/library/file/brave.exe-307820/",
+    "family": "chromium-fork",
     "exe": [
       "%PROGRAMFILES%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
       "%PROGRAMFILES(X86)%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
@@ -533,46 +438,8 @@
     "marks": [
       "Local State"
     ],
-    "forbid": [
-      "remote-debugging-port",
-      "remote-debugging-pipe",
-      "load-extension",
-      "disable-extensions-except",
-      "log-net-log",
-      "ssl-key-log-file",
-      "ignore-certificate-errors",
-      "ignore-certificate-errors-spki-list",
-      "headless",
-      "dump-dom",
-      "allow-file-access-from-files",
-      "disable-web-security",
-      "browser-subprocess-path",
-      "renderer-cmd-prefix",
-      "utility-cmd-prefix",
-      "gpu-launcher",
-      "load-component-extension",
-      "load-and-launch-app",
-      "load-apps",
-      "log-file",
-      "remote-debugging-address",
-      "remote-allow-origins"
-    ],
     "quiet": [
       "*\\Installer\\setup.exe"
-    ],
-    "forbidEnv": [
-      "SSLKEYLOGFILE",
-      "CHROME_LOG_FILE"
-    ],
-    "databases": [
-      "Login Data",
-      "Login Data For Account",
-      "Cookies",
-      "Extension Cookies",
-      "Web Data",
-      "Account Web Data",
-      "History",
-      "Favicons"
     ],
     "level": "Must",
     "support": "ready",
@@ -586,6 +453,7 @@
     "kind": "Browser",
     "publisher": "Opera Norway AS",
     "publisherSource": "https://www.freefixer.com/library/file/opera.exe-323546/",
+    "family": "chromium-fork",
     "exe": [
       "%LOCALAPPDATA%\\Programs\\Opera\\opera.exe",
       "%LOCALAPPDATA%\\Programs\\Opera\\*\\opera.exe",
@@ -603,47 +471,9 @@
     "marks": [
       "Local State"
     ],
-    "forbid": [
-      "remote-debugging-port",
-      "remote-debugging-pipe",
-      "load-extension",
-      "disable-extensions-except",
-      "log-net-log",
-      "ssl-key-log-file",
-      "ignore-certificate-errors",
-      "ignore-certificate-errors-spki-list",
-      "headless",
-      "dump-dom",
-      "allow-file-access-from-files",
-      "disable-web-security",
-      "browser-subprocess-path",
-      "renderer-cmd-prefix",
-      "utility-cmd-prefix",
-      "gpu-launcher",
-      "load-component-extension",
-      "load-and-launch-app",
-      "load-apps",
-      "log-file",
-      "remote-debugging-address",
-      "remote-allow-origins"
-    ],
-    "forbidEnv": [
-      "SSLKEYLOGFILE",
-      "CHROME_LOG_FILE"
-    ],
     "quiet": [
       "autoupdate\\opera_autoupdate.exe",
       "*\\opera_crashreporter.exe"
-    ],
-    "databases": [
-      "Login Data",
-      "Login Data For Account",
-      "Cookies",
-      "Extension Cookies",
-      "Web Data",
-      "Account Web Data",
-      "History",
-      "Favicons"
     ],
     "level": "Must",
     "support": "ready",
@@ -685,6 +515,7 @@
     "kind": "Browser",
     "publisher": "Vivaldi Technologies AS",
     "publisherSource": "https://www.freefixer.com/library/publisher/Vivaldi%20Technologies%20AS/",
+    "family": "chromium-fork",
     "exe": [
       "%LOCALAPPDATA%\\Vivaldi\\Application\\vivaldi.exe",
       "%PROGRAMFILES%\\Vivaldi\\Application\\vivaldi.exe"
@@ -711,47 +542,9 @@
     "marks": [
       "Local State"
     ],
-    "forbid": [
-      "remote-debugging-port",
-      "remote-debugging-pipe",
-      "load-extension",
-      "disable-extensions-except",
-      "log-net-log",
-      "ssl-key-log-file",
-      "ignore-certificate-errors",
-      "ignore-certificate-errors-spki-list",
-      "headless",
-      "dump-dom",
-      "allow-file-access-from-files",
-      "disable-web-security",
-      "browser-subprocess-path",
-      "renderer-cmd-prefix",
-      "utility-cmd-prefix",
-      "gpu-launcher",
-      "load-component-extension",
-      "load-and-launch-app",
-      "load-apps",
-      "log-file",
-      "remote-debugging-address",
-      "remote-allow-origins"
-    ],
     "quiet": [
       "update_notifier.exe",
       "*\\Installer\\setup.exe"
-    ],
-    "forbidEnv": [
-      "SSLKEYLOGFILE",
-      "CHROME_LOG_FILE"
-    ],
-    "databases": [
-      "Login Data",
-      "Login Data For Account",
-      "Cookies",
-      "Extension Cookies",
-      "Web Data",
-      "Account Web Data",
-      "History",
-      "Favicons"
     ],
     "level": "Must",
     "support": "ready",

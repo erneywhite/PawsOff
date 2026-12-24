@@ -308,10 +308,12 @@ public sealed class ProgramsViewModel(
                 continue;
             foreach (var p in all.Where(p => p.Ready))
                 yield return new ItemRow(p.Id, Name(p.Id), IconOf(p), Mark(p), LockOf(p));
-            if (all.Any(p => !p.Ready))
-                yield return new NoteRow(Loc.T("Programs_Soon"));
-            foreach (var p in all.Where(p => !p.Ready))
-                yield return new ItemRow(p.Id, Name(p.Id), IconOf(p), "", "");
+            foreach (var group in all.Where(p => !p.Ready).GroupBy(p => p.NoSignature).OrderBy(g => g.Key))
+            {
+                yield return new NoteRow(Loc.T(group.Key ? "Programs_NoSignature" : "Programs_Soon"));
+                foreach (var p in group)
+                    yield return new ItemRow(p.Id, Name(p.Id), IconOf(p), "", "");
+            }
         }
 
         foreach (var (key, known) in new[] { (Unknown, false), (Harmless, true) })
@@ -354,7 +356,10 @@ public sealed class ProgramsViewModel(
             facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Stale")));
         if (state is { LosesLogins: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Loses")));
-        if (state?.Loose == true || card.Kind == ProgramKind.Browser && card.ExePath is { } exe && !ExeMask.IsForAll(exe))
+        if (card is { IsFork: true, Ready: true })
+            facts.Add(new(Loc.T("Detail_Fork"), Loc.T(card.Publisher is null ? "Fork_NoSignature" : "Fork_Signed")));
+        // Без подписи то же самое уже сказано внизу страницы.
+        if (state?.Loose == true || !card.NoSignature && card.Kind == ProgramKind.Browser && card.ExePath is { } exe && !ExeMask.IsForAll(exe))
             facts.Add(new(Loc.T("Detail_Loose"), Loc.T("Problem_Loose")));
         facts.Add(new(Loc.T("Detail_Risk"), Loc.T("Risk_" + card.Kind)));
         if (card.Places.Count > 0)
@@ -375,7 +380,8 @@ public sealed class ProgramsViewModel(
             Name = Name(card.Id),
             Icon = IconOf(card),
             IsBad = bad && !marked,
-            Status = !card.Ready ? Loc.T("Page_Soon")
+            Status = card.NoSignature ? Loc.T("Page_NoSignature")
+                : !card.Ready ? Loc.T("Page_Soon")
                 : !card.CanChoose ? Loc.T("Page_NoLogin")
                 : _busy == card.Id ? Loc.T("Page_Busy")
                 : marked ? Loc.T("Page_Marked")
@@ -397,7 +403,7 @@ public sealed class ProgramsViewModel(
             Facts = facts,
             PluginSay = fresh.Count == 0 ? "" : Loc.F(fresh.Count == 1 ? "Page_Plugin" : "Page_Plugins", string.Join(", ", fresh.Select(p => EventText.Visible(EventText.FileName(p.Path)))), card.Name),
             PluginMine = Loc.T(fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
-            Tail = card.Ready ? "" : Loc.T("Page_SoonTail"),
+            Tail = card.Ready ? "" : Loc.T(card.NoSignature ? "Page_NoSignatureTail" : "Page_SoonTail"),
             HasPaw = guarded && !bad && !marked && !moved && !HasBar && fresh.Count == 0,
         };
     }

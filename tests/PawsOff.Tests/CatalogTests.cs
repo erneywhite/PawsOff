@@ -540,6 +540,9 @@ internal sealed class FakeSources : IScanSources
 {
     public IReadOnlyList<InstalledProgram> Installed { get; init; } = [];
     public IReadOnlyList<LaunchCommand> Commands { get; init; } = [];
+    public IReadOnlyList<string> Browsers { get; init; } = [];
+    public Dictionary<string, string> Names { get; } = [];
+    public string? ProductName(string exe) => Names.GetValueOrDefault(exe);
     public string[] Guarded { get; init; } = [];
     public Dictionary<string, string> Registry { get; } = [];
     public Dictionary<string, string> Settings { get; } = [];

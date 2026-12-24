@@ -93,7 +93,8 @@ public sealed partial class ProgramScanner(
 
     public ScanResult Scan(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<string>? harmless = null)
     {
-        var found = catalog.Select(Look).OfType<FoundProgram>()
+        var known = catalog.Select(Look).OfType<FoundProgram>().ToList();
+        var found = known.Concat(Forks(catalog, known))
             .OrderBy(f => f.Program.Level)
             .ThenBy(f => f.Program.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -106,6 +107,33 @@ public sealed partial class ProgramScanner(
             .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         return new(found, others);
+    }
+
+    private IEnumerable<FoundProgram> Forks(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<FoundProgram> known)
+    {
+        var families = ProgramCatalog.LoadFamilies();
+        return _sources.Browsers.Concat(_sources.Installed.Select(p => p.Icon).OfType<string>()).Concat(_sources.Commands.Select(c => c.Exe))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(e => IsLocal(e) && Attributes(e) is { } a && !a.HasFlag(FileAttributes.Directory) && !known.Any(k => e.Equals(k.ExePath, StringComparison.OrdinalIgnoreCase)))
+            .Select(e => (Exe: e, Fork: BrowserFork.Look(e, profile, files, _sources.ReadSettings)))
+            .Where(f => f.Fork is not null && !f.Fork.Places.Any(p => BrowserFork.IsTaken(p, catalog, profile)))
+            // Один браузер может стоять дважды. Туда, где файлы меняет только администратор, верим больше.
+            .GroupBy(f => f.Fork!.Places[0], StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(f => ExeMask.IsForAll(f.Exe)).First())
+            .Select(f => Make(f.Exe, f.Fork!)).OfType<FoundProgram>().ToList();
+
+        FoundProgram? Make(string exe, Fork fork)
+        {
+            var publisher = _sources.Publisher(exe);
+            var entry = families.Single(e => e.Id == fork.Family) with
+            {
+                Name = BrowserFork.NameOf(exe, _sources.ProductName(exe), catalog), Exe = [exe], Publisher = publisher, IsFork = true,
+                // Без подписи отличить настоящий файл от подделки нечем, остаётся место, куда пишет только администратор.
+                Support = publisher is not null || ExeMask.IsForAll(exe) ? SupportState.Ready : SupportState.Planned,
+            };
+            var looks = fork.Places.Select(p => Look(entry with { Id = ProgramId.OfCopy(fork.Family, p), Data = [p] })).OfType<FoundProgram>().ToArray();
+            return looks.FirstOrDefault(l => l.HasData) ?? looks.FirstOrDefault();
+        }
     }
 
     private FoundProgram? Look(CatalogEntry entry)

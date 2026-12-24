@@ -24,6 +24,13 @@ public sealed record CatalogEntry
     /// <summary>Возможные пути exe, в порядке предпочтения.</summary>
     public required IReadOnlyList<string> Exe { get; init; }
 
+    /// <summary>Семейство из families.json: общие для движка запреты дописываются к своим.</summary>
+    public string? Family { get; init; }
+
+    /// <summary>Узнали по движку, в каталоге этой программы нет.</summary>
+    [JsonIgnore]
+    public bool IsFork { get; init; }
+
     /// <summary>Другие программы того же издателя, которым нужны те же данные. Пути от папки exe.</summary>
     public IReadOnlyList<string> Helpers { get; init; } = [];
 
@@ -90,7 +97,20 @@ public static class ProgramCatalog
     /// <summary>Когда каталог последний раз проверяли и меняли. Менять вместе с programs.json, её видит человек.</summary>
     public static readonly DateOnly Date = new(2026, 12, 24);
 
-    public static IReadOnlyList<CatalogEntry> Load() => Read<List<CatalogEntry>>("programs.json");
+    public static IReadOnlyList<CatalogEntry> Load()
+    {
+        var families = LoadFamilies();
+        return [.. Read<List<CatalogEntry>>("programs.json").Select(e => families.FirstOrDefault(f => f.Id == e.Family) is not { } family ? e : e with
+        {
+            Forbid = [.. e.Forbid.Union(family.Forbid)], ForbidEnv = [.. e.ForbidEnv.Union(family.ForbidEnv)], Databases = [.. e.Databases.Union(family.Databases)],
+        })];
+    }
+
+    /// <summary>Правила для браузеров, которых в каталоге нет, см. <see cref="BrowserFork"/>.</summary>
+    public static IReadOnlyList<CatalogEntry> LoadFamilies() => Read<List<CatalogEntry>>("families.json");
+
+    /// <summary>Всё, что можно взять под охрану.</summary>
+    public static IReadOnlyList<CatalogEntry> LoadAll() => [.. Load(), .. LoadFamilies()];
 
     /// <summary>Части названий программ, у которых воровать нечего: драйверы, архиваторы, библиотеки.</summary>
     public static IReadOnlyList<string> LoadHarmless() => Read<List<string>>("harmless.json");

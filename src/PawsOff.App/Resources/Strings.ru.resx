@@ -662,4 +662,11 @@
   <data name="Problem_Loses" xml:space="preserve"><value>Браузер включил у себя защиту, с которой моя пока не уживается. Входы на сайты могут пропасть, когда он закроется. Пока это так, лучше перестань сторожить этот браузер.</value></data>
   <data name="Detail_Loose" xml:space="preserve"><value>Слабое место</value></data>
   <data name="Problem_Loose" xml:space="preserve"><value>Браузер поставлен только для тебя, и его файлы может подменить любая программа. Тогда он сам отдаст ей входы и пароли, а я этого не замечу. Надёжнее переустановить его для всех пользователей. Когда будешь удалять старый, не соглашайся удалить данные браузера, иначе пропадут закладки и пароли.</value></data>
+  <data name="Programs_NoSignature" xml:space="preserve"><value>Не могу охранять: нет подписи</value></data>
+  <data name="Page_NoSignature" xml:space="preserve"><value>Не могу охранять: у браузера нет цифровой подписи</value></data>
+  <data name="Page_NoSignatureTail" xml:space="preserve"><value>Он стоит там, где его файлы может подменить любая программа, и отличить его от подделки мне нечем. Охрана была бы только для вида. Если поставить его для всех пользователей, в Program Files, я смогу его сторожить.</value></data>
+  <data name="Detail_Fork" xml:space="preserve"><value>Откуда я его знаю</value></data>
+  <data name="Fork_Signed" xml:space="preserve"><value>Этого браузера нет в моём списке, я узнал его по устройству. К его данным пущу только файл с подписью издателя, который указан ниже. Если издатель тебе незнаком, сначала выясни, откуда взялась эта программа.</value></data>
+  <data name="Fork_NoSignature" xml:space="preserve"><value>Этого браузера нет в моём списке, я узнал его по устройству. Цифровой подписи у него нет, поэтому к данным пущу только файл из его папки в Program Files: там файлы меняет только администратор.</value></data>
+  <data name="Wiz_ForkFrom" xml:space="preserve"><value>Издатель: {0}</value></data>
 </root>

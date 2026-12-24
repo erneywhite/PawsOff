@@ -12,6 +12,9 @@ public static class ProgramId
 
     public static bool IsCopy(string id, string place) => id.LastIndexOf('-') is > 0 and var dash && OfCopy(id[..dash], place) == id;
 
+    /// <summary>Браузер, узнанный по движку: его имя тоже кончается хешем места, но это не копия.</summary>
+    public static bool IsFork(string id) => id.StartsWith(BrowserFork.Chromium + "-", StringComparison.Ordinal) || id.StartsWith(BrowserFork.Firefox + "-", StringComparison.Ordinal);
+
     public static string Base(string id, string place) => IsCopy(id, place) ? id[..id.LastIndexOf('-')] : id;
 
     public static CatalogEntry? Find(IReadOnlyList<CatalogEntry> catalog, string id, string place) =>

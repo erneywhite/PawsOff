@@ -19,8 +19,15 @@ public sealed partial class WindowsSources(string userSid, ProfileEnvironment pr
     private readonly Lazy<IReadOnlyList<LaunchCommand>> _commands = new(() =>
         [.. Shortcuts(profile), .. Autorun(userSid), .. Processes()]);
 
+    private readonly Lazy<IReadOnlyList<string>> _browsers = new(() => ReadBrowsers(userSid));
+
     public IReadOnlyList<InstalledProgram> Installed => _installed.Value;
     public IReadOnlyList<LaunchCommand> Commands => _commands.Value;
+    public IReadOnlyList<string> Browsers => _browsers.Value;
+
+    public string? ProductName(string exe) => NameInside(exe);
+
+    internal static string? NameInside(string exe) => Quiet(() => FileVersionInfo.GetVersionInfo(exe).ProductName);
 
     public string? Publisher(string exe) => Signatures.Publisher(exe);
 
@@ -33,11 +40,34 @@ public sealed partial class WindowsSources(string userSid, ProfileEnvironment pr
         return opened?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
     }
 
-    public string? ReadSettings(string path) => Quiet(() =>
+    public string? ReadSettings(string path) => ReadText(real?.Invoke(path) ?? path);
+
+    internal static string? ReadText(string path) => Quiet(() =>
     {
-        var info = new FileInfo(path = real?.Invoke(path) ?? path);
+        var info = new FileInfo(path);
         return info.Exists && info.Length <= MaxSettings && !info.Attributes.HasFlag(FileAttributes.ReparsePoint) ? File.ReadAllText(path) : null;
     });
+
+    private static List<string> ReadBrowsers(string sid)
+    {
+        const string clients = @"Clients\StartMenuInternet";
+        var result = new List<string>();
+        foreach (var (root, path) in new[]
+                 {
+                     (Registry.LocalMachine, @"SOFTWARE\" + clients), (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\" + clients), (Registry.Users, sid + @"\Software\" + clients),
+                 })
+        {
+            using var list = Quiet(() => root.OpenSubKey(path));
+            foreach (var id in list?.GetSubKeyNames() ?? [])
+            {
+                using var key = Quiet(() => list!.OpenSubKey(id + @"\shell\open\command"));
+                if (key?.GetValue(null) is string { Length: > 0 } line && Split(line) is [var exe, ..])
+                    result.Add(exe);
+            }
+        }
+
+        return result;
+    }
 
     private static List<InstalledProgram> ReadInstalled(string sid)
     {
