@@ -350,6 +350,8 @@ public sealed class ProgramsViewModel(
             facts.Add(new(Loc.T("Detail_Problem"), failed.Text));
         else if (problem is not null && !(moved && waits))
             facts.Add(new(Loc.T("Detail_Problem"), ProblemText(problem)));
+        if (state is { Stale: true, Status: ProtectionStatus.Protected })
+            facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Stale")));
         facts.Add(new(Loc.T("Detail_Risk"), Loc.T("Risk_" + card.Kind)));
         if (card.Places.Count > 0)
             facts.Add(new(Loc.T("Detail_Places"), string.Join('\n', card.Places.Select(EventText.ShortFolder)), IsCode: true));

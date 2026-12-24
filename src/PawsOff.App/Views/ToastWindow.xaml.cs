@@ -108,7 +108,7 @@ public partial class ToastWindow : Window
         AutomationProperties.SetName(Heading, string.Join(". ",
             [view.Title, .. view.Rows.Select(r => r.ToString()), .. new[] { view.Extra, view.Note }.Where(t => t.Length > 0)]));
         Paw.Visibility = view.HasPaw ? Visibility.Visible : Visibility.Collapsed;
-        LifeTrack.Visibility = Animated && !(view.IsBad && view.HasButtons) ? Visibility.Visible : Visibility.Collapsed;
+        LifeTrack.Visibility = Animated && view.HasTimer ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Enter()

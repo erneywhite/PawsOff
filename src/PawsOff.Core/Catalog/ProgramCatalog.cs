@@ -34,6 +34,9 @@ public sealed record CatalogEntry
     /// Имена без черточек.</summary>
     public IReadOnlyList<string> Forbid { get; init; } = [];
 
+    /// <summary>То же самое, но переменными окружения.</summary>
+    public IReadOnlyList<string> ForbidEnv { get; init; } = [];
+
     /// <summary>Exe от папки программы, которым отказываем молча: они приходят сами, а пускать их нельзя. Звёздочка вместо версии.</summary>
     public IReadOnlyList<string> Quiet { get; init; } = [];
 

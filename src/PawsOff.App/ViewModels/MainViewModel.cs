@@ -140,6 +140,8 @@ public sealed class MainViewModel : ViewModelBase
                 fields.Add(new(Loc.T("Detail_Denials"), Loc.F("Denials_Week", denials)));
             if (program.Problem is { } problem)
                 fields.Add(new(Loc.T("Detail_Problem"), ProgramsViewModel.ProblemText(problem)));
+            else if (program.Stale)
+                fields.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Stale")));
             return fields;
         }
     }

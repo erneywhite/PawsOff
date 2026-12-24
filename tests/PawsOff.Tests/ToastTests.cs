@@ -59,6 +59,48 @@ public class ToastTests
         Assert.False(_queue.NeedsTick);
     }
 
+    private static ProtectedProgramState Stale(string id, bool stale = true) => State(id, ProtectionStatus.Protected) with { Stale = stale };
+
+    [Fact]
+    public void Programs_left_from_the_last_guard_share_one_toast_until_restarted()
+    {
+        _queue.Self(Killed(), true);
+        _queue.Stale(Stale("firefox"));
+        _queue.Stale(Stale("vivaldi"));
+        Assert.IsType<SelfToast>(_queue.Current);
+        Wait(16);
+        Assert.Equal(["FIREFOX", "VIVALDI"], Assert.IsType<StaleToast>(_queue.Current).Names);
+        // Само не уходит, и отказ его не вытесняет.
+        Wait(60);
+        Deny(Steam);
+        Assert.IsType<StaleToast>(_queue.Current);
+        _queue.Stale(Stale("firefox", false));
+        Assert.Equal(["VIVALDI"], Assert.IsType<StaleToast>(_queue.Current).Names);
+        _queue.Stale(Stale("vivaldi", false));
+        Assert.IsNotType<StaleToast>(_queue.Current);
+    }
+
+    [Fact]
+    public void Dismissed_stale_toast_stays_away_and_an_unread_one_returns_after_a_game()
+    {
+        _queue.Stale(Stale("firefox"));
+        _busy = true;
+        Wait(1);
+        Assert.Null(_queue.Current);
+        _busy = false;
+        Wait(1);
+        Assert.IsType<StaleToast>(_queue.Current);
+        _queue.Dismiss();
+        _queue.Stale(Stale("firefox"));
+        Wait(2);
+        Assert.Null(_queue.Current);
+        Assert.False(_queue.NeedsTick);
+
+        _queue.Stale(Stale("vivaldi"));
+        _queue.Keep(["firefox"]);
+        Assert.Null(_queue.Current);
+    }
+
     [Fact]
     public void Another_program_adds_a_row_and_time_up_to_a_limit()
     {

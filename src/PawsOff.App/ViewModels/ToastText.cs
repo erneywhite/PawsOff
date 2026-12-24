@@ -50,7 +50,12 @@ public sealed record ToastView
     /// <summary>Сторожа пытались убрать, но охрана уже снова включена: жёлтая шапка.</summary>
     public bool IsHot { get; init; }
 
-    public static ToastView For(Toast toast) => toast switch
+    /// <summary>Уйдёт само: внизу видно, сколько осталось.</summary>
+    public bool HasTimer { get; init; }
+
+    public static ToastView For(Toast toast) => Look(toast) with { HasTimer = ToastQueue.Seconds(toast) > 0 };
+
+    private static ToastView Look(Toast toast) => toast switch
     {
         DeniedToast t => Denied(t),
         MutedToast t => new()
@@ -84,6 +89,13 @@ public sealed record ToastView
             Extra = t.Plugins.Count > RowsShown ? Loc.F("Toast_More", t.Plugins.Count - RowsShown) : "",
             Note = Loc.F(t.Plugins.Count == 1 ? "Toast_PluginNote" : "Toast_PluginsNote", t.Name),
             Buttons = [new(ToastAction.Trust, Loc.T(t.Plugins.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany")), new(ToastAction.Guard, Loc.T("Toast_Details"))],
+        },
+        StaleToast t => new()
+        {
+            IsHot = true,
+            Title = t.Names is [var one] ? Loc.F("Toast_Stale", one) : Loc.F("Toast_StaleMany", string.Join(", ", t.Names)),
+            Note = Loc.T(t.Names.Count == 1 ? "Problem_Stale" : "Toast_StaleManyNote"),
+            Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
         },
         PlainStartToast => new()
         {

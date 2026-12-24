@@ -22,7 +22,6 @@ internal static class LaunchRule
     /// <summary>
     /// С каким из запрещённых параметров запущена программа. Черточек перед именем может быть одна, две или косая черта,
     /// регистр браузеры не различают, а «--» Firefox концом параметров не считает.
-    /// shortcut: то же самое можно попросить переменной окружения, её не смотрим. Закрыть до публичной сборки.
     /// </summary>
     /// <returns>null, если всё в порядке.</returns>
     public static string? Forbidden(string? line, IReadOnlyList<string> names)
@@ -36,5 +35,16 @@ internal static class LaunchRule
         return arguments.Where(a => a.Length > 1 && a[0] is '-' or '/')
             .Select(a => a.TrimStart('-', '/').Split('=')[0])
             .FirstOrDefault(a => names.Contains(a, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Какая из запрещённых переменных задана. Пустая не считается: программы её не замечают.</summary>
+    /// <param name="block">Строки «ИМЯ=значение»; null, если прочитать не вышло.</param>
+    public static string? ForbiddenVariable(IReadOnlyList<string>? block, IReadOnlyList<string> names)
+    {
+        if (block is null)
+            return "?";
+        // Имя может начинаться со знака равенства: так Windows хранит текущие папки дисков.
+        return block.Where(v => v.IndexOf('=', Math.Min(1, v.Length)) is > 0 and var cut && cut < v.Length - 1)
+            .Select(v => v[..v.IndexOf('=', 1)]).FirstOrDefault(v => names.Contains(v, StringComparer.OrdinalIgnoreCase));
     }
 }

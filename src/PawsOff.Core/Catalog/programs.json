@@ -159,6 +159,25 @@
     "marks": [
       "leveldb"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "inspect",
+      "inspect-brk",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security"
+    ],
+    "forbidEnv": [
+      "ELECTRON_RUN_AS_NODE",
+      "NODE_OPTIONS",
+      "SSLKEYLOGFILE",
+      "ELECTRON_LOG_FILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Must",
     "support": "ready",
     "unverified": false,
@@ -181,6 +200,25 @@
     "loginFile": "secrets.dpapi",
     "marks": [
       "roaming_prefs.json"
+    ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "inspect",
+      "inspect-brk",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security"
+    ],
+    "forbidEnv": [
+      "ELECTRON_RUN_AS_NODE",
+      "NODE_OPTIONS",
+      "SSLKEYLOGFILE",
+      "ELECTRON_LOG_FILE",
+      "CHROME_LOG_FILE"
     ],
     "level": "Must",
     "support": "ready",
@@ -282,6 +320,10 @@
     "quiet": [
       "*\\Installer\\setup.exe"
     ],
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Must",
     "support": "ready",
     "unverified": false,
@@ -320,8 +362,29 @@
     "marks": [
       "Local State"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "load-extension",
+      "disable-extensions-except",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "headless",
+      "dump-dom",
+      "allow-file-access-from-files",
+      "disable-web-security"
+    ],
+    "quiet": [
+      "*\\Installer\\setup.exe"
+    ],
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
     "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован. Части Windows тоже читают профиль Edge.",
     "source": "https://learn.microsoft.com/en-us/deployedge/edge-learnmore-create-user-directory-vars"
@@ -372,6 +435,15 @@
       "cookies.sqlite"
     ],
     "searchable": true,
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "XUL_APP_FILE",
+      "MOZ_LOG",
+      "MOZ_LOG_FILE",
+      "NSPR_LOG_MODULES",
+      "NSPR_LOG_FILE",
+      "MOZ_MARIONETTE"
+    ],
     "level": "Must",
     "support": "ready",
     "unverified": false,
@@ -411,8 +483,29 @@
     "marks": [
       "Local State"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "load-extension",
+      "disable-extensions-except",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "headless",
+      "dump-dom",
+      "allow-file-access-from-files",
+      "disable-web-security"
+    ],
+    "quiet": [
+      "*\\Installer\\setup.exe"
+    ],
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
     "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
     "source": "https://community.brave.app/t/where-brave-browser-profiles-are-located/646708"
@@ -440,8 +533,30 @@
     "marks": [
       "Local State"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "load-extension",
+      "disable-extensions-except",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "headless",
+      "dump-dom",
+      "allow-file-access-from-files",
+      "disable-web-security"
+    ],
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "CHROME_LOG_FILE"
+    ],
+    "quiet": [
+      "autoupdate\\opera_autoupdate.exe",
+      "*\\opera_crashreporter.exe"
+    ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
     "note": "Настоящий opera.exe лежит в подпапке с номером версии. Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
     "source": "https://forums.opera.com/post/362913"
@@ -506,8 +621,29 @@
     "marks": [
       "Local State"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "load-extension",
+      "disable-extensions-except",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "headless",
+      "dump-dom",
+      "allow-file-access-from-files",
+      "disable-web-security"
+    ],
+    "quiet": [
+      "*\\Installer\\setup.exe"
+    ],
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
     "note": "Много процессов из одного exe, плюс служба обновления и расширения с native messaging. Импорт паролей другим браузером будет заблокирован.",
     "source": "https://forum.vivaldi.net/post/234985"

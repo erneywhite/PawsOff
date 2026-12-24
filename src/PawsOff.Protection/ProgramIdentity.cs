@@ -27,6 +27,7 @@ internal sealed class ProgramIdentity
 
     /// <summary>Параметры запуска, с которыми не пускаем, см. <see cref="LaunchRule"/>.</summary>
     public IReadOnlyList<string> Forbid { get; init; } = [];
+    public IReadOnlyList<string> ForbidEnv { get; init; } = [];
 
     /// <summary>Закрыть папки плагинов, пока программа открыта. Возвращает путь, если поручиться за них нельзя.</summary>
     public Func<string?>? HoldPlugins { get; init; }
@@ -62,10 +63,31 @@ internal sealed class ProgramIdentity
     /// </summary>
     public void GuardedFrom(DateTimeOffset time) => Interlocked.Exchange(ref _guardedSince, time.ToFileTime());
 
+    /// <summary>Свои процессы, которые открыты дольше, чем стоит нынешний том.</summary>
+    public IReadOnlyList<string> Survivors()
+    {
+        var since = Interlocked.Read(ref _guardedSince);
+        string[] keys;
+        lock (_verified)
+            keys = [.. _verified];
+        return [.. keys.Where(k => StartOf(k) < since && IsAlive(k))];
+    }
+
+    internal static bool IsAlive(string key)
+    {
+        if (!int.TryParse(key.AsSpan(0, Math.Max(0, key.IndexOf(':'))), out var pid))
+            return false;
+        using var process = Processes.Open(pid, Native.ProcessQueryLimited);
+        // У вышедшего, чей описатель ещё кто-то держит, время запуска есть, а пути уже нет.
+        return !process.IsInvalid && Processes.StartTime(process) == StartOf(key) && Processes.ImagePath(process) is not null;
+    }
+
+    private static long StartOf(string key) => long.TryParse(key.AsSpan(key.IndexOf(':') + 1), out var start) ? start : long.MaxValue;
+
     /// <returns>null — своя программа, иначе причина отказа.</returns>
     public Rejection? Check(int pid)
     {
-        using var process = Processes.Open(pid, Native.ProcessQuery | Native.ProcessQueryLimited);
+        using var process = Processes.Open(pid, Native.ProcessQuery | Native.ProcessQueryLimited | (ForbidEnv.Count > 0 ? Native.ProcessVmRead : 0));
         if (process.IsInvalid || Processes.ImagePath(process) is not { } path)
         {
             // У защищённых процессов Windows путь виден только с урезанными правами.
@@ -109,6 +131,8 @@ internal sealed class ProgramIdentity
             return new Rejection(DenialReason.WrongStart, _require);
         if (Forbid.Count > 0 && LaunchRule.Forbidden(WindowsSources.CommandLine(process), Forbid) is { } risky)
             return new Rejection(DenialReason.RiskyStart, risky);
+        if (ForbidEnv.Count > 0 && LaunchRule.ForbiddenVariable(Processes.Environment(process), ForbidEnv) is { } variable)
+            return new Rejection(DenialReason.RiskyStart, variable);
 
         // До первого же файла: плагин загрузится позже, но вытащит прочитанное прямо из памяти программы.
         // Помощники плагинов не грузят.

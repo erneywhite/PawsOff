@@ -52,6 +52,9 @@ public sealed class WinFspGuard : IVaultGuard
         public long RetryAt;
         public volatile IReadOnlyList<KnownModule> NewPlugins = [];
         public bool HasLogin;
+        public IReadOnlyList<string> Survivors = [];
+        public long SurvivorsAt;
+        public bool Stale;
     }
 
     /// <param name="data">Папка службы, закрытая от всех, кроме SYSTEM.</param>
@@ -82,7 +85,7 @@ public sealed class WinFspGuard : IVaultGuard
     {
         var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
         {
-            Forbid = v.Forbid, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
+            Forbid = v.Forbid, ForbidEnv = v.ForbidEnv, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
         };
         var vault = new Vault(v, identity);
         // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.
@@ -139,7 +142,7 @@ public sealed class WinFspGuard : IVaultGuard
     private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin };
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Stale = v.Stale };
 
     public void Start()
     {
@@ -487,6 +490,7 @@ public sealed class WinFspGuard : IVaultGuard
             throw new IOException($"Ссылка ведёт не туда: {config.ViewPath}");
         SystemFolders.MarkLink(config.ViewPath, custom: _badge is not null);
         vault.Identity.GuardedFrom(DateTimeOffset.Now);
+        (vault.Survivors, vault.SurvivorsAt) = (vault.Identity.Survivors(), Environment.TickCount64);
     }
 
     // Если WinFsp не загрузится внутри своей обёртки, .NET запомнит неудачу до конца процесса, и следующие
@@ -535,6 +539,7 @@ public sealed class WinFspGuard : IVaultGuard
                     if (alive)
                     {
                         CheckLogin(vault);
+                        CheckSurvivors(vault);
                         continue;
                     }
 
@@ -559,6 +564,19 @@ public sealed class WinFspGuard : IVaultGuard
         if (vault.Config.LoginFile is not { } file || File.Exists(Path.Combine(vault.Config.RealPath, file)) is var has && has == vault.HasLogin)
             return;
         vault.HasLogin = has;
+        Set(vault, vault.Status, vault.Problem, always: true);
+    }
+
+    // Одни программы без своих файлов сразу вылетают, другие живут дальше и молча ничего не сохраняют. Первым даём время выйти.
+    private void CheckSurvivors(Vault vault)
+    {
+        if (vault.Survivors.Count == 0 && !vault.Stale || Environment.TickCount64 - vault.SurvivorsAt < 5000)
+            return;
+        vault.Survivors = [.. vault.Survivors.Where(ProgramIdentity.IsAlive)];
+        if (vault.Survivors.Count > 0 == vault.Stale)
+            return;
+        vault.Stale = !vault.Stale;
+        _log($"{vault.Config.Id}: " + (vault.Stale ? "открыта с прошлого тома, новое может не сохраниться" : "прошлые процессы вышли"));
         Set(vault, vault.Status, vault.Problem, always: true);
     }
 

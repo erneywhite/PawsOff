@@ -30,6 +30,31 @@ internal static class Processes
         return new ProcessInfo(pid, DateTimeOffset.FromFileTime(start), path, Signatures.Publisher(path));
     }
 
+    /// <summary>С какими переменными окружения запущен процесс; null, если память прочитать не дали.</summary>
+    /// <param name="process">Нужны права ProcessQuery и ProcessVmRead.</param>
+    public static string[]? Environment(SafeProcessHandle process)
+    {
+        // PEB, в нём указатель на параметры запуска, в них сам блок и его размер. Смещения для 64-битной Windows,
+        // у 32-битных программ такая же 64-битная копия.
+        const int basicInformation = 0, parametersInPeb = 0x20, blockInParameters = 0x80, sizeInParameters = 0x3F0, most = 1 << 20;
+        var basic = new long[6];
+        if (Native.NtQueryInformationProcess(process, basicInformation, basic, basic.Length * sizeof(long), out _) != 0)
+            return null;
+        if (Pointer(process, basic[1] + parametersInPeb) is not (> 0 and var parameters)
+            || Pointer(process, parameters + blockInParameters) is not (> 0 and var block)
+            || Pointer(process, parameters + sizeInParameters) is not (> 0 and <= most and var size))
+            return null;
+        var bytes = new byte[size];
+        return Native.ReadProcessMemory(process, (nint)block, bytes, (nint)size, out var read) && read == (nint)size
+            ? System.Text.Encoding.Unicode.GetString(bytes).Split('\0', StringSplitOptions.RemoveEmptyEntries) : null;
+    }
+
+    private static long? Pointer(SafeProcessHandle process, long address)
+    {
+        var bytes = new byte[sizeof(long)];
+        return Native.ReadProcessMemory(process, (nint)address, bytes, bytes.Length, out var read) && read == bytes.Length ? BitConverter.ToInt64(bytes) : null;
+    }
+
     public static bool IsSame(string path, string exe, IReadOnlyList<string> masks) =>
         string.Equals(path, exe, StringComparison.OrdinalIgnoreCase) || masks.Any(m => ExeMask.Matches(m, path));
 

@@ -367,6 +367,8 @@ public class WindowTests
             ("still", new StillFailedToast(["t"], ["Telegram"])),
             ("on", new GuardOnToast("Telegram")),
             ("plain", new PlainStartToast(PhoenixStart.Id)),
+            ("stale", new StaleToast(["firefox"], ["Mozilla Firefox"])),
+            ("stale-many", new StaleToast(["firefox", "vivaldi"], ["Mozilla Firefox", "Vivaldi"])),
             ("plugin", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll")])),
             ("plugin-many", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll"), Plugin(new string('w', 60) + ".dll"), Plugin("a.dll"), Plugin("b.dll")])),
         ];

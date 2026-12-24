@@ -122,6 +122,13 @@ internal static class Native
     [DllImport("ntdll")]
     public static extern int NtQueryInformationProcess(SafeProcessHandle process, int infoClass, ref IntPtr value, int size, IntPtr returned);
 
+    [DllImport("ntdll")]
+    public static extern int NtQueryInformationProcess(SafeProcessHandle process, int infoClass, [Out] long[] value, int size, out int returned);
+
+    [DllImport("kernel32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ReadProcessMemory(SafeProcessHandle process, nint address, [Out] byte[] buffer, nint size, out nint read);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct MemoryInfo
     {

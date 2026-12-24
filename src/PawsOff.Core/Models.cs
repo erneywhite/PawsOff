@@ -61,6 +61,9 @@ public sealed record ProtectedProgramState(
     /// <summary>Вход уже лежит в закрытой папке. Есть только у программ, которым для этого нужен параметр запуска.</summary>
     public bool HasLogin { get; init; }
 
+    /// <summary>Программа открыта с тех пор, как стража не было: её файлы остались в прошлом томе, и новое в них не попадает.</summary>
+    public bool Stale { get; init; }
+
     /// <summary>Плагины без подписи, которые пускаем.</summary>
     public IReadOnlyList<string> Plugins { get; init; } = [];
 }

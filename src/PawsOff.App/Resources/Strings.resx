@@ -653,4 +653,8 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Alert_TargetTookPipe" xml:space="preserve"><value>blocks my guard</value></data>
   <data name="Pin_Expired" xml:space="preserve"><value>That took too long. Enter the PIN again.</value></data>
   <data name="Reason_RiskyStart" xml:space="preserve"><value>Started with an option that opens its data to others</value></data>
+  <data name="Toast_Stale" xml:space="preserve"><value>Restart {0}</value></data>
+  <data name="Toast_StaleMany" xml:space="preserve"><value>Restart these programs: {0}</value></data>
+  <data name="Problem_Stale" xml:space="preserve"><value>I was restarted while the program was open. New logins and settings in it may not be saved. Quit it and open it again.</value></data>
+  <data name="Toast_StaleManyNote" xml:space="preserve"><value>I was restarted while they were open. New logins and settings in them may not be saved. Quit them and open them again.</value></data>
 </root>

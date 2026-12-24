@@ -117,7 +117,11 @@ public partial class App : Application
             _main.Catalog.Refresh();
             _toasts.Reset(programs);
             foreach (var program in programs)
+            {
                 _toasts.Plugins(program);
+                _toasts.Stale(program);
+            }
+
             _toastWindow.Wake();
             UpdateTray();
             foreach (var program in programs)
@@ -137,6 +141,7 @@ public partial class App : Application
             _ = _phoenix?.Update(program);
             _toasts.Program(program);
             _toasts.Plugins(program);
+            _toasts.Stale(program);
             _toastWindow.Wake();
             UpdateTray();
             // Лапа на папке видна, только пока охрана включена. Служба до Проводника не достаёт: она в другом сеансе.
@@ -361,6 +366,8 @@ public partial class App : Application
             _mainWindow!.ShowProgram(failed.Ids[0]);
         else if (toast is PluginToast plugin)
             _mainWindow!.ShowProgram(plugin.Id);
+        else if (toast is StaleToast stale)
+            _mainWindow!.ShowProgram(stale.Ids[0]);
         else if (toast is PlainStartToast plain)
             _mainWindow!.ShowProgram(plain.Id);
     }

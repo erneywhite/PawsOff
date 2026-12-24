@@ -169,6 +169,24 @@ public sealed class ProtectionTests : IDisposable
     }
 
     [Fact]
+    public void Process_older_than_the_volume_survives_until_it_exits()
+    {
+        var known = Path.Combine(_dir, "known.txt");
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c pause") { RedirectStandardInput = true, RedirectStandardOutput = true, CreateNoWindow = true })!;
+        var key = process.Id + ":" + process.StartTime.ToFileTime();
+        File.WriteAllLines(known, ["мусор", "5", process.Id + ":1", key]);
+        var identity = new ProgramIdentity(@"C:\nope.exe", null, known);
+        identity.GuardedFrom(DateTimeOffset.Now.AddDays(-30));
+        Assert.Empty(identity.Survivors());
+        identity.GuardedFrom(DateTimeOffset.Now.AddMinutes(1));
+        Assert.Equal([key], identity.Survivors());
+        // Описатель держим мы сами: такой процесс всё равно уже вышел.
+        process.Kill();
+        process.WaitForExit();
+        Assert.Empty(identity.Survivors());
+    }
+
+    [Fact]
     public void Ancestry_and_connections_do_not_fail()
     {
         var parents = new List<ProcessInfo>();
@@ -208,6 +226,26 @@ public sealed class ProtectionTests : IDisposable
     [InlineData(null, "?")]
     public void Browser_that_gives_its_data_away_is_recognized(string? line, string? found) =>
         Assert.Equal(found, LaunchRule.Forbidden(line, ["remote-debugging-port", "marionette", "greomni"]));
+
+    [Fact]
+    public void Environment_of_another_process_is_read_and_checked()
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c pause") { RedirectStandardInput = true, RedirectStandardOutput = true, CreateNoWindow = true };
+        start.Environment["SslKeyLogFile"] = @"C:\ключи.txt";
+        start.Environment["XUL_APP_FILE"] = "";
+        using var process = System.Diagnostics.Process.Start(start)!;
+        // Подсказка на экране значит, что процесс уже работает.
+        process.StandardOutput.Read();
+        using var handle = Processes.Open(process.Id, Native.ProcessQuery | Native.ProcessVmRead);
+        var block = Processes.Environment(handle)!;
+        process.Kill();
+
+        Assert.Contains(@"SslKeyLogFile=C:\ключи.txt", block);
+        Assert.Equal("SslKeyLogFile", LaunchRule.ForbiddenVariable(block, ["XUL_APP_FILE", "SSLKEYLOGFILE"]));
+        Assert.Null(LaunchRule.ForbiddenVariable(block, ["XUL_APP_FILE", "KEYLOGFILE", ""]));
+        Assert.Null(LaunchRule.ForbiddenVariable([@"=C:=C:\x", "=", "", "A"], ["=C:X", "A", ""]));
+        Assert.Equal("?", LaunchRule.ForbiddenVariable(null, ["A"]));
+    }
 
     [Fact]
     public void InterruptedRestoreGivesRightsBackNextTime()
