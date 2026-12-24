@@ -25,6 +25,9 @@ internal sealed class ProgramIdentity
     /// <summary>Каким плагинам верим. Меняется, когда человек признаёт новый.</summary>
     public volatile Plugins Plugins = new([], []);
 
+    /// <summary>Закрыть папки плагинов, пока программа открыта. Возвращает путь, если поручиться за них нельзя.</summary>
+    public Func<string?>? HoldPlugins { get; init; }
+
     /// <summary>Программу запустили с незнакомыми плагинами, и к файлам её не пустили; пусто, если теперь всё в порядке.</summary>
     public event Action<IReadOnlyList<KnownModule>>? PluginsChecked;
 
@@ -102,7 +105,8 @@ internal sealed class ProgramIdentity
         // Помощники плагинов не грузят.
         if (string.Equals(path, _exe, StringComparison.OrdinalIgnoreCase))
         {
-            var unknown = Plugins.Unknown();
+            // Сначала закрыть, потом смотреть: между проверкой и загрузкой ничего не должно появиться.
+            var unknown = HoldPlugins?.Invoke() is { } open ? [new KnownModule(open, "")] : Plugins.Unknown();
             PluginsChecked?.Invoke(unknown);
             if (unknown.Count > 0)
             {

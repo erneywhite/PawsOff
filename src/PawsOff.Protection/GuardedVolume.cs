@@ -93,7 +93,12 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
             attributes = 0;
             using var handle = _root.Open(name, Native.ReadAttributes);
             if (handle.IsInvalid || !Native.GetFileInformationByHandle(handle, out var found))
-                return LastStatus();
+            {
+                // Ответ «такого нет» тоже подсказка: перебором имён чужой узнал бы, что здесь лежит.
+                var status = LastStatus();
+                return Allowed(name) ? status : STATUS_ACCESS_DENIED;
+            }
+
             attributes = found.Attributes;
         }
 

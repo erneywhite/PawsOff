@@ -37,6 +37,8 @@ public sealed class WinFspGuard : IGuard
     public event Action<ProcessKey>? ProcessExited;
     public event Action<ProtectedProgramState>? ProgramChanged;
 
+    private readonly PluginLock _plugins;
+
     private sealed class Vault(VaultConfig config, ProgramIdentity identity)
     {
         public volatile VaultConfig Config = config;
@@ -62,6 +64,7 @@ public sealed class WinFspGuard : IGuard
         Settings = config.Settings with { ObservationMode = false }; // shortcut: наблюдение без запрета ещё не сделано
         _mounts = mounts;
         _log = log ?? (_ => { });
+        _plugins = new(_log);
         var quarantine = Path.Combine(data, "quarantine");
         Directory.CreateDirectory(quarantine);
         _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), quarantine);
@@ -72,7 +75,10 @@ public sealed class WinFspGuard : IGuard
 
     private Vault Create(VaultConfig v)
     {
-        var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require) { Plugins = new(v.Plugins, v.Modules) };
+        var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
+        {
+            Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
+        };
         var vault = new Vault(v, identity);
         // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.
         identity.PluginsChecked += found => ThreadPool.QueueUserWorkItem(_ => Tell(vault, found));
@@ -163,7 +169,10 @@ public sealed class WinFspGuard : IGuard
         lock (_gate)
         {
             foreach (var vault in _vaults)
+            {
+                _plugins.Adopt(vault.Config.Id, vault.Config.Plugins);
                 Advance(vault);
+            }
         }
 
         _watch = new Timer(_ => Watch(), null, WatchEvery, WatchEvery);
@@ -219,6 +228,7 @@ public sealed class WinFspGuard : IGuard
             _stopped = true;
             foreach (var vault in _vaults)
             {
+                _plugins.Release(vault.Config.Id);
                 Lower(vault);
                 if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault)) is { } problem)
                     problems[vault.Config.Id] = problem;
@@ -310,7 +320,11 @@ public sealed class WinFspGuard : IGuard
         var before = _vaults;
         _vaults = [.. before.Where(v => v != vault)];
         if (Save() is not { } failed)
+        {
+            _plugins.Release(vault.Config.Id);
             return null;
+        }
+
         _vaults = before;
         return failed;
     }
@@ -501,6 +515,7 @@ public sealed class WinFspGuard : IGuard
                 return;
             foreach (var vault in _vaults)
             {
+                _plugins.Release(vault.Config.Id, () => !Processes.IsRunning(vault.Config.Exe, vault.Config.Masks));
                 if (vault.Config.Stage != VaultStage.Guarded)
                 {
                     if (Environment.TickCount64 >= vault.RetryAt)
@@ -570,7 +585,10 @@ public sealed class WinFspGuard : IGuard
         {
             _stopped = true;
             foreach (var vault in _vaults)
+            {
+                _plugins.Release(vault.Config.Id);
                 Lower(vault);
+            }
         }
 
         _incidents.Dispose();
