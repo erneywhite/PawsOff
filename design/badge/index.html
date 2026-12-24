@@ -9,21 +9,21 @@ main{width:1220px;margin:auto}h1{font:26px/34px PawsHead;margin:0 0 8px}h2{font:
 p{max-width:760px;margin:4px 0 0;color:#C9C6D0}section{margin-top:36px}
 .pair{display:grid;grid-template-columns:1fr 1fr;margin-top:12px}
 .bg{padding:16px 20px;color:#C9C6D0;background:#202020}.bg.l{background:#FAFAFA;color:#55535C}
-.row{display:flex;align-items:flex-end;gap:14px}.row figure{margin:0}figcaption{font-size:13px;line-height:18px}
+.row{display:flex;align-items:flex-end;gap:12px}.row figure{margin:0}figcaption{font-size:13px;line-height:18px}
 .i{position:relative;display:block}.i img{position:absolute;inset:0;width:100%;height:100%}
-.zoom{display:flex;gap:16px;margin-top:16px}canvas{display:block;image-rendering:pixelated}
+.zoom{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:16px}canvas{display:block;image-rendering:pixelated}
 .ex{display:grid;gap:2px;margin-top:12px}.ex div{display:flex;align-items:center;gap:8px;height:24px;font:13px/18px "Segoe UI",sans-serif;color:#fff}.l .ex div{color:#1b1b1b}
 </style></head><body><main>
 <h1>Лапа на охраняемой папке</h1>
-<p>Папка нарисована для показа, это не значок Microsoft. Слева внизу место под стрелку ярлыка. Каждый размер показан как есть, 16 и 24 px ещё и крупно по пикселям.</p>
+<p>Папка нарисована для показа, это не значок Microsoft. Слева внизу место под стрелку ярлыка. Выбран вариант 1. Размеры показаны как есть, 16, 20, 24 и 32 px ещё и крупно по пикселям. Для 16, 20 и 24 свои рисунки, везде пять пальцев.</p>
 <div id="o"></div></main>
 <script>
 const FOLDER="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#FFE59A"/><stop offset="1" stop-color="#FFD565"/></linearGradient></defs><path d="M6 46A18 18 0 0 1 24 28H88L112 50H232A18 18 0 0 1 250 68V200H6Z" fill="#F5B21C"/><rect x="6" y="72" width="244" height="152" rx="18" fill="#E5A520"/><rect x="6" y="70" width="244" height="150" rx="18" fill="url(#g)"/></svg>');
 const ARROW="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect x="4" y="156" width="96" height="96" rx="12" fill="#fff" stroke="#8a8a8a" stroke-width="6"/><path d="M30 226C30 196 46 184 68 184M52 166L72 184L52 204" fill="none" stroke="#1769c2" stroke-width="14"/></svg>');
-const V=[[1,"Плитка приложения","Значок Pawsoff целиком, белый кант отрезает его от папки."],[2,"Лапа на папке","Плитки нет: жёлтым фоном работает сама папка, и вместе они складываются в наш значок. Жёлтый контур держит лапу на тёмном фоне."],[3,"Замок","Тот же жёлтый замок, который стоит у охраняемых программ внутри Pawsoff. Лапы в нём нет."]];
-const src=(n,s)=>`variant-${n}${s<=24?"-small":""}.svg`;
+const V=[[1,"Плитка приложения","Значок Pawsoff целиком, белый кант отрезает его от папки со всех сторон."]];
+const src=(n,s)=>`variant-${n}${s<=24?"-"+s:""}.svg`;
 const icon=(n,s,arrow)=>`<span class="i" style="width:${s}px;height:${s}px"><img src='${FOLDER}' alt="">${n?`<img src="${src(n,s)}" alt="">`:""}${arrow?`<img src='${ARROW}' alt="">`:""}</span>`;
-o.innerHTML=V.map(([n,t,d])=>`<section id="v${n}"><h2>${n}. ${t}</h2><p>${d}</p><div class="pair">${["l",""].map(c=>`<div class="bg ${c}"><div class="row">${[16,24,32,48,96,256].map(s=>`<figure>${icon(n,s)}<figcaption>${s}</figcaption></figure>`).join("")}</div><div class="zoom">${[16,24].map(s=>`<canvas width="${s}" height="${s}" style="width:${s==16?160:168}px;height:${s==16?160:168}px" data-n="${n}" data-s="${s}"></canvas>`).join("")}<div class="ex"><div>${icon(0,16)}Документы</div><div>${icon(n,16)}tdata</div><div>${icon(n,16,1)}tdata, ярлык</div><div>${icon(0,16)}Загрузки</div></div></div></div>`).join("")}</div></section>`).join("");
+o.innerHTML=V.map(([n,t,d])=>`<section id="v${n}"><h2>${n}. ${t}</h2><p>${d}</p><div class="pair">${["l",""].map(c=>`<div class="bg ${c}"><div class="row">${[16,20,24,32,48,96,256].map(s=>`<figure>${icon(n,s)}<figcaption>${s}</figcaption></figure>`).join("")}</div><div class="zoom">${[16,20,24,32].map(s=>`<canvas width="${s}" height="${s}" style="width:${s*(s>24?4:6)}px;height:${s*(s>24?4:6)}px" data-n="${n}" data-s="${s}"></canvas>`).join("")}<div class="ex"><div>${icon(0,16)}Документы</div><div>${icon(n,16)}tdata</div><div>${icon(n,16,1)}tdata, ярлык</div><div>${icon(0,16)}Загрузки</div></div></div></div>`).join("")}</div></section>`).join("");
 const load=u=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=u});
 for(const c of document.querySelectorAll("canvas"))(async()=>{const s=+c.dataset.s,x=c.getContext("2d");x.drawImage(await load(FOLDER),0,0,s,s);x.drawImage(await load(src(c.dataset.n,s)),0,0,s,s)})();
 </script></body></html>

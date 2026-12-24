@@ -1,6 +1,6 @@
-﻿# Собирает assets\PawsOff.Badge.ico из двух SVG: обычного и упрощённого для 16-24 px.
-# powershell -STA -File tools\badge.ps1 обычный.svg мелкий.svg значок.ico
-param([string]$svg,[string]$small,[string]$out)
+﻿# Собирает assets\PawsOff.Badge.ico из SVG. Для размера N берёт рисунок-N.svg, если он лежит рядом, иначе сам рисунок.
+# powershell -STA -File tools\badge.ps1 design\badge\variant-1.svg assets\PawsOff.Badge.ico
+param([string]$svg,[string]$out)
 Add-Type -AssemblyName PresentationCore,WindowsBase
 $inv=[Globalization.CultureInfo]::InvariantCulture
 function Num($t,$d=0){ if($t){ [double]::Parse($t,$inv) }else{ $d } }
@@ -34,7 +34,8 @@ function Draw($c,$node,$style){
   $c.Pop()
 }
 $images=foreach($size in 16,20,24,32,40,48,64,96,128,256){
-  [xml]$doc=Get-Content $(if($size -le 24){$small}else{$svg}) -Raw -Encoding UTF8
+  $own=$svg -replace '\.svg$',"-$size.svg"
+  [xml]$doc=Get-Content $(if(Test-Path $own){$own}else{$svg}) -Raw -Encoding UTF8
   $v=[Windows.Media.DrawingVisual]::new(); $c=$v.RenderOpen(); $c.PushTransform([Windows.Media.ScaleTransform]::new($size/256,$size/256))
   Draw $c $doc.DocumentElement @{fill='#000000'}
   $c.Pop(); $c.Close()
