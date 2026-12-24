@@ -277,10 +277,15 @@
   <data name="SelfAnswer_PinLocked" xml:space="preserve"><value>15 минут не принимал PIN</value></data>
   <data name="Self_WrongKey" xml:space="preserve"><value>В аварийную команду ввели неверный ключ</value></data>
   <data name="SelfAnswer_WrongKey" xml:space="preserve"><value>Ничего не выключил</value></data>
-  <data name="Self_Killed" xml:space="preserve"><value>Мою службу закрыли силой</value></data>
+  <data name="Self_Killed" xml:space="preserve"><value>Мою службу завершили силой</value></data>
   <data name="SelfAnswer_Killed" xml:space="preserve"><value>Запустился заново и включил охрану</value></data>
   <data name="Self_WindowKilled" xml:space="preserve"><value>Моё окно закрыли силой</value></data>
   <data name="SelfAnswer_WindowKilled" xml:space="preserve"><value>Открыл заново</value></data>
+  <data name="Self_KilledBy" xml:space="preserve"><value>Мою службу завершил {0}</value></data>
+  <data name="Self_WindowKilledBy" xml:space="preserve"><value>Моё окно завершил {0}</value></data>
+  <data name="Self_ByParent" xml:space="preserve"><value>Запущен из {0}</value></data>
+  <data name="Self_ByUser" xml:space="preserve"><value>Пользователь: {0}</value></data>
+  <data name="Self_ByUnknown" xml:space="preserve"><value>Кто это сделал, узнать не смог</value></data>
   <data name="Self_Paused" xml:space="preserve"><value>Охрану выключили по PIN</value></data>
   <data name="SelfAnswer_Paused" xml:space="preserve"><value>Пускал к файлам всех</value></data>
   <data name="Self_Resumed" xml:space="preserve"><value>Охрана снова включена</value></data>

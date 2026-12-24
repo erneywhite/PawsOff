@@ -37,7 +37,7 @@ public class ResourceTests
         var english = Strings(CultureInfo.InvariantCulture);
         var keys = Enum.GetNames<ProtectionStatus>().Select(n => "Protection_" + n)
             .Concat(Enum.GetNames<ProgramKind>().Select(n => "Risk_" + n))
-            .Concat(Enum.GetNames<SelfEventKind>().SelectMany(n => new[] { "Self_" + n, "SelfAnswer_" + n }))
+            .Concat(Enum.GetNames<SelfEventKind>().SelectMany(n => new[] { "Self_" + n, "SelfAnswer_" + n })).Concat(["Self_KilledBy", "Self_WindowKilledBy", "Self_ByUnknown"])
             .Concat(Enum.GetNames<UserDecision>().Select(n => "Decision_" + n));
 
         Assert.All(keys, key => Assert.Contains(key, english.Keys));
@@ -112,7 +112,8 @@ public class WindowTests
         Render(mainWindow, "journal-few");
 
         foreach (var kind in Enum.GetValues<SelfEventKind>())
-            main.UpdateSelf(new SelfEvent { Id = Guid.NewGuid(), Time = Samples.Start.AddMinutes((int)kind), LastTime = Samples.Start.AddMinutes((int)kind), Kind = kind, Count = 1 + (int)kind % 4 });
+            main.UpdateSelf(new SelfEvent { Id = Guid.NewGuid(), Time = Samples.Start.AddMinutes((int)kind), LastTime = Samples.Start.AddMinutes((int)kind), Kind = kind, Count = 1 + (int)kind % 4,
+                By = kind is SelfEventKind.Killed or SelfEventKind.WindowKilled ? new(@"C:\Windows\System32\taskkill.exe", @"C:\Windows\System32\cmd.exe", "User") : null });
         Assert.Equal(Loc.T("Self_WindowCrashed"), main.Self[0].What);
         var again = new SelfEvent { Id = main.Self[^1].Id, Time = Samples.Start, LastTime = Samples.Start.AddHours(1), Kind = SelfEventKind.WrongPin, Count = 2 };
         main.UpdateSelf(again);

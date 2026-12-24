@@ -31,6 +31,40 @@ public class SelfTests
     }
 
     [Fact]
+    public void Different_culprits_stay_apart_and_survive_the_file()
+    {
+        using var folder = new TempFolder();
+        var self = new SelfJournal(new JournalFile<SelfEvent>(folder.File("s.jsonl")), new FakeTime());
+        var by = new Culprit(@"C:\Windows\System32\taskkill.exe", @"C:\Windows\System32\cmd.exe", "User");
+        self.Add(SelfEventKind.Killed, by);
+        self.Add(SelfEventKind.Killed, by with { });
+        self.Add(SelfEventKind.Killed);
+        self.Flush();
+
+        var again = new JournalFile<SelfEvent>(folder.File("s.jsonl")).Read();
+        Assert.Equal([(2, by), (1, null)], again.Select(e => (e.Count, e.By)));
+    }
+
+    [Fact]
+    public void Killer_is_found_with_its_parent_even_if_the_number_was_used_before()
+    {
+        var at = new DateTime(2026, 12, 24, 3, 0, 0, DateTimeKind.Utc);
+        KillTrace.Entry Start(int second, int pid, int parent, string path) => new(false, pid, parent, at.AddSeconds(second), path, null);
+        KillTrace.Entry Kill(int second, int target, int actor) => new(true, target, actor, at.AddSeconds(second), null, "User");
+        List<KillTrace.Entry> entries =
+        [
+            Start(1, 20, 1, "old.exe"), Start(2, 10, 1, "cmd.exe"), Start(3, 20, 10, "taskkill.exe"),
+            Kill(4, 500, 20), Kill(5, 500, 500), Start(6, 20, 1, "later.exe"), Kill(7, 600, 30), Kill(8, 700, 40),
+        ];
+        string? Running(int pid, DateTime before) => pid == 30 ? "Taskmgr.exe" : null;
+
+        Assert.Equal(new Culprit("taskkill.exe", "cmd.exe", "User"), KillTrace.Find(entries, 500, Running));
+        Assert.Equal(new Culprit("Taskmgr.exe", null, "User"), KillTrace.Find(entries, 600, Running));
+        Assert.Null(KillTrace.Find(entries, 700, Running));
+        Assert.Null(KillTrace.Find(entries, 1, Running));
+    }
+
+    [Fact]
     public void Pause_from_the_previous_run_is_closed_once()
     {
         using var folder = new TempFolder();

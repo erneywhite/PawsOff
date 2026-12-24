@@ -1,0 +1,350 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using PawsOff.Core;
+
+namespace PawsOff.Service;
+
+/// <summary>
+/// Кто завершил нашу службу или окно. Пишет сама Windows (сеанс ETW), поэтому запись переживает смерть
+/// службы: новая останавливает старый сеанс, читает файл и начинает следующий. Администратор может
+/// остановить сеанс раньше, тогда виновник останется неизвестным.
+/// </summary>
+public sealed class KillTrace(string file, Action<string> log, string session = "PawsOffKills") : IDisposable
+{
+    private static readonly Guid AuditCalls = new("e02a841c-75a3-4fa7-afc8-ae09cf9b7f23");
+    private static readonly Guid ProcessStarts = new("22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716");
+    private const ushort Terminated = 2, Started = 1;
+    private const int FileMegabytes = 4;
+
+    private readonly Lock _gate = new();
+
+    /// <summary>Событие из записи. Для запуска Target это новый процесс, Actor его родитель.</summary>
+    public sealed record Entry(bool IsKill, int Target, int Actor, DateTime Time, string? Path, string? User);
+
+    public void Start()
+    {
+        lock (_gate)
+            Try(Begin);
+    }
+
+    /// <summary>Читает записанное и начинает сеанс заново.</summary>
+    /// <returns>null, если узнать не вышло.</returns>
+    public Culprit? WhoKilled(int pid)
+    {
+        lock (_gate)
+        {
+            Culprit? found = null;
+            Try(() =>
+            {
+                End();
+                if (File.Exists(file))
+                    found = Find(Read(file), pid, ExePathOf);
+            });
+            Try(Begin);
+            return found;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+            Try(End);
+    }
+
+    private void Try(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            log("запись о завершениях процессов: " + ex.Message);
+        }
+    }
+
+    /// <summary>Номера процессов Windows раздаёт повторно, поэтому берём последний запуск перед нужным моментом.</summary>
+    public static Culprit? Find(IReadOnlyList<Entry> entries, int pid, Func<int, DateTime, string?> running)
+    {
+        // Процесс, который завершился сам, числится собственным убийцей.
+        if (entries.LastOrDefault(e => e.IsKill && e.Target == pid && e.Actor != pid) is not { } kill)
+            return null;
+        Entry? StartOf(int id, DateTime before) => entries.LastOrDefault(e => !e.IsKill && e.Target == id && e.Time <= before);
+
+        var start = StartOf(kill.Actor, kill.Time);
+        if ((start?.Path ?? running(kill.Actor, kill.Time)) is not { } path)
+            return null;
+        var parent = start is null ? null : StartOf(start.Actor, start.Time)?.Path ?? running(start.Actor, start.Time);
+        return new Culprit(path, parent, kill.User);
+    }
+
+    // Процесс, запущенный до начала записи: спрашиваем Windows, пока он жив и номер ещё его.
+    private static string? ExePathOf(int pid, DateTime before)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.StartTime.ToUniversalTime() <= before ? Ipc.ExePathClientVerifier.TryGetImagePath(pid) : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            return null;
+        }
+    }
+
+    private void Begin()
+    {
+        End();
+        File.Delete(file);
+        var properties = Properties(file);
+        try
+        {
+            Check(StartTrace(out var handle, session, properties));
+            Enable(handle, AuditCalls, 0, Terminated);
+            Enable(handle, ProcessStarts, 0x10, Started);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(properties);
+        }
+    }
+
+    private void End()
+    {
+        const uint stop = 1;
+        const int notFound = 4201;
+        var properties = Properties(null);
+        try
+        {
+            var error = ControlTrace(0, session, properties, stop);
+            if (error != notFound)
+                Check(error);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(properties);
+        }
+    }
+
+    // EVENT_TRACE_PROPERTIES, за ней место под имя сеанса и файла.
+    private static IntPtr Properties(string? path)
+    {
+        const int size = 120, name = 1024, total = size + name * 2;
+        var p = Marshal.AllocHGlobal(total);
+        Marshal.Copy(new byte[total], 0, p, total);
+        Marshal.WriteInt32(p, 0, total);
+        Marshal.WriteInt32(p, 40, 1);
+        Marshal.WriteInt32(p, 44, 0x20000);
+        Marshal.WriteInt32(p, 48, 64);
+        Marshal.WriteInt32(p, 60, FileMegabytes);
+        Marshal.WriteInt32(p, 64, 0x2);
+        Marshal.WriteInt32(p, 68, 1);
+        Marshal.WriteInt32(p, 112, size + name);
+        Marshal.WriteInt32(p, 116, size);
+        if (path is not null)
+        {
+            var bytes = Encoding.Unicode.GetBytes(path + "\0");
+            if (bytes.Length > name)
+                throw new IOException("слишком длинный путь " + path);
+            Marshal.Copy(bytes, 0, p + size + name, bytes.Length);
+        }
+
+        return p;
+    }
+
+    // Берём одно событие из десятков: остальные шли бы сотнями в секунду.
+    private static void Enable(ulong handle, Guid provider, ulong keyword, ushort eventId)
+    {
+        var memory = Marshal.AllocHGlobal(80);
+        try
+        {
+            Marshal.Copy(new byte[80], 0, memory, 80);
+            IntPtr parameters = memory, filter = memory + 48, ids = memory + 64;
+            Marshal.WriteInt32(parameters, 0, 2);
+            Marshal.WriteInt32(parameters, 4, 1); // приложить SID
+            Marshal.WriteIntPtr(parameters, 32, filter);
+            Marshal.WriteInt32(parameters, 40, 1);
+            Marshal.WriteInt64(filter, 0, ids);
+            Marshal.WriteInt32(filter, 8, 6);
+            Marshal.WriteInt32(filter, 12, unchecked((int)0x80000200));
+            Marshal.WriteByte(ids, 0, 1);
+            Marshal.WriteInt16(ids, 2, 1);
+            Marshal.WriteInt16(ids, 4, (short)eventId);
+            Check(EnableTraceEx2(handle, provider, 1, 5, keyword, 0, 0, parameters));
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+        }
+    }
+
+    private static List<Entry> Read(string path)
+    {
+        var entries = new List<Entry>();
+        RecordCallback callback = record =>
+        {
+            // Исключение не должно уйти в код Windows.
+            try
+            {
+                if (Parse(record) is { } entry)
+                    entries.Add(entry);
+            }
+            catch (Exception)
+            {
+            }
+        };
+        const int size = 448;
+        var log = Marshal.AllocHGlobal(size);
+        var name = Marshal.StringToHGlobalUni(path);
+        try
+        {
+            Marshal.Copy(new byte[size], 0, log, size);
+            Marshal.WriteIntPtr(log, 0, name);
+            Marshal.WriteInt32(log, 28, 0x10000000);
+            Marshal.WriteIntPtr(log, 424, Marshal.GetFunctionPointerForDelegate(callback));
+            var handle = OpenTrace(log);
+            if (handle == ulong.MaxValue)
+                throw new Win32Exception();
+            try
+            {
+                Check(ProcessTrace([handle], 1, IntPtr.Zero, IntPtr.Zero));
+            }
+            finally
+            {
+                _ = CloseTrace(handle);
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(name);
+            Marshal.FreeHGlobal(log);
+            GC.KeepAlive(callback);
+        }
+
+        return [.. entries.OrderBy(e => e.Time)];
+    }
+
+    private static Entry? Parse(IntPtr record)
+    {
+        var provider = Marshal.PtrToStructure<Guid>(record + 24);
+        var id = (ushort)Marshal.ReadInt16(record, 40);
+        var time = DateTime.FromFileTimeUtc(Marshal.ReadInt64(record, 16));
+        if (provider == AuditCalls && id == Terminated)
+        {
+            return Number(record, "ReturnCode") == 0
+                ? new(true, Number(record, "TargetProcessId"), Marshal.ReadInt32(record, 12), time, null, UserOf(record))
+                : null;
+        }
+
+        return provider == ProcessStarts && id == Started
+            ? new(false, Number(record, "ProcessID"), Number(record, "ParentProcessID"), time,
+                DosPath(Encoding.Unicode.GetString(Property(record, "ImageName")).TrimEnd('\0')), null)
+            : null;
+    }
+
+    private static int Number(IntPtr record, string name) => BitConverter.ToInt32(Property(record, name));
+
+    private static byte[] Property(IntPtr record, string name)
+    {
+        var text = Marshal.StringToHGlobalUni(name);
+        try
+        {
+            var wanted = new PropertyDescriptor { Name = text, Index = uint.MaxValue };
+            Check(TdhGetPropertySize(record, 0, IntPtr.Zero, 1, ref wanted, out var size));
+            var value = new byte[size];
+            Check(TdhGetProperty(record, 0, IntPtr.Zero, 1, ref wanted, size, value));
+            return value;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(text);
+        }
+    }
+
+    private static string? UserOf(IntPtr record)
+    {
+        const int sidType = 2;
+        var items = Marshal.ReadIntPtr(record, 88);
+        for (var i = 0; i < (ushort)Marshal.ReadInt16(record, 84); i++)
+        {
+            var item = items + i * 16;
+            if (Marshal.ReadInt16(item, 2) != sidType)
+                continue;
+            var sid = new SecurityIdentifier(Marshal.ReadIntPtr(item, 8));
+            try
+            {
+                return sid.Translate(typeof(NTAccount)).Value.Split('\\')[^1];
+            }
+            catch (SystemException)
+            {
+                return sid.Value;
+            }
+        }
+
+        return null;
+    }
+
+    private static string DosPath(string path)
+    {
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            var letter = drive.Name[..2];
+            var target = new char[512];
+            if (QueryDosDevice(letter, target, target.Length) == 0)
+                continue;
+            var device = new string(target, 0, Array.IndexOf(target, '\0')) + "\\";
+            if (path.StartsWith(device, StringComparison.OrdinalIgnoreCase))
+                return letter + "\\" + path[device.Length..];
+        }
+
+        return path;
+    }
+
+    private static void Check(int error)
+    {
+        if (error != 0)
+            throw new Win32Exception(error);
+    }
+
+    private delegate void RecordCallback(IntPtr record);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropertyDescriptor
+    {
+        public long Name;
+        public uint Index;
+        public uint Reserved;
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "StartTraceW")]
+    private static extern int StartTrace(out ulong handle, string name, IntPtr properties);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "ControlTraceW")]
+    private static extern int ControlTrace(ulong handle, string name, IntPtr properties, uint control);
+
+    [DllImport("advapi32.dll")]
+    private static extern int EnableTraceEx2(
+        ulong handle, in Guid provider, uint control, byte level, ulong matchAny, ulong matchAll, uint timeout, IntPtr parameters);
+
+    [DllImport("advapi32.dll", EntryPoint = "OpenTraceW", SetLastError = true)]
+    private static extern ulong OpenTrace(IntPtr log);
+
+    [DllImport("advapi32.dll")]
+    private static extern int ProcessTrace(ulong[] handles, uint count, IntPtr from, IntPtr to);
+
+    [DllImport("advapi32.dll")]
+    private static extern int CloseTrace(ulong handle);
+
+    [DllImport("tdh.dll")]
+    private static extern int TdhGetPropertySize(
+        IntPtr record, uint contexts, IntPtr context, uint count, ref PropertyDescriptor property, out uint size);
+
+    [DllImport("tdh.dll")]
+    private static extern int TdhGetProperty(
+        IntPtr record, uint contexts, IntPtr context, uint count, ref PropertyDescriptor property, uint size, byte[] value);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "QueryDosDeviceW")]
+    private static extern int QueryDosDevice(string device, char[] target, int size);
+}

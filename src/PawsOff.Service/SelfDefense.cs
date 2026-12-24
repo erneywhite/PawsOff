@@ -125,17 +125,19 @@ public enum PreviousRun { Finished, Killed, Crashed }
 /// </summary>
 public static class RunMarker
 {
-    private const string Parent = @"SOFTWARE\PawsOff", Name = "Running", Started = "Started", Crashed = "Crashed";
+    private const string Parent = @"SOFTWARE\PawsOff", Name = "Running", Started = "Started", Crashed = "Crashed", Pid = "Pid";
 
     /// <summary>Поставить метку и узнать, чем кончился прошлый запуск.</summary>
-    public static PreviousRun Set(string exe)
+    public static (PreviousRun Run, int Pid) Set(string exe)
     {
         using var parent = Registry.LocalMachine.CreateSubKey(Parent);
         var previous = PreviousRun.Finished;
+        var pid = 0;
         using (var old = parent.OpenSubKey(Name))
         {
             if (old is not null)
             {
+                pid = old.GetValue(Pid) as int? ?? 0;
                 var since = old.GetValue(Started) is long ticks ? new DateTimeOffset(ticks, TimeSpan.Zero) : DateTimeOffset.UtcNow.AddMinutes(-1);
                 previous = old.GetValue(Crashed) is not null || CrashRecord.Exists(exe, since) ? PreviousRun.Crashed : PreviousRun.Killed;
             }
@@ -144,7 +146,8 @@ public static class RunMarker
         parent.DeleteSubKey(Name, throwOnMissingSubKey: false);
         using var marker = parent.CreateSubKey(Name, RegistryKeyPermissionCheck.Default, RegistryOptions.Volatile);
         marker.SetValue(Started, DateTimeOffset.UtcNow.Ticks, RegistryValueKind.QWord);
-        return previous;
+        marker.SetValue(Pid, Environment.ProcessId);
+        return (previous, pid);
     }
 
     /// <summary>Служба сама видит, что падает.</summary>

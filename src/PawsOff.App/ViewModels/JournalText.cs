@@ -13,7 +13,7 @@ public sealed record JournalRow(
 }
 
 /// <summary>Строка журнала о самом стороже.</summary>
-public sealed record SelfRow(Guid Id, DateTimeOffset Time, string When, string Milliseconds, string What, string Count, string Answer, bool IsAttack)
+public sealed record SelfRow(Guid Id, DateTimeOffset Time, string When, string Milliseconds, string What, string Tip, string Count, string Answer, bool IsAttack)
 {
     public override string ToString() => $"{When}{Milliseconds}, {What}, {Count}, {Answer}";
 }
@@ -56,8 +56,27 @@ public sealed partial class EventText
     public static SelfRow SelfRow(SelfEvent e)
     {
         var (when, milliseconds) = Stamp(e.LastTime);
-        return new(e.Id, e.LastTime, when, milliseconds, Loc.T("Self_" + e.Kind),
+        return new(e.Id, e.LastTime, when, milliseconds, SelfWhat(e), SelfDetails(e),
             e.Count > 1 ? e.Count.ToString(Loc.Culture) : "", Loc.T("SelfAnswer_" + e.Kind), e.IsAttack);
+    }
+
+    /// <summary>«Мою службу завершил taskkill.exe», а если виновник неизвестен, просто что случилось.</summary>
+    public static string SelfWhat(SelfEvent e) =>
+        e.By is { } by ? Loc.F($"Self_{e.Kind}By", Visible(FileName(by.Path))) : Loc.T("Self_" + e.Kind);
+
+    /// <summary>То же с путём, родителем и пользователем.</summary>
+    public static string SelfDetails(SelfEvent e)
+    {
+        if (e.By is not { } by)
+            return e.Kind is SelfEventKind.Killed or SelfEventKind.WindowKilled
+                ? SelfWhat(e) + "\n" + Loc.T("Self_ByUnknown")
+                : SelfWhat(e);
+        List<string> lines = [SelfWhat(e), Visible(by.Path)];
+        if (by.Parent is { } parent)
+            lines.Add(Loc.F("Self_ByParent", Visible(parent)));
+        if (by.User is { } user)
+            lines.Add(Loc.F("Self_ByUser", Visible(user)));
+        return string.Join("\n", lines);
     }
 
     private static (string When, string Milliseconds) Stamp(DateTimeOffset time)

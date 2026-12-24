@@ -7,6 +7,9 @@ public enum SelfEventKind
     Paused, Resumed, PinSet, PinChanged, KeyChanged, Emergency, Crashed, WindowCrashed,
 }
 
+/// <summary>Кто завершил службу или окно: программа, чем она запущена и от чьего имени.</summary>
+public sealed record Culprit(string Path, string? Parent, string? User);
+
 public sealed record SelfEvent : IJournalEntry
 {
     public required Guid Id { get; init; }
@@ -14,6 +17,8 @@ public sealed record SelfEvent : IJournalEntry
     public required DateTimeOffset LastTime { get; init; }
     public required SelfEventKind Kind { get; init; }
     public int Count { get; init; } = 1;
+    /// <summary>null, если виновник неизвестен или его в этом случае нет.</summary>
+    public Culprit? By { get; init; }
 
     /// <summary>Похоже на попытку убрать сторожа, а не на обычное действие хозяина.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -42,12 +47,14 @@ public sealed class SelfJournal(JournalFile<SelfEvent> file, TimeProvider? time 
 
     private List<SelfEvent> Events => _events ??= [.. file.Read(Limit)];
 
-    public void Add(SelfEventKind kind)
+    public void Add(SelfEventKind kind) => Add(kind, null);
+
+    public void Add(SelfEventKind kind, Culprit? by)
     {
         lock (_gate)
         {
             var now = _time.GetUtcNow();
-            var index = Events.FindLastIndex(e => e.Kind == kind);
+            var index = Events.FindLastIndex(e => e.Kind == kind && e.By == by);
             if (index >= 0 && Events[index] is { Merges: true } last && now - last.LastTime < MergeWithin && now >= last.LastTime)
             {
                 Events[index] = last with { LastTime = now, Count = last.Count + 1 };
@@ -55,7 +62,7 @@ public sealed class SelfJournal(JournalFile<SelfEvent> file, TimeProvider? time 
                 return;
             }
 
-            var added = new SelfEvent { Id = Guid.NewGuid(), Time = now, LastTime = now, Kind = kind };
+            var added = new SelfEvent { Id = Guid.NewGuid(), Time = now, LastTime = now, Kind = kind, By = by };
             Events.Add(added);
             if (Events.Count > Limit)
                 Events.RemoveAt(0);

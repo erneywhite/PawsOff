@@ -121,11 +121,28 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, SelfDef
             return;
         }
 
-        var previous = RunMarker.Set(Environment.ProcessPath!);
+        using var kills = new KillTrace(Path.Combine(options.DataDirectory, "kills.etl"), log.Write);
+        var (previous, previousPid) = RunMarker.Set(Environment.ProcessPath!);
         if (previous != PreviousRun.Finished)
         {
             log.Write(previous == PreviousRun.Crashed ? "прошлый раз служба упала" : "прошлый раз службу закрыли силой");
-            self.Add(previous == PreviousRun.Crashed ? SelfEventKind.Crashed : SelfEventKind.Killed);
+            if (previous == PreviousRun.Crashed)
+                self.Add(SelfEventKind.Crashed);
+        }
+
+        // В стороне: охрана не должна ждать чтения записи.
+        var traced = Task.Run(() =>
+        {
+            if (previous == PreviousRun.Killed)
+                self.Add(SelfEventKind.Killed, Named(kills.WhoKilled(previousPid)));
+            else
+                kills.Start();
+        }, CancellationToken.None);
+
+        Culprit? Named(Culprit? by)
+        {
+            log.Write(by is null ? "кто завершил, неизвестно" : $"завершил {by.Path}, запущен из {by.Parent}, от имени {by.User}");
+            return by;
         }
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -137,9 +154,11 @@ static async Task GuardAsync(ServiceOptions options, string[] arguments, SelfDef
             recovered = true;
             stop.Cancel();
         }, CancellationToken.None);
-        await RunAsync(guard, options, stop.Token, log.Write, access, () => recovered, self, defense);
+        await RunAsync(guard, options, stop.Token, log.Write, access, () => recovered, self, defense,
+            pid => Named(kills.WhoKilled(pid)));
         stop.Cancel();
         await emergency;
+        await traced;
         RunMarker.Clear();
         log.Write("служба остановлена");
     }
@@ -186,7 +205,7 @@ static IEnumerable<string> StopForGood()
 static async Task RunAsync(
     IGuard guard, ServiceOptions options, CancellationToken ct, Action<string>? log = null,
     AccessGate? access = null, Func<bool>? closeWindows = null,
-    SelfJournal? self = null, SelfDefense? defense = null)
+    SelfJournal? self = null, SelfDefense? defense = null, Func<int, Culprit?>? whoKilled = null)
 {
     log ??= Console.WriteLine;
     using var journal = new Journal(Path.Combine(options.DataDirectory, "journal.jsonl"), hold: !options.Console);
@@ -204,7 +223,13 @@ static async Task RunAsync(
         log("охрана поднимается дольше 15 секунд");
     // В консольном режиме окно запускает разработчик, служба за ним не следит.
     using var keeper = options.Console ? null : new AppKeeper(
-        options.AppPath, log, host.Resume, crashed => self?.Add(crashed ? SelfEventKind.WindowCrashed : SelfEventKind.WindowKilled));
+        options.AppPath, log, host.Resume, (crashed, pid) => ThreadPool.QueueUserWorkItem(_ =>
+        {
+            if (crashed)
+                self?.Add(SelfEventKind.WindowCrashed);
+            else
+                self?.Add(SelfEventKind.WindowKilled, whoKilled?.Invoke(pid));
+        }));
     if (keeper is not null)
     {
         host.PausedChanged += keeper.SetPaused;

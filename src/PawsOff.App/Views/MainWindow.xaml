@@ -129,7 +129,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Style="{StaticResource Cell}" FontSize="13"><Run Text="{Binding When, Mode=OneWay}" /><Run
                     Foreground="{DynamicResource Look.Muted}" Text="{Binding Milliseconds, Mode=OneWay}" /></TextBlock>
-                <TextBlock x:Name="What" Grid.Column="1" Style="{StaticResource Cell}" Margin="0,0,12,0" Text="{Binding What}" ToolTip="{Binding What}" />
+                <TextBlock x:Name="What" Grid.Column="1" Style="{StaticResource Cell}" Margin="0,0,12,0" Text="{Binding What}" ToolTip="{Binding Tip}" />
                 <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Margin="0,0,16,0" TextAlignment="Right" Text="{Binding Count}" />
                 <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Foreground="{DynamicResource Look.Text2}" Text="{Binding Answer}" ToolTip="{Binding Answer}" />
             </Grid>

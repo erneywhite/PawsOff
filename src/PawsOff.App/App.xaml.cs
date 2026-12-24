@@ -188,7 +188,7 @@ public partial class App : Application
         // О неверном PIN человек знает сам. Запас в минуту: после убийства службы окно открывается позже записи.
         if (_announced.Add(entry.Id) && entry.IsAttack && entry.Kind != SelfEventKind.WrongPin
             && entry.Time >= _startedAt.AddMinutes(-1) && _main.TrayBalloons)
-            _tray!.ShowBalloon(Loc.T("Self_" + entry.Kind));
+            _tray!.ShowBalloon(EventText.SelfDetails(entry));
     }
 
     private void UpdateTray() => _tray!.SetState(_main!.HasPending, _main.TrayText);

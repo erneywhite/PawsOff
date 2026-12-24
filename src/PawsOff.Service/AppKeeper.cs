@@ -12,7 +12,7 @@ namespace PawsOff.Service;
 /// служба, поэтому у администратора оно получает полные права: обычная программа не может ни закрыть
 /// его, ни нажать в нём кнопку. Команды по каналу служба принимает только от своих окон.
 /// </summary>
-public sealed class AppKeeper(string appPath, Action<string> log, Action resume, Action<bool> windowLost) : IDisposable
+public sealed class AppKeeper(string appPath, Action<string> log, Action resume, Action<bool, int> windowLost) : IDisposable
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -114,7 +114,7 @@ public sealed class AppKeeper(string appPath, Action<string> log, Action resume,
             RememberPids();
             // 0 это обычный выход, 0x40010004 Windows ставит при завершении сеанса.
             if (code is not (0 or 0x40010004))
-                windowLost(CrashRecord.Exists(appPath, DateTimeOffset.UtcNow.AddMilliseconds(window.StartedAt - now)));
+                windowLost(CrashRecord.Exists(appPath, DateTimeOffset.UtcNow.AddMilliseconds(window.StartedAt - now)), window.Pid);
             var delay = window.Delay.Next(TimeSpan.FromMilliseconds(now - window.StartedAt));
             window.NextStartAt = now + (long)delay.TotalMilliseconds;
             log($"окно в сеансе {session} закрылось, код 0x{code:X}, запуск через {delay.TotalSeconds:0} с");

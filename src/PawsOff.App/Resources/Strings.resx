@@ -281,6 +281,11 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="SelfAnswer_Killed" xml:space="preserve"><value>Started again and turned protection on</value></data>
   <data name="Self_WindowKilled" xml:space="preserve"><value>My window was killed</value></data>
   <data name="SelfAnswer_WindowKilled" xml:space="preserve"><value>Opened it again</value></data>
+  <data name="Self_KilledBy" xml:space="preserve"><value>{0} killed my service</value></data>
+  <data name="Self_WindowKilledBy" xml:space="preserve"><value>{0} killed my window</value></data>
+  <data name="Self_ByParent" xml:space="preserve"><value>Started from {0}</value></data>
+  <data name="Self_ByUser" xml:space="preserve"><value>User: {0}</value></data>
+  <data name="Self_ByUnknown" xml:space="preserve"><value>I couldn't find out who did it</value></data>
   <data name="Self_Paused" xml:space="preserve"><value>Protection turned off with the PIN</value></data>
   <data name="SelfAnswer_Paused" xml:space="preserve"><value>Let everyone read the files</value></data>
   <data name="Self_Resumed" xml:space="preserve"><value>Protection is back on</value></data>
