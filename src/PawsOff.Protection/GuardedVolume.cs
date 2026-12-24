@@ -13,7 +13,8 @@ namespace PawsOff.Protection;
 /// номер процесса известен раньше, чем ему уйдёт первый байт.
 /// </summary>
 /// <param name="allow">Номер процесса и путь внутри тома. Любой сбой внутри означает отказ.</param>
-internal sealed class GuardedVolume(string root, string userSid, Func<int, string, bool> allow) : FileSystemBase
+/// <param name="badge">Наш desktop.ini со значком папки; null, если значок показывать не надо.</param>
+internal sealed class GuardedVolume(string root, string userSid, Func<int, string, bool> allow, Func<string?>? badge = null) : FileSystemBase
 {
     private const uint DirectoryFile = 0x1; // FILE_DIRECTORY_FILE
     private const uint WriteData = 0x2, AppendData = 0x4;
@@ -25,6 +26,12 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     // Видимые права как у обычной папки пользователя: решает не ACL, а проверка программы.
     private readonly byte[] _security = Descriptor(
         $"O:{userSid}G:{userSid}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{userSid})");
+
+    private readonly byte[] _readOnly = Descriptor("O:SYG:SYD:P(A;;FA;;;SY)(A;;FR;;;WD)");
+
+    // Этот файл читают все, Проводник тоже: в нём только путь к значку. Среди данных программы его нет.
+    private string? Badge(string name) =>
+        name.Equals(@"\desktop.ini", StringComparison.OrdinalIgnoreCase) ? badge?.Invoke() : null;
 
     private sealed class Opened(SafeFileHandle handle, string path, bool directory)
     {
@@ -76,11 +83,12 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
 
     public override int GetSecurityByName(string name, out uint attributes, ref byte[] security)
     {
-        attributes = Native.GetFileAttributes(_root + name);
+        var ini = Badge(name);
+        attributes = Native.GetFileAttributes(ini ?? _root + name);
         if (attributes == Native.InvalidAttributes)
             return LastStatus();
         if (security is not null)
-            security = _security;
+            security = ini is null ? _security : _readOnly;
         return STATUS_SUCCESS;
     }
 
@@ -99,7 +107,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         node = desc = null!;
         normalized = null!;
         info = default;
-        if (!Allowed(name))
+        if (Badge(name) is not null || !Allowed(name))
             return STATUS_ACCESS_DENIED;
 
         var directory = (options & DirectoryFile) != 0;
@@ -128,6 +136,14 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         node = desc = null!;
         normalized = null!;
         info = default;
+        if (Badge(name) is { } ini)
+        {
+            if ((access & ~Native.ReadOnlyAccess) != 0)
+                return STATUS_ACCESS_DENIED;
+            return Finish(Native.CreateFile(ini, Native.GenericRead, Native.ShareRead, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero),
+                ini, false, out desc, out info);
+        }
+
         if (!Allowed(name))
             return STATUS_ACCESS_DENIED;
 
@@ -275,6 +291,8 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
 
     public override int Rename(object node, object desc, string from, string to, bool replace)
     {
+        if (Badge(from) is not null || Badge(to) is not null)
+            return STATUS_ACCESS_DENIED;
         if (!Native.MoveFileEx(_root + from, _root + to, replace ? 1u : 0u))
             return LastStatus();
         ((Opened)desc).Path = _root + to;

@@ -100,4 +100,14 @@ public static class NativeWindow
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out Rect value, int size);
+
+    /// <summary>Просит Проводник заново взять значок папки.</summary>
+    public static void RefreshFolder(string path)
+    {
+        const int updateItem = 0x2000, pathText = 5;
+        SHChangeNotify(updateItem, pathText, path, IntPtr.Zero);
+    }
+
+    [DllImport("shell32", CharSet = CharSet.Unicode)]
+    private static extern void SHChangeNotify(int change, int flags, string item, IntPtr other);
 }

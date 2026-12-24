@@ -24,6 +24,7 @@ public sealed class WinFspGuard : IGuard
     private Timer? _watch;
     private bool _stopped;
     private volatile bool _paused;
+    private volatile string? _badge;
 
     public event Action<DenialAttempt>? Denied;
     public event Action<ProcessKey>? ProcessExited;
@@ -75,6 +76,31 @@ public sealed class WinFspGuard : IGuard
         }
 
         _watch = new Timer(_ => Watch(), null, WatchEvery, WatchEvery);
+        _ = Task.Run(ShowBadge);
+    }
+
+    // Только после того, как папки закрыты: рисование занимает время, а охрана без значка обойдётся.
+    private void ShowBadge()
+    {
+        try
+        {
+            var badge = FolderBadge.Create(_mounts);
+            lock (_gate)
+            {
+                if (_stopped)
+                    return;
+                _badge = badge;
+                foreach (var vault in _vaults.Where(v => v.Status == ProtectionStatus.Protected))
+                {
+                    SystemFolders.MarkLink(vault.Config.ViewPath, custom: true);
+                    ProgramChanged?.Invoke(State(vault));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _log("значок папки не нарисован: " + ex.Message);
+        }
     }
 
     // Тома остаются на месте и пускают всех: если их снять, программы не найдут своих данных.
@@ -153,7 +179,8 @@ public sealed class WinFspGuard : IGuard
         if (Native.GetFileAttributes(mount) != Native.InvalidAttributes)
             Native.RemoveDirectory(mount);
 
-        var volume = new GuardedVolume(config.RealPath, config.UserSid, (pid, file) => Allow(vault, pid, file));
+        var volume = new GuardedVolume(config.RealPath, config.UserSid, (pid, file) => Allow(vault, pid, file),
+            () => _paused ? null : _badge);
         vault.Host = new FileSystemHost(volume) { FileSystemName = "PawsOff" };
         var status = vault.Host.Mount(mount, null, false, 0);
         if (status < 0)
@@ -163,6 +190,7 @@ public sealed class WinFspGuard : IGuard
         vault.Link = SystemFolders.HoldLink(config.ViewPath);
         if (!Linked(vault))
             throw new IOException($"Ссылка ведёт не туда: {config.ViewPath}");
+        SystemFolders.MarkLink(config.ViewPath, custom: _badge is not null);
         vault.Identity.GuardedFrom(DateTimeOffset.Now);
     }
 

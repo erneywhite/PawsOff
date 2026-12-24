@@ -126,4 +126,48 @@ public sealed class ProtectionTests : IDisposable
         Assert.All(Processes.Ancestry(Environment.ProcessId), p => Assert.NotEmpty(p.ImagePath));
         Assert.NotNull(Processes.Connections(Environment.ProcessId));
     }
+
+    // Ссылка со значком помечена «только чтение», такую Windows сама удалять не даёт.
+    [Fact]
+    public void RestoreRemovesMarkedLinkAndLeavesPlainFolder()
+    {
+        var (real, view) = (Path.Combine(_dir, "real"), Path.Combine(_dir, "view"));
+        Directory.CreateDirectory(real);
+        File.WriteAllText(Path.Combine(real, "x"), "1");
+        SystemFolders.CreateLink(view, Path.Combine(_dir, "mount"));
+        SystemFolders.MarkLink(view, custom: true);
+        Assert.True(File.GetAttributes(view).HasFlag(FileAttributes.ReadOnly | FileAttributes.ReparsePoint));
+        Assert.Null(VaultRestore.Run(real, view, Path.Combine(_dir, "mount")));
+        Assert.Equal("1", File.ReadAllText(Path.Combine(view, "x")));
+        Assert.False(File.GetAttributes(view).HasFlag(FileAttributes.ReadOnly));
+        Assert.False(File.Exists(Path.Combine(view, "desktop.ini")));
+    }
+
+    [Fact]
+    public void FolderIconIsSystemFolderWithPawInCorner()
+    {
+        var directory = Directory.CreateTempSubdirectory("pawsoff-badge").FullName;
+        try
+        {
+            var ini = FolderBadge.Create(directory);
+            Assert.Contains(Path.Combine(directory, "folder.ico") + ",0", File.ReadAllText(ini));
+            using var file = File.OpenRead(Path.Combine(directory, "folder.ico"));
+            var frames = System.Windows.Media.Imaging.BitmapDecoder.Create(file,
+                System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames;
+            Assert.Equal([16, 20, 24, 32, 40, 48, 64, 96, 128, 256], frames.Select(f => f.PixelWidth).Order());
+            if (Environment.GetEnvironmentVariable("PAWSOFF_RENDER") is { } render)
+                File.Copy(file.Name, Path.Combine(render, "folder.ico"), true);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public void BlendKeepsWhatIsUnderTransparentPart()
+    {
+        byte[] under = [10, 20, 30, 255, 10, 20, 30, 255, 0, 0, 0, 0], over = [9, 9, 9, 0, 200, 100, 50, 255, 200, 100, 50, 128];
+        Assert.Equal([10, 20, 30, 255, 200, 100, 50, 255, 200, 100, 50, 128], FolderBadge.Blend(under, over));
+    }
 }

@@ -76,12 +76,16 @@ public partial class App : Application
             _alerts.Clear();
             _main.Reset(programs, guard);
             UpdateTray();
+            foreach (var program in programs)
+                NativeWindow.RefreshFolder(program.DataPath);
         });
         _client.AccessChanged += access => Post(() => _main.SetAccess(access));
         _client.ProgramChanged += program => Post(() =>
         {
             _main.UpdateProgram(program);
             UpdateTray();
+            // Лапа на папке видна, только пока охрана включена. Служба до Проводника не достаёт: она в другом сеансе.
+            NativeWindow.RefreshFolder(program.DataPath);
         });
         _client.EventChanged += entry => Post(() => OnEvent(entry));
         _client.SelfChanged += entry => Post(() => OnSelf(entry));

@@ -86,6 +86,10 @@ public static class SystemFolders
             throw new IOException($"Ссылка не создалась: {path}", Native.LastError());
     }
 
+    /// <summary>Без этой отметки на самой ссылке Проводник не станет искать в папке desktop.ini.</summary>
+    internal static void MarkLink(string path, bool custom) =>
+        Native.SetFileAttributes(path, (uint)(FileAttributes.Directory | (custom ? FileAttributes.ReadOnly : 0)));
+
     /// <summary>Пока описатель открыт, ссылку нельзя ни удалить, ни переименовать.</summary>
     internal static SafeFileHandle HoldLink(string path)
     {

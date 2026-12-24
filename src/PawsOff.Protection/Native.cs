@@ -9,6 +9,8 @@ internal static class Native
 {
     public const uint GenericRead = 0x80000000, Execute = 0x20, Synchronize = 0x100000, Delete = 0x10000,
         WriteDac = 0x40000, WriteAttributes = 0x100;
+    /// <summary>Чтение, запуск и ожидание: с такими правами файл не изменить.</summary>
+    public const uint ReadOnlyAccess = 0x1200A9;
     public const uint ShareRead = 1, ShareWrite = 2, ShareDelete = 4, ShareAll = 7;
     public const uint CreateNew = 1, OpenExisting = 3;
     public const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000, PosixSemantics = 0x01000000;
@@ -22,6 +24,10 @@ internal static class Native
 
     [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "GetFileAttributesW")]
     public static extern uint GetFileAttributes(string path);
+
+    [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "SetFileAttributesW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetFileAttributes(string path, uint attributes);
 
     [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "MoveFileExW")]
     [return: MarshalAs(UnmanagedType.Bool)]

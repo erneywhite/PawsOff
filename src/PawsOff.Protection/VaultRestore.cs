@@ -19,7 +19,10 @@ public static class VaultRestore
         {
             // RemoveDirectory убирает только саму ссылку. Чужую папку на этом месте отодвигаем, не удаляя.
             if (linked)
+            {
+                SystemFolders.MarkLink(view, custom: false); // с отметкой Windows ссылку не удалит
                 Native.RemoveDirectory(view);
+            }
             else if (Native.GetFileAttributes(view) != Native.InvalidAttributes)
                 Directory.Move(view, $"{view}.foreign-{DateTime.Now:yyyyMMdd-HHmmss}");
             Move(real, view);

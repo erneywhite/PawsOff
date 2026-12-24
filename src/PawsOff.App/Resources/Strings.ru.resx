@@ -108,10 +108,10 @@
   <data name="Ago_Minutes" xml:space="preserve"><value>{0} мин назад</value></data>
   <data name="Ago_Hours" xml:space="preserve"><value>{0} ч назад</value></data>
   <data name="Sign_Unsigned" xml:space="preserve"><value>без подписи</value></data>
-  <data name="Sign_JustAppeared" xml:space="preserve"><value>только что появилась</value></data>
+  <data name="Sign_JustAppeared" xml:space="preserve"><value>только что появился</value></data>
   <data name="Sign_FromDownloads" xml:space="preserve"><value>из Загрузок или Temp</value></data>
-  <data name="Sign_LoginKey" xml:space="preserve"><value>полезла за ключом входа</value></data>
-  <data name="Sign_Script" xml:space="preserve"><value>запустил скрипт</value></data>
+  <data name="Sign_LoginKey" xml:space="preserve"><value>полез за ключом входа</value></data>
+  <data name="Sign_Script" xml:space="preserve"><value>запущен скриптом</value></data>
   <data name="Tab_Guard" xml:space="preserve"><value>Охрана</value></data>
   <data name="Guard_Closed" xml:space="preserve"><value>Закрыто {0} из {1}</value></data>
   <data name="Guard_Empty" xml:space="preserve"><value>Пока ничего не охраняется</value></data>
@@ -144,7 +144,7 @@
   <data name="Guard_Recent" xml:space="preserve"><value>Последние отказы</value></data>
   <data name="Guard_AllJournal" xml:space="preserve"><value>Весь журнал</value></data>
   <data name="SignShort_Unsigned" xml:space="preserve"><value>без подписи</value></data>
-  <data name="SignShort_JustAppeared" xml:space="preserve"><value>новая</value></data>
+  <data name="SignShort_JustAppeared" xml:space="preserve"><value>новый</value></data>
   <data name="SignShort_FromDownloads" xml:space="preserve"><value>из Загрузок</value></data>
   <data name="SignShort_LoginKey" xml:space="preserve"><value>ключ входа</value></data>
   <data name="SignShort_Script" xml:space="preserve"><value>скрипт</value></data>
@@ -152,8 +152,8 @@
   <data name="Outcome_Pending" xml:space="preserve"><value>ждёт решения</value></data>
   <data name="Outcome_Denied" xml:space="preserve"><value>доступ закрыт</value></data>
   <data name="Outcome_Quarantine" xml:space="preserve"><value>в карантине</value></data>
-  <data name="Outcome_ReleaseWithoutAccess" xml:space="preserve"><value>отпущена</value></data>
-  <data name="Outcome_KeepFrozen" xml:space="preserve"><value>заморожена</value></data>
+  <data name="Outcome_ReleaseWithoutAccess" xml:space="preserve"><value>отпущен</value></data>
+  <data name="Outcome_KeepFrozen" xml:space="preserve"><value>заморожен</value></data>
   <data name="Journal_Pushed" xml:space="preserve"><value>{0} лез в {1}</value></data>
   <data name="Journal_Refused" xml:space="preserve"><value>{0} не пустили в {1}</value></data>
   <data name="Journal_How" xml:space="preserve"><value>Как это было</value></data>
