@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- Лапа для 16 и 24 px: четыре пальца, без скважины -->
+<g fill="#FFC31A" stroke="#FFC31A" stroke-width="32" stroke-linejoin="round"><rect x="128" y="160" width="16" height="32" rx="3.2"/><rect x="160" y="144" width="16" height="32" rx="3.2"/><rect x="192" y="144" width="16" height="32" rx="3.2"/><rect x="224" y="160" width="16" height="32" rx="3.2"/><path d="M164.8 192 H203.2 Q224 201.6 224 224 Q224 240 208 240 H160 Q144 240 144 224 Q144 201.6 164.8 192 Z"/></g>
+<g fill="#242326"><rect x="128" y="160" width="16" height="32" rx="3.2"/><rect x="160" y="144" width="16" height="32" rx="3.2"/><rect x="192" y="144" width="16" height="32" rx="3.2"/><rect x="224" y="160" width="16" height="32" rx="3.2"/><path d="M164.8 192 H203.2 Q224 201.6 224 224 Q224 240 208 240 H160 Q144 240 144 224 Q144 201.6 164.8 192 Z"/></g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- Жёлтый замок из списка программ -->
+<rect x="116" y="116" width="140" height="140" rx="34" fill="#242326"/>
+<rect x="126" y="126" width="120" height="120" rx="25" fill="#FFC31A"/>
+<path fill="#242326" transform="translate(186 169) scale(0.92)" d="M-11 24 A27.5 27.5 0 1 1 11 24 L24.5 64 Q25.5 67 22 67 H-22 Q-25.5 67 -24.5 64 Z"/>
+</svg>
