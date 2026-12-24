@@ -430,4 +430,6 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Toast_Close" xml:space="preserve"><value>Close</value></data>
   <data name="Settings_Muted" xml:space="preserve"><value>Programs I don't notify about</value></data>
   <data name="Settings_Unmute" xml:space="preserve"><value>Notify about all</value></data>
+  <data name="Toast_KilledBroken" xml:space="preserve"><value>I restarted, but protection is not back on everywhere yet.</value></data>
+  <data name="Toast_WindowKilledBroken" xml:space="preserve"><value>I opened it again.</value></data>
 </root>

@@ -19,7 +19,8 @@ public sealed record MutedToast(MutedProgram Program) : Toast;
 /// <param name="Name">null, если речь обо всей охране.</param>
 public sealed record GuardOnToast(string? Name) : Toast;
 
-public sealed record SelfToast(SelfEvent Event) : Toast;
+/// <param name="Broken">Охрана включена не у всех: «снова включена» говорить нельзя.</param>
+public sealed record SelfToast(SelfEvent Event, bool Broken = false) : Toast;
 
 /// <param name="Problem">null, если причины у программ разные или своих слов для неё нет.</param>
 public sealed record FailedToast(IReadOnlyList<string> Ids, IReadOnlyList<string> Names, string? Problem) : Toast;
@@ -126,8 +127,15 @@ public sealed class ToastQueue(Func<bool> isBusy)
             Show(new DeniedToast([item], false));
     }
 
-    public void Self(SelfEvent e)
+    /// <summary>Повторы служба сводит в одну запись с растущим счётчиком, и о каждом говорим заново.</summary>
+    public void Self(SelfEvent e, bool fresh)
     {
+        var before = _seen.GetValueOrDefault(e.Id);
+        _seen[e.Id] = e.Count;
+        // О неверном PIN человек знает сам.
+        var tell = e.IsAttack && e.Kind != SelfEventKind.WrongPin || e.Kind == SelfEventKind.Resumed;
+        if (!fresh || !tell || e.Count <= before || Current is SelfToast now && now.Event.Id == e.Id || _self.Any(s => s.Id == e.Id))
+            return;
         if (e.Kind == SelfEventKind.Resumed)
             _resumed = true;
         else
@@ -147,6 +155,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
                 _failures[state.Id] = new() { State = state };
             else
                 known.State = state;
+            RefreshSelf();
             if (Current is FailedToast shown && shown.Ids.Contains(state.Id) && MakeFailed(shown.Ids) is var now && now.Problem != shown.Problem)
             {
                 Current = now;
@@ -158,6 +167,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
 
         if (!_failures.Remove(state.Id))
             return;
+        RefreshSelf();
         var ids = Current switch { FailedToast f => f.Ids, StillFailedToast s => s.Ids, _ => _still?.Ids };
         if (ids?.Contains(state.Id) != true)
             return;
@@ -195,6 +205,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         var gone = _failures.Keys.Except(ids).ToArray();
         foreach (var id in gone)
             _failures.Remove(id);
+        RefreshSelf();
         if (_still?.Ids.Intersect(gone).Any() == true)
             _still = null;
         if ((Current switch { FailedToast f => f.Ids, StillFailedToast s => s.Ids, _ => [] }).Intersect(gone).Any())
@@ -282,6 +293,15 @@ public sealed class ToastQueue(Func<bool> isBusy)
         Hide();
     }
 
+    // После перезапуска службы о сбое узнаём чуть позже, чем об убийстве.
+    private void RefreshSelf()
+    {
+        if (Current is not SelfToast shown || shown.Broken == _failures.Count > 0)
+            return;
+        Current = shown with { Broken = !shown.Broken };
+        Changed?.Invoke(ToastChange.Refreshed);
+    }
+
     private static bool IsDue(Failure f) => f.Age >= RepairTime;
 
     private string[] Names(IEnumerable<string> ids) => [.. ids.Select(id => _failures[id].State.Name)];
@@ -321,7 +341,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     private void Next()
     {
         if (_self.TryDequeue(out var self))
-            Show(new SelfToast(self));
+            Show(new SelfToast(self, _failures.Count > 0));
         else if (_still is { } still)
         {
             _still = null;

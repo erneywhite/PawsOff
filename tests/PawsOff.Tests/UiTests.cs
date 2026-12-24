@@ -281,12 +281,21 @@ public class WindowTests
             ("killed", new SelfToast(Self(SelfEventKind.Killed, new(@"C:\Windows\System32\taskkill.exe", @"C:\Windows\System32\cmd.exe", "User")))),
             ("killed-long", new SelfToast(Self(SelfEventKind.WindowKilled, new(strange.Program.Path, strange.Program.Path, new string('U', 60))))),
             ("killed-unknown", new SelfToast(Self(SelfEventKind.Killed, null))),
+            ("killed-broken", new SelfToast(Self(SelfEventKind.Killed, null), true)),
             ("pin", new SelfToast(Self(SelfEventKind.PinLocked, null))),
             ("failed", new FailedToast(["t"], ["Telegram"], GuardProblem.NoDriver)),
             ("failed-many", new FailedToast(["t", "s"], ["Telegram", strange.Target], null)),
             ("still", new StillFailedToast(["t"], ["Telegram"])),
             ("on", new GuardOnToast("Telegram")),
         ];
+        foreach (var (side, light) in new[] { (16, false), (24, true), (32, false) })
+        {
+            var icon = StateMark.DrawDown(side, light);
+            Assert.Equal(side, BitmapFrame.Create(new MemoryStream(icon)).PixelWidth);
+            if (Environment.GetEnvironmentVariable("PAWSOFF_RENDER") is { Length: > 0 } folder)
+                File.WriteAllBytes(Path.Combine(folder, $"tray-down-{side}.png"), icon);
+        }
+
         var problems = new List<string>();
         foreach (var (theme, language) in new[] { ("Dark", "ru"), ("Light", "en") })
         {

@@ -11,7 +11,6 @@ namespace PawsOff.App;
 public partial class App : Application
 {
     private readonly DateTimeOffset _startedAt = DateTimeOffset.Now;
-    private readonly HashSet<Guid> _announced = [];
     private Mutex? _instance;
     private System.Windows.Interop.HwndSource? _openRequests;
     private IGuardClient? _client;
@@ -222,13 +221,9 @@ public partial class App : Application
     private void OnSelf(SelfEvent entry)
     {
         _main!.UpdateSelf(entry);
-        // О неверном PIN человек знает сам. Запас в минуту: после убийства службы окно открывается позже записи.
-        if (_announced.Add(entry.Id) && (entry.IsAttack && entry.Kind != SelfEventKind.WrongPin || entry.Kind == SelfEventKind.Resumed)
-            && entry.Time >= _startedAt.AddMinutes(-1))
-        {
-            _toasts.Self(entry);
-            _toastWindow!.Wake();
-        }
+        // Запас в минуту: после убийства службы окно открывается позже записи.
+        _toasts.Self(entry, entry.LastTime >= _startedAt.AddMinutes(-1));
+        _toastWindow!.Wake();
     }
 
     private void OnToast(ToastAction action, Toast toast)

@@ -234,7 +234,7 @@ public class ToastTests
     public void Killed_service_goes_first_and_denials_follow()
     {
         Deny(Chrome);
-        _queue.Self(Killed());
+        _queue.Self(Killed(), true);
         Assert.IsType<SelfToast>(_queue.Current);
         Deny(Steam);
         Assert.IsType<SelfToast>(_queue.Current);
@@ -244,11 +244,47 @@ public class ToastTests
     }
 
     [Fact]
+    public void Killed_service_does_not_claim_protection_while_something_is_broken()
+    {
+        Loc.Use("ru");
+        string Note() => ToastView.For(_queue.Current!).Note;
+        _queue.Self(Killed(), true);
+        Assert.Contains("охрана снова включена", Note());
+        _queue.Program(State("a", ProtectionStatus.Error));
+        Assert.DoesNotContain("снова включена", Note());
+        _queue.Program(State("a", ProtectionStatus.Protected));
+        Assert.Contains("охрана снова включена", Note());
+        _queue.Program(State("a", ProtectionStatus.Error));
+        _queue.Keep([]);
+        Assert.Contains("охрана снова включена", Note());
+    }
+
+    [Fact]
+    public void Every_new_kill_is_told_but_the_same_one_only_once()
+    {
+        var kill = Killed();
+        _queue.Self(kill, true);
+        Wait(16);
+        // Служба прислала журнал ещё раз.
+        _queue.Self(kill, true);
+        Wait(1);
+        Assert.Null(_queue.Current);
+        _queue.Self(kill with { Count = 2 }, true);
+        Assert.IsType<SelfToast>(_queue.Current);
+        _queue.Self(kill with { Count = 3 }, true);
+        Wait(17);
+        Assert.Null(_queue.Current);
+        _queue.Self(Killed(), false);
+        _queue.Self(Killed() with { Kind = SelfEventKind.WrongPin }, true);
+        Assert.Null(_queue.Current);
+    }
+
+    [Fact]
     public void Failure_pushed_out_by_a_kill_comes_back()
     {
         _queue.Program(State("a", ProtectionStatus.Error));
         Wait(16);
-        _queue.Self(Killed());
+        _queue.Self(Killed(), true);
         Wait(16);
 
         Assert.IsType<FailedToast>(_queue.Current);
