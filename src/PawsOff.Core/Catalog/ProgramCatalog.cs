@@ -24,6 +24,12 @@ public sealed record CatalogEntry
     /// <summary>Возможные пути exe, в порядке предпочтения.</summary>
     public required IReadOnlyList<string> Exe { get; init; }
 
+    /// <summary>Другие программы того же издателя, которым нужны те же данные. Пути от папки exe.</summary>
+    public IReadOnlyList<string> Helpers { get; init; } = [];
+
+    /// <summary>Папки, откуда программа берёт плагины и куда может писать любой. Только общие для всех переменные.</summary>
+    public IReadOnlyList<string> Plugins { get; init; } = [];
+
     /// <summary>Файлы и папки с данными входа. %EXEDIR% это папка, где лежит сама программа: так хранит данные portable.</summary>
     public required IReadOnlyList<string> Data { get; init; }
 

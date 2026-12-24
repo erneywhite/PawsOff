@@ -1,4 +1,5 @@
 using PawsOff.Core;
+using PawsOff.Core.Catalog;
 using PawsOff.Protection;
 
 namespace PawsOff.Tests;
@@ -29,6 +30,16 @@ public sealed class ExeMaskTests
         Assert.Empty(ExeMask.For(@"D:\Portable\Discord.exe", Templates));
         Assert.Empty(ExeMask.For(@"C:\x\Telegram.exe", [@"%APPDATA%\Telegram Desktop\Telegram.exe"]));
         Assert.Empty(ExeMask.For(@"C:\x\a.exe", [@"%APPDATA%\x\*.exe"]));
+    }
+
+    [Fact]
+    public void Helper_is_let_in_only_at_its_own_place()
+    {
+        var helpers = ExeMask.Helpers(@"C:\Program Files\obs-studio\bin\64bit\obs64.exe", ProgramCatalog.Load().Single(e => e.Id == "obs").Helpers);
+        bool Known(string path) => helpers.Any(h => ExeMask.Matches(h, path));
+        Assert.True(Known(@"C:\Program Files\obs-studio\obs-plugins\64bit\obs-browser-page.exe"));
+        Assert.False(Known(@"C:\Temp\obs-plugins\64bit\obs-browser-page.exe"));
+        Assert.False(Known(@"C:\Program Files\obs-studio\bin\64bit\obs-ffmpeg-mux.exe"));
     }
 
     [Fact]

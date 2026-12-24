@@ -52,7 +52,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     }
 
     public override int ExceptionHandler(Exception ex) =>
-        (ex.HResult & 0xFFFF0000) == 0x80070000 ? NtStatusFromWin32((uint)ex.HResult & 0xFFFF) : STATUS_UNEXPECTED_IO_ERROR;
+        (ex.HResult & 0xFFFF0000) == 0x80070000 ? Status((uint)ex.HResult & 0xFFFF) : STATUS_UNEXPECTED_IO_ERROR;
 
     public override int Init(object host0)
     {
@@ -403,5 +403,16 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
 
     private static ulong RoundUp(ulong size) => (size + AllocationUnit - 1) / AllocationUnit * AllocationUnit;
 
-    private static int LastStatus() => NtStatusFromWin32((uint)Marshal.GetLastWin32Error());
+    private static int LastStatus() => Status((uint)Marshal.GetLastWin32Error());
+
+    // Этих кодов WinFsp не знает и отдаёт программе мусор. OBS из-за 80 не запускался: он создаёт папку,
+    // которая уже есть, и ждёт обычного ответа «уже есть».
+    internal static int Status(uint error) => error switch
+    {
+        80 => unchecked((int)0xC0000035), // STATUS_OBJECT_NAME_COLLISION
+        39 => unchecked((int)0xC000007F), // STATUS_DISK_FULL
+        225 => unchecked((int)0xC0000906), // STATUS_VIRUS_INFECTED
+        303 => unchecked((int)0xC0000056), // STATUS_DELETE_PENDING
+        _ => NtStatusFromWin32(error),
+    };
 }

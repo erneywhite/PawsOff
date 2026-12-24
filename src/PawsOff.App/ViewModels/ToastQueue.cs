@@ -32,6 +32,9 @@ public sealed record StillFailedToast(IReadOnlyList<string> Ids, IReadOnlyList<s
 /// <summary>Phoenix запустили без параметра, и вход лежит там, где его видят все.</summary>
 public sealed record PlainStartToast(string Id) : Toast;
 
+/// <summary>В программе незнакомый плагин, и к её же файлам её не пустили.</summary>
+public sealed record PluginToast(string Id, string Name, IReadOnlyList<KnownModule> Plugins) : Toast;
+
 public enum ToastChange { Shown, Bumped, Refreshed, Hidden }
 
 /// <summary>
@@ -71,6 +74,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     private readonly HashSet<Guid> _repeats = [];
     private StillFailedToast? _still;
     private PlainStartToast? _plain;
+    private PluginToast? _plugin;
     private bool _resumed;
     private TimeSpan _left, _total, _age, _rest, _overGame;
 
@@ -92,7 +96,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     public event Action<ToastChange>? Changed;
     public event Action<IReadOnlyList<MutedProgram>>? MutedChanged;
 
-    private bool HasNext => _plain is not null || _still is not null || _self.Count > 0 || _resumed || _waiting.Count > 0;
+    private bool HasNext => _plugin is not null || _plain is not null || _still is not null || _self.Count > 0 || _resumed || _waiting.Count > 0;
 
     public static bool CanMute(MutedProgram program) =>
         // Неподписанный файл по тому же пути может подменить кто угодно.
@@ -106,7 +110,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         _seen[e.Id] = e.Attempts;
         var count = e.Attempts - before;
         var program = new MutedProgram(e.Process.ImagePath, e.Process.Publisher);
-        if (!fresh || e.Frozen || count <= 0 || !TellDenied || Muted.Any(m => m.Same(program)))
+        if (!fresh || e.Frozen || count <= 0 || !TellDenied || Muted.Any(m => m.Same(program)) || IsPlugin(e))
             return;
 
         var item = new DeniedItem(program, target, count, e.Id);
@@ -136,8 +140,36 @@ public sealed class ToastQueue(Func<bool> isBusy)
             Changed?.Invoke(ToastChange.Bumped);
         }
         // Ошибка охраны важнее, отказ останется в журнале.
-        else if (Current is not (FailedToast or StillFailedToast or PlainStartToast))
+        else if (Current is not (FailedToast or StillFailedToast or PlainStartToast or PluginToast))
             Show(new DeniedToast([item], false));
+    }
+
+    // Об этом отказе говорит своё уведомление, с кнопкой.
+    private bool IsPlugin(DenialEvent e) => e.Reason == DenialReason.ForeignModule
+        && (Current as PluginToast ?? _plugin)?.Plugins.Any(p => p.Path.Equals(e.Detail, StringComparison.OrdinalIgnoreCase)) == true;
+
+    /// <summary>Служба присылает это при каждом запуске программы: её опять не пустили, и человек должен знать почему.</summary>
+    public void Plugins(ProtectedProgramState state)
+    {
+        if (state.NewPlugins.Count == 0)
+        {
+            if (_plugin?.Id == state.Id)
+                _plugin = null;
+            if (Current is PluginToast old && old.Id == state.Id)
+                Hide();
+            return;
+        }
+
+        var toast = new PluginToast(state.Id, state.Name, state.NewPlugins);
+        if (Current is PluginToast shown && shown.Id == state.Id)
+        {
+            Show(toast, ToastChange.Refreshed);
+            return;
+        }
+
+        _plugin = toast;
+        if (Current is not (SelfToast or FailedToast or PluginToast) && !isBusy())
+            Next();
     }
 
     public void PlainStart(string id)
@@ -363,6 +395,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         if (Current is DeniedToast denied)
             _waiting.InsertRange(0, denied.Items);
         _plain ??= Current as PlainStartToast;
+        _plugin ??= Current as PluginToast;
         Hide();
     }
 
@@ -397,6 +430,11 @@ public sealed class ToastQueue(Func<bool> isBusy)
     {
         if (_self.TryDequeue(out var self))
             Show(new SelfToast(self, _failures.Count > 0, _repeats.Remove(self.Id)));
+        else if (_plugin is { } plugin)
+        {
+            _plugin = null;
+            Show(plugin);
+        }
         else if (_plain is { } plain)
         {
             _plain = null;

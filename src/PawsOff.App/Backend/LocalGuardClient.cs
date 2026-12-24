@@ -66,7 +66,7 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
                 Found("telegram", [home + @"\AppData\Roaming\Telegram Desktop\tdata", @"D:\Portable\Telegram\tdata", .. more]),
                 Found("chrome", home + @"\AppData\Local\Google\Chrome\User Data"),
                 Found("steam", @"C:\Program Files (x86)\Steam\config"),
-                Found("obs", home + @"\AppData\Roaming\obs-studio"),
+                Found("chatterino", home + @"\AppData\Roaming\Chatterino2"),
                 Found("ssh", home + @"\.ssh"),
                 Found("claude-code", home + @"\.claude"),
                 Found("filezilla", home + @"\AppData\Roaming\FileZilla"),
@@ -95,6 +95,8 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         ProgramsFound?.Invoke(_registry.Get(User, fresh: false));
         return result;
     }
+
+    public Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin) => AskAsync(() => _host.Trust(id, hashes, pin));
 
     private async Task MoveAsync()
     {

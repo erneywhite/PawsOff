@@ -27,6 +27,10 @@ public static class ExeMask
         return masks.Any(m => Matches(m, exe)) ? masks : [];
     }
 
+    /// <summary>Точные пути помощников: у OBS встроенный браузер это отдельный exe.</summary>
+    public static IReadOnlyList<string> Helpers(string exe, IEnumerable<string> helpers) =>
+        Path.GetDirectoryName(exe) is { } folder ? [.. helpers.Select(h => Path.GetFullPath(h, folder))] : [];
+
     public static bool Matches(string mask, string path)
     {
         var (left, right) = (mask.Split('\\'), path.Split('\\'));

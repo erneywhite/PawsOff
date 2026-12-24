@@ -4,6 +4,7 @@ using Fsp;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using PawsOff.Core;
+using PawsOff.Core.Catalog;
 
 namespace PawsOff.Protection;
 
@@ -46,6 +47,7 @@ public sealed class WinFspGuard : IGuard
         public ProtectionStatus Status = ProtectionStatus.Off;
         public string? Problem;
         public long RetryAt;
+        public volatile IReadOnlyList<KnownModule> NewPlugins = [];
     }
 
     /// <param name="data">Папка службы, закрытая от всех, кроме SYSTEM.</param>
@@ -67,13 +69,61 @@ public sealed class WinFspGuard : IGuard
         _vaults = [.. config.Vaults.Select(Create)];
     }
 
-    private Vault Create(VaultConfig v) => new(v, new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks));
+    private Vault Create(VaultConfig v)
+    {
+        var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks) { Plugins = new(v.Plugins, v.Modules) };
+        var vault = new Vault(v, identity);
+        // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.
+        identity.PluginsChecked += found => ThreadPool.QueueUserWorkItem(_ => Tell(vault, found));
+        return vault;
+    }
+
+    private void Tell(Vault vault, IReadOnlyList<KnownModule> found)
+    {
+        if (found.Count == 0 && vault.NewPlugins.Count == 0)
+            return;
+        vault.NewPlugins = found;
+        foreach (var plugin in found)
+            _log($"{vault.Config.Id}: незнакомый плагин без подписи {plugin.Path}");
+        Set(vault, vault.Status, vault.Problem, always: true);
+    }
+
+    public GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes)
+    {
+        lock (_gate)
+        {
+            if (_vaults.FirstOrDefault(v => v.Config.Id == id && IsWanted(v)) is not { } vault)
+                return new(false, GuardProblem.Unknown);
+            // Только то, что человек видел: рядом мог успеть появиться ещё один плагин.
+            var known = vault.NewPlugins.Where(p => p.Hash.Length > 0 && hashes.Contains(p.Hash)).ToArray();
+            if (known.Length == 0)
+                return new(false, GuardProblem.Unknown);
+            var before = vault.Config;
+            // Прошлую версию того же файла забываем: в ней могли найти дыру.
+            vault.Config = before with { Modules = [.. before.Modules.Where(m => !known.Any(k => k.Path.Equals(m.Path, StringComparison.OrdinalIgnoreCase))), .. known] };
+            if (Save() is { } failed)
+            {
+                vault.Config = before;
+                return failed;
+            }
+
+            vault.Identity.Plugins = new(vault.Config.Plugins, vault.Config.Modules);
+            vault.NewPlugins = [.. vault.NewPlugins.Except(known)];
+            Set(vault, vault.Status, vault.Problem, always: true);
+            return GuardActionResult.Ok;
+        }
+    }
 
     /// <summary>Настройки, как они есть сейчас, вместе с добавленным на ходу.</summary>
     public GuardConfig Config => _config with { Vaults = [.. _vaults.Select(v => v.Config)] };
 
     /// <summary>Все папки, на месте которых может стоять наша ссылка, и те, что ещё не вернулись, тоже.</summary>
     public IReadOnlyList<string> Places => [.. _vaults.Where(v => v.Config.Stage != VaultStage.Taking).Select(v => v.Config.ViewPath)];
+
+    /// <summary>Где на самом деле файл, который программа видит по этому пути. Себя охрана тоже не пускает.</summary>
+    public string RealPath(string path) =>
+        _vaults.FirstOrDefault(v => v.Config.Stage != VaultStage.Taking && DataLocator.Contains(v.Config.ViewPath, path)) is { Config: var c }
+            ? c.RealPath + path[c.ViewPath.Length..] : path;
 
     /// <summary>Чьи папки под охраной: SID пользователя и имена его программ.</summary>
     public ILookup<string, string> Owners => _vaults.Where(IsWanted).ToLookup(v => v.Config.UserSid, v => v.Config.Id);
@@ -103,7 +153,7 @@ public sealed class WinFspGuard : IGuard
     private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem);
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)] };
 
     public void Start()
     {
@@ -206,6 +256,8 @@ public sealed class WinFspGuard : IGuard
             {
                 Id = request.Id, Name = request.Name, Kind = request.Kind, RealPath = real, ViewPath = request.DataPath,
                 Exe = request.Exe, Masks = request.Masks, Publisher = request.Publisher, UserSid = request.User, Stage = VaultStage.Taking,
+                // Эти плагины уже работали с открытыми данными: отказ им ничего бы не спас, а программу сломал бы.
+                Plugins = request.Plugins, Modules = PawsOff.Protection.Plugins.Unsigned(request.Plugins),
             });
             _vaults = [.. before, vault];
             if (Save() is { } notSaved)

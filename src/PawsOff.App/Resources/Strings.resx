@@ -624,4 +624,20 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Problem_Declined" xml:space="preserve"><value>Without the new start option I can't lock the Phoenix sign-in, so I'm not guarding it yet. I haven't changed anything.</value></data>
   <data name="Toast_Plain" xml:space="preserve"><value>The Phoenix sign-in is exposed again</value></data>
   <data name="Toast_PlainNote" xml:space="preserve"><value>It was started without my option, so the sign-in may be back in Credential Manager. Quit Phoenix, open it from its shortcut and sign in again.</value></data>
+  <data name="Toast_Plugin" xml:space="preserve"><value>New plugin in {0}</value></data>
+  <data name="Toast_Plugins" xml:space="preserve"><value>New plugins in {0}</value></data>
+  <data name="Toast_PluginNote" xml:space="preserve"><value>It isn't signed, so I'm keeping {0} away from its files. If you didn't install this plugin, delete it.</value></data>
+  <data name="Toast_PluginsNote" xml:space="preserve"><value>They aren't signed, so I'm keeping {0} away from its files. If you didn't install these plugins, delete them.</value></data>
+  <data name="Plugin_Mine" xml:space="preserve"><value>It's my plugin</value></data>
+  <data name="Plugin_MineMany" xml:space="preserve"><value>They're my plugins</value></data>
+  <data name="Pin_TrustTitle" xml:space="preserve"><value>Allow this plugin in {0}?</value></data>
+  <data name="Pin_TrustTitleMany" xml:space="preserve"><value>Allow these plugins in {0}?</value></data>
+  <data name="Pin_TrustNote" xml:space="preserve"><value>A plugin sees everything the program sees, your sign-in included. If it changes, I'll ask again. After the PIN, close {0} and open it again.</value></data>
+  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Plugins see everything the program sees, your sign-in included. If they change, I'll ask again. After the PIN, close {0} and open it again.</value></data>
+  <data name="Pin_TrustButton" xml:space="preserve"><value>Allow</value></data>
+  <data name="Page_Plugin" xml:space="preserve"><value>There's a new unsigned plugin: {0}. Until you tell me it's yours, I'm keeping {1} away from its files.</value></data>
+  <data name="Page_Plugins" xml:space="preserve"><value>There are new unsigned plugins: {0}. Until you tell me they're yours, I'm keeping {1} away from its files.</value></data>
+  <data name="Detail_Plugins" xml:space="preserve"><value>Plugins I trust</value></data>
+  <data name="Risk_Streaming" xml:space="preserve"><value>With your stream key someone can go live on your channel. If it may have leaked, reset the key on Twitch or YouTube and reconnect your account in the program.</value></data>
+  <data name="Steal_Streaming" xml:space="preserve"><value>stream key</value></data>
 </root>

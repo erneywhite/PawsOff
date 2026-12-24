@@ -220,6 +220,14 @@
                                             Visibility="{Binding Page.HasSay, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
                                         <TextBlock MaxWidth="720" HorizontalAlignment="Left" LineHeight="20" TextWrapping="Wrap" Text="{Binding Page.Say, Mode=OneWay}" />
                                     </Border>
+                                    <Border Padding="16" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1"
+                                            Visibility="{Binding Page.HasPlugin, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
+                                        <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                                            <TextBlock LineHeight="20" TextWrapping="Wrap" Text="{Binding Page.PluginSay, Mode=OneWay}" />
+                                            <Button x:Name="TrustButton" Style="{StaticResource Look.Button}" Margin="0,12,0,0" HorizontalAlignment="Left" Click="OnTrust"
+                                                    Content="{Binding Page.PluginMine, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Border>
                                     <Border Padding="12,16" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1"
                                             Visibility="{Binding Page.HasChoice, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
                                         <Grid>

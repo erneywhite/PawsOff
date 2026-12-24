@@ -65,7 +65,7 @@ public partial class App : Application
             entry => _alerts!.Reopen(entry),
             Environment.UserName, Environment.MachineName)
         {
-            Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync),
+            Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust),
         };
         // В демонстрации настоящие ярлыки и реестр не трогаем.
         if (!options.Demo)
@@ -116,6 +116,8 @@ public partial class App : Application
             // От списка зависит и надпись в шапке: новую программу показываем, даже если вкладку не открывали.
             _main.Catalog.Refresh();
             _toasts.Reset(programs);
+            foreach (var program in programs)
+                _toasts.Plugins(program);
             _toastWindow.Wake();
             UpdateTray();
             foreach (var program in programs)
@@ -134,6 +136,7 @@ public partial class App : Application
             _move.UpdateProgram(program);
             _ = _phoenix?.Update(program);
             _toasts.Program(program);
+            _toasts.Plugins(program);
             _toastWindow.Wake();
             UpdateTray();
             // Лапа на папке видна, только пока охрана включена. Служба до Проводника не достаёт: она в другом сеансе.
@@ -255,7 +258,15 @@ public partial class App : Application
             AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Skip, null, programs));
     }
 
-    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null)
+    private void AskTrust(PinRequest plugins)
+    {
+        if (_main!.HasPin)
+            AskPin(PinWindow.Purpose.Trust, null, plugins: plugins);
+        else
+            AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Trust, null, plugins: plugins));
+    }
+
+    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null)
     {
         if (_pinWindow is not null)
         {
@@ -264,7 +275,7 @@ public partial class App : Application
         }
 
         // Алерт о переезде поверх всех окон, иначе он закрыл бы собой вопрос о PIN.
-        _pinWindow = new PinWindow(_client!, purpose, skip) { Topmost = _moveWindow is not null };
+        _pinWindow = new PinWindow(_client!, purpose, skip, plugins) { Topmost = _moveWindow is not null };
         _pinWindow.Closed += (_, _) =>
         {
             var done = _pinWindow.Done;
@@ -327,6 +338,12 @@ public partial class App : Application
 
     private void OnToast(ToastAction action, Toast toast)
     {
+        if (action == ToastAction.Trust && toast is PluginToast asked)
+        {
+            AskTrust(new(asked.Id, asked.Name, asked.Plugins));
+            return;
+        }
+
         ShowMainWindow();
         if (toast is DeniedToast denied)
             _mainWindow!.ShowEvent(denied.Items[^1].Event);
@@ -334,6 +351,8 @@ public partial class App : Application
             _mainWindow!.ShowSelf();
         else if (toast is FailedToast failed)
             _mainWindow!.ShowProgram(failed.Ids[0]);
+        else if (toast is PluginToast plugin)
+            _mainWindow!.ShowProgram(plugin.Id);
         else if (toast is PlainStartToast plain)
             _mainWindow!.ShowProgram(plain.Id);
     }

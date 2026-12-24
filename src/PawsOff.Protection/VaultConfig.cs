@@ -32,8 +32,12 @@ public sealed record VaultConfig
     public required string ViewPath { get; init; }
     public required string Exe { get; init; }
 
-    /// <summary>Та же программа в папках других версий, со звёздочкой вместо номера.</summary>
+    /// <summary>Та же программа в папках других версий, со звёздочкой вместо номера, и её помощники.</summary>
     public IReadOnlyList<string> Masks { get; init; } = [];
+
+    /// <summary>Папки, откуда программа берёт плагины, и плагины без подписи, которые человек признал своими.</summary>
+    public IReadOnlyList<string> Plugins { get; init; } = [];
+    public IReadOnlyList<KnownModule> Modules { get; init; } = [];
 
     /// <summary>Организация из подписи.</summary>
     public string? Publisher { get; init; }

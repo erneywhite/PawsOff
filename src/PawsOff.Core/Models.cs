@@ -11,7 +11,7 @@ public sealed record ProcessInfo(int Pid, DateTimeOffset StartTime, string Image
     public ProcessKey Key => new(Pid, StartTime);
 }
 
-public enum ProgramKind { Telegram, Discord, Browser, Ssh, Other, Messenger, Game, Mail, Wallet, PasswordManager, Remote, Developer }
+public enum ProgramKind { Telegram, Discord, Browser, Ssh, Other, Messenger, Game, Mail, Wallet, PasswordManager, Remote, Developer, Streaming }
 
 /// <summary>Состояние охраны одной программы.</summary>
 public enum ProtectionStatus { Off, Observing, Protected, Error }
@@ -48,7 +48,18 @@ public sealed record ProtectedProgramState(
     ProtectionStatus Status,
     string DataPath,
     string? ExpectedPublisher,
-    string? Problem);
+    string? Problem)
+{
+    /// <summary>Из-за этих плагинов программу не пускаем к её же файлам, пока человек не признает их своими.</summary>
+    public IReadOnlyList<KnownModule> NewPlugins { get; init; } = [];
+
+    /// <summary>Плагины без подписи, которые пускаем.</summary>
+    public IReadOnlyList<string> Plugins { get; init; } = [];
+}
+
+/// <summary>Плагин без подписи. Узнаём его по содержимому: путь подделать легко.</summary>
+/// <param name="Hash">SHA-256; пусто, если файл не открылся.</param>
+public sealed record KnownModule(string Path, string Hash);
 
 /// <summary>Почему отказали. Порядок не менять: значения лежат в журнале.</summary>
 public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule }

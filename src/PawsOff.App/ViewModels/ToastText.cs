@@ -24,7 +24,7 @@ public sealed record ToastRow(string Head, string Tail, string Before, string Af
 }
 
 /// <summary>Нажатие на кнопку уведомления.</summary>
-public enum ToastAction { Journal, SelfJournal, Guard, Mute, Unmute }
+public enum ToastAction { Journal, SelfJournal, Guard, Mute, Unmute, Trust }
 
 public sealed record ToastButton(ToastAction Action, string Text);
 
@@ -76,6 +76,14 @@ public sealed record ToastView
             IsBad = true,
             Title = t.Names is [var one] ? Loc.F("Toast_Still", one) : Loc.F("Toast_StillMany", string.Join(", ", t.Names)),
             Note = Loc.T("Toast_StillNote"),
+        },
+        PluginToast t => new()
+        {
+            IsHot = true, Title = Loc.F(t.Plugins.Count == 1 ? "Toast_Plugin" : "Toast_Plugins", t.Name),
+            Rows = [.. t.Plugins.Take(RowsShown).Select(p => ToastRow.For(p.Path))],
+            Extra = t.Plugins.Count > RowsShown ? Loc.F("Toast_More", t.Plugins.Count - RowsShown) : "",
+            Note = Loc.F(t.Plugins.Count == 1 ? "Toast_PluginNote" : "Toast_PluginsNote", t.Name),
+            Buttons = [new(ToastAction.Trust, Loc.T(t.Plugins.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany")), new(ToastAction.Guard, Loc.T("Toast_Details"))],
         },
         PlainStartToast => new()
         {

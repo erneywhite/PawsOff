@@ -108,6 +108,9 @@ public sealed class ProgramRegistryTests : IDisposable
             using var host = new GuardHost(_guard, new Journal(_path + ".journal"), access: access) { Registry = registry };
             Assert.Equal(PinOutcome.Wrong, host.Skip("u", ["telegram"], "0000").Outcome);
             Assert.Single(_guard.Programs);
+            Assert.Equal(PinOutcome.Wrong, host.Trust("telegram", ["A1"], "0000").Outcome);
+            // PIN верный, но такого плагина охрана не показывала.
+            Assert.Equal(PinOutcome.Unavailable, host.Trust("telegram", ["A1"], "2580963").Outcome);
             Assert.Equal(PinOutcome.Ok, host.Skip("u", ["telegram"], "2580963").Outcome);
             Assert.Empty(_guard.Programs);
         }

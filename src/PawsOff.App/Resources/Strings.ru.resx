@@ -624,4 +624,20 @@
   <data name="Problem_Declined" xml:space="preserve"><value>Без нового параметра запуска вход в Phoenix не закрыть, поэтому пока не сторожу. Я ничего не менял.</value></data>
   <data name="Toast_Plain" xml:space="preserve"><value>Вход в Phoenix снова открыт</value></data>
   <data name="Toast_PlainNote" xml:space="preserve"><value>Его запустили без моего параметра, и вход мог вернуться в диспетчер Windows. Выйди из Phoenix, открой его ярлыком и войди заново.</value></data>
+  <data name="Toast_Plugin" xml:space="preserve"><value>Новый плагин в {0}</value></data>
+  <data name="Toast_Plugins" xml:space="preserve"><value>Новые плагины в {0}</value></data>
+  <data name="Toast_PluginNote" xml:space="preserve"><value>Он без подписи, поэтому {0} не пускаю к файлам. Если плагин поставил кто-то другой, удали его.</value></data>
+  <data name="Toast_PluginsNote" xml:space="preserve"><value>Они без подписи, поэтому {0} не пускаю к файлам. Если плагины поставил кто-то другой, удали их.</value></data>
+  <data name="Plugin_Mine" xml:space="preserve"><value>Это мой плагин</value></data>
+  <data name="Plugin_MineMany" xml:space="preserve"><value>Это мои плагины</value></data>
+  <data name="Pin_TrustTitle" xml:space="preserve"><value>Пускать этот плагин в {0}?</value></data>
+  <data name="Pin_TrustTitleMany" xml:space="preserve"><value>Пускать эти плагины в {0}?</value></data>
+  <data name="Pin_TrustNote" xml:space="preserve"><value>Плагин видит всё, что видит сама программа, вход в аккаунт тоже. Если он изменится, спрошу снова. После PIN закрой {0} и открой ещё раз.</value></data>
+  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Плагины видят всё, что видит сама программа, вход в аккаунт тоже. Если они изменятся, спрошу снова. После PIN закрой {0} и открой ещё раз.</value></data>
+  <data name="Pin_TrustButton" xml:space="preserve"><value>Пускать</value></data>
+  <data name="Page_Plugin" xml:space="preserve"><value>Появился новый плагин без подписи: {0}. Пока ты не скажешь, что он твой, {1} не пускаю к файлам.</value></data>
+  <data name="Page_Plugins" xml:space="preserve"><value>Появились новые плагины без подписи: {0}. Пока ты не скажешь, что они твои, {1} не пускаю к файлам.</value></data>
+  <data name="Detail_Plugins" xml:space="preserve"><value>Каким плагинам верю</value></data>
+  <data name="Risk_Streaming" xml:space="preserve"><value>С ключом трансляции можно вести эфир на твоём канале. Если он мог утечь, сбрось ключ на Twitch или YouTube и заново привяжи аккаунт в программе.</value></data>
+  <data name="Steal_Streaming" xml:space="preserve"><value>ключ трансляции</value></data>
 </root>

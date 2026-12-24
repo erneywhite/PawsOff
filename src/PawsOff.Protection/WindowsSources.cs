@@ -9,7 +9,8 @@ namespace PawsOff.Protection;
 
 /// <summary>Списки программ, ярлыки, автозапуск и процессы одного пользователя.</summary>
 /// <param name="userSid">Чей реестр читать. Служба работает от SYSTEM, и её собственный HKCU не тот.</param>
-public sealed partial class WindowsSources(string userSid, ProfileEnvironment profile) : IScanSources
+/// <param name="real">Где лежит файл из охраняемой папки.</param>
+public sealed partial class WindowsSources(string userSid, ProfileEnvironment profile, Func<string, string>? real = null) : IScanSources
 {
     private const int MaxSettings = 64 * 1024;
     private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -34,7 +35,7 @@ public sealed partial class WindowsSources(string userSid, ProfileEnvironment pr
 
     public string? ReadSettings(string path) => Quiet(() =>
     {
-        var info = new FileInfo(path);
+        var info = new FileInfo(path = real?.Invoke(path) ?? path);
         return info.Exists && info.Length <= MaxSettings && !info.Attributes.HasFlag(FileAttributes.ReparsePoint) ? File.ReadAllText(path) : null;
     });
 

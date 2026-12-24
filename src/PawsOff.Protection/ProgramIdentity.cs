@@ -21,6 +21,12 @@ internal sealed class ProgramIdentity
     private readonly Dictionary<string, Loaded> _modules = [];
     private long _guardedSince = long.MaxValue;
 
+    /// <summary>Каким плагинам верим. Меняется, когда человек признаёт новый.</summary>
+    public volatile Plugins Plugins = new([], []);
+
+    /// <summary>Программу запустили с незнакомыми плагинами, и к файлам её не пустили; пусто, если теперь всё в порядке.</summary>
+    public event Action<IReadOnlyList<KnownModule>>? PluginsChecked;
+
     private sealed class Loaded
     {
         public readonly HashSet<string> Seen = [];
@@ -64,7 +70,14 @@ internal sealed class ProgramIdentity
 
         // Время запуска в ключе, чтобы чужой процесс не получил ответ по старому номеру.
         var key = pid + ":" + start;
-        return CheckFile(process, path, key, start) ?? CheckModules(pid, key);
+        return Refused(key) ?? CheckFile(process, path, key, start) ?? CheckModules(pid, key);
+    }
+
+    // Отказ из-за модуля до перезапуска программы не меняется, и проверять всё заново на каждый файл незачем.
+    private Rejection? Refused(string key)
+    {
+        lock (_modules)
+            return _modules.TryGetValue(key, out var state) && state.Bad is { } bad ? new(DenialReason.ForeignModule, bad) : null;
     }
 
     private Rejection? CheckFile(SafeProcessHandle process, string path, string key, long start)
@@ -79,6 +92,21 @@ internal sealed class ProgramIdentity
             return new Rejection(DenialReason.BadSignature, bad);
         if (start < Interlocked.Read(ref _guardedSince))
             return new Rejection(DenialReason.StartedBeforeGuard);
+
+        // До первого же файла: плагин загрузится позже, но вытащит прочитанное прямо из памяти программы.
+        // Помощники плагинов не грузят.
+        if (string.Equals(path, _exe, StringComparison.OrdinalIgnoreCase))
+        {
+            var unknown = Plugins.Unknown();
+            PluginsChecked?.Invoke(unknown);
+            if (unknown.Count > 0)
+            {
+                // До перезапуска: плагин уже внутри, даже если его файл потом признают или уберут.
+                lock (_modules)
+                    _modules[key] = new Loaded { Bad = unknown[0].Path };
+                return new Rejection(DenialReason.ForeignModule, unknown[0].Path);
+            }
+        }
 
         lock (_verified)
         {
@@ -131,7 +159,7 @@ internal sealed class ProgramIdentity
         {
             if (state.Bad is null && Environment.TickCount64 - state.CheckedAt > ModuleCheckEveryMs)
             {
-                state.Bad = ModuleCheck.Find(pid, state.Seen);
+                state.Bad = ModuleCheck.Find(pid, state.Seen, Plugins);
                 state.CheckedAt = Environment.TickCount64;
             }
 

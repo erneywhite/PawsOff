@@ -171,6 +171,11 @@ public class WindowTests
         page.Catalog.GuardAsync("telegram").Wait();
         Assert.Equal("On", page.State);
         Render(pageWindow, "programs-guarded");
+        page.UpdateProgram(demo.Programs[0] with { NewPlugins = [new(@"C:\p\new-plugin.dll", "A1")], Plugins = [@"C:\p\obs-teleport.dll"] });
+        Assert.True(page.Catalog.Page!.HasPlugin);
+        Render(pageWindow, "programs-plugin");
+        page.UpdateProgram(demo.Programs[0]);
+        Assert.False(page.Catalog.Page!.HasPlugin);
         page.UpdateProgram(demo.Programs[0] with { Status = ProtectionStatus.Off, Problem = GuardProblem.Running });
         Assert.Equal("Setup", page.State);
         Render(pageWindow, "programs-waits");
@@ -299,6 +304,14 @@ public class WindowTests
             var consent = new PhoenixWindow([Place(LaunchKind.Autostart), Place(LaunchKind.Link), Place(LaunchKind.Shortcut), Place(LaunchKind.Shortcut)]);
             Render(consent, $"phoenix-{suffix}");
             problems.AddRange(Cut((FrameworkElement)consent.Content).Select(text => $"{suffix} phoenix: {text}"));
+            PinRequest[] plugins = [new("obs", "OBS Studio", [new(@"C:\p\obs-teleport.dll", "A1")]), new("obs", "OBS Studio", [new(@"C:\p\obs-teleport.dll", "A1"), new(@"C:\p\" + new string('w', 80) + ".dll", "A2")])];
+            for (var i = 0; i < plugins.Length; i++)
+            {
+                var trust = new PinWindow(new PinClient(), PinWindow.Purpose.Trust, plugins: plugins[i]);
+                Render(trust, $"pin-trust-{i}-{suffix}");
+                problems.AddRange(Cut((FrameworkElement)trust.Content).Select(text => $"{suffix} trust {i}: {text}"));
+            }
+
             foreach (var open in new[] { false, true })
             {
                 var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
@@ -325,6 +338,7 @@ public class WindowTests
         var chrome = Item(@"C:\Program Files\Google\Chrome\Application\chrome.exe", "Telegram", 3);
         var strange = Item(@"C:\Temp\" + new string('w', 70) + "-setup.exe", "SMX Panel Configuration and Update Utility", 1234);
         SelfEvent Self(SelfEventKind kind, Culprit? by) => new() { Id = Guid.NewGuid(), Time = Samples.Start, LastTime = Samples.Start, Kind = kind, By = by };
+        static KnownModule Plugin(string name) => new(@"C:\ProgramData\obs-studio\plugins\x\bin\64bit\" + name, "A1");
         (string Name, Toast Toast)[] all =
         [
             ("denied", new DeniedToast([chrome], false)),
@@ -343,6 +357,8 @@ public class WindowTests
             ("still", new StillFailedToast(["t"], ["Telegram"])),
             ("on", new GuardOnToast("Telegram")),
             ("plain", new PlainStartToast(PhoenixStart.Id)),
+            ("plugin", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll")])),
+            ("plugin-many", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll"), Plugin(new string('w', 60) + ".dll"), Plugin("a.dll"), Plugin("b.dll")])),
         ];
         foreach (var (side, light) in new[] { (16, false), (24, true), (32, false) })
         {
@@ -645,6 +661,7 @@ public class WindowTests
         public Task<GuardActionResult> KeepMoveAsync(string id) => Task.FromResult(GuardActionResult.Ok);
         public Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths) => Task.FromResult(GuardActionResult.Ok);
         public Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
+        public Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public void Dispose() { }
         public Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision) => Task.FromResult(GuardActionResult.Ok);
         public Task<PinResult> SetPinAsync(string? oldPin, string newPin) => Task.FromResult(new PinResult(PinOutcome.Ok));

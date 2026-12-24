@@ -390,6 +390,45 @@ public class ToastTests
         Assert.DoesNotContain('\u202E', row.Head + row.Tail);
         Assert.Equal(("", "a.exe"), (ToastRow.For(@"C:\a.exe").Head, ToastRow.For(@"C:\a.exe").Tail));
     }
+
+    private static ProtectedProgramState Obs(params string[] plugins) => State("obs", ProtectionStatus.Protected) with { NewPlugins = [.. plugins.Select(p => new KnownModule(p, p))] };
+
+    [Fact]
+    public void Plugin_question_replaces_the_plain_denial_and_leaves_when_answered()
+    {
+        _queue.Plugins(Obs("a.dll"));
+        _queue.Denied(Denial(@"C:\obs64.exe") with { Reason = DenialReason.ForeignModule, Detail = "a.dll" }, "OBS", true);
+        Assert.IsType<PluginToast>(_queue.Current);
+        for (var i = 0; i < 100; i++)
+            _queue.Tick(TimeSpan.FromSeconds(1), held: false);
+        Assert.IsType<PluginToast>(_queue.Current);
+        _queue.Plugins(Obs());
+        Assert.Null(_queue.Current);
+    }
+
+    [Fact]
+    public void Foreign_module_from_elsewhere_is_still_an_ordinary_denial()
+    {
+        _queue.Denied(Denial(@"C:\obs64.exe") with { Reason = DenialReason.ForeignModule, Detail = @"C:\Temp\evil.dll" }, "OBS", true);
+        Assert.IsType<DeniedToast>(_queue.Current);
+    }
+
+    [Fact]
+    public void Plugin_question_waits_for_the_game_and_returns_after_it()
+    {
+        _busy = true;
+        _queue.Plugins(Obs("a.dll"));
+        Assert.Null(_queue.Current);
+        _busy = false;
+        _queue.Tick(TimeSpan.FromSeconds(1), held: false);
+        Assert.IsType<PluginToast>(_queue.Current);
+        _busy = true;
+        _queue.Tick(TimeSpan.FromSeconds(1), held: false);
+        Assert.Null(_queue.Current);
+        _busy = false;
+        _queue.Tick(TimeSpan.FromSeconds(1), held: false);
+        Assert.IsType<PluginToast>(_queue.Current);
+    }
 }
 
 public class SwipeTests

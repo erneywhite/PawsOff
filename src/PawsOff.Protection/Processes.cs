@@ -33,11 +33,11 @@ internal static class Processes
     public static bool IsSame(string path, string exe, IReadOnlyList<string> masks) =>
         string.Equals(path, exe, StringComparison.OrdinalIgnoreCase) || masks.Any(m => ExeMask.Matches(m, path));
 
-    /// <summary>Открыта ли сейчас программа из этого файла или другая её версия.</summary>
+    /// <summary>Открыта ли сейчас программа из этого файла, другая её версия или помощник: он тоже держит файлы.</summary>
     public static bool IsRunning(string exe, IReadOnlyList<string> masks)
     {
-        var name = Path.GetFileNameWithoutExtension(exe);
-        foreach (var process in System.Diagnostics.Process.GetProcessesByName(name))
+        var names = masks.Append(exe).Select(m => Path.GetFileNameWithoutExtension(m)).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in names.SelectMany(n => System.Diagnostics.Process.GetProcessesByName(n)))
         {
             using (process)
             using (var handle = Open(process.Id, Native.ProcessQueryLimited))

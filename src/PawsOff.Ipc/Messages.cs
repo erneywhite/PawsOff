@@ -4,7 +4,7 @@ using PawsOff.Core;
 namespace PawsOff.Ipc;
 
 /// <summary>
-/// Сообщения канала. Доступ к данным открывают только <see cref="PauseGuard"/> и <see cref="SkipPrograms"/>, и
+/// Сообщения канала. Доступ к данным открывают только <see cref="PauseGuard"/>, <see cref="SkipPrograms"/> и <see cref="TrustPlugins"/>, и
 /// только с верным PIN: проверяет его служба, она же считает попытки.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -18,6 +18,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GetPrograms), "getPrograms")]
 [JsonDerivedType(typeof(GuardProgram), "guardProgram")]
 [JsonDerivedType(typeof(SkipPrograms), "skipPrograms")]
+[JsonDerivedType(typeof(TrustPlugins), "trustPlugins")]
 [JsonDerivedType(typeof(AddPlaces), "addPlaces")]
 [JsonDerivedType(typeof(KeepMove), "keepMove")]
 [JsonDerivedType(typeof(Programs), "programs")]
@@ -45,6 +46,8 @@ public sealed record GetPrograms : IpcMessage;
 /// <summary>Взять под охрану. Папку служба знает сама, поэтому здесь только имя из её же списка.</summary>
 public sealed record GuardProgram(int RequestId, string Id) : IpcMessage;
 public sealed record SkipPrograms(int RequestId, IReadOnlyList<string> Ids, string Pin) : IpcMessage;
+/// <summary>Человек признал плагины своими. Хеши те, что служба сама прислала в <see cref="ProgramChanged"/>.</summary>
+public sealed record TrustPlugins(int RequestId, string Id, IReadOnlyList<string> Hashes, string Pin) : IpcMessage;
 /// <summary>Копии данных, которые окно нашло на дисках. Служба проверяет каждую сама. Перед ответом приходит новый список программ.</summary>
 public sealed record AddPlaces(int RequestId, IReadOnlyList<string> Paths) : IpcMessage;
 /// <summary>Программа переехала, и человек согласен сторожить её на новом месте. Отказ это <see cref="SkipPrograms"/> с PIN.</summary>

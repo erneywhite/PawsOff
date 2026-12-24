@@ -12,8 +12,9 @@ internal static class ModuleCheck
     private const int ImageMemory = 0x1000000;
 
     /// <param name="seen">Уже проверенные модули этого процесса.</param>
+    /// <param name="plugins">Какие модули без подписи человек признал своими.</param>
     /// <returns>Что не понравилось или null.</returns>
-    public static string? Find(int pid, HashSet<string> seen)
+    public static string? Find(int pid, HashSet<string> seen, Plugins plugins)
     {
         using var process = Processes.Open(pid, Native.ProcessQuery | Native.ProcessVmRead);
         if (process.IsInvalid)
@@ -36,7 +37,7 @@ internal static class ModuleCheck
             var key = info.Allocation + device;
             if (seen.Contains(key))
                 continue;
-            if (Suspicious(@"\\?\GLOBALROOT" + device, pid) is { } bad
+            if (Suspicious(@"\\?\GLOBALROOT" + device, pid, plugins) is { } bad
                 && !string.Equals(bad, main, StringComparison.OrdinalIgnoreCase)) // сам exe уже проверен
                 return bad;
             seen.Add(key);
@@ -46,7 +47,7 @@ internal static class ModuleCheck
     }
 
     // Опасен файл без подписи в месте, куда пользователь может писать без прав администратора.
-    private static string? Suspicious(string path, int pid)
+    private static string? Suspicious(string path, int pid, Plugins plugins)
     {
         using var file = Native.CreateFile(path, Native.GenericRead, Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
         if (file.IsInvalid)
@@ -54,6 +55,6 @@ internal static class ModuleCheck
         var buffer = new StringBuilder(32768);
         Native.GetFinalPathNameByHandle(file, buffer, buffer.Capacity, 0);
         var real = buffer.ToString().Replace(@"\\?\", "");
-        return Processes.UserWritable(real, pid) && Signatures.Embedded(file, real, out _) != 0 ? real : null;
+        return Processes.UserWritable(real, pid) && Signatures.Embedded(file, real, out _) != 0 && !plugins.Knows(file) ? real : null;
     }
 }

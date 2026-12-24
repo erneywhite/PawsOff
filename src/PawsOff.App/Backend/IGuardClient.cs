@@ -37,6 +37,9 @@ public interface IGuardClient : IDisposable
     /// <summary>Перестать сторожить программы: один PIN на все.</summary>
     Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin);
 
+    /// <summary>Признать плагины программы своими.</summary>
+    Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin);
+
     Task<PinResult> SetPinAsync(string? oldPin, string newPin);
 
     /// <summary>Выключить охрану до перезагрузки или следующего запуска программы.</summary>

@@ -209,6 +209,9 @@ public sealed class PipeServer(
                             _ => user is null ? new PinResult(PinOutcome.Unavailable) : host.Skip(user, skip.Ids, skip.Pin));
                         SendPrograms(fresh: false);
                         break;
+                    case TrustPlugins trust:
+                        Answer(trust.RequestId, "признать плагины " + trust.Id, _ => host.Trust(trust.Id, trust.Hashes, trust.Pin));
+                        break;
                     default:
                         throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение служба не принимает.");
                 }

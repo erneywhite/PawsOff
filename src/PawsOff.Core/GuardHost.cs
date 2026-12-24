@@ -60,6 +60,15 @@ public sealed class GuardHost : IDisposable
         return result.Outcome != PinOutcome.Ok || Registry.Skip(user, ids).Success ? result : new PinResult(PinOutcome.Unavailable);
     }
 
+    /// <summary>Признать плагины своими. Плагин видит всё, что видит программа, поэтому нужен PIN.</summary>
+    public PinResult Trust(string id, IReadOnlyCollection<string> hashes, string pin)
+    {
+        if (Access is null)
+            return new PinResult(PinOutcome.Unavailable);
+        var result = Access.Check(pin);
+        return result.Outcome != PinOutcome.Ok || _guard.Trust(id, hashes).Success ? result : new PinResult(PinOutcome.Unavailable);
+    }
+
     /// <summary>Журнал о самом стороже.</summary>
     public SelfJournal? Self { get; }
 

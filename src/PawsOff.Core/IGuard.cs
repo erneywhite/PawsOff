@@ -30,6 +30,10 @@ public interface IGuard : IDisposable
     /// <summary>Перестать сторожить и вернуть папку на место. Вызывать только после верного PIN.</summary>
     GuardActionResult Remove(string id);
 
+    /// <summary>Признать плагины своими. Вызывать только после верного PIN; программу после этого надо открыть заново.</summary>
+    /// <param name="hashes">Из <see cref="ProtectedProgramState.NewPlugins"/>, которые человек видел.</param>
+    GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes) => new(false, GuardProblem.Unknown);
+
     /// <summary>
     /// На паузе данные открыты всем, программы работают как без охраны. Вызывать только после верного PIN.
     /// </summary>

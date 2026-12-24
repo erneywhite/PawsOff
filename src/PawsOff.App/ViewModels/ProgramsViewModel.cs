@@ -60,6 +60,11 @@ public sealed record ProgramPage
     public IReadOnlyList<Fact> Facts { get; init; } = [];
     public string Tail { get; init; } = "";
     public bool HasTail => Tail.Length > 0;
+
+    /// <summary>Программу не пустил из-за нового плагина, и человек ещё не ответил.</summary>
+    public string PluginSay { get; init; } = "";
+    public string PluginMine { get; init; } = "";
+    public bool HasPlugin => PluginSay.Length > 0;
     public bool HasPaw { get; init; }
 }
 
@@ -70,9 +75,11 @@ public sealed record SkipItem(string Id, string Name);
 /// <param name="askSkip">Спросить PIN и снять охрану со всех отмеченных.</param>
 /// <param name="search">Попросить службу поискать заново.</param>
 /// <param name="keep">Согласиться, что программа переехала.</param>
+/// <param name="askTrust">Спросить PIN и признать плагины своими.</param>
 public sealed class ProgramsViewModel(
     Func<string, Task<GuardActionResult>>? guard = null, Action<IReadOnlyList<SkipItem>>? askSkip = null,
-    Action? search = null, TimeProvider? time = null, Func<string, Task<GuardActionResult>>? keep = null) : ViewModelBase
+    Action? search = null, TimeProvider? time = null, Func<string, Task<GuardActionResult>>? keep = null,
+    Action<Views.PinRequest>? askTrust = null) : ViewModelBase
 {
     private const string Unknown = "Unknown", Harmless = "Harmless";
     private static readonly TimeSpan SearchEvery = TimeSpan.FromMinutes(1);
@@ -220,6 +227,12 @@ public sealed class ProgramsViewModel(
         Build();
     }
 
+    public void AskTrust()
+    {
+        if (Page is { HasPlugin: true } page && _states.GetValueOrDefault(page.Id) is { NewPlugins.Count: > 0 } state)
+            askTrust?.Invoke(new(state.Id, state.Name, state.NewPlugins));
+    }
+
     public void AskSkip()
     {
         if (_marked.Count > 0)
@@ -346,6 +359,9 @@ public sealed class ProgramsViewModel(
             facts.Add(new(Loc.T("Detail_Unclear"), EventText.ShortFolder(unclear), IsCode: true));
         if (card.Publisher is { } publisher)
             facts.Add(new(Loc.T("Detail_Publisher"), publisher));
+        if (state is { Plugins.Count: > 0 })
+            facts.Add(new(Loc.T("Detail_Plugins"), string.Join('\n', state.Plugins.Select(EventText.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Select(EventText.Visible)), IsCode: true));
+        var fresh = state?.NewPlugins ?? [];
 
         return new()
         {
@@ -373,8 +389,10 @@ public sealed class ProgramsViewModel(
             GuardNote = moved ? Loc.F(waits ? "Move_KeepOpenNote" : "Move_KeepNote", card.Name) : Loc.T(marked && guarded ? "Choice_GuardStill" : guarded && !bad ? "Choice_GuardOn" : "Choice_GuardOff"),
             SkipNote = moved ? Loc.T(waits ? "Move_BackOpenNote" : "Move_BackNote") : Loc.T(card.Choice == ProgramChoice.Skip ? "Choice_SkipOn" : marked ? "Choice_SkipMarked" : "Choice_SkipOff"),
             Facts = facts,
+            PluginSay = fresh.Count == 0 ? "" : Loc.F(fresh.Count == 1 ? "Page_Plugin" : "Page_Plugins", string.Join(", ", fresh.Select(p => EventText.Visible(EventText.FileName(p.Path)))), card.Name),
+            PluginMine = Loc.T(fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
             Tail = card.Ready ? "" : Loc.T("Page_SoonTail"),
-            HasPaw = guarded && !bad && !marked && !moved && !HasBar,
+            HasPaw = guarded && !bad && !marked && !moved && !HasBar && fresh.Count == 0,
         };
     }
 

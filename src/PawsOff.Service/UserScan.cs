@@ -29,7 +29,7 @@ public static class UserScan
             return new([], []);
         var clock = Stopwatch.StartNew();
         var profile = ProfileEnvironment.For(folder);
-        var result = new ProgramScanner(new PhysicalFileSystem(), profile, new WindowsSources(sid, profile), guard?.Places)
+        var result = new ProgramScanner(new PhysicalFileSystem(), profile, new WindowsSources(sid, profile, guard is null ? null : guard.RealPath), guard?.Places)
             .Scan(ProgramCatalog.Load(), ProgramCatalog.LoadHarmless());
         log($"поиск программ: нашёл {result.Found.Count}, остальных {result.Others.Count}, {clock.ElapsedMilliseconds} мс");
         return result;

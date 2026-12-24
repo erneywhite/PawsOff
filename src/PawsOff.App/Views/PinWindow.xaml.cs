@@ -13,10 +13,13 @@ using PawsOff.Core;
 
 namespace PawsOff.App.Views;
 
+/// <summary>Какие плагины какой программы признать своими.</summary>
+public sealed record PinRequest(string Id, string Name, IReadOnlyList<KnownModule> Plugins);
+
 /// <summary>PIN: придумать, сменить, выйти из программы, перестать сторожить; и показ ключа восстановления. Проверяет всё служба.</summary>
 public partial class PinWindow : Window
 {
-    public enum Purpose { Create, Change, Exit, NewKey, Skip }
+    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust }
 
     private const int MaxNames = 4;
 
@@ -25,6 +28,7 @@ public partial class PinWindow : Window
     private readonly IGuardClient _client;
     private readonly Purpose _purpose;
     private readonly IReadOnlyList<SkipItem> _skip;
+    private readonly PinRequest? _plugins;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private Page _page;
     private DateTime _lockedUntil;
@@ -35,8 +39,10 @@ public partial class PinWindow : Window
     public bool Done { get; private set; }
 
     /// <param name="skip">С каких программ снять охрану, для <see cref="Purpose.Skip"/>.</param>
-    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null)
+    /// <param name="plugins">Для <see cref="Purpose.Trust"/>.</param>
+    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null)
     {
+        _plugins = plugins;
         _skip = skip ?? [];
         _client = client;
         _purpose = purpose;
@@ -57,6 +63,15 @@ public partial class PinWindow : Window
             if (_skip.Count > MaxNames)
                 names.Add(Loc.F("Pin_SkipMore", _skip.Count - MaxNames));
             Note.Text = string.Join('\n', names) + "\n\n" + Loc.T("Pin_SkipNoteMany");
+        }
+
+        if (plugins is not null)
+        {
+            Heading.Text = Loc.F(plugins.Plugins.Count == 1 ? "Pin_TrustTitle" : "Pin_TrustTitleMany", plugins.Name);
+            var files = plugins.Plugins.Take(MaxNames).Select(p => EventText.Visible(EventText.ShortFolder(p.Path))).ToList();
+            if (plugins.Plugins.Count > MaxNames)
+                files.Add(Loc.F("Pin_SkipMore", plugins.Plugins.Count - MaxNames));
+            Note.Text = string.Join('\n', files) + "\n\n" + Loc.F(plugins.Plugins.Count == 1 ? "Pin_TrustNote" : "Pin_TrustNoteMany", plugins.Name);
         }
 
         OldLabel.Text = Loc.T(purpose == Purpose.Change ? "Pin_Old" : "Pin_Pin");
@@ -213,6 +228,7 @@ public partial class PinWindow : Window
         {
             Purpose.Exit => await _client.PauseGuardAsync(Old.Password),
             Purpose.Skip => await _client.SkipProgramsAsync([.. _skip.Select(s => s.Id)], Old.Password),
+            Purpose.Trust => await _client.TrustPluginsAsync(_plugins!.Id, [.. _plugins.Plugins.Select(p => p.Hash)], Old.Password),
             Purpose.NewKey => await _client.NewRecoveryKeyAsync(Old.Password),
             Purpose.Change => await _client.SetPinAsync(Old.Password, New.Password),
             _ => await _client.SetPinAsync(null, New.Password),

@@ -1376,12 +1376,19 @@
   {
     "id": "obs",
     "name": "OBS Studio",
-    "kind": "Other",
+    "kind": "Streaming",
     "publisher": "OBS Project, LLC",
     "publisherSource": "https://obsproject.com/kb/capture-hook-certificate-update",
     "exe": [
       "%PROGRAMFILES%\\obs-studio\\bin\\64bit\\obs64.exe",
       "%PROGRAMFILES(X86)%\\obs-studio\\bin\\64bit\\obs64.exe"
+    ],
+    "helpers": [
+      "..\\..\\core\\obs-browser\\obs-browser-page.exe",
+      "..\\..\\obs-plugins\\64bit\\obs-browser-page.exe"
+    ],
+    "plugins": [
+      "%PROGRAMDATA%\\obs-studio\\plugins"
     ],
     "data": [
       "%APPDATA%\\obs-studio",
@@ -1408,9 +1415,9 @@
       }
     ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Охранять всю папку: ключ трансляции в service.json, вход в Twitch и YouTube в basic.ini профиля, куки встроенного браузера в plugin_config\\obs-browser, ключи aitum-multistream в plugin_config, и у всего рядом копии .bak. Плагины работают внутри obs64.exe и получают тот же доступ, встроенный браузер это отдельный obs-browser-page.exe.",
+    "note": "Охранять всю папку: ключ трансляции в service.json, вход в Twitch и YouTube в basic.ini профиля, куки встроенного браузера в plugin_config\\obs-browser, ключи aitum-multistream в plugin_config, и у всего рядом копии .bak. Плагины работают внутри obs64.exe и получают тот же доступ, встроенный браузер это отдельный obs-browser-page.exe. Проверено в виртуалке на 33.0.3, с obs-teleport.",
     "source": "https://raw.githubusercontent.com/obsproject/obs-studio/master/frontend/oauth/OAuth.cpp"
   },
   {
