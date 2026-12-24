@@ -166,6 +166,27 @@
     "source": "https://isc.sans.edu/diary/26384"
   },
   {
+    "id": "discord-phoenix",
+    "name": "Discord Phoenix",
+    "kind": "Discord",
+    "publisher": "Discord Inc.",
+    "publisherSource": "https://www.freefixer.com/library/publisher/Discord%20Inc./",
+    "exe": [
+      "%LOCALAPPDATA%\\Discord\\phoenix-*\\Discord.exe"
+    ],
+    "data": [
+      "%APPDATA%\\discord\\phoenix"
+    ],
+    "marks": [
+      "roaming_prefs.json"
+    ],
+    "level": "Must",
+    "support": "ready",
+    "unverified": false,
+    "note": "Вход лежит в этой папке, только если Phoenix запущен с «--secrets file», иначе он в диспетчере учётных данных Windows. Параметр ставит окно, см. PhoenixStart. Проверено в виртуалке на 2.0.102170.",
+    "source": "https://discord.com"
+  },
+  {
     "id": "discord-ptb",
     "name": "Discord PTB",
     "kind": "Discord",

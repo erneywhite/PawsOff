@@ -59,7 +59,7 @@ public class CatalogDataTests
 
     [Fact]
     public void Only_checked_programs_are_ready() =>
-        Assert.Equal(["telegram", "discord"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
+        Assert.Equal(["telegram", "discord", "discord-phoenix"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
 }
 
 public class ProgramScannerTests

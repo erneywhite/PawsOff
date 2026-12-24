@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PawsOff.App;
+using PawsOff.App.Backend;
 using PawsOff.App.ViewModels;
 using PawsOff.App.Views;
 using PawsOff.Core;
@@ -294,6 +295,10 @@ public class WindowTests
                 window.ForceClose();
             }
 
+            LaunchLine Place(LaunchKind kind) => new(kind, "x", () => "", _ => { });
+            var consent = new PhoenixWindow([Place(LaunchKind.Autostart), Place(LaunchKind.Link), Place(LaunchKind.Shortcut), Place(LaunchKind.Shortcut)]);
+            Render(consent, $"phoenix-{suffix}");
+            problems.AddRange(Cut((FrameworkElement)consent.Content).Select(text => $"{suffix} phoenix: {text}"));
             foreach (var open in new[] { false, true })
             {
                 var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
@@ -337,6 +342,7 @@ public class WindowTests
             ("failed-many", new FailedToast(["t", "s"], ["Telegram", strange.Target], null)),
             ("still", new StillFailedToast(["t"], ["Telegram"])),
             ("on", new GuardOnToast("Telegram")),
+            ("plain", new PlainStartToast(PhoenixStart.Id)),
         ];
         foreach (var (side, light) in new[] { (16, false), (24, true), (32, false) })
         {

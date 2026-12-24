@@ -77,7 +77,7 @@ public sealed class ProgramRestart : IProgramRestart
         return found;
     }
 
-    private static string? PathOf(int pid)
+    internal static string? PathOf(int pid)
     {
         using var handle = OpenProcess(QueryLimited, false, pid);
         var buffer = new char[32768];
@@ -86,18 +86,20 @@ public sealed class ProgramRestart : IProgramRestart
     }
 
     /// <summary>С чем программу запустили, без ссылки: открывать тот же чат второй раз не надо.</summary>
-    private static string Arguments(int pid)
+    private static string Arguments(int pid) => CommandLineOf(pid) is { } line ? Tail(line) : "";
+
+    internal static string? CommandLineOf(int pid)
     {
         using var handle = OpenProcess(QueryLimited, false, pid);
         if (handle.IsInvalid)
-            return "";
+            return null;
         var buffer = Marshal.AllocHGlobal(65536);
         try
         {
             // UNICODE_STRING: длина в байтах, а строка по указателю внутри того же буфера.
             if (NtQueryInformationProcess(handle, CommandLine, buffer, 65536, out _) != 0 || Marshal.ReadIntPtr(buffer, 8) is var text && text == IntPtr.Zero)
-                return "";
-            return Tail(Marshal.PtrToStringUni(text, (ushort)Marshal.ReadInt16(buffer) / 2));
+                return null;
+            return Marshal.PtrToStringUni(text, (ushort)Marshal.ReadInt16(buffer) / 2);
         }
         finally
         {

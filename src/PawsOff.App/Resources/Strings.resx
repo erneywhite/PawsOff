@@ -606,4 +606,22 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Page_Moved" xml:space="preserve"><value>Data moved, the new place is already locked</value></data>
   <data name="Page_MovedOpen" xml:space="preserve"><value>Data moved, I'll lock it when the program exits</value></data>
   <data name="Detail_Was" xml:space="preserve"><value>Where it was before</value></data>
+  <data name="Px_Title" xml:space="preserve"><value>Phoenix has to start differently</value></data>
+  <data name="Px_Why" xml:space="preserve"><value>Why</value></data>
+  <data name="Px_WhyNote" xml:space="preserve"><value>Phoenix keeps your sign-in in Windows Credential Manager. Any program can read it there, and I can't lock that place. With an extra start option the sign-in is kept in the Phoenix folder, and that I can lock.</value></data>
+  <data name="Px_What" xml:space="preserve"><value>What I'll change</value></data>
+  <data name="Px_What1" xml:space="preserve"><value>I'll add the option everywhere Discord starts from:</value></data>
+  <data name="Px_What2" xml:space="preserve"><value>I'll keep checking it's there and add it again if Discord removes it.</value></data>
+  <data name="Px_What3" xml:space="preserve"><value>Once you quit Phoenix, I'll erase the old sign-in from Credential Manager.</value></data>
+  <data name="Px_You" xml:space="preserve"><value>What you'll need to do</value></data>
+  <data name="Px_YouNote" xml:space="preserve"><value>Quit Phoenix, open it again and sign in once more. If you stop guarding Phoenix, I'll remove the option myself.</value></data>
+  <data name="Px_Autostart" xml:space="preserve"><value>startup</value></data>
+  <data name="Px_Link" xml:space="preserve"><value>discord:// links</value></data>
+  <data name="Px_Shortcuts" xml:space="preserve"><value>shortcuts: {0}</value></data>
+  <data name="Px_Nowhere" xml:space="preserve"><value>none found yet, I'll add it when they appear</value></data>
+  <data name="Px_Ok" xml:space="preserve"><value>Change and guard</value></data>
+  <data name="Px_No" xml:space="preserve"><value>Not now</value></data>
+  <data name="Problem_Declined" xml:space="preserve"><value>Without the new start option I can't lock the Phoenix sign-in, so I'm not guarding it yet. I haven't changed anything.</value></data>
+  <data name="Toast_Plain" xml:space="preserve"><value>The Phoenix sign-in is exposed again</value></data>
+  <data name="Toast_PlainNote" xml:space="preserve"><value>It was started without my option, so the sign-in may be back in Credential Manager. Quit Phoenix, open it from its shortcut and sign in again.</value></data>
 </root>

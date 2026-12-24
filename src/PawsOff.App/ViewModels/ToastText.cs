@@ -77,6 +77,11 @@ public sealed record ToastView
             Title = t.Names is [var one] ? Loc.F("Toast_Still", one) : Loc.F("Toast_StillMany", string.Join(", ", t.Names)),
             Note = Loc.T("Toast_StillNote"),
         },
+        PlainStartToast => new()
+        {
+            IsBad = true, Title = Loc.T("Toast_Plain"), Note = Loc.T("Toast_PlainNote"),
+            Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(toast)),
     };
 

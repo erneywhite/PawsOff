@@ -606,4 +606,22 @@
   <data name="Page_Moved" xml:space="preserve"><value>Данные переехали, новое место уже закрыл</value></data>
   <data name="Page_MovedOpen" xml:space="preserve"><value>Данные переехали, закрою, когда программа выйдет</value></data>
   <data name="Detail_Was" xml:space="preserve"><value>Где были раньше</value></data>
+  <data name="Px_Title" xml:space="preserve"><value>Phoenix надо запускать по-другому</value></data>
+  <data name="Px_Why" xml:space="preserve"><value>Зачем</value></data>
+  <data name="Px_WhyNote" xml:space="preserve"><value>Phoenix хранит вход в аккаунт в диспетчере учётных данных Windows. Прочитать его оттуда может любая программа, а закрыть это место я не могу. Если добавить параметр запуска, вход будет лежать в папке Phoenix, и её я закрою.</value></data>
+  <data name="Px_What" xml:space="preserve"><value>Что я поменяю</value></data>
+  <data name="Px_What1" xml:space="preserve"><value>Допишу параметр всюду, откуда запускается Discord:</value></data>
+  <data name="Px_What2" xml:space="preserve"><value>Буду проверять, что он на месте, и допишу снова, если Discord его сотрёт.</value></data>
+  <data name="Px_What3" xml:space="preserve"><value>Когда выйдешь из Phoenix, сотру старый вход из диспетчера Windows.</value></data>
+  <data name="Px_You" xml:space="preserve"><value>Что нужно от тебя</value></data>
+  <data name="Px_YouNote" xml:space="preserve"><value>Выйти из Phoenix, открыть его снова и один раз войти в аккаунт заново. Перестанешь сторожить Phoenix, я уберу параметр сам.</value></data>
+  <data name="Px_Autostart" xml:space="preserve"><value>автозапуск</value></data>
+  <data name="Px_Link" xml:space="preserve"><value>ссылки discord://</value></data>
+  <data name="Px_Shortcuts" xml:space="preserve"><value>ярлыки: {0}</value></data>
+  <data name="Px_Nowhere" xml:space="preserve"><value>пока нигде не нашёл, допишу, когда появятся</value></data>
+  <data name="Px_Ok" xml:space="preserve"><value>Поменять и сторожить</value></data>
+  <data name="Px_No" xml:space="preserve"><value>Не сейчас</value></data>
+  <data name="Problem_Declined" xml:space="preserve"><value>Без нового параметра запуска вход в Phoenix не закрыть, поэтому пока не сторожу. Я ничего не менял.</value></data>
+  <data name="Toast_Plain" xml:space="preserve"><value>Вход в Phoenix снова открыт</value></data>
+  <data name="Toast_PlainNote" xml:space="preserve"><value>Его запустили без моего параметра, и вход мог вернуться в диспетчер Windows. Выйди из Phoenix, открой его ярлыком и войди заново.</value></data>
 </root>

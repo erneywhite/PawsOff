@@ -26,6 +26,7 @@ public partial class App : Application
     private WizardViewModel? _wizard;
     private bool _wizardShown;
     private ToastWindow? _toastWindow;
+    private PhoenixKeeper? _phoenix;
     private readonly ToastQueue _toasts = new(NativeWindow.IsScreenBusy);
 
     protected override void OnStartup(StartupEventArgs e)
@@ -64,8 +65,21 @@ public partial class App : Application
             entry => _alerts!.Reopen(entry),
             Environment.UserName, Environment.MachineName)
         {
-            Catalog = new ProgramsViewModel(_client.GuardProgramAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync),
+            Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync),
         };
+        // В демонстрации настоящие ярлыки и реестр не трогаем.
+        if (!options.Demo)
+        {
+            _phoenix = new(PhoenixStart.ForThisUser(), AskPhoenix, () =>
+            {
+                _toasts.PlainStart(PhoenixStart.Id);
+                _toastWindow!.Wake();
+            });
+            var check = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            check.Tick += (_, _) => _ = _phoenix.CheckAsync();
+            check.Start();
+        }
+
         _move = new MoveViewModel(_client.KeepMoveAsync, AskSkip, _client as IProgramRestart ?? new ProgramRestart());
         _move.PropertyChanged += (_, _) => SyncMoveWindow();
         _main.ThemeChanged += UseTheme;
@@ -118,6 +132,7 @@ public partial class App : Application
             _main.UpdateProgram(program);
             _wizard?.UpdateProgram(program);
             _move.UpdateProgram(program);
+            _ = _phoenix?.Update(program);
             _toasts.Program(program);
             _toastWindow.Wake();
             UpdateTray();
@@ -129,6 +144,7 @@ public partial class App : Application
             _main.SetPrograms(list);
             _wizard?.Load(list);
             _move.Load(list);
+            _ = _phoenix?.Load(list);
             _toasts.Keep([.. list.Guarded.Select(p => p.Id)]);
             UpdateTray();
             foreach (var place in list.Programs.Where(p => p.Choice != ProgramChoice.Undecided).SelectMany(p => p.Places))
@@ -195,7 +211,7 @@ public partial class App : Application
             client.AddPlacesAsync,
             pin => client.SetPinAsync(null, pin),
             client.ConfirmRecoveryKeyAsync,
-            client.GuardProgramAsync,
+            GuardAsync,
             client.SkipProgramsAsync,
             client as IProgramRestart ?? new ProgramRestart()));
         _wizard.Closed += () =>
@@ -221,6 +237,12 @@ public partial class App : Application
         _wizardShown = true;
         ShowMainWindow();
     }
+
+    // Одна дверь для вкладки и для мастера: сначала объяснить и спросить, потом менять.
+    private Task<GuardActionResult> GuardAsync(string id) => _phoenix?.GuardAsync(id, _client!.GuardProgramAsync) ?? _client!.GuardProgramAsync(id);
+
+    private bool AskPhoenix(IReadOnlyList<LaunchLine> lines) =>
+        new PhoenixWindow(lines) { Owner = _mainWindow is { IsVisible: true } window ? window : null }.ShowDialog() == true;
 
     private void AskPin(PinWindow.Purpose purpose) => AskPin(purpose, null);
 
@@ -312,6 +334,8 @@ public partial class App : Application
             _mainWindow!.ShowSelf();
         else if (toast is FailedToast failed)
             _mainWindow!.ShowProgram(failed.Ids[0]);
+        else if (toast is PlainStartToast plain)
+            _mainWindow!.ShowProgram(plain.Id);
     }
 
     private void UpdateTray() => _tray?.SetState(_main!.HasPending, _toasts.IsDown, _main.TrayText);

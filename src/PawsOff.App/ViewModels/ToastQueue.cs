@@ -29,6 +29,9 @@ public sealed record FailedToast(IReadOnlyList<string> Ids, IReadOnlyList<string
 /// <summary>Окно об ошибке убрали, а охраны всё ещё нет.</summary>
 public sealed record StillFailedToast(IReadOnlyList<string> Ids, IReadOnlyList<string> Names) : Toast;
 
+/// <summary>Phoenix запустили без параметра, и вход лежит там, где его видят все.</summary>
+public sealed record PlainStartToast(string Id) : Toast;
+
 public enum ToastChange { Shown, Bumped, Refreshed, Hidden }
 
 /// <summary>
@@ -67,6 +70,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     private readonly List<SelfEvent> _again = [];
     private readonly HashSet<Guid> _repeats = [];
     private StillFailedToast? _still;
+    private PlainStartToast? _plain;
     private bool _resumed;
     private TimeSpan _left, _total, _age, _rest, _overGame;
 
@@ -88,7 +92,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     public event Action<ToastChange>? Changed;
     public event Action<IReadOnlyList<MutedProgram>>? MutedChanged;
 
-    private bool HasNext => _still is not null || _self.Count > 0 || _resumed || _waiting.Count > 0;
+    private bool HasNext => _plain is not null || _still is not null || _self.Count > 0 || _resumed || _waiting.Count > 0;
 
     public static bool CanMute(MutedProgram program) =>
         // Неподписанный файл по тому же пути может подменить кто угодно.
@@ -132,8 +136,17 @@ public sealed class ToastQueue(Func<bool> isBusy)
             Changed?.Invoke(ToastChange.Bumped);
         }
         // Ошибка охраны важнее, отказ останется в журнале.
-        else if (Current is not (FailedToast or StillFailedToast))
+        else if (Current is not (FailedToast or StillFailedToast or PlainStartToast))
             Show(new DeniedToast([item], false));
+    }
+
+    public void PlainStart(string id)
+    {
+        if (Current is PlainStartToast)
+            return;
+        _plain = new(id);
+        if (Current is not (SelfToast or FailedToast) && !isBusy())
+            Next();
     }
 
     /// <summary>Повторы служба сводит в одну запись с растущим счётчиком, и о каждом говорим заново.</summary>
@@ -349,6 +362,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     {
         if (Current is DeniedToast denied)
             _waiting.InsertRange(0, denied.Items);
+        _plain ??= Current as PlainStartToast;
         Hide();
     }
 
@@ -383,6 +397,11 @@ public sealed class ToastQueue(Func<bool> isBusy)
     {
         if (_self.TryDequeue(out var self))
             Show(new SelfToast(self, _failures.Count > 0, _repeats.Remove(self.Id)));
+        else if (_plain is { } plain)
+        {
+            _plain = null;
+            Show(plain);
+        }
         else if (_still is { } still)
         {
             _still = null;

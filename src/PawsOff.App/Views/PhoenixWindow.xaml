@@ -1,0 +1,47 @@
+<Window x:Class="PawsOff.App.Views.PhoenixWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:PawsOff.App"
+        Style="{StaticResource Look.WindowStyle}"
+        Title="{app:T Px_Title}"
+        Width="560" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="LineHeight" Value="20" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Part" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="Margin" Value="0,16,0,4" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style x:Key="Quiet" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
+        </Style>
+    </Window.Resources>
+    <Border BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1" Padding="24" MouseLeftButtonDown="OnDrag">
+        <StackPanel>
+            <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="20" LineHeight="28" TextWrapping="Wrap" Text="{app:T Px_Title}" />
+            <TextBlock Style="{StaticResource Part}" Text="{app:T Px_Why}" />
+            <TextBlock Style="{StaticResource Quiet}" Text="{app:T Px_WhyNote}" />
+
+            <TextBlock Style="{StaticResource Part}" Text="{app:T Px_What}" />
+            <TextBlock Style="{StaticResource Quiet}" Text="{app:T Px_What1}" />
+            <Border Margin="0,8" Padding="12,8" CornerRadius="8" Background="{DynamicResource Look.Sheet}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Body}" FontFamily="{StaticResource Look.CodeFont}" Text="--secrets file" />
+                    <TextBlock x:Name="Places" Style="{StaticResource Quiet}" />
+                </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Quiet}" Text="{app:T Px_What2}" />
+            <TextBlock Margin="0,8,0,0" Style="{StaticResource Quiet}" Text="{app:T Px_What3}" />
+
+            <TextBlock Style="{StaticResource Part}" Text="{app:T Px_You}" />
+            <TextBlock Style="{StaticResource Quiet}" Text="{app:T Px_YouNote}" />
+
+            <WrapPanel Margin="0,20,0,0">
+                <Button x:Name="Ok" Style="{StaticResource Look.PrimaryButton}" Margin="0,0,8,0" Height="44" Content="{app:T Px_Ok}" Click="OnOk" />
+                <Button x:Name="No" Style="{StaticResource Look.Button}" IsCancel="True" Content="{app:T Px_No}" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</Window>
