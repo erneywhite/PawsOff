@@ -11,7 +11,7 @@ namespace PawsOff.Ipc;
 /// </summary>
 public sealed class PipeAddress(string home, Action<string>? busy = null)
 {
-    private const string Key = @"SOFTWARE\PawsOff\Pipes";
+    private const string Parent = @"SOFTWARE\PawsOff", Child = "Pipes", Key = Parent + @"\" + Child;
     // Когда обе стороны в одном процессе: служба в консоли и тесты.
     private static readonly ConcurrentDictionary<string, string> Moved = new();
 
@@ -50,11 +50,20 @@ public sealed class PipeAddress(string home, Action<string>? busy = null)
         using var user = WindowsIdentity.GetCurrent();
         if (!user.IsSystem)
             return;
-        using var key = Registry.LocalMachine.CreateSubKey(Key, RegistryKeyPermissionCheck.Default, RegistryOptions.Volatile);
-        if (Name == home)
-            key.DeleteValue(home, throwOnMissingValue: false);
-        else
-            key.SetValue(home, Name);
+        try
+        {
+            // Общий ключ постоянный, временный только наш: внутри временного постоянного уже не создать.
+            using var parent = Registry.LocalMachine.CreateSubKey(Parent);
+            using var key = parent.CreateSubKey(Child, RegistryKeyPermissionCheck.Default, RegistryOptions.Volatile);
+            if (Name == home)
+                key.DeleteValue(home, throwOnMissingValue: false);
+            else
+                key.SetValue(home, Name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Канал уже открыт, бросать его незачем: переезжать снова было бы так же бесполезно.
+        }
     }
 
     /// <summary>Где этот канал сейчас.</summary>

@@ -54,6 +54,12 @@ public static class VaultRestore
     {
         try
         {
+            // Ссылка увела бы нас раздавать права в чужое место. Пока описатель открыт, папку не подменить.
+            using var parent = SystemFolders.HoldParent(view);
+            using var folder = SystemFolders.HoldLink(view);
+            if (File.GetAttributes(view).HasFlag(FileAttributes.ReparsePoint)
+                || !string.Equals(VaultTake.FinalPath(folder), Path.GetFullPath(view), StringComparison.OrdinalIgnoreCase))
+                return $"На месте папки ссылка в другое место, права не раздаю: {view}";
             Inherit(view);
             return null;
         }

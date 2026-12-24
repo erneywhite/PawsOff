@@ -34,7 +34,20 @@ public sealed class KillerTests : IDisposable
         return process;
     }
 
+    // Windows останавливает и будит потоки не мгновенно: верим, когда два взгляда подряд совпали.
     internal static bool IsFrozen(Process process)
+    {
+        for (var last = Look(process); ;)
+        {
+            Thread.Sleep(30);
+            var now = Look(process);
+            if (now == last)
+                return now;
+            last = now;
+        }
+    }
+
+    private static bool Look(Process process)
     {
         process.Refresh();
         return process.Threads.Cast<ProcessThread>().All(t => t.ThreadState == System.Diagnostics.ThreadState.Wait && t.WaitReason == ThreadWaitReason.Suspended);
@@ -214,6 +227,26 @@ public sealed class KillerTests : IDisposable
         Assert.False(Signatures.IsUnsigned(path));
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.True(Signatures.IsUnsigned(path));
+        // Открывается, но содержимое заперто: это ответ «подписи нет», а не «не знаю».
+        using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        file.Lock(0, file.Length);
+        using var other = Native.CreateFile(path, Native.GenericRead, Native.ShareAll, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
+        Assert.False(other.IsInvalid);
+        Assert.False(Signatures.InCatalog(other, out var known));
+        Assert.True(known);
+    }
+
+    [Fact]
+    public void Stuck_file_takes_one_thread_however_often_it_is_asked()
+    {
+        using var open = new ManualResetEventSlim();
+        var (key, started) = (Guid.NewGuid().ToString(), 0);
+        bool Ask() => Limited.Run(key, TimeSpan.FromMilliseconds(100), () => { Interlocked.Increment(ref started); open.Wait(); return 1; }, out _);
+        for (var i = 0; i < 50; i++)
+            Assert.False(Ask());
+        Assert.Equal(1, started);
+        open.Set();
+        Assert.True(SpinWait.SpinUntil(Ask, 5000));
     }
 
     [Fact]

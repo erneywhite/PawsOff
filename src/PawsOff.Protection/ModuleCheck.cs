@@ -48,7 +48,7 @@ internal static class ModuleCheck
             var key = info.Allocation + device;
             if (seen.Contains(key))
                 continue;
-            if ((Limited.Run(ProgramIdentity.FileLimit, () => Suspicious(device, pid, plugins), out var found) ? found : device) is { } bad
+            if ((Limited.Run("module " + device, ProgramIdentity.FileLimit, () => Suspicious(device, pid, plugins), out var found, stranger: false) ? found : device) is { } bad
                 && !string.Equals(bad, main, StringComparison.OrdinalIgnoreCase)) // сам exe уже проверен
                 return bad;
             seen.Add(key);

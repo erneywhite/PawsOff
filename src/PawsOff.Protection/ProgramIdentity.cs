@@ -98,7 +98,7 @@ internal sealed class ProgramIdentity
         }
 
         // Мы внутри запроса к тому: держать его открытием файла никто не должен.
-        if ((Limited.Run(FileLimit, () => Verify(process, path), out var bad) ? bad : "файл программы не открывается") is not null)
+        if ((Limited.Run("exe " + path, FileLimit, () => Verify(process, path), out var bad, stranger: false) ? bad : "файл программы не открывается") is not null)
             return new Rejection(DenialReason.BadSignature, bad ?? "файл программы не открывается");
         if (start < Interlocked.Read(ref _guardedSince))
             return new Rejection(DenialReason.StartedBeforeGuard);

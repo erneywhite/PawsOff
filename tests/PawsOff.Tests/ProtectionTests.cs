@@ -225,6 +225,22 @@ public sealed class ProtectionTests : IDisposable
     }
 
     [Fact]
+    public void RightsAreNotGivenBackThroughALink()
+    {
+        var (elsewhere, view) = (Path.Combine(_dir, "elsewhere"), Path.Combine(_dir, "swapped"));
+        var info = Directory.CreateDirectory(elsewhere);
+        var closed = info.GetAccessControl();
+        closed.SetAccessRuleProtection(true, true);
+        info.SetAccessControl(closed);
+        SystemFolders.CreateLink(view, elsewhere);
+        Assert.NotNull(VaultRestore.Run(Path.Combine(_dir, "gone"), view, Path.Combine(_dir, "mount"), wasTaken: true));
+        Assert.True(info.GetAccessControl().AreAccessRulesProtected);
+        // Обычная уборка ссылку не удаляет.
+        SystemFolders.MarkLink(view, custom: false);
+        Assert.True(Native.RemoveDirectory(view));
+    }
+
+    [Fact]
     public void FolderIconIsSystemFolderWithPawInCorner()
     {
         var directory = Directory.CreateTempSubdirectory("pawsoff-badge").FullName;

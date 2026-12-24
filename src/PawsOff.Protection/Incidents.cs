@@ -320,7 +320,7 @@ internal sealed class Incidents : IDisposable
         var unsigned = look.Unsigned && !_ours.Contains(path!, StringComparer.OrdinalIgnoreCase);
         // Не узнали: считаем, что может.
         var mayWrite = unsigned && incident.Cause.Reason == DenialReason.OtherProgram && (path!.StartsWith(@"\\", StringComparison.Ordinal)
-            || !Limited.Run(RightsLimit, () => Processes.UserWritable(path, pid), out var writable) || writable);
+            || MayWrite(path, pid));
 
         // Сначала решаем, потом собираем подробности: его родители тоже могут не дать себя прочитать.
         lock (incident)
@@ -330,10 +330,10 @@ internal sealed class Incidents : IDisposable
         var firstSeen = DateTimeOffset.Now;
         var parents = new System.Collections.Concurrent.ConcurrentQueue<ProcessInfo>();
         Background.Run(() => connections = Processes.Connections(pid), _log);
-        Background.Run(() => Limited.Run(DetailsLimit, () => Processes.Ancestry(pid, parents.Enqueue), out _), _log);
+        Background.Run(() => Limited.Run("parents " + incident.Key, DetailsLimit, () => Processes.Ancestry(pid, parents.Enqueue), out _), _log);
         Background.Run(() =>
         {
-            if (path is not null && Limited.Run(DetailsLimit, () => _firstSeen.Note(path), out var seen))
+            if (path is not null && Limited.Run("seen " + path, DetailsLimit, () => _firstSeen.Note(path), out var seen))
                 firstSeen = seen;
         }, _log);
 
@@ -363,13 +363,27 @@ internal sealed class Incidents : IDisposable
         }
     }
 
+    private bool MayWrite(string path, int pid)
+    {
+        try
+        {
+            return !Limited.Run("rights " + path, RightsLimit, () => Processes.UserWritable(path, pid), out var writable) || writable;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log($"права на {path}: {ex.Message}");
+            return true;
+        }
+    }
+
     // Под блокировкой случая.
     private void Decide(Incident incident, bool unsigned, bool mayWrite)
     {
         incident.Unsigned = unsigned;
-        incident.Decided = true;
+        // Останавливаемся: его отпустит Dispose.
         if (incident.Closed || _stopped)
             return;
+        incident.Decided = true;
         // Морозим новое и подозрительное: без подписи и из места, куда пишет пользователь. Остальным
         // хватает отказа. Свою программу с непрошедшей проверкой не морозим: сбой запер бы её саму.
         // Мешавшему самой охране хватит и отсутствия подписи: с правами администратора он мог лечь куда угодно.

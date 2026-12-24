@@ -12,7 +12,7 @@ namespace PawsOff.Ipc;
 public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool requireSystemServer = true, Action<string>? log = null, Action? missing = null)
     : IVaultGuard, IAccess
 {
-    private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(15), Answer = TimeSpan.FromSeconds(30), LongAnswer = TimeSpan.FromHours(1), PingEvery = TimeSpan.FromSeconds(5), PingAnswer = TimeSpan.FromSeconds(15), Retry = TimeSpan.FromMilliseconds(300), Patience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(15), Answer = TimeSpan.FromSeconds(30), LongAnswer = TimeSpan.FromMinutes(30), PingEvery = TimeSpan.FromSeconds(5), PingAnswer = TimeSpan.FromSeconds(15), Retry = TimeSpan.FromMilliseconds(300), Patience = TimeSpan.FromSeconds(5);
 
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<int, TaskCompletionSource<IpcMessage>> _asked = new();

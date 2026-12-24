@@ -10,7 +10,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(45);
     // Дольше, чем служба ждёт стража: большую папку он переносит минутами.
-    private static readonly TimeSpan LongTimeout = TimeSpan.FromMinutes(11);
+    private static readonly TimeSpan LongTimeout = TimeSpan.FromMinutes(31);
 
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<int, TaskCompletionSource<GuardActionResult>> _pending = new();

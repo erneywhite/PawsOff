@@ -60,11 +60,14 @@ internal static class Signatures
 
     public static Verdict Look(string path, TimeSpan limit)
     {
+        // Разглядеть некогда. Установленных не трогаем: морозить всех подряд хуже, чем пропустить одного.
+        if (Limited.IsFull)
+            return new(null, !IsInstalled(path), false);
         var opened = false;
         var (publisher, known, inTime) = (default(string), false, false);
         try
         {
-            inTime = Limited.Run(limit, () => (Publisher(path, out var sure, () => Volatile.Write(ref opened, true)), sure), out var found);
+            inTime = Limited.Run("sign " + path, limit, () => (Publisher(path, out var sure, () => Volatile.Write(ref opened, true)), sure), out var found);
             (publisher, known) = found;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -87,8 +90,8 @@ internal static class Signatures
     private static bool Inside(string path, Environment.SpecialFolder folder) =>
         Environment.GetFolderPath(folder) is { Length: > 0 } root && path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase);
 
-    /// <param name="known">Проверить удалось.</param>
-    private static string? Publisher(string path, out bool known, Action? opened)
+    /// <param name="known">Проверить удалось. Не прочитался сам файл, значит, тоже известно: подписи нет.</param>
+    internal static string? Publisher(string path, out bool known, Action? opened)
     {
         known = false;
         using var file = Native.CreateFile(path, Native.GenericRead, Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
@@ -102,7 +105,9 @@ internal static class Signatures
     }
 
     /// <summary>Подписан ли файл каталогом Windows, как почти всё в System32.</summary>
-    public static bool InCatalog(SafeFileHandle file) => Catalog(file, out _) is { } catalog && Open(catalog, out _);
+    public static bool InCatalog(SafeFileHandle file) => InCatalog(file, out _);
+
+    internal static bool InCatalog(SafeFileHandle file, out bool known) => Catalog(file, out known) is { } catalog && Open(catalog, out _);
 
     private static bool Open(string path, out string? organization)
     {
@@ -122,6 +127,8 @@ internal static class Signatures
         {
             var size = 0;
             Native.CryptCATAdminCalcHashFromFileHandle2(admin, file, ref size, null, 0);
+            // Хеш не посчитался из-за самого файла: его владелец мог запереть содержимое. Поблажка тут ни к чему.
+            known = true;
             if (size == 0)
                 return null;
             var hash = new byte[size];
