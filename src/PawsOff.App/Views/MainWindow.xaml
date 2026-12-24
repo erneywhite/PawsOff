@@ -567,6 +567,10 @@
                                         <CheckBox Style="{StaticResource Look.Switch}" IsChecked="{Binding TrayBalloons}"
                                                   AutomationProperties.Name="{app:T Settings_Balloons}" />
                                     </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Muted}" Tag="{Binding MutedText, Mode=OneWay}"
+                                                            Visibility="{Binding HasMuted, Mode=OneWay, Converter={StaticResource Visible}}">
+                                        <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Settings_Unmute}" Click="OnUnmute" />
+                                    </HeaderedContentControl>
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Pin}" Tag="{app:T Settings_PinNote}">
                                         <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding PinButton, Mode=OneWay}"
                                                 IsEnabled="{Binding CanSetPin, Mode=OneWay}" Click="OnPin" />

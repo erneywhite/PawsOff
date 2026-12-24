@@ -101,6 +101,26 @@ public static class NativeWindow
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out Rect value, int size);
 
+    /// <summary>Окно не забирает фокус даже по щелчку и не видно в Alt+Tab.</summary>
+    public static void NeverActivate(IntPtr window)
+    {
+        const long noActivate = 0x08000000, toolWindow = 0x00000080;
+        SetWindowLongPtr(window, ExtendedStyle, (IntPtr)((long)GetWindowLongPtr(window, ExtendedStyle) | noActivate | toolWindow));
+    }
+
+    /// <summary>На экране игра или показ во весь экран, либо компьютер заблокирован.</summary>
+    public static bool IsScreenBusy()
+    {
+        const int notPresent = 1, presentation = 4;
+        return SHQueryUserNotificationState(out var state) == 0 && state is >= notPresent and <= presentation;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
+
+    [DllImport("shell32.dll")]
+    private static extern int SHQueryUserNotificationState(out int state);
+
     /// <summary>Просит Проводник заново взять значок папки.</summary>
     public static void RefreshFolder(string path)
     {

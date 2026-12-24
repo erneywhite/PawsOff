@@ -21,6 +21,8 @@ public partial class App : Application
     private AlertWindow? _alertWindow;
     private TrayIcon? _tray;
     private PinWindow? _pinWindow;
+    private ToastWindow? _toastWindow;
+    private readonly ToastQueue _toasts = new(NativeWindow.IsScreenBusy);
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -64,6 +66,14 @@ public partial class App : Application
         _alerts = new AlertViewModel(_client.DecideAsync, _main.Text);
         _alerts.QueueChanged += SyncAlertWindow;
 
+        void UseToastSettings() => (_toasts.TellDenied, _toasts.Muted) = (_main.TrayBalloons, _main.Muted);
+        UseToastSettings();
+        _main.ToastsChanged += UseToastSettings;
+        _toasts.MutedChanged += muted => _main.Muted = muted;
+        _toastWindow = new ToastWindow(_toasts, OnToast);
+        // Значок у часов краснеет вместе с уведомлением об ошибке, а не на каждую заминку.
+        _toasts.Changed += _ => UpdateTray();
+
         _tray = new TrayIcon(
             ShowMainWindow,
             _client is LocalGuardClient demo ? () => Task.Run(demo.Emit) : null,
@@ -80,6 +90,8 @@ public partial class App : Application
             _main.Reset(programs, guard);
             // От списка зависит и надпись в шапке: новую программу показываем, даже если вкладку не открывали.
             _main.Catalog.Refresh();
+            _toasts.Reset(programs);
+            _toastWindow.Wake();
             UpdateTray();
             foreach (var program in programs)
                 NativeWindow.RefreshFolder(program.DataPath);
@@ -88,6 +100,8 @@ public partial class App : Application
         _client.ProgramChanged += program => Post(() =>
         {
             _main.UpdateProgram(program);
+            _toasts.Program(program);
+            _toastWindow.Wake();
             UpdateTray();
             // Лапа на папке видна, только пока охрана включена. Служба до Проводника не достаёт: она в другом сеансе.
             NativeWindow.RefreshFolder(program.DataPath);
@@ -95,6 +109,7 @@ public partial class App : Application
         _client.ProgramsFound += list => Post(() =>
         {
             _main.SetPrograms(list);
+            _toasts.Keep([.. list.Guarded.Select(p => p.Id)]);
             UpdateTray();
             foreach (var place in list.Programs.Where(p => p.Choice != ProgramChoice.Undecided).SelectMany(p => p.Places))
                 NativeWindow.RefreshFolder(place);
@@ -181,6 +196,7 @@ public partial class App : Application
     private void Quit()
     {
         _alertWindow?.ForceClose();
+        _toastWindow?.Close();
         Shutdown();
     }
 
@@ -198,21 +214,35 @@ public partial class App : Application
         _alerts!.Update(entry);
         UpdateTray();
 
-        // Отказ без заморозки окна не открывает: хватит всплывающей подсказки.
-        if (_announced.Add(entry.Id) && !entry.Frozen && entry.Time >= _startedAt && _main.TrayBalloons)
-            _tray!.ShowBalloon(Loc.F("Tray_Denied", EventText.FileName(entry.Process.ImagePath)));
+        // Отказ без заморозки окна не открывает: хватит уведомления.
+        _toasts.Denied(entry, _main.Text.Programs(entry), entry.LastTime >= _startedAt);
+        _toastWindow!.Wake();
     }
 
     private void OnSelf(SelfEvent entry)
     {
         _main!.UpdateSelf(entry);
         // О неверном PIN человек знает сам. Запас в минуту: после убийства службы окно открывается позже записи.
-        if (_announced.Add(entry.Id) && entry.IsAttack && entry.Kind != SelfEventKind.WrongPin
-            && entry.Time >= _startedAt.AddMinutes(-1) && _main.TrayBalloons)
-            _tray!.ShowBalloon(EventText.SelfDetails(entry));
+        if (_announced.Add(entry.Id) && (entry.IsAttack && entry.Kind != SelfEventKind.WrongPin || entry.Kind == SelfEventKind.Resumed)
+            && entry.Time >= _startedAt.AddMinutes(-1))
+        {
+            _toasts.Self(entry);
+            _toastWindow!.Wake();
+        }
     }
 
-    private void UpdateTray() => _tray!.SetState(_main!.HasPending, _main.TrayText);
+    private void OnToast(ToastAction action, Toast toast)
+    {
+        ShowMainWindow();
+        if (toast is DeniedToast denied)
+            _mainWindow!.ShowEvent(denied.Items[^1].Event);
+        else if (action == ToastAction.SelfJournal)
+            _mainWindow!.ShowSelf();
+        else if (toast is FailedToast failed)
+            _mainWindow!.ShowProgram(failed.Ids[0]);
+    }
+
+    private void UpdateTray() => _tray?.SetState(_main!.HasPending, _toasts.IsDown, _main.TrayText);
 
     private void ShowMainWindow()
     {

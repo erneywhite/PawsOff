@@ -79,7 +79,6 @@
   <data name="State_Empty" xml:space="preserve"><value>охранять пока нечего</value></data>
   <data name="State_NoLink" xml:space="preserve"><value>сторож не отвечает</value></data>
   <data name="State_Pending" xml:space="preserve"><value>сторож ждёт твоего решения</value></data>
-  <data name="Tray_Denied" xml:space="preserve"><value>Отказано в доступе: {0}</value></data>
   <data name="Report_Title" xml:space="preserve"><value>Отчёт Pawsoff</value></data>
   <data name="Field_Reason" xml:space="preserve"><value>Почему отказано</value></data>
   <data name="Reason_OtherProgram" xml:space="preserve"><value>Посторонняя программа</value></data>
@@ -178,7 +177,7 @@
   <data name="Theme_Light" xml:space="preserve"><value>Светлая</value></data>
   <data name="Settings_LanguageTitle" xml:space="preserve"><value>Язык</value></data>
   <data name="Settings_LanguageNote" xml:space="preserve"><value>Поменяется после перезапуска программы</value></data>
-  <data name="Settings_BalloonsNote" xml:space="preserve"><value>Окно о заморозке появляется в любом случае</value></data>
+  <data name="Settings_BalloonsNote" xml:space="preserve"><value>О заморозке, сбое охраны и попытках меня убрать скажу в любом случае</value></data>
   <data name="Settings_GuardNote" xml:space="preserve"><value>Настройки охраны пока можно только посмотреть</value></data>
   <data name="Window_Minimize" xml:space="preserve"><value>Свернуть</value></data>
   <data name="Window_Maximize" xml:space="preserve"><value>Развернуть</value></data>
@@ -393,4 +392,42 @@
   <data name="About_Back" xml:space="preserve"><value>Назад</value></data>
   <data name="About_Close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="About_LinkFailed" xml:space="preserve"><value>Не смог открыть браузер. Адрес: {0}</value></data>
+  <data name="Toast_Denied" xml:space="preserve"><value>Не пустил в {0}</value></data>
+  <data name="Toast_DeniedMany_1" xml:space="preserve"><value>Не пустил {0} программу</value></data>
+  <data name="Toast_DeniedMany_2" xml:space="preserve"><value>Не пустил {0} программы</value></data>
+  <data name="Toast_DeniedMany_5" xml:space="preserve"><value>Не пустил {0} программ</value></data>
+  <data name="Toast_Away" xml:space="preserve"><value>Пока я молчал, не пустил</value></data>
+  <data name="Toast_Into" xml:space="preserve"><value>в {0}</value></data>
+  <data name="Toast_More" xml:space="preserve"><value>и ещё {0}</value></data>
+  <data name="Toast_Times_1" xml:space="preserve"><value>{0} раз</value></data>
+  <data name="Toast_Times_2" xml:space="preserve"><value>{0} раза</value></data>
+  <data name="Toast_Times_5" xml:space="preserve"><value>{0} раз</value></data>
+  <data name="Toast_DeniedNote" xml:space="preserve"><value>Доступ закрыт, решать ничего не нужно.</value></data>
+  <data name="Toast_Journal" xml:space="preserve"><value>Открыть журнал</value></data>
+  <data name="Toast_Mute" xml:space="preserve"><value>Больше не сообщать</value></data>
+  <data name="Toast_Muted" xml:space="preserve"><value>Больше не сообщаю</value></data>
+  <data name="Toast_MutedNote" xml:space="preserve"><value>Его к файлам всё равно не пущу. Отказы пишу в журнал.</value></data>
+  <data name="Toast_Unmute" xml:space="preserve"><value>Вернуть сообщения</value></data>
+  <data name="Toast_On" xml:space="preserve"><value>Охрана снова включена</value></data>
+  <data name="Toast_OnName" xml:space="preserve"><value>Охрана {0} снова включена</value></data>
+  <data name="Toast_OnNote" xml:space="preserve"><value>Чужих к файлам не пускаю.</value></data>
+  <data name="Toast_Killed" xml:space="preserve"><value>Запустился заново, охрана снова включена.</value></data>
+  <data name="Toast_WindowKilled" xml:space="preserve"><value>Открыл его заново, охрана не прерывалась.</value></data>
+  <data name="Toast_NotYou" xml:space="preserve"><value>Если это не ты, загляни в журнал.</value></data>
+  <data name="Toast_StartedBy" xml:space="preserve"><value>его запустил</value></data>
+  <data name="Toast_As" xml:space="preserve"><value>от имени {0}</value></data>
+  <data name="Toast_ByUnknown" xml:space="preserve"><value>Кто это сделал, узнать не смог.</value></data>
+  <data name="Toast_ParentUnknown" xml:space="preserve"><value>Кто его запустил, узнать не смог.</value></data>
+  <data name="Toast_Failed" xml:space="preserve"><value>Не могу включить охрану {0}</value></data>
+  <data name="Toast_FailedMany" xml:space="preserve"><value>Не могу включить охрану: {0}</value></data>
+  <data name="Toast_Trying" xml:space="preserve"><value>Продолжаю пробовать сам.</value></data>
+  <data name="Toast_Locked" xml:space="preserve"><value>Файлы закрыты от всех, сам {0} их тоже не увидит.</value></data>
+  <data name="Toast_LockedMany" xml:space="preserve"><value>Файлы закрыты от всех, сами программы их тоже не увидят.</value></data>
+  <data name="Toast_Details" xml:space="preserve"><value>Подробнее</value></data>
+  <data name="Toast_Still" xml:space="preserve"><value>Охрана {0} ещё не включена</value></data>
+  <data name="Toast_StillMany" xml:space="preserve"><value>Охрана ещё не включена: {0}</value></data>
+  <data name="Toast_StillNote" xml:space="preserve"><value>Файлы закрыты от всех, пробую дальше. Пока не починю, значок у часов и вкладка «Охрана» красные.</value></data>
+  <data name="Toast_Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Settings_Muted" xml:space="preserve"><value>Программы, о которых не сообщаю</value></data>
+  <data name="Settings_Unmute" xml:space="preserve"><value>Сообщать обо всех</value></data>
 </root>

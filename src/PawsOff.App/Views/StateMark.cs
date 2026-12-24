@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace PawsOff.App.Views;
@@ -79,6 +80,28 @@ public sealed class StateMark : Grid
         var move = new RectAnimation(target, TimeSpan.FromMilliseconds(280)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
         move.Completed += (_, _) => HideBack();
         _fill.BeginAnimation(RectangleGeometry.RectProperty, move);
+    }
+
+    /// <summary>Тот же знак «охраны нет» картинкой PNG, для значка у часов.</summary>
+    public static byte[] DrawDown(int side, bool light)
+    {
+        var brush = new SolidColorBrush(light ? Color.FromRgb(0xC0, 0x1D, 0x15) : Color.FromRgb(0xFF, 0x8F, 0x84));
+        var line = side / 13.0;
+        var mark = new Grid { Width = side, Height = side };
+        mark.Children.Add(new Rectangle { RadiusX = side / 6.0, RadiusY = side / 6.0, StrokeThickness = line, Stroke = brush });
+        mark.Children.Add(new PawScale
+        {
+            Size = side * 0.86, PalmOnly = true, PalmFill = brush,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        });
+        mark.Measure(new Size(side, side));
+        mark.Arrange(new Rect(0, 0, side, side));
+        var bitmap = new RenderTargetBitmap(side, side, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(mark);
+        var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
+        using var file = new System.IO.MemoryStream();
+        encoder.Save(file);
+        return file.ToArray();
     }
 
     private void HideBack() => _back.Visibility = IsFull ? Visibility.Hidden : Visibility.Visible;

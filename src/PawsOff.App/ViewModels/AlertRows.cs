@@ -66,7 +66,7 @@ public sealed partial class EventText
     }
 
     // Невидимые знаки вроде поворота текста справа налево маскируют «exe» под «txt».
-    private static string Visible(string text) => string.Concat(text.Select(c =>
+    internal static string Visible(string text) => string.Concat(text.Select(c =>
         char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format ? '\uFFFD' : c));
 
     private static Piece[] PathPieces(string path)

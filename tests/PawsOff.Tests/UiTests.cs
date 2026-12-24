@@ -261,7 +261,51 @@ public class WindowTests
 
         Loc.Use("ru");
         StretchWindow(guard, full);
+        Toasts(application);
     });
+
+    /// <summary>Все виды уведомлений в обеих темах и на обоих языках, в том числе с длинными именами.</summary>
+    private static void Toasts(Application application)
+    {
+        static DeniedItem Item(string path, string target, int count) => new(new(path, "Someone"), target, count, Guid.NewGuid());
+        var chrome = Item(@"C:\Program Files\Google\Chrome\Application\chrome.exe", "Telegram", 3);
+        var strange = Item(@"C:\Temp\" + new string('w', 70) + "-setup.exe", "SMX Panel Configuration and Update Utility", 1234);
+        SelfEvent Self(SelfEventKind kind, Culprit? by) => new() { Id = Guid.NewGuid(), Time = Samples.Start, LastTime = Samples.Start, Kind = kind, By = by };
+        (string Name, Toast Toast)[] all =
+        [
+            ("denied", new DeniedToast([chrome], false)),
+            ("denied-long", new DeniedToast([strange], false)),
+            ("denied-many", new DeniedToast([chrome, strange, chrome with { Target = "Discord", Count = 1 }, strange, strange], false)),
+            ("away", new DeniedToast([chrome], true)),
+            ("muted", new MutedToast(chrome.Program)),
+            ("killed", new SelfToast(Self(SelfEventKind.Killed, new(@"C:\Windows\System32\taskkill.exe", @"C:\Windows\System32\cmd.exe", "User")))),
+            ("killed-long", new SelfToast(Self(SelfEventKind.WindowKilled, new(strange.Program.Path, strange.Program.Path, new string('U', 60))))),
+            ("killed-unknown", new SelfToast(Self(SelfEventKind.Killed, null))),
+            ("pin", new SelfToast(Self(SelfEventKind.PinLocked, null))),
+            ("failed", new FailedToast(["t"], ["Telegram"], GuardProblem.NoDriver)),
+            ("failed-many", new FailedToast(["t", "s"], ["Telegram", strange.Target], null)),
+            ("still", new StillFailedToast(["t"], ["Telegram"])),
+            ("on", new GuardOnToast("Telegram")),
+        ];
+        var problems = new List<string>();
+        foreach (var (theme, language) in new[] { ("Dark", "ru"), ("Light", "en") })
+        {
+            application.Resources.MergedDictionaries[0] = Dictionary("Look." + theme);
+            Loc.Use(language);
+            foreach (var (name, toast) in all)
+            {
+                // Окно каждый раз новое: у непоказанного раскладка прошлого уведомления остаётся.
+                var window = new ToastWindow(new ToastQueue(() => false), (_, _) => { });
+                window.Fill(ToastView.For(toast));
+                Render(window, $"toast-{language}-{name}");
+                problems.AddRange(Cut((FrameworkElement)window.Content).Select(text => $"{language} {name}: {text}"));
+                window.Close();
+            }
+        }
+
+        Loc.Use("ru");
+        Assert.True(problems.Count == 0, string.Join('\n', problems.Distinct()));
+    }
 
     /// <summary>Все вкладки в разных размерах с нарочно длинными именами: ничего не должно вылезать и молча обрезаться.</summary>
     private static void StretchWindow(DemoGuard guard, DenialEvent entry)

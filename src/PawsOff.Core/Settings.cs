@@ -28,6 +28,16 @@ public sealed record AppSettings
     public string Theme { get; init; } = "dark";
 
     public bool TrayBalloons { get; init; } = true;
+
+    /// <summary>О чьих отказах не сообщать. На сам отказ и на журнал не влияет.</summary>
+    public IReadOnlyList<MutedProgram> Muted { get; init; } = [];
+}
+
+/// <summary>По имени нельзя: им назовётся кто угодно.</summary>
+public sealed record MutedProgram(string Path, string? Publisher)
+{
+    public bool Same(MutedProgram other) =>
+        string.Equals(Path, other.Path, StringComparison.OrdinalIgnoreCase) && Publisher == other.Publisher;
 }
 
 /// <summary>Чтение и запись настроек в JSON. Испорченный файл даёт настройки по умолчанию.</summary>

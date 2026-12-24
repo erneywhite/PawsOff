@@ -290,8 +290,30 @@ public sealed class MainViewModel : ViewModelBase
     public bool TrayBalloons
     {
         get => _settings.TrayBalloons;
-        set => Save(_settings with { TrayBalloons = value });
+        set
+        {
+            Save(_settings with { TrayBalloons = value });
+            ToastsChanged?.Invoke();
+        }
     }
+
+    /// <summary>О чьих отказах не сообщать.</summary>
+    public IReadOnlyList<MutedProgram> Muted
+    {
+        get => _settings.Muted;
+        set
+        {
+            Save(_settings with { Muted = value });
+            Raise(nameof(HasMuted));
+            Raise(nameof(MutedText));
+            ToastsChanged?.Invoke();
+        }
+    }
+
+    public bool HasMuted => Muted.Count > 0;
+    public string MutedText => string.Join(", ", Muted.Select(m => EventText.Visible(EventText.FileName(m.Path))));
+
+    public event Action? ToastsChanged;
 
     public string AboutNote => Loc.F("Settings_AboutNote", Views.AboutWindow.AppVersion, Views.AboutWindow.BaseDate("d"));
 

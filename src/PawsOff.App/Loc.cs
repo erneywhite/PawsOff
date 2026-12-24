@@ -18,6 +18,15 @@ public static class Loc
     public static string T(string key) => Resources.GetString(key, Culture) ?? key;
 
     public static string F(string key, params object?[] args) => string.Format(Culture, T(key), args);
+
+    /// <summary>Строка с числом: ключи на _1, _2 и _5 для «1 раз», «2 раза», «5 раз».</summary>
+    public static string N(string key, int number)
+    {
+        var (tens, ones) = (number % 100, number % 10);
+        var form = Culture.TwoLetterISOLanguageName != "ru" ? number == 1 ? "_1" : "_5"
+            : tens is >= 11 and <= 14 ? "_5" : ones == 1 ? "_1" : ones is >= 2 and <= 4 ? "_2" : "_5";
+        return F(key + form, number);
+    }
 }
 
 /// <summary>{app:T Ключ} в разметке.</summary>

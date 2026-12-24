@@ -51,6 +51,22 @@ public sealed class PawScale : Canvas
     private static DependencyProperty Property<T>(string name) => DependencyProperty.Register(
         name, typeof(T), typeof(PawScale), new PropertyMetadata(default(T), (o, _) => ((PawScale)o).Draw()));
 
+    /// <summary>Лапа целиком в исходных координатах рисунка, умноженных на масштаб.</summary>
+    public static IReadOnlyList<Geometry> Whole(double scale, bool keyhole)
+    {
+        Geometry Part(string data, double x, double y)
+        {
+            var part = Geometry.Parse(data).Clone();
+            part.Transform = new MatrixTransform(scale, 0, 0, scale, x * scale, y * scale);
+            return part;
+        }
+
+        var fingers = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var (data, x, y) in Fingers)
+            fingers.Children.Add(Part(data, x, y));
+        return [fingers, Part(keyhole ? Palm : Palm[..(Palm.IndexOf('Z') + 1)], 0, 0)];
+    }
+
     private void Draw()
     {
         Children.Clear();

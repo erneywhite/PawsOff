@@ -79,7 +79,6 @@
   <data name="State_Empty" xml:space="preserve"><value>nothing to guard yet</value></data>
   <data name="State_NoLink" xml:space="preserve"><value>guard is not responding</value></data>
   <data name="State_Pending" xml:space="preserve"><value>guard is waiting for your decision</value></data>
-  <data name="Tray_Denied" xml:space="preserve"><value>Access denied: {0}</value></data>
   <data name="Report_Title" xml:space="preserve"><value>Pawsoff report</value></data>
   <data name="Field_Reason" xml:space="preserve"><value>Why denied</value></data>
   <data name="Reason_OtherProgram" xml:space="preserve"><value>Not the program these files belong to</value></data>
@@ -178,7 +177,7 @@
   <data name="Theme_Light" xml:space="preserve"><value>Light</value></data>
   <data name="Settings_LanguageTitle" xml:space="preserve"><value>Language</value></data>
   <data name="Settings_LanguageNote" xml:space="preserve"><value>Changes after you restart the app</value></data>
-  <data name="Settings_BalloonsNote" xml:space="preserve"><value>The frozen program window appears either way</value></data>
+  <data name="Settings_BalloonsNote" xml:space="preserve"><value>I always tell you about freezes, protection failures and attempts to remove me</value></data>
   <data name="Settings_GuardNote" xml:space="preserve"><value>Protection settings are view-only for now</value></data>
   <data name="Window_Minimize" xml:space="preserve"><value>Minimize</value></data>
   <data name="Window_Maximize" xml:space="preserve"><value>Maximize</value></data>
@@ -393,4 +392,42 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="About_Back" xml:space="preserve"><value>Back</value></data>
   <data name="About_Close" xml:space="preserve"><value>Close</value></data>
   <data name="About_LinkFailed" xml:space="preserve"><value>I could not open the browser. The address: {0}</value></data>
+  <data name="Toast_Denied" xml:space="preserve"><value>Kept out of {0}</value></data>
+  <data name="Toast_DeniedMany_1" xml:space="preserve"><value>Kept {0} program out</value></data>
+  <data name="Toast_DeniedMany_2" xml:space="preserve"><value>Kept {0} programs out</value></data>
+  <data name="Toast_DeniedMany_5" xml:space="preserve"><value>Kept {0} programs out</value></data>
+  <data name="Toast_Away" xml:space="preserve"><value>Kept out while I was quiet</value></data>
+  <data name="Toast_Into" xml:space="preserve"><value>from {0}</value></data>
+  <data name="Toast_More" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="Toast_Times_1" xml:space="preserve"><value>{0} time</value></data>
+  <data name="Toast_Times_2" xml:space="preserve"><value>{0} times</value></data>
+  <data name="Toast_Times_5" xml:space="preserve"><value>{0} times</value></data>
+  <data name="Toast_DeniedNote" xml:space="preserve"><value>Access denied, nothing for you to decide.</value></data>
+  <data name="Toast_Journal" xml:space="preserve"><value>Open journal</value></data>
+  <data name="Toast_Mute" xml:space="preserve"><value>Don't notify again</value></data>
+  <data name="Toast_Muted" xml:space="preserve"><value>Notifications off</value></data>
+  <data name="Toast_MutedNote" xml:space="preserve"><value>It still can't get to the files. Denials are still logged.</value></data>
+  <data name="Toast_Unmute" xml:space="preserve"><value>Turn back on</value></data>
+  <data name="Toast_On" xml:space="preserve"><value>Protection is back on</value></data>
+  <data name="Toast_OnName" xml:space="preserve"><value>{0} is protected again</value></data>
+  <data name="Toast_OnNote" xml:space="preserve"><value>Strangers can't get to the files.</value></data>
+  <data name="Toast_Killed" xml:space="preserve"><value>I restarted, and protection is back on.</value></data>
+  <data name="Toast_WindowKilled" xml:space="preserve"><value>I opened it again, protection never stopped.</value></data>
+  <data name="Toast_NotYou" xml:space="preserve"><value>If this wasn't you, check the journal.</value></data>
+  <data name="Toast_StartedBy" xml:space="preserve"><value>started by</value></data>
+  <data name="Toast_As" xml:space="preserve"><value>as {0}</value></data>
+  <data name="Toast_ByUnknown" xml:space="preserve"><value>I couldn't find out who did it.</value></data>
+  <data name="Toast_ParentUnknown" xml:space="preserve"><value>I couldn't find out what started it.</value></data>
+  <data name="Toast_Failed" xml:space="preserve"><value>Can't turn on protection for {0}</value></data>
+  <data name="Toast_FailedMany" xml:space="preserve"><value>Can't turn on protection: {0}</value></data>
+  <data name="Toast_Trying" xml:space="preserve"><value>I keep trying on my own.</value></data>
+  <data name="Toast_Locked" xml:space="preserve"><value>The files are locked for everyone, even {0} itself.</value></data>
+  <data name="Toast_LockedMany" xml:space="preserve"><value>The files are locked for everyone, even the programs themselves.</value></data>
+  <data name="Toast_Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Toast_Still" xml:space="preserve"><value>Protection for {0} is still off</value></data>
+  <data name="Toast_StillMany" xml:space="preserve"><value>Protection is still off: {0}</value></data>
+  <data name="Toast_StillNote" xml:space="preserve"><value>The files are locked for everyone, and I keep trying. Until it's fixed, my icon by the clock and the Guard tab stay red.</value></data>
+  <data name="Toast_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Settings_Muted" xml:space="preserve"><value>Programs I don't notify about</value></data>
+  <data name="Settings_Unmute" xml:space="preserve"><value>Notify about all</value></data>
 </root>

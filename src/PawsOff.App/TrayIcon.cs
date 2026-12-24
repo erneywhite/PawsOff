@@ -8,6 +8,7 @@ public sealed class TrayIcon : IDisposable
 {
     private readonly Icon _calm = Load("icon.ico");
     private readonly Icon _alert = Load("icon-alert.ico");
+    private readonly Icon _down = DrawDown();
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ContextMenuStrip _menu = new();
 
@@ -31,14 +32,12 @@ public sealed class TrayIcon : IDisposable
         _icon.DoubleClick += (_, _) => open();
     }
 
-    public void SetState(bool alert, string text)
+    /// <param name="down">Охраны нет и сама она не починилась.</param>
+    public void SetState(bool alert, bool down, string text)
     {
-        _icon.Icon = alert ? _alert : _calm;
+        _icon.Icon = alert ? _alert : down ? _down : _calm;
         _icon.Text = text;
     }
-
-    public void ShowBalloon(string text) =>
-        _icon.ShowBalloonTip(5000, Loc.T("AppName"), text, Forms.ToolTipIcon.Warning);
 
     private static Icon Load(string name)
     {
@@ -60,5 +59,34 @@ public sealed class TrayIcon : IDisposable
         _menu.Dispose();
         _calm.Dispose();
         _alert.Dispose();
+        _down.Dispose();
+    }
+
+    // Красная рамка и лапа без пальцев, как в шапке. Файла нет: цвет зависит от панели задач, светлая она или тёмная.
+    private static Icon DrawDown()
+    {
+        var side = Forms.SystemInformation.SmallIconSize.Width;
+        var light = Microsoft.Win32.Registry.GetValue(
+            @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1;
+        var png = Views.StateMark.DrawDown(side, light);
+        // Значок из одной картинки PNG: заголовок 6 байт, запись о картинке 16, дальше сама картинка.
+        using var file = new MemoryStream();
+        using (var w = new BinaryWriter(file, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write((short)0);
+            w.Write((short)1);
+            w.Write((short)1);
+            w.Write((byte)side);
+            w.Write((byte)side);
+            w.Write((short)0);
+            w.Write((short)1);
+            w.Write((short)32);
+            w.Write(png.Length);
+            w.Write(22);
+            w.Write(png);
+        }
+
+        file.Position = 0;
+        return new Icon(file, side, side);
     }
 }

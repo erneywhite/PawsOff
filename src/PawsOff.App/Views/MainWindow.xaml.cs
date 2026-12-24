@@ -88,6 +88,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnUnmute(object sender, RoutedEventArgs e) => _model.Muted = [];
+
+    /// <summary>Открыть журнал на записи, о которой говорило уведомление.</summary>
+    public void ShowEvent(Guid id)
+    {
+        if (_model.Journal.FirstOrDefault(r => r.Event.Id == id) is { } row)
+            ShowInJournal(row);
+        else
+            OnAllJournal(this, new RoutedEventArgs());
+    }
+
+    public void ShowSelf()
+    {
+        _model.JournalView = MainViewModel.SelfView;
+        Tabs.SelectedIndex = JournalTab;
+    }
+
+    public void ShowProgram(string id)
+    {
+        if (_model.Programs.FirstOrDefault(p => p.Id == id) is { } row)
+            _model.SelectedProgram = row;
+        Tabs.SelectedIndex = GuardTab;
+    }
+
     private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
