@@ -55,9 +55,9 @@
             </StackPanel>
             <StackPanel x:Name="NewPanel">
                 <TextBlock x:Name="NewLabel" Style="{StaticResource Label}" Text="{app:T Pin_New}" />
-                <PasswordBox x:Name="New" AutomationProperties.LabeledBy="{Binding ElementName=NewLabel}" />
+                <PasswordBox x:Name="New" MaxLength="8" AutomationProperties.LabeledBy="{Binding ElementName=NewLabel}" />
                 <TextBlock x:Name="AgainLabel" Style="{StaticResource Label}" Text="{app:T Pin_Again}" />
-                <PasswordBox x:Name="Again" AutomationProperties.LabeledBy="{Binding ElementName=AgainLabel}" />
+                <PasswordBox x:Name="Again" MaxLength="8" AutomationProperties.LabeledBy="{Binding ElementName=AgainLabel}" />
             </StackPanel>
             <Border x:Name="KeyPanel" Margin="0,16,0,0" Padding="16,12" CornerRadius="10" Background="{DynamicResource Look.Sheet}"
                     BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1">

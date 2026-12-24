@@ -167,6 +167,13 @@ public partial class PinWindow : Window
                 return;
             }
 
+            if (AccessGate.IsWeakPin(New.Password))
+            {
+                Again.Clear();
+                Fail(Loc.T("Pin_Weak"), New);
+                return;
+            }
+
             if (New.Password != Again.Password)
             {
                 Again.Clear();

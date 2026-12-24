@@ -189,10 +189,10 @@
   <data name="Pin_Again" xml:space="preserve"><value>New PIN again</value></data>
   <data name="Pin_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Pin_CreateTitle" xml:space="preserve"><value>Create a PIN</value></data>
-  <data name="Pin_CreateNote" xml:space="preserve"><value>4 to 12 digits. You will need it to turn protection off and exit. Do not reuse your Windows or card PIN. Next I will show a key in case you forget the PIN.</value></data>
+  <data name="Pin_CreateNote" xml:space="preserve"><value>4 to 8 digits, but not 1111, 1234 or a year. You will need it to turn protection off and exit. Do not reuse your Windows or card PIN. Next I will show a key in case you forget the PIN.</value></data>
   <data name="Pin_CreateButton" xml:space="preserve"><value>Continue</value></data>
   <data name="Pin_ChangeTitle" xml:space="preserve"><value>Change PIN</value></data>
-  <data name="Pin_ChangeNote" xml:space="preserve"><value>4 to 12 digits. The recovery key stays the same.</value></data>
+  <data name="Pin_ChangeNote" xml:space="preserve"><value>4 to 8 digits, but not 1111, 1234 or a year. The recovery key stays the same.</value></data>
   <data name="Pin_ChangeButton" xml:space="preserve"><value>Change</value></data>
   <data name="Pin_ExitTitle" xml:space="preserve"><value>Turn protection off and exit?</value></data>
   <data name="Pin_ExitNote" xml:space="preserve"><value>Anyone will be able to read the files of all guarded programs. Protection comes back by itself when you open Pawsoff again or restart the computer.</value></data>
@@ -200,7 +200,8 @@
   <data name="Pin_NewKeyTitle" xml:space="preserve"><value>New recovery key</value></data>
   <data name="Pin_NewKeyNote" xml:space="preserve"><value>I will show the new key once. The old one, if there was one, works until you paste the new one to check it.</value></data>
   <data name="Pin_NewKeyButton" xml:space="preserve"><value>Show the key</value></data>
-  <data name="Pin_BadFormat" xml:space="preserve"><value>4 to 12 digits are needed</value></data>
+  <data name="Pin_BadFormat" xml:space="preserve"><value>4 to 8 digits are needed</value></data>
+  <data name="Pin_Weak" xml:space="preserve"><value>This PIN is too easy to guess, pick another one</value></data>
   <data name="Pin_Different" xml:space="preserve"><value>The PINs differ, type the second one again</value></data>
   <data name="Pin_Wrong" xml:space="preserve"><value>Wrong PIN, 2 attempts left</value></data>
   <data name="Pin_WrongLast" xml:space="preserve"><value>Wrong PIN, 1 attempt left</value></data>

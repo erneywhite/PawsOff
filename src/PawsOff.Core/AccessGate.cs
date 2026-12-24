@@ -21,7 +21,7 @@ public sealed record AccessState(bool HasPin, bool HasRecoveryKey);
 public sealed class AccessGate : IDisposable
 {
     public const int MaxAttempts = 3;
-    public const int MinPin = 4, MaxPin = 12;
+    public const int MinPin = 4, MaxPin = 8;
     public static readonly TimeSpan Pause = TimeSpan.FromMinutes(15);
     private const int DefaultIterations = 600_000;
 
@@ -94,6 +94,28 @@ public sealed class AccessGate : IDisposable
 
     public static bool IsValidPin(string pin) => pin.Length is >= MinPin and <= MaxPin && pin.All(char.IsAsciiDigit);
 
+    // Столбцы и углы клавиатуры и другие PIN, которые люди берут чаще всего и правила ниже не ловят.
+    private static readonly HashSet<string> Popular =
+        ["2580", "0852", "1478", "3698", "1470", "1397", "7913", "1122", "2211", "1221", "2112", "1112", "1123", "1004", "4200", "6969",
+         "112233", "332211", "147258", "258456", "159753", "159357", "789456", "456123", "123654", "123321", "11223344", "14725836", "14789632"];
+
+    /// <summary>
+    /// PIN, который угадают с первых попыток: 1111, 1234, 2468, 1212, год рождения и другие ходовые.
+    /// Проверяем только новый PIN.
+    /// </summary>
+    public static bool IsWeakPin(string pin)
+    {
+        // Шаг между цифрами один и тот же: 1111, 1234, 8765, 2468, 7890.
+        var step = (pin[1] - pin[0] + 10) % 10;
+        if (Enumerable.Range(1, pin.Length - 1).All(i => (pin[i] - pin[i - 1] + 10) % 10 == step))
+            return true;
+        // Повтор куска: 1212, 123123.
+        if (Enumerable.Range(1, pin.Length / 2).Any(n => pin.Length % n == 0 && Enumerable.Range(n, pin.Length - n).All(i => pin[i] == pin[i - n])))
+            return true;
+        return pin.Length == 4 && (pin.StartsWith("19", StringComparison.Ordinal) || pin.StartsWith("20", StringComparison.Ordinal))
+            || Popular.Contains(pin);
+    }
+
     /// <summary>
     /// Первый PIN приходит вместе с ключом и начинает действовать, только когда ключ ввели обратно:
     /// иначе забытый PIN было бы нечем сбросить.
@@ -104,7 +126,7 @@ public sealed class AccessGate : IDisposable
         {
             if (_broken)
                 return new(PinOutcome.Unavailable);
-            if (!IsValidPin(newPin))
+            if (!IsValidPin(newPin) || IsWeakPin(newPin))
                 return new(PinOutcome.BadFormat);
             if (_stored.PinHash is not null && Check(oldPin ?? "") is { Outcome: not PinOutcome.Ok } refused)
                 return refused;

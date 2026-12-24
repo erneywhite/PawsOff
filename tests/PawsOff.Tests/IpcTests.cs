@@ -140,12 +140,12 @@ public sealed class PipeTests : IDisposable
         }
 
         Assert.Equal(PinOutcome.NotSet, (await Ask(new PauseGuard(1, ""))).Result.Outcome);
-        var created = await Ask(new SetPin(2, null, "1234"));
+        var created = await Ask(new SetPin(2, null, "4071"));
         Assert.Equal(new AccessState(false, false), created.Access);
         Assert.Equal(new AccessState(true, true), (await Ask(new ConfirmRecoveryKey(5, created.Result.RecoveryKey!))).Access);
-        Assert.Equal(PinOutcome.Wrong, (await Ask(new PauseGuard(3, "4321"))).Result.Outcome);
+        Assert.Equal(PinOutcome.Wrong, (await Ask(new PauseGuard(3, "1704"))).Result.Outcome);
         Assert.Empty(paused);
-        Assert.Equal(PinOutcome.Ok, (await Ask(new PauseGuard(4, "1234"))).Result.Outcome);
+        Assert.Equal(PinOutcome.Ok, (await Ask(new PauseGuard(4, "4071"))).Result.Outcome);
         Assert.Equal([true], paused);
     }
 

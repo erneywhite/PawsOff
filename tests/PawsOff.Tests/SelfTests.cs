@@ -69,9 +69,9 @@ public class SelfTests
         var access = new AccessGate(path, new FakeTime(), iterations: 1000, hold: true);
         access.Happened += kinds.Add;
 
-        access.ConfirmRecoveryKey(access.SetPin(null, "1234").RecoveryKey!);
+        access.ConfirmRecoveryKey(access.SetPin(null, "4071").RecoveryKey!);
         Assert.Throws<IOException>(() => File.Delete(path));
-        access.SetPin("1234", "5678");
+        access.SetPin("4071", "6294");
         access.CheckRecoveryKey("нет");
         access.Check("0000");
         access.Check("0000");
@@ -80,7 +80,7 @@ public class SelfTests
 
         Assert.Equal([SelfEventKind.PinSet, SelfEventKind.PinChanged, SelfEventKind.WrongKey, SelfEventKind.WrongPin,
             SelfEventKind.WrongPin, SelfEventKind.PinLocked], kinds);
-        Assert.Equal(PinOutcome.Locked, new AccessGate(path, new FakeTime(), iterations: 1000).Check("5678").Outcome);
+        Assert.Equal(PinOutcome.Locked, new AccessGate(path, new FakeTime(), iterations: 1000).Check("6294").Outcome);
         access.Dispose();
     }
 
