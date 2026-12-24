@@ -59,6 +59,9 @@ internal static class Signatures
         return Catalog(file) is { } catalog && Open(catalog, out var name) ? name : null;
     }
 
+    /// <summary>Подписан ли файл каталогом Windows, как почти всё в System32.</summary>
+    public static bool InCatalog(SafeFileHandle file) => Catalog(file) is { } catalog && Open(catalog, out _);
+
     private static bool Open(string path, out string? organization)
     {
         organization = null;

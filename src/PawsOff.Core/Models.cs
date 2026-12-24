@@ -53,6 +53,9 @@ public sealed record ProtectedProgramState(
     /// <summary>Из-за этих плагинов программу не пускаем к её же файлам, пока человек не признает их своими.</summary>
     public IReadOnlyList<KnownModule> NewPlugins { get; init; } = [];
 
+    /// <summary>Вход уже лежит в закрытой папке. Есть только у программ, которым для этого нужен параметр запуска.</summary>
+    public bool HasLogin { get; init; }
+
     /// <summary>Плагины без подписи, которые пускаем.</summary>
     public IReadOnlyList<string> Plugins { get; init; } = [];
 }
@@ -62,7 +65,7 @@ public sealed record ProtectedProgramState(
 public sealed record KnownModule(string Path, string Hash);
 
 /// <summary>Почему отказали. Порядок не менять: значения лежат в журнале.</summary>
-public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule }
+public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule, WrongStart }
 
 public enum UserDecision { None, Quarantine, ReleaseWithoutAccess, KeepFrozen }
 

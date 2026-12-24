@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using PawsOff.Core;
+using PawsOff.Core.Catalog;
 
 namespace PawsOff.Protection;
 
@@ -39,6 +40,21 @@ public sealed record VaultConfig
     public IReadOnlyList<string> Plugins { get; init; } = [];
     public IReadOnlyList<KnownModule> Modules { get; init; } = [];
 
+    /// <summary>См. <see cref="LaunchRule"/>.</summary>
+    public string? Require { get; init; }
+    public string? LoginFile { get; init; }
+
+    /// <summary>Правила из каталога. Берём их при каждом запуске: в новой версии они могут стать строже.</summary>
+    public VaultConfig WithRules(IReadOnlyList<CatalogEntry> catalog)
+    {
+        // У копии к имени программы дописан хеш места.
+        var entry = catalog.FirstOrDefault(e => e.Id == Id) ?? catalog.FirstOrDefault(e => Id.LastIndexOf('-') is > 0 and var dash && e.Id == Id[..dash]);
+        return entry is null ? this : this with
+        {
+            Require = entry.Require, LoginFile = entry.LoginFile, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
+        };
+    }
+
     /// <summary>Организация из подписи.</summary>
     public string? Publisher { get; init; }
 
@@ -64,8 +80,23 @@ public sealed record GuardConfig
     /// </summary>
     public static GuardConfig Load(string path)
     {
-        if (!File.Exists(path))
+        var copy = path + Copy;
+        if (!File.Exists(path) && !File.Exists(copy))
             return new GuardConfig();
+        try
+        {
+            return Read(path);
+        }
+        catch (Exception ex) when (File.Exists(copy) && ex is JsonException or InvalidDataException or IOException)
+        {
+            return Read(copy);
+        }
+    }
+
+    private const string Copy = ".bak";
+
+    private static GuardConfig Read(string path)
+    {
         var config = JsonSerializer.Deserialize<GuardConfig>(File.ReadAllBytes(path), Options)
                      ?? throw new InvalidDataException("Пустой файл настроек охраны.");
         foreach (var vault in config.Vaults)
@@ -88,7 +119,18 @@ public sealed record GuardConfig
 
     public void Save(string path)
     {
-        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(this, Options));
-        File.Move(path + ".tmp", path, overwrite: true);
+        // Без этого файла служба не знает, чьи папки у неё в хранилище, и не вернёт их даже по аварийной команде.
+        // Поэтому пишем два одинаковых по очереди: обрыв питания испортит не больше одного.
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(this, Options);
+        foreach (var target in new[] { path, path + Copy })
+        {
+            using (var file = new FileStream(target + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                file.Write(bytes);
+                file.Flush(flushToDisk: true);
+            }
+
+            File.Move(target + ".tmp", target, overwrite: true);
+        }
     }
 }

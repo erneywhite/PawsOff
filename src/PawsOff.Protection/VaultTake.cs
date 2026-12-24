@@ -41,8 +41,7 @@ internal static class VaultTake
     public static void Run(string view, string real)
     {
         SystemFolders.EnsurePrivate(Path.GetDirectoryName(real)!);
-        const int restorePrivilege = 18;
-        Native.RtlAdjustPrivilege(restorePrivilege, true, false, out _);
+        using var restore = new RestorePrivilege();
         using (var folder = Open(view, Native.Delete | Native.ReadAttributes | Native.Synchronize))
         {
             if (!IsPlainFolder(folder) || !string.Equals(FinalPath(folder), Path.GetFullPath(view), StringComparison.OrdinalIgnoreCase))
@@ -57,7 +56,37 @@ internal static class VaultTake
     /// Сверху вниз: закрытую папку уже не подменить, поэтому к тому, что внутри, идём только после неё.
     /// В ссылки не заходим.
     /// </summary>
-    public static void Seal(string path) => Seal(path, Root);
+    public static void Seal(string path)
+    {
+        using var restore = new RestorePrivilege();
+        Seal(path, Root);
+    }
+
+    // С ней служба меняет права даже там, где её не ждали. Включаем только на время переноса.
+    private sealed class RestorePrivilege : IDisposable
+    {
+        private const int Id = 18;
+        private static readonly Lock Gate = new();
+        private static int _users;
+
+        public RestorePrivilege()
+        {
+            lock (Gate)
+            {
+                if (_users++ == 0)
+                    Native.RtlAdjustPrivilege(Id, true, false, out _);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (Gate)
+            {
+                if (--_users == 0)
+                    Native.RtlAdjustPrivilege(Id, false, false, out _);
+            }
+        }
+    }
 
     private static void Seal(string path, byte[]? descriptor)
     {
@@ -75,14 +104,14 @@ internal static class VaultTake
             Seal(child[4..], null);
     }
 
-    private static SafeFileHandle Open(string path, uint access)
+    internal static SafeFileHandle Open(string path, uint access)
     {
         var handle = Native.CreateFile(@"\\?\" + path, access, Native.ShareAll, IntPtr.Zero, Native.OpenExisting,
             Native.BackupSemantics | Native.OpenReparsePoint, IntPtr.Zero);
         return handle.IsInvalid ? throw new IOException($"Не открывается: {path}", Native.LastError()) : handle;
     }
 
-    private static bool IsPlainFolder(SafeFileHandle handle)
+    internal static bool IsPlainFolder(SafeFileHandle handle)
     {
         if (!Native.GetFileInformationByHandle(handle, out var info))
             throw new IOException("Не вижу, что это за файл", Native.LastError());
@@ -90,7 +119,7 @@ internal static class VaultTake
         return attributes.HasFlag(FileAttributes.Directory) && !attributes.HasFlag(FileAttributes.ReparsePoint);
     }
 
-    private static string FinalPath(SafeFileHandle handle)
+    internal static string FinalPath(SafeFileHandle handle)
     {
         var buffer = new StringBuilder(32768);
         if (Native.GetFinalPathNameByHandle(handle, buffer, buffer.Capacity, 0) == 0)
@@ -99,7 +128,7 @@ internal static class VaultTake
         return path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path[4..] : path;
     }
 
-    private static void Rename(SafeFileHandle folder, string target)
+    internal static void Rename(SafeFileHandle folder, string target)
     {
         const int renameInfo = 3, nameAt = 20;
         var name = Encoding.Unicode.GetBytes(@"\\?\" + target);

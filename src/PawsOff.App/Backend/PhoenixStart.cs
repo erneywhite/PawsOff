@@ -55,7 +55,7 @@ public sealed partial class PhoenixStart(Func<IReadOnlyList<LaunchLine>> find, F
         // Строку запуска прочитать не вышло: зря не пугаем.
         running().ToDictionary(p => p.Key, p => p.Value is null || Has(p.Value));
 
-    /// <summary>Стереть старый вход из диспетчера учётных данных. Только когда Phoenix закрыт.</summary>
+    /// <summary>Стереть старый вход из диспетчера учётных данных. Только когда новый вход уже в закрытой папке.</summary>
     public void ForgetOldLogins() => forgetLogins();
 
     private List<LaunchLine> Change(Func<string, string> change)

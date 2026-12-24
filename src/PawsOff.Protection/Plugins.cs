@@ -11,11 +11,12 @@ namespace PawsOff.Protection;
 /// </summary>
 internal sealed class Plugins(IReadOnlyList<string> folders, IReadOnlyList<KnownModule> known)
 {
-    // Дальше не ищем: чужая программа могла бы завалить папку файлами и подвесить запуск. Что не успели
-    // посмотреть здесь, поймает проверка модулей, когда плагин загрузится.
-    private const int MostFiles = 2000, Deepest = 6;
+    // Чужая программа могла бы завалить папку файлами: спрятать среди них свой или подвесить запуск. Если всего
+    // слишком много, не гадаем, а не пускаем: пустой хеш ни с чем не совпадёт.
+    private const int MostFiles = 1000, Deepest = 6;
+    private const long MostBytes = 1L << 30;
 
-    private readonly HashSet<string> _hashes = new(known.Select(k => k.Hash), StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _hashes = new(known.Select(k => k.Hash).Where(h => h.Length > 0), StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<KnownModule> Unknown() => folders.Count == 0 ? [] : [.. Unsigned(folders).Where(m => !_hashes.Contains(m.Hash))];
 
@@ -26,8 +27,15 @@ internal sealed class Plugins(IReadOnlyList<string> folders, IReadOnlyList<Known
     {
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = Deepest, IgnoreInaccessible = true, AttributesToSkip = 0 };
         var found = new List<KnownModule>();
-        foreach (var path in folders.Where(Directory.Exists).SelectMany(f => Directory.EnumerateFiles(f, "*.dll", options)).Take(MostFiles))
+        var (files, bytes) = (0, 0L);
+        foreach (var path in folders.Where(Directory.Exists).SelectMany(f => Directory.EnumerateFiles(f, "*.dll", options)))
         {
+            if (++files > MostFiles || (bytes += new FileInfo(path).Length) > MostBytes)
+            {
+                found.Add(new(path, ""));
+                break;
+            }
+
             // Чтение без разрешения на запись: файл не подменят между проверкой подписи и хешем.
             using var file = Native.CreateFile(path, Native.GenericRead, Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
             // Не открылся, значит, и проверить нельзя. Пустой хеш ни с чем не совпадёт.

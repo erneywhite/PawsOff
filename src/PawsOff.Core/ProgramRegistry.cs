@@ -41,9 +41,6 @@ public sealed record GuardRequest(string Id, string Name, ProgramKind Kind, stri
 {
     /// <summary>Где ещё может лежать эта же программа: см. <see cref="ExeMask"/>.</summary>
     public IReadOnlyList<string> Masks { get; init; } = [];
-
-    /// <summary>Папки, откуда она берёт плагины.</summary>
-    public IReadOnlyList<string> Plugins { get; init; } = [];
 }
 
 /// <summary>Запомненные отказы. Файл лежит в папке службы: иначе вор отметил бы «не сторожить» сам.</summary>
@@ -257,11 +254,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
                 return GuardActionResult.Ok;
             if (!card.Ready || card.Places is not [var place] || card.ExePath is not { } exe || card.Publisher is not { } publisher)
                 return new(false, GuardProblem.Unknown);
-            var result = guard.Add(new(id, card.Name, card.Kind, place, exe, publisher, user)
-            {
-                Masks = card.Masks,
-                Plugins = [.. ProgramCatalog.Load().FirstOrDefault(e => e.Id == BaseId(id, place))?.Plugins.Select(Environment.ExpandEnvironmentVariables) ?? []],
-            });
+            var result = guard.Add(new(id, card.Name, card.Kind, place, exe, publisher, user) { Masks = card.Masks });
             if (result.Success && _choices.Skipped.Remove(Key(user, place)))
                 Save();
             return result;

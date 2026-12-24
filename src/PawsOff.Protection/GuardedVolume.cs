@@ -20,8 +20,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     private const uint WriteData = 0x2, AppendData = 0x4;
     private const ulong AllocationUnit = 4096;
 
-    // Префикс отключает разбор пути: имя с точкой на конце не превратится в другое.
-    private readonly string _root = @"\\?\" + Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+    private readonly VaultRoot _root = new(root);
 
     // Видимые права как у обычной папки пользователя: решает не ACL, а проверка программы.
     private readonly byte[] _security = Descriptor(
@@ -33,11 +32,10 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     private string? Badge(string name) =>
         name.Equals(@"\desktop.ini", StringComparison.OrdinalIgnoreCase) ? badge?.Invoke() : null;
 
-    private sealed class Opened(SafeFileHandle handle, string path, bool directory)
+    private sealed class Opened(SafeFileHandle handle, bool directory)
     {
         public readonly SafeFileHandle Handle = handle;
         public readonly bool Directory = directory;
-        public string Path = path;
         public List<Entry>? Entries;
     }
 
@@ -84,9 +82,21 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     public override int GetSecurityByName(string name, out uint attributes, ref byte[] security)
     {
         var ini = Badge(name);
-        attributes = Native.GetFileAttributes(ini ?? _root + name);
-        if (attributes == Native.InvalidAttributes)
-            return LastStatus();
+        if (ini is not null)
+        {
+            attributes = Native.GetFileAttributes(ini);
+            if (attributes == Native.InvalidAttributes)
+                return LastStatus();
+        }
+        else
+        {
+            attributes = 0;
+            using var handle = _root.Open(name, Native.ReadAttributes);
+            if (handle.IsInvalid || !Native.GetFileInformationByHandle(handle, out var found))
+                return LastStatus();
+            attributes = found.Attributes;
+        }
+
         if (security is not null)
             security = ini is null ? _security : _readOnly;
         return STATUS_SUCCESS;
@@ -111,7 +121,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
             return STATUS_ACCESS_DENIED;
 
         var directory = (options & DirectoryFile) != 0;
-        var flags = Native.BackupSemantics | Native.OpenReparsePoint;
+        var flags = 0u;
         attributes &= 0x7FFFF & ~(uint)FileAttributes.Directory;
         if (directory)
         {
@@ -125,9 +135,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         }
 
         // Права не передаём: файл наследует доступ только для SYSTEM, иначе его открыли бы по прямому пути.
-        var path = _root + name;
-        var handle = Native.CreateFile(path, access | Native.WriteAttributes, Native.ShareAll, IntPtr.Zero, Native.CreateNew, flags | attributes, IntPtr.Zero);
-        return Finish(handle, path, directory, out desc, out info);
+        return Finish(_root.Create(name, access | Native.WriteAttributes, flags | attributes), directory, out desc, out info);
     }
 
     public override int Open(string name, uint options, uint access,
@@ -141,7 +149,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
             if ((access & ~Native.ReadOnlyAccess) != 0)
                 return STATUS_ACCESS_DENIED;
             return Finish(Native.CreateFile(ini, Native.GenericRead, Native.ShareRead, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero),
-                ini, false, out desc, out info);
+                false, out desc, out info);
         }
 
         if (!Allowed(name))
@@ -150,13 +158,10 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         // Перезапись существующего файла меняет и атрибуты.
         if ((access & (WriteData | AppendData)) != 0)
             access |= Native.WriteAttributes;
-        var path = _root + name;
-        var handle = Native.CreateFile(path, access, Native.ShareAll, IntPtr.Zero, Native.OpenExisting,
-            Native.BackupSemantics | Native.OpenReparsePoint, IntPtr.Zero);
-        return Finish(handle, path, null, out desc, out info);
+        return Finish(_root.Open(name, access), null, out desc, out info);
     }
 
-    private int Finish(SafeFileHandle handle, string path, bool? directory, out object desc, out FspFileInfo info)
+    private int Finish(SafeFileHandle handle, bool? directory, out object desc, out FspFileInfo info)
     {
         desc = null!;
         info = default;
@@ -177,7 +182,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
             return result;
         }
 
-        desc = new Opened(handle, path, directory ?? (info.FileAttributes & (uint)FileAttributes.Directory) != 0);
+        desc = new Opened(handle, directory ?? (info.FileAttributes & (uint)FileAttributes.Directory) != 0);
         return STATUS_SUCCESS;
     }
 
@@ -293,10 +298,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     {
         if (Badge(from) is not null || Badge(to) is not null)
             return STATUS_ACCESS_DENIED;
-        if (!Native.MoveFileEx(_root + from, _root + to, replace ? 1u : 0u))
-            return LastStatus();
-        ((Opened)desc).Path = _root + to;
-        return STATUS_SUCCESS;
+        return _root.Move(from, to, replace) ? STATUS_SUCCESS : LastStatus();
     }
 
     public override bool ReadDirectoryEntry(object node, object desc, string pattern, string marker,
@@ -327,7 +329,9 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
     private List<Entry> List(Opened directory, string? pattern)
     {
         var entries = new List<Entry>();
-        if (!directory.Path.TrimEnd('\\').Equals(_root, StringComparison.OrdinalIgnoreCase))
+        if (_root.Locate(directory.Handle) is not { } path)
+            return entries;
+        if (!_root.IsRoot(path))
         {
             Query(directory.Handle, out var self);
             entries.Add(new Entry(".", self));
@@ -337,14 +341,14 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         // Возвращать «.» и «..» при точном имени не страшно: драйвер сам отсеет лишнее по шаблону.
         if (pattern is not null && pattern.IndexOfAny(['*', '?', '<', '>', '"']) < 0)
         {
-            FileSystemInfo single = new FileInfo(Path.Join(directory.Path, pattern));
+            FileSystemInfo single = new FileInfo(Path.Join(path, pattern));
             if (single.Exists || (single = new DirectoryInfo(single.FullName)).Exists)
                 Add(single);
         }
         else
         {
             var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false, MatchType = MatchType.Simple };
-            foreach (var item in new DirectoryInfo(directory.Path).EnumerateFileSystemInfos("*", options))
+            foreach (var item in new DirectoryInfo(path).EnumerateFileSystemInfos("*", options))
             {
                 if (pattern is null || FileSystemName.MatchesWin32Expression(pattern, item.Name))
                     Add(item);

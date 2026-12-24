@@ -9,7 +9,7 @@ namespace PawsOff.Protection;
 /// </summary>
 internal static class ModuleCheck
 {
-    private const int ImageMemory = 0x1000000;
+    private const int ImageMemory = 0x1000000, Executable = 0x10 | 0x20 | 0x40 | 0x80;
 
     /// <param name="seen">Уже проверенные модули этого процесса.</param>
     /// <param name="plugins">Какие модули без подписи человек признал своими.</param>
@@ -27,7 +27,9 @@ internal static class ModuleCheck
         while (Native.VirtualQueryEx(process, new IntPtr(address), out var info, Marshal.SizeOf<Native.MemoryInfo>()) != IntPtr.Zero)
         {
             address = info.Base.ToInt64() + info.Size.ToInt64();
-            if (info.Type != ImageMemory || info.Allocation == last)
+            // Чтобы достать из чужого exe значок, Windows отображает его как образ, но без права на запуск. Это не
+            // модуль: пока исполняемых страниц нет, кода оттуда не запустить.
+            if (info.Type != ImageMemory || info.Allocation == last || (info.Protect & Executable) == 0)
                 continue;
             last = info.Allocation;
             name.Clear();
@@ -55,6 +57,8 @@ internal static class ModuleCheck
         var buffer = new StringBuilder(32768);
         Native.GetFinalPathNameByHandle(file, buffer, buffer.Capacity, 0);
         var real = buffer.ToString().Replace(@"\\?\", "");
-        return Processes.UserWritable(real, pid) && Signatures.Embedded(file, real, out _) != 0 && !plugins.Knows(file) ? real : null;
+        // Без UAC у администратора полные права, и «может писать» выходит даже для System32. Её файлы подписаны
+        // каталогом Windows, а положить туда каталог может только администратор.
+        return Processes.UserWritable(real, pid) && Signatures.Embedded(file, real, out _) != 0 && !Signatures.InCatalog(file) && !plugins.Knows(file) ? real : null;
     }
 }

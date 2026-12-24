@@ -27,6 +27,12 @@ public sealed record CatalogEntry
     /// <summary>Другие программы того же издателя, которым нужны те же данные. Пути от папки exe.</summary>
     public IReadOnlyList<string> Helpers { get; init; } = [];
 
+    /// <summary>«--ключ значение», без которого программа не хранит вход в этой папке.</summary>
+    public string? Require { get; init; }
+
+    /// <summary>Файл в папке данных, где в этом случае лежит вход.</summary>
+    public string? LoginFile { get; init; }
+
     /// <summary>Папки, откуда программа берёт плагины и куда может писать любой. Только общие для всех переменные.</summary>
     public IReadOnlyList<string> Plugins { get; init; } = [];
 

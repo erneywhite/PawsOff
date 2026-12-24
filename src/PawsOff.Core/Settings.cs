@@ -31,6 +31,9 @@ public sealed record AppSettings
 
     /// <summary>О чьих отказах не сообщать. На сам отказ и на журнал не влияет.</summary>
     public IReadOnlyList<MutedProgram> Muted { get; init; } = [];
+
+    /// <summary>В ярлыках Discord стоит мой параметр. Снимут охрану без окна, уберу его при следующем запуске.</summary>
+    public bool PhoenixKey { get; init; }
 }
 
 /// <summary>По имени нельзя: им назовётся кто угодно.</summary>

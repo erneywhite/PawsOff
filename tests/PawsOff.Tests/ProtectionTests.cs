@@ -43,6 +43,45 @@ public sealed class ProtectionTests : IDisposable
     }
 
     [Fact]
+    public void Config_ruined_by_a_power_cut_comes_from_its_copy()
+    {
+        var path = Path.Combine(_dir, "guard.json");
+        new GuardConfig { Vaults = [Vault()] }.Save(path);
+        File.WriteAllBytes(path, []);
+        Assert.Single(GuardConfig.Load(path).Vaults);
+        File.WriteAllBytes(path, new byte[300]);
+        Assert.Single(GuardConfig.Load(path).Vaults);
+        File.Delete(path);
+        Assert.Single(GuardConfig.Load(path).Vaults);
+        File.WriteAllText(path + ".bak", "{");
+        Assert.ThrowsAny<Exception>(() => GuardConfig.Load(path));
+    }
+
+    [Fact]
+    public void Rules_come_from_the_catalog_every_time()
+    {
+        var catalog = PawsOff.Core.Catalog.ProgramCatalog.Load();
+        Assert.Equal("--secrets file", Vault("discord-phoenix").WithRules(catalog).Require);
+        Assert.Equal("--secrets file", Vault("discord-phoenix-5a770a88").WithRules(catalog).Require);
+        Assert.Null(Vault("discord").WithRules(catalog).Require);
+        Assert.DoesNotContain("%", Assert.Single(Vault("obs").WithRules(catalog).Plugins));
+        Assert.Null(Vault("probe").WithRules(catalog).Require);
+    }
+
+    [Theory]
+    [InlineData("a.exe --secrets file", true)]
+    [InlineData("\"C:\\x y\\a.exe\" --no-tray --secrets=file", true)]
+    [InlineData("a.exe --secrets file --url -- discord://x", true)]
+    [InlineData("a.exe", false)]
+    [InlineData("a.exe --secrets keychain", false)]
+    [InlineData("a.exe --url -- \"--secrets file\"", false)]
+    [InlineData("a.exe -- --secrets file", false)]
+    [InlineData("a.exe \"--secrets file\"", false)]
+    [InlineData("a.exe --secrets file --secrets keychain", false)]
+    [InlineData(null, false)]
+    public void Launch_rule_reads_real_arguments(string? line, bool holds) => Assert.Equal(holds, LaunchRule.Holds(line, "--secrets file"));
+
+    [Fact]
     public void Broken_config_is_an_error()
     {
         var path = Path.Combine(_dir, "guard.json");

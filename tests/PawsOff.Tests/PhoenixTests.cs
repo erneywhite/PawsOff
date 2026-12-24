@@ -17,8 +17,8 @@ public sealed class PhoenixTests
             () => _running, () => _forgot++),
         _ => { _asked++; return _agree; }, () => _told++) { Settle = TimeSpan.Zero };
 
-    private static ProgramList List(ProtectionStatus? status) => new([], [],
-        status is { } s ? [new(PhoenixStart.Id, "Discord Phoenix", ProgramKind.Discord, s, @"C:\x", null, null)] : []);
+    private static ProgramList List(ProtectionStatus? status, bool login = false) => new([], [],
+        status is { } s ? [new(PhoenixStart.Id, "Discord Phoenix", ProgramKind.Discord, s, @"C:\x", null, null) { HasLogin = login }] : []);
 
     private static Task<GuardActionResult> Yes(string id) => Task.FromResult(GuardActionResult.Ok);
 
@@ -86,16 +86,30 @@ public sealed class PhoenixTests
     }
 
     [Fact]
-    public async Task Old_login_is_erased_only_when_locked_and_closed()
+    public async Task Old_login_is_erased_only_when_the_new_one_is_locked_away()
     {
         var keeper = Keeper();
-        await keeper.Load(List(ProtectionStatus.Off));
-        _running = new() { [1] = Exe };
+        await keeper.Load(List(ProtectionStatus.Off, login: true));
         await keeper.Load(List(ProtectionStatus.Protected));
         Assert.Equal(0, _forgot);
-        _running = [];
+        _running = new() { [1] = Exe };
+        await keeper.Load(List(ProtectionStatus.Protected, login: true));
+        Assert.Equal(0, _forgot);
+        _running = new() { [2] = Exe + " --secrets file" };
         await keeper.CheckAsync();
         Assert.Equal(1, _forgot);
+    }
+
+    [Fact]
+    public async Task Guard_removed_while_the_window_was_closed_still_cleans_up()
+    {
+        _lines[0] = "--secrets file";
+        var remembered = true;
+        var keeper = new PhoenixKeeper(new PhoenixStart(() => [new(LaunchKind.Shortcut, "0", () => _lines[0], l => _lines[0] = l)], () => _running, () => { }),
+            _ => true, () => { }, changed: true, remember: v => remembered = v);
+        await keeper.Load(List(null));
+        Assert.Equal("", _lines[0]);
+        Assert.False(remembered);
     }
 
     [Fact]

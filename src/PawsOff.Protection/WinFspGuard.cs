@@ -48,6 +48,7 @@ public sealed class WinFspGuard : IGuard
         public string? Problem;
         public long RetryAt;
         public volatile IReadOnlyList<KnownModule> NewPlugins = [];
+        public bool HasLogin;
     }
 
     /// <param name="data">Папка службы, закрытая от всех, кроме SYSTEM.</param>
@@ -66,12 +67,12 @@ public sealed class WinFspGuard : IGuard
         _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), quarantine);
         _incidents.Denied += a => Denied?.Invoke(a);
         _incidents.Exited += k => ProcessExited?.Invoke(k);
-        _vaults = [.. config.Vaults.Select(Create)];
+        _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(ProgramCatalog.Load())))];
     }
 
     private Vault Create(VaultConfig v)
     {
-        var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks) { Plugins = new(v.Plugins, v.Modules) };
+        var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require) { Plugins = new(v.Plugins, v.Modules) };
         var vault = new Vault(v, identity);
         // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.
         identity.PluginsChecked += found => ThreadPool.QueueUserWorkItem(_ => Tell(vault, found));
@@ -153,7 +154,7 @@ public sealed class WinFspGuard : IGuard
     private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)] };
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin };
 
     public void Start()
     {
@@ -234,6 +235,13 @@ public sealed class WinFspGuard : IGuard
         // Подпись смотрим до блокировки: это чтение всего файла программы.
         if (!string.Equals(Signatures.Publisher(request.Exe), request.Publisher, StringComparison.Ordinal))
             return new(false, GuardProblem.BadSignature);
+        var rules = new VaultConfig
+        {
+            Id = request.Id, Name = request.Name, Kind = request.Kind, RealPath = "", ViewPath = request.DataPath,
+            Exe = request.Exe, Masks = request.Masks, Publisher = request.Publisher, UserSid = request.User, Stage = VaultStage.Taking,
+        }.WithRules(ProgramCatalog.Load());
+        // Эти плагины уже работали с открытыми данными: отказ им ничего бы не спас, а программу сломал бы.
+        rules = rules with { Modules = PawsOff.Protection.Plugins.Unsigned(rules.Plugins) };
         lock (_gate)
         {
             if (_stopped)
@@ -252,13 +260,7 @@ public sealed class WinFspGuard : IGuard
 
             if (VaultTake.Place(request.DataPath, request.Id, _data) is not { } real)
                 return new(false, GuardProblem.BadDisk);
-            var vault = Create(new VaultConfig
-            {
-                Id = request.Id, Name = request.Name, Kind = request.Kind, RealPath = real, ViewPath = request.DataPath,
-                Exe = request.Exe, Masks = request.Masks, Publisher = request.Publisher, UserSid = request.User, Stage = VaultStage.Taking,
-                // Эти плагины уже работали с открытыми данными: отказ им ничего бы не спас, а программу сломал бы.
-                Plugins = request.Plugins, Modules = PawsOff.Protection.Plugins.Unsigned(request.Plugins),
-            });
+            var vault = Create(rules with { RealPath = real });
             _vaults = [.. before, vault];
             if (Save() is { } notSaved)
             {
@@ -438,6 +440,7 @@ public sealed class WinFspGuard : IGuard
         SystemFolders.EnsurePrivate(config.RealPath);
         EnsureDriver();
 
+        using var parent = SystemFolders.HoldParent(config.ViewPath);
         // Пока службы не было, на этом месте могли создать папку или чужую ссылку. Не удаляем, отодвигаем.
         if (Native.GetFileAttributes(config.ViewPath) != Native.InvalidAttributes && !Linked(vault))
         {
@@ -508,7 +511,11 @@ public sealed class WinFspGuard : IGuard
                     var alive = Native.GetFileAttributes(Mount(vault)) is not Native.InvalidAttributes and var a
                                 && (a & (uint)FileAttributes.ReparsePoint) != 0 && Linked(vault);
                     if (alive)
+                    {
+                        CheckLogin(vault);
                         continue;
+                    }
+
                     _log($"{vault.Config.Id}: том пропал, поднимаю заново");
                     Lower(vault);
                     Raise(vault);
@@ -523,6 +530,14 @@ public sealed class WinFspGuard : IGuard
         {
             _gate.Exit();
         }
+    }
+
+    private void CheckLogin(Vault vault)
+    {
+        if (vault.Config.LoginFile is not { } file || File.Exists(Path.Combine(vault.Config.RealPath, file)) is var has && has == vault.HasLogin)
+            return;
+        vault.HasLogin = has;
+        Set(vault, vault.Status, vault.Problem, always: true);
     }
 
     private void Set(Vault vault, ProtectionStatus status, string? problem, bool always = false)

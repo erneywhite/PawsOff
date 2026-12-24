@@ -29,7 +29,7 @@ public sealed record FailedToast(IReadOnlyList<string> Ids, IReadOnlyList<string
 /// <summary>Окно об ошибке убрали, а охраны всё ещё нет.</summary>
 public sealed record StillFailedToast(IReadOnlyList<string> Ids, IReadOnlyList<string> Names) : Toast;
 
-/// <summary>Phoenix запустили без параметра, и вход лежит там, где его видят все.</summary>
+/// <summary>Phoenix запустили без параметра. К файлам служба его не пустила: он вынес бы вход наружу.</summary>
 public sealed record PlainStartToast(string Id) : Toast;
 
 /// <summary>В программе незнакомый плагин, и к её же файлам её не пустили.</summary>
@@ -110,7 +110,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         _seen[e.Id] = e.Attempts;
         var count = e.Attempts - before;
         var program = new MutedProgram(e.Process.ImagePath, e.Process.Publisher);
-        if (!fresh || e.Frozen || count <= 0 || !TellDenied || Muted.Any(m => m.Same(program)) || IsPlugin(e))
+        if (!fresh || e.Frozen || count <= 0 || !TellDenied || Muted.Any(m => m.Same(program)) || IsPlugin(e) || e.Reason == DenialReason.WrongStart)
             return;
 
         var item = new DeniedItem(program, target, count, e.Id);

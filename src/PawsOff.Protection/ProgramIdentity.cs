@@ -16,6 +16,7 @@ internal sealed class ProgramIdentity
     private readonly IReadOnlyList<string> _masks;
     private readonly string? _publisher;
     private readonly string? _knownFile;
+    private readonly string? _require;
     // Помним только удачные проверки: временный сбой в начале загрузки не должен запереть программу до перезапуска.
     private readonly HashSet<string> _verified = [];
     private readonly Dictionary<string, Loaded> _modules = [];
@@ -36,9 +37,11 @@ internal sealed class ProgramIdentity
 
     /// <param name="publisher">null — программа без подписи, проверяется только путь.</param>
     /// <param name="knownFile">Проверенные до перезапуска службы процессы; файл доступен только SYSTEM.</param>
+    /// <param name="require">Обязательный параметр запуска, см. <see cref="LaunchRule"/>.</param>
     /// <param name="masks">Папки других версий, см. <see cref="ExeMask"/>. Без издателя не действуют.</param>
-    public ProgramIdentity(string exe, string? publisher, string? knownFile = null, IReadOnlyList<string>? masks = null)
+    public ProgramIdentity(string exe, string? publisher, string? knownFile = null, IReadOnlyList<string>? masks = null, string? require = null)
     {
+        _require = require;
         _masks = publisher is null ? [] : masks ?? [];
         _exe = exe;
         _publisher = publisher;
@@ -92,6 +95,8 @@ internal sealed class ProgramIdentity
             return new Rejection(DenialReason.BadSignature, bad);
         if (start < Interlocked.Read(ref _guardedSince))
             return new Rejection(DenialReason.StartedBeforeGuard);
+        if (_require is not null && !LaunchRule.Holds(WindowsSources.CommandLine(process), _require))
+            return new Rejection(DenialReason.WrongStart, _require);
 
         // До первого же файла: плагин загрузится позже, но вытащит прочитанное прямо из памяти программы.
         // Помощники плагинов не грузят.
@@ -150,7 +155,12 @@ internal sealed class ProgramIdentity
         {
             // Записи завершившихся процессов копятся медленно, но служба живёт неделями.
             if (_modules.Count > 200)
-                _modules.Clear();
+            {
+                // Отказ держится до перезапуска программы, его не забываем.
+                foreach (var old in _modules.Where(m => m.Value.Bad is null).Select(m => m.Key).ToArray())
+                    _modules.Remove(old);
+            }
+
             if (!_modules.TryGetValue(key, out state!))
                 _modules[key] = state = new Loaded();
         }

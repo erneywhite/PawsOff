@@ -138,7 +138,7 @@ public sealed partial class WindowsSources(string userSid, ProfileEnvironment pr
         return [.. result.DistinctBy(c => c.Exe + "\0" + string.Join('\0', c.Arguments), StringComparer.OrdinalIgnoreCase)];
     }
 
-    private static string? CommandLine(SafeHandle process)
+    internal static string? CommandLine(SafeHandle process)
     {
         const int commandLine = 60;
         _ = NtQueryInformationProcess(process, commandLine, IntPtr.Zero, 0, out var size);

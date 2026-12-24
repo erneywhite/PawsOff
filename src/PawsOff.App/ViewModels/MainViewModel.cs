@@ -316,6 +316,8 @@ public sealed class MainViewModel : ViewModelBase
     }
 
     /// <summary>О чьих отказах не сообщать.</summary>
+    public void RememberPhoenix(bool changed) => Save(_settings with { PhoenixKey = changed });
+
     public IReadOnlyList<MutedProgram> Muted
     {
         get => _settings.Muted;

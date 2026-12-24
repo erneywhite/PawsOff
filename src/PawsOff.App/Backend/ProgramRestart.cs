@@ -37,29 +37,16 @@ public sealed class ProgramRestart : IProgramRestart
             return () => { };
         // Ключи те же, что были: с другой рабочей папкой это был бы другой Telegram.
         var arguments = Arguments(running[0]);
-        if (!Start(exe, $"{arguments} {quit}".Trim()))
+        if (!UserLaunch.Start(exe, $"{arguments} {quit}".Trim()))
             return null;
         for (var clock = Stopwatch.StartNew(); clock.Elapsed < Patience;)
         {
             await Task.Delay(Look);
             if ((await Task.Run(() => Running(exe))).Count == 0)
-                return () => Start(exe, arguments);
+                return () => UserLaunch.Start(exe, arguments);
         }
 
         return null;
-    }
-
-    private static bool Start(string exe, string arguments)
-    {
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
-            return true;
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-        {
-            return false;
-        }
     }
 
     private static List<int> Running(string exe)

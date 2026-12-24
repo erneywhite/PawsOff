@@ -54,6 +54,16 @@ public sealed class PluginsTests : IDisposable
     }
 
     [Fact]
+    public void Crowded_folder_is_refused_not_skipped()
+    {
+        for (var i = 0; i < 1001; i++)
+            File.WriteAllText(Path.Combine(_folder, $"a{i:0000}.dll"), "x");
+        var all = Plugins.Unsigned([_folder]);
+        // Даже если всё это признали своим, лишнее не пройдёт.
+        Assert.Equal("", Assert.Single(new Plugins([_folder], all).Unknown()).Hash);
+    }
+
+    [Fact]
     public void Program_without_plugin_folders_is_not_checked() => Assert.Empty(new Plugins([], []).Unknown());
 
     [Fact]

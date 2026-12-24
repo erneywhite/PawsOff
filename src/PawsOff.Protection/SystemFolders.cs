@@ -97,6 +97,23 @@ public static class SystemFolders
         return handle.IsInvalid ? throw new IOException($"Ссылка не удержана: {path}", Native.LastError()) : handle;
     }
 
+    /// <summary>
+    /// Держит папку, в которой служба что-то меняет: она в профиле, и пока мы работаем, её саму или папку выше
+    /// могли бы подменить ссылкой в чужое место.
+    /// </summary>
+    internal static SafeFileHandle HoldParent(string path)
+    {
+        var parent = Path.GetDirectoryName(path) ?? throw new IOException($"Нет папки выше: {path}");
+        // Одного права на чтение атрибутов мало: такое открытие не мешает переименовать папку.
+        var handle = OpenLink(@"\\?\" + parent, 1 | Native.ReadAttributes, Native.ShareRead | Native.ShareWrite);
+        if (handle.IsInvalid)
+            throw new IOException($"Не открывается: {parent}", Native.LastError());
+        if (VaultTake.IsPlainFolder(handle) && string.Equals(VaultTake.FinalPath(handle), Path.TrimEndingDirectorySeparator(Path.GetFullPath(parent)), StringComparison.OrdinalIgnoreCase))
+            return handle;
+        handle.Dispose();
+        throw new IOException($"Это не обычная папка: {parent}");
+    }
+
     private static SafeFileHandle OpenLink(string path, uint access, uint share) =>
         Native.CreateFile(path, access, share, IntPtr.Zero, Native.OpenExisting, Native.BackupSemantics | Native.OpenReparsePoint, IntPtr.Zero);
 }

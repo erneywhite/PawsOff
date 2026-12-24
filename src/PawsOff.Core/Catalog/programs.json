@@ -177,6 +177,8 @@
     "data": [
       "%APPDATA%\\discord\\phoenix"
     ],
+    "require": "--secrets file",
+    "loginFile": "secrets.dpapi",
     "marks": [
       "roaming_prefs.json"
     ],

@@ -74,7 +74,7 @@ public partial class App : Application
             {
                 _toasts.PlainStart(PhoenixStart.Id);
                 _toastWindow!.Wake();
-            });
+            }, settings.PhoenixKey, _main.RememberPhoenix);
             var check = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             check.Tick += (_, _) => _ = _phoenix.CheckAsync();
             check.Start();
@@ -322,6 +322,8 @@ public partial class App : Application
         _main!.Update(entry);
         _alerts!.Update(entry);
         UpdateTray();
+        if (entry.Reason == DenialReason.WrongStart)
+            _ = _phoenix?.CheckAsync();
 
         // Отказ без заморозки окна не открывает: хватит уведомления.
         _toasts.Denied(entry, _main.Text.Programs(entry), entry.LastTime >= _startedAt);

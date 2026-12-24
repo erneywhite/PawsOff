@@ -141,7 +141,12 @@ internal sealed class Incidents : IDisposable
             incident.Closed = true;
             incident.Wait?.Unregister(null);
             foreach (var (_, handle) in incident.Frozen)
+            {
+                // Замороженный сам не выйдет: его завершили. Управлять его потомками больше нечем, а отпускать их нельзя.
+                Native.TerminateProcess(handle, 1);
                 handle.Dispose();
+            }
+
             incident.Process?.Dispose();
         }
 

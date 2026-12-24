@@ -87,7 +87,7 @@ public sealed record ToastView
         },
         PlainStartToast => new()
         {
-            IsBad = true, Title = Loc.T("Toast_Plain"), Note = Loc.T("Toast_PlainNote"),
+            IsHot = true, Title = Loc.T("Toast_Plain"), Note = Loc.T("Toast_PlainNote"),
             Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
         },
         _ => throw new ArgumentOutOfRangeException(nameof(toast)),

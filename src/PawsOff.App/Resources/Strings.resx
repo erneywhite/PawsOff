@@ -612,7 +612,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Px_What" xml:space="preserve"><value>What I'll change</value></data>
   <data name="Px_What1" xml:space="preserve"><value>I'll add the option everywhere Discord starts from:</value></data>
   <data name="Px_What2" xml:space="preserve"><value>I'll keep checking it's there and add it again if Discord removes it.</value></data>
-  <data name="Px_What3" xml:space="preserve"><value>Once you quit Phoenix, I'll erase the old sign-in from Credential Manager.</value></data>
+  <data name="Px_What3" xml:space="preserve"><value>Once you've signed in again, I'll erase the old sign-in from Credential Manager.</value></data>
   <data name="Px_You" xml:space="preserve"><value>What you'll need to do</value></data>
   <data name="Px_YouNote" xml:space="preserve"><value>Quit Phoenix, open it again and sign in once more. If you stop guarding Phoenix, I'll remove the option myself.</value></data>
   <data name="Px_Autostart" xml:space="preserve"><value>startup</value></data>
@@ -622,8 +622,8 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Px_Ok" xml:space="preserve"><value>Change and guard</value></data>
   <data name="Px_No" xml:space="preserve"><value>Not now</value></data>
   <data name="Problem_Declined" xml:space="preserve"><value>Without the new start option I can't lock the Phoenix sign-in, so I'm not guarding it yet. I haven't changed anything.</value></data>
-  <data name="Toast_Plain" xml:space="preserve"><value>The Phoenix sign-in is exposed again</value></data>
-  <data name="Toast_PlainNote" xml:space="preserve"><value>It was started without my option, so the sign-in may be back in Credential Manager. Quit Phoenix, open it from its shortcut and sign in again.</value></data>
+  <data name="Toast_Plain" xml:space="preserve"><value>Phoenix started without my option</value></data>
+  <data name="Toast_PlainNote" xml:space="preserve"><value>It would have moved your sign-in out of the locked folder, so I kept it away from its files. Quit Phoenix and open it from its shortcut.</value></data>
   <data name="Toast_Plugin" xml:space="preserve"><value>New plugin in {0}</value></data>
   <data name="Toast_Plugins" xml:space="preserve"><value>New plugins in {0}</value></data>
   <data name="Toast_PluginNote" xml:space="preserve"><value>It isn't signed, so I'm keeping {0} away from its files. If you didn't install this plugin, delete it.</value></data>
@@ -640,4 +640,5 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Detail_Plugins" xml:space="preserve"><value>Plugins I trust</value></data>
   <data name="Risk_Streaming" xml:space="preserve"><value>With your stream key someone can go live on your channel. If it may have leaked, reset the key on Twitch or YouTube and reconnect your account in the program.</value></data>
   <data name="Steal_Streaming" xml:space="preserve"><value>stream key</value></data>
+  <data name="Reason_WrongStart" xml:space="preserve"><value>The program was started without my option</value></data>
 </root>

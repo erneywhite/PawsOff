@@ -15,6 +15,17 @@ public static class VaultRestore
         if (!string.Equals(Path.GetPathRoot(real), Path.GetPathRoot(view), StringComparison.OrdinalIgnoreCase))
             return $"Данные на другом диске, перенеси вручную: {real}";
 
+        Microsoft.Win32.SafeHandles.SafeFileHandle held;
+        try
+        {
+            held = SystemFolders.HoldParent(view);
+        }
+        catch (IOException ex)
+        {
+            return $"Папка не вернулась на место ({ex.Message}), данные лежат здесь: {real}";
+        }
+
+        using var parent = held;
         try
         {
             // RemoveDirectory убирает только саму ссылку. Чужую папку на этом месте отодвигаем, не удаляя.
@@ -52,8 +63,12 @@ public static class VaultRestore
         {
             try
             {
-                Directory.Move(from, to);
-                return;
+                using var folder = VaultTake.Open(from, Native.Delete | Native.ReadAttributes | Native.Synchronize);
+                VaultTake.Rename(folder, to);
+                if (string.Equals(VaultTake.FinalPath(folder), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase))
+                    return;
+                VaultTake.Rename(folder, from);
+                throw new UnauthorizedAccessException($"папку увели в другое место: {to}");
             }
             catch (IOException) when (attempt < 10)
             {

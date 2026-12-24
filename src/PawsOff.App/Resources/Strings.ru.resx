@@ -612,7 +612,7 @@
   <data name="Px_What" xml:space="preserve"><value>Что я поменяю</value></data>
   <data name="Px_What1" xml:space="preserve"><value>Допишу параметр всюду, откуда запускается Discord:</value></data>
   <data name="Px_What2" xml:space="preserve"><value>Буду проверять, что он на месте, и допишу снова, если Discord его сотрёт.</value></data>
-  <data name="Px_What3" xml:space="preserve"><value>Когда выйдешь из Phoenix, сотру старый вход из диспетчера Windows.</value></data>
+  <data name="Px_What3" xml:space="preserve"><value>Когда войдёшь заново, сотру старый вход из диспетчера Windows.</value></data>
   <data name="Px_You" xml:space="preserve"><value>Что нужно от тебя</value></data>
   <data name="Px_YouNote" xml:space="preserve"><value>Выйти из Phoenix, открыть его снова и один раз войти в аккаунт заново. Перестанешь сторожить Phoenix, я уберу параметр сам.</value></data>
   <data name="Px_Autostart" xml:space="preserve"><value>автозапуск</value></data>
@@ -622,8 +622,8 @@
   <data name="Px_Ok" xml:space="preserve"><value>Поменять и сторожить</value></data>
   <data name="Px_No" xml:space="preserve"><value>Не сейчас</value></data>
   <data name="Problem_Declined" xml:space="preserve"><value>Без нового параметра запуска вход в Phoenix не закрыть, поэтому пока не сторожу. Я ничего не менял.</value></data>
-  <data name="Toast_Plain" xml:space="preserve"><value>Вход в Phoenix снова открыт</value></data>
-  <data name="Toast_PlainNote" xml:space="preserve"><value>Его запустили без моего параметра, и вход мог вернуться в диспетчер Windows. Выйди из Phoenix, открой его ярлыком и войди заново.</value></data>
+  <data name="Toast_Plain" xml:space="preserve"><value>Phoenix запущен без моего параметра</value></data>
+  <data name="Toast_PlainNote" xml:space="preserve"><value>Так он вынес бы вход из закрытой папки, поэтому к файлам я его не пустил. Выйди из Phoenix и открой его ярлыком.</value></data>
   <data name="Toast_Plugin" xml:space="preserve"><value>Новый плагин в {0}</value></data>
   <data name="Toast_Plugins" xml:space="preserve"><value>Новые плагины в {0}</value></data>
   <data name="Toast_PluginNote" xml:space="preserve"><value>Он без подписи, поэтому {0} не пускаю к файлам. Если плагин поставил кто-то другой, удали его.</value></data>
@@ -640,4 +640,5 @@
   <data name="Detail_Plugins" xml:space="preserve"><value>Каким плагинам верю</value></data>
   <data name="Risk_Streaming" xml:space="preserve"><value>С ключом трансляции можно вести эфир на твоём канале. Если он мог утечь, сбрось ключ на Twitch или YouTube и заново привяжи аккаунт в программе.</value></data>
   <data name="Steal_Streaming" xml:space="preserve"><value>ключ трансляции</value></data>
+  <data name="Reason_WrongStart" xml:space="preserve"><value>Программа запущена без моего параметра</value></data>
 </root>
