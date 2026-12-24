@@ -321,7 +321,21 @@
       "%LOCALAPPDATA%\\Mozilla Firefox\\firefox.exe"
     ],
     "data": [
-      "%APPDATA%\\Mozilla\\Firefox\\Profiles\\*"
+      "%APPDATA%\\Mozilla\\Firefox\\Profiles"
+    ],
+    "manyProfiles": true,
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "marionette",
+      "start-debugger-server",
+      "app",
+      "greomni",
+      "appomni",
+      "xpcshell"
+    ],
+    "quiet": [
+      "pingsender.exe"
     ],
     "hints": [
       {
@@ -342,9 +356,9 @@
     ],
     "searchable": true,
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Версия из Microsoft Store хранит профили в другом месте. Помимо firefox.exe к профилю ходят служебные процессы и обновление.",
+    "note": "Версия из Microsoft Store хранит профили в другом месте. Закрываем папку со всеми профилями. pingsender.exe не пускаем: он отправляет любой файл, на который ему покажут.",
     "source": "https://support.mozilla.org/kb/profiles-where-firefox-stores-user-data"
   },
   {

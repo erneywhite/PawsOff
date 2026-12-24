@@ -393,6 +393,8 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         info.LastAccessTime = raw.Accessed;
         info.LastWriteTime = raw.Written;
         info.ChangeTime = raw.Written;
+        // Одинаковый ноль у всех файлов читается как «это один и тот же файл».
+        info.IndexNumber = ((ulong)raw.IndexHigh << 32) | raw.IndexLow;
         return STATUS_SUCCESS;
     }
 

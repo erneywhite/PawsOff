@@ -30,6 +30,16 @@ public sealed record CatalogEntry
     /// <summary>«--ключ значение», без которого программа не хранит вход в этой папке.</summary>
     public string? Require { get; init; }
 
+    /// <summary>Параметры, с которыми настоящая программа сама отдаёт данные другим: отладочный порт, журнал с куками.
+    /// Имена без черточек.</summary>
+    public IReadOnlyList<string> Forbid { get; init; } = [];
+
+    /// <summary>Exe рядом с программой, которым отказываем молча: они приходят при каждом запуске, а пускать их нельзя.</summary>
+    public IReadOnlyList<string> Quiet { get; init; } = [];
+
+    /// <summary>В папке данных лежат профили, и приметы ищем в каждом. Новый профиль сразу окажется под охраной.</summary>
+    public bool ManyProfiles { get; init; }
+
     /// <summary>Файл в папке данных, где в этом случае лежит вход.</summary>
     public string? LoginFile { get; init; }
 

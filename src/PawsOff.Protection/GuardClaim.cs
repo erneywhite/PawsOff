@@ -35,8 +35,13 @@ public static class GuardClaim
     }
 
     /// <summary>В папке лежит то, по чему узнают данные этой программы.</summary>
-    public static bool HasMarks(CatalogEntry entry, string place) =>
-        entry.Marks.All(m => Path.Exists(Path.Combine(place, m)));
+    public static bool HasMarks(CatalogEntry entry, string place)
+    {
+        bool Has(string folder) => entry.Marks.All(m => Path.Exists(Path.Combine(folder, m)));
+        return Has(place) || entry.ManyProfiles && Directory.Exists(place)
+            && entry.Data.Any(d => LastName(d).Equals(Path.GetFileName(place), StringComparison.OrdinalIgnoreCase))
+            && Directory.EnumerateDirectories(place).Any(Has);
+    }
 
     private static string LastName(string path) => path[(path.LastIndexOf('\\') + 1)..];
 }

@@ -652,4 +652,5 @@
   <data name="Reason_TookPipe" xml:space="preserve"><value>Занял канал связи Pawsoff</value></data>
   <data name="Alert_TargetTookPipe" xml:space="preserve"><value>мешает охране</value></data>
   <data name="Pin_Expired" xml:space="preserve"><value>Прошло слишком много времени. Введи PIN ещё раз.</value></data>
+  <data name="Reason_RiskyStart" xml:space="preserve"><value>Запущена с параметром, который открывает её данные другим</value></data>
 </root>

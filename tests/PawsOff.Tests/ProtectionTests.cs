@@ -197,6 +197,18 @@ public sealed class ProtectionTests : IDisposable
     [DllImport("advapi32", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool SetFileSecurity(string path, uint what, byte[] descriptor);
 
+    [Theory]
+    [InlineData("chrome.exe --remote-debugging-port=9222", "remote-debugging-port")]
+    [InlineData("chrome.exe /Remote-Debugging-Port 9222", "Remote-Debugging-Port")]
+    [InlineData("firefox.exe -- -marionette", "marionette")]
+    [InlineData("firefox.exe -osint -url https://example.com/?marionette=1", null)]
+    [InlineData("firefox.exe marionette", null)]
+    [InlineData("firefox.exe -contentproc -greomni a.ja", null)]
+    [InlineData("firefox.exe", null)]
+    [InlineData(null, "?")]
+    public void Browser_that_gives_its_data_away_is_recognized(string? line, string? found) =>
+        Assert.Equal(found, LaunchRule.Forbidden(line, ["remote-debugging-port", "marionette", "greomni"]));
+
     [Fact]
     public void InterruptedRestoreGivesRightsBackNextTime()
     {

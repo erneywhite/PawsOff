@@ -32,6 +32,9 @@ internal sealed class Incidents : IDisposable
     private volatile bool _stopped;
     private const int MostWaiting = 1000;
 
+    /// <summary>Имя программы под охраной, путь и издатель того, кто просил: промолчать ли об отказе.</summary>
+    public Func<string, string, string?, bool>? IsQuiet { get; init; }
+
     public event Action<DenialAttempt>? Denied;
     public event Action<ProcessKey>? Exited;
 
@@ -345,7 +348,8 @@ internal sealed class Incidents : IDisposable
             incident.Info = new ProcessInfo(pid, incident.Key.StartTime, path ?? "?", look.Publisher);
             // Имени мало: вор назовётся explorer.exe. Молчим только о подписанном Microsoft.
             incident.Silent = path is not null && look.Publisher is "Microsoft Corporation" or "Microsoft Windows"
-                && _settings.SilentDeny.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
+                && _settings.SilentDeny.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+                || path is not null && incident.Cause.Reason == DenialReason.OtherProgram && IsQuiet?.Invoke(incident.Cause.ProgramId, path, look.Publisher) == true;
             if (!incident.Silent)
             {
                 foreach (var (time, rejection, program, file) in incident.Waiting)

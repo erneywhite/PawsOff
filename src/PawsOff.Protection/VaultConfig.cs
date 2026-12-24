@@ -42,6 +42,13 @@ public sealed record VaultConfig
 
     /// <summary>См. <see cref="LaunchRule"/>.</summary>
     public string? Require { get; init; }
+    public IReadOnlyList<string> Forbid { get; init; } = [];
+    public IReadOnlyList<string> Quiet { get; init; } = [];
+
+    /// <summary>Свой помощник, о котором незачем говорить. Имени мало: сверяем и папку, и подпись.</summary>
+    public bool IsQuiet(string path, string? publisher) => Publisher is not null && publisher == Publisher
+        && Quiet.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+        && string.Equals(Path.GetDirectoryName(path), Path.GetDirectoryName(Exe), StringComparison.OrdinalIgnoreCase);
     public string? LoginFile { get; init; }
 
     /// <summary>Правила из каталога. Берём их при каждом запуске: в новой версии они могут стать строже.</summary>
@@ -51,7 +58,7 @@ public sealed record VaultConfig
         var entry = catalog.FirstOrDefault(e => e.Id == Id) ?? catalog.FirstOrDefault(e => Id.LastIndexOf('-') is > 0 and var dash && e.Id == Id[..dash]);
         return entry is null ? this : this with
         {
-            Require = entry.Require, LoginFile = entry.LoginFile, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
+            Require = entry.Require, Forbid = entry.Forbid, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
         };
     }
 

@@ -25,6 +25,9 @@ internal sealed class ProgramIdentity
     /// <summary>Каким плагинам верим. Меняется, когда человек признаёт новый.</summary>
     public volatile Plugins Plugins = new([], []);
 
+    /// <summary>Параметры запуска, с которыми не пускаем, см. <see cref="LaunchRule"/>.</summary>
+    public IReadOnlyList<string> Forbid { get; init; } = [];
+
     /// <summary>Закрыть папки плагинов, пока программа открыта. Возвращает путь, если поручиться за них нельзя.</summary>
     public Func<string?>? HoldPlugins { get; init; }
 
@@ -104,6 +107,8 @@ internal sealed class ProgramIdentity
             return new Rejection(DenialReason.StartedBeforeGuard);
         if (_require is not null && !LaunchRule.Holds(WindowsSources.CommandLine(process), _require))
             return new Rejection(DenialReason.WrongStart, _require);
+        if (Forbid.Count > 0 && LaunchRule.Forbidden(WindowsSources.CommandLine(process), Forbid) is { } risky)
+            return new Rejection(DenialReason.RiskyStart, risky);
 
         // До первого же файла: плагин загрузится позже, но вытащит прочитанное прямо из памяти программы.
         // Помощники плагинов не грузят.

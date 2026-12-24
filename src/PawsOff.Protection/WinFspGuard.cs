@@ -69,7 +69,10 @@ public sealed class WinFspGuard : IVaultGuard
         var quarantine = Path.Combine(data, "quarantine");
         Directory.CreateDirectory(quarantine);
         _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), quarantine,
-            OwnExes.In(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."))), Path.Combine(data, "frozen.json"), _log);
+            OwnExes.In(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."))), Path.Combine(data, "frozen.json"), _log)
+        {
+            IsQuiet = (id, path, publisher) => _vaults?.FirstOrDefault(v => v.Config.Id == id)?.Config.IsQuiet(path, publisher) == true,
+        };
         _incidents.Denied += a => Denied?.Invoke(a);
         _incidents.Exited += k => ProcessExited?.Invoke(k);
         _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(ProgramCatalog.Load())))];
@@ -79,7 +82,7 @@ public sealed class WinFspGuard : IVaultGuard
     {
         var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
         {
-            Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
+            Forbid = v.Forbid, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
         };
         var vault = new Vault(v, identity);
         // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.

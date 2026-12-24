@@ -239,8 +239,11 @@ public sealed partial class ProgramScanner(
         || program.Name.StartsWith(found.Program.Name, StringComparison.OrdinalIgnoreCase);
 
     private IEnumerable<(string Path, bool IsDirectory)> FindData(string template, CatalogEntry entry) => Find(template)
-        .Where(m => !m.IsDirectory || entry.Marks.Count == 0 || entry.Marks.All(mark => Find(m.Path + '\\' + mark).Any()))
+        .Where(m => !m.IsDirectory || entry.Marks.Count == 0 || HasMarks(m.Path, entry)
+            || entry.ManyProfiles && IsUsual(m.Path, entry) && Find(m.Path + "\\*").Any(p => p.IsDirectory && HasMarks(p.Path, entry)))
         .DistinctBy(m => m.Path, StringComparer.OrdinalIgnoreCase);
+
+    private bool HasMarks(string folder, CatalogEntry entry) => entry.Marks.All(mark => Find(folder + '\\' + mark).Any());
 
     /// <summary>Все существующие пути под шаблон; из нескольких версий старшая идёт первой.</summary>
     private IEnumerable<(string Path, bool IsDirectory)> Find(string template)

@@ -652,4 +652,5 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Reason_TookPipe" xml:space="preserve"><value>Took over a Pawsoff connection</value></data>
   <data name="Alert_TargetTookPipe" xml:space="preserve"><value>blocks my guard</value></data>
   <data name="Pin_Expired" xml:space="preserve"><value>That took too long. Enter the PIN again.</value></data>
+  <data name="Reason_RiskyStart" xml:space="preserve"><value>Started with an option that opens its data to others</value></data>
 </root>

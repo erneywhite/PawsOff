@@ -67,6 +67,29 @@ public sealed class GuardClaimTests
     }
 
     [Fact]
+    public void Firefox_folder_is_taken_with_all_its_profiles()
+    {
+        using var folder = new TempFolder();
+        var firefox = Catalog.Single(e => e.Id == "firefox");
+        var profiles = folder.File("Profiles");
+        Directory.CreateDirectory(profiles + @"\one.default");
+        Assert.False(GuardClaim.HasMarks(firefox, profiles));
+        File.WriteAllText(profiles + @"\one.default\cookies.sqlite", "");
+        Assert.True(GuardClaim.HasMarks(firefox, profiles));
+        Assert.True(GuardClaim.HasMarks(firefox, profiles + @"\one.default"));
+        Assert.False(GuardClaim.HasMarks(firefox, folder.Path));
+        Assert.Contains("marionette", Check("firefox", Me + @"\AppData\Roaming\Mozilla\Firefox\Profiles", @"C:\Program Files\Mozilla Firefox\firefox.exe")!.Forbid);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files\Mozilla Firefox\pingsender.exe", "Mozilla Corporation", true)]
+    [InlineData(@"C:\Program Files\Mozilla Firefox\pingsender.exe", null, false)]
+    [InlineData(@"C:\Temp\pingsender.exe", "Mozilla Corporation", false)]
+    [InlineData(@"C:\Program Files\Mozilla Firefox\updater.exe", "Mozilla Corporation", false)]
+    public void Only_the_real_helper_is_refused_silently(string path, string? publisher, bool quiet) =>
+        Assert.Equal(quiet, Check("firefox", Me + @"\AppData\Roaming\Mozilla\Firefox\Profiles", @"C:\Program Files\Mozilla Firefox\firefox.exe")!.IsQuiet(path, publisher));
+
+    [Fact]
     public void Background_error_goes_to_the_log_and_not_to_the_process()
     {
         string? told = null;
