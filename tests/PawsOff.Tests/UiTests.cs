@@ -182,6 +182,22 @@ public class WindowTests
         Render(pageWindow, "programs-waits");
         page.Catalog.Select("chrome");
         Render(pageWindow, "programs-soon");
+        // Браузеры не из каталога: с подписью, без неё в Program Files и без неё в профиле.
+        ProgramCard Fork(string name, bool ready, string? publisher, string exe, ProgramChoice choice) => new("chromium-fork-" + name, name, ProgramKind.Browser, ProtectionLevel.Must, ready, false,
+            publisher, exe, [@"C:\Users\demo\AppData\Local\" + name + @"\User Data"], null, choice, null);
+        var forked = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
+        var forkWindow = new MainWindow(forked);
+        forked.Reset([], demo.Settings);
+        forked.SetPrograms(new([Fork("Waterfox", true, "BrowserWorks Ltd", @"C:\Program Files\Waterfox\waterfox.exe", ProgramChoice.Undecided), Fork("Chromium", true, null, @"C:\Program Files\Chromium\Application\chrome.exe", ProgramChoice.Guard),
+            Fork("Thorium", false, null, @"C:\Users\demo\AppData\Local\Thorium\Application\thorium.exe", ProgramChoice.Undecided)], [], []));
+        ((System.Windows.Controls.TabControl)forkWindow.FindName("Tabs")).SelectedIndex = 1;
+        foreach (var name in new[] { "Waterfox", "Chromium", "Thorium" })
+        {
+            forked.Catalog.Select("chromium-fork-" + name);
+            Assert.Contains(forked.Catalog.Page!.Facts, f => f.Value == Loc.T("Risk_Browser"));
+            Render(forkWindow, "fork-" + name);
+        }
+
         page.Catalog.Toggle("Unknown");
         page.Catalog.Select(page.Catalog.Rows.OfType<ItemRow>().Last().Id);
         Render(pageWindow, "programs-unknown");

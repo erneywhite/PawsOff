@@ -19,7 +19,7 @@ public static class BrowserFork
     private static readonly string[] Helpers =
     [
         "private_browsing", "plugin-container", "updater", "pingsender", "default-browser-agent", "crashreporter", "crashhelper", "maintenanceservice",
-        "helper", "chrome_proxy", "chrome_pwa_launcher", "notification_helper", "elevation_service", "setup", "uninstall",
+        "helper", "chrome_proxy", "chrome_pwa_launcher", "notification_helper", "notification-helper", "nmhproxy", "elevation_service", "setup", "uninstall",
     ];
 
     /// <param name="read">Текст файла настроек; null, если его нет.</param>
