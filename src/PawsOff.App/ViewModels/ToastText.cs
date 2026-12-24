@@ -97,6 +97,11 @@ public sealed record ToastView
             Note = Loc.T(t.Names.Count == 1 ? "Problem_Stale" : "Toast_StaleManyNote"),
             Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
         },
+        LosesToast t => new()
+        {
+            IsHot = true, Title = Loc.F("Toast_Loses", t.Name), Note = Loc.T("Problem_Loses"),
+            Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
+        },
         PlainStartToast => new()
         {
             IsHot = true, Title = Loc.T("Toast_Plain"), Note = Loc.T("Toast_PlainNote"),

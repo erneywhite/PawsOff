@@ -30,6 +30,16 @@ internal static class Processes
         return new ProcessInfo(pid, DateTimeOffset.FromFileTime(start), path, Signatures.Publisher(path));
     }
 
+    /// <summary>SID того, от чьего имени работает процесс; null, если узнать не дали.</summary>
+    public static string? UserOf(SafeProcessHandle process)
+    {
+        if (!Native.OpenProcessToken(process, (uint)TokenAccessLevels.Query, out var token))
+            return null;
+        using (token)
+        using (var identity = new WindowsIdentity(token.DangerousGetHandle()))
+            return identity.User?.Value;
+    }
+
     /// <summary>С какими переменными окружения запущен процесс; null, если память прочитать не дали.</summary>
     /// <param name="process">Нужны права ProcessQuery и ProcessVmRead.</param>
     public static string[]? Environment(SafeProcessHandle process)
@@ -59,6 +69,24 @@ internal static class Processes
         string.Equals(path, exe, StringComparison.OrdinalIgnoreCase) || masks.Any(m => ExeMask.Matches(m, path));
 
     /// <summary>Открыта ли сейчас программа из этого файла, другая её версия или помощник: он тоже держит файлы.</summary>
+    /// <summary>Командные строки всех процессов программы, какие удалось прочитать.</summary>
+    public static IReadOnlyList<string> CommandLines(string exe, IReadOnlyList<string> masks)
+    {
+        var lines = new List<string>();
+        var names = masks.Append(exe).Select(m => Path.GetFileNameWithoutExtension(m)).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in names.SelectMany(n => System.Diagnostics.Process.GetProcessesByName(n)))
+        {
+            using (process)
+            {
+                using var handle = Open(process.Id, Native.ProcessQueryLimited);
+                if (!handle.IsInvalid && ImagePath(handle) is { } path && IsSame(path, exe, masks) && WindowsSources.CommandLine(handle) is { } line)
+                    lines.Add(line);
+            }
+        }
+
+        return lines;
+    }
+
     public static bool IsRunning(string exe, IReadOnlyList<string> masks)
     {
         var names = masks.Append(exe).Select(m => Path.GetFileNameWithoutExtension(m)).Distinct(StringComparer.OrdinalIgnoreCase);

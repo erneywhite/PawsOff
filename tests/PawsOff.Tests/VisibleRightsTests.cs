@@ -41,6 +41,15 @@ public sealed class VisibleRightsTests
     }
 
     [Fact]
+    public void One_level_rule_stops_and_nothing_to_inherit_gives_usual_rights()
+    {
+        _rights.Set(@"\a", Bytes("O:SYG:SYD:P(A;OICI;FA;;;SY)(A;CINP;FA;;;BU)"));
+        Assert.Equal("O:SYG:SYD:AI(A;OICIID;FA;;;SY)", Text(_rights.Of(@"\a\one\two", true)));
+        _rights.Set(@"\b", Bytes("O:SYG:SYD:P(A;;FA;;;SY)"));
+        Assert.Equal(Usual, Text(_rights.Of(@"\b\file", false)));
+    }
+
+    [Fact]
     public void Rights_move_and_vanish_together_with_the_file()
     {
         _rights.Set(@"\a\x", Bytes(Network));

@@ -34,6 +34,12 @@ public sealed record CatalogEntry
     /// Имена без черточек.</summary>
     public IReadOnlyList<string> Forbid { get; init; } = [];
 
+    /// <summary>
+    /// Базы, которые программа всегда открывает и на чтение, и на запись. Только на чтение их открывают, чтобы скопировать:
+    /// адрес «file://» с такой базой браузер молча сохранил бы в «Загрузки».
+    /// </summary>
+    public IReadOnlyList<string> Databases { get; init; } = [];
+
     /// <summary>То же самое, но переменными окружения.</summary>
     public IReadOnlyList<string> ForbidEnv { get; init; } = [];
 

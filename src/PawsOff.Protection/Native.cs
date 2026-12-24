@@ -125,6 +125,10 @@ internal static class Native
     [DllImport("ntdll")]
     public static extern int NtQueryInformationProcess(SafeProcessHandle process, int infoClass, [Out] long[] value, int size, out int returned);
 
+    [DllImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
+
     [DllImport("kernel32", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool ReadProcessMemory(SafeProcessHandle process, nint address, [Out] byte[] buffer, nint size, out nint read);

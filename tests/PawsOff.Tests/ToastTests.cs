@@ -59,6 +59,19 @@ public class ToastTests
         Assert.False(_queue.NeedsTick);
     }
 
+    [Fact]
+    public void Browser_that_loses_logins_is_told_about_once()
+    {
+        var losing = State("chrome", ProtectionStatus.Protected) with { LosesLogins = true };
+        _queue.Loses(losing with { LosesLogins = false });
+        Assert.Null(_queue.Current);
+        _queue.Loses(losing);
+        Assert.Equal("CHROME", Assert.IsType<LosesToast>(_queue.Current).Name);
+        _queue.Dismiss();
+        _queue.Loses(losing);
+        Assert.Null(_queue.Current);
+    }
+
     private static ProtectedProgramState Stale(string id, bool stale = true) => State(id, ProtectionStatus.Protected) with { Stale = stale };
 
     [Fact]

@@ -12,9 +12,9 @@ namespace PawsOff.Protection;
 /// Том WinFsp поверх папки, доступной только SYSTEM. Перед каждым открытием спрашивает, кого пускать:
 /// номер процесса известен раньше, чем ему уйдёт первый байт.
 /// </summary>
-/// <param name="allow">Номер процесса и путь внутри тома. Любой сбой внутри означает отказ.</param>
+/// <param name="allow">Номер процесса, путь внутри тома и какой доступ просят (0, если только узнать о файле). Любой сбой внутри означает отказ.</param>
 /// <param name="badge">Наш desktop.ini со значком папки; null, если значок показывать не надо.</param>
-internal sealed class GuardedVolume(string root, string userSid, Func<int, string, bool> allow, Func<string?>? badge = null) : FileSystemBase
+internal sealed class GuardedVolume(string root, string userSid, Func<int, string, uint, bool> allow, Func<string?>? badge = null) : FileSystemBase
 {
     private const uint DirectoryFile = 0x1; // FILE_DIRECTORY_FILE
     private const uint WriteData = 0x2, AppendData = 0x4;
@@ -168,7 +168,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
                 false, out desc, out info);
         }
 
-        if (!Allowed(name))
+        if (!Allowed(name, access))
             return STATUS_ACCESS_DENIED;
 
         // Перезапись существующего файла меняет и атрибуты.
@@ -202,11 +202,11 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         return STATUS_SUCCESS;
     }
 
-    private bool Allowed(string name)
+    private bool Allowed(string name, uint access = 0)
     {
         try
         {
-            return allow(GetOperationProcessId(), name);
+            return allow(GetOperationProcessId(), name, access);
         }
         catch (Exception)
         {
@@ -234,9 +234,9 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         if ((flags & CleanupDelete) == 0)
             return;
         var handle = ((Opened)desc).Handle;
-        SetDisposition(handle, true);
+        if (SetDisposition(handle, true))
+            _rights.Remove(name);
         handle.Dispose();
-        _rights.Remove(name);
     }
 
     public override void Close(object node, object desc) => ((Opened)desc).Handle.Dispose();

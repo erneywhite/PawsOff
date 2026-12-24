@@ -44,6 +44,12 @@ public sealed record VaultConfig
     public string? Require { get; init; }
     public IReadOnlyList<string> Forbid { get; init; } = [];
     public IReadOnlyList<string> ForbidEnv { get; init; } = [];
+    public IReadOnlyList<string> Databases { get; init; } = [];
+
+    /// <summary>Базу открывают только на чтение: сама программа так не делает.</summary>
+    public bool IsCopying(string file, uint access) => (access & 0x7) == 0x1
+        && Databases.Contains(file[(file.LastIndexOf('\\') + 1)..], StringComparer.OrdinalIgnoreCase);
+
     public IReadOnlyList<string> Quiet { get; init; } = [];
 
     /// <summary>Свой помощник, о котором незачем говорить. Имени мало: сверяем и папку, и подпись.</summary>
@@ -59,7 +65,7 @@ public sealed record VaultConfig
         var entry = catalog.FirstOrDefault(e => e.Id == Id) ?? catalog.FirstOrDefault(e => Id.LastIndexOf('-') is > 0 and var dash && e.Id == Id[..dash]);
         return entry is null ? this : this with
         {
-            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
+            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
         };
     }
 

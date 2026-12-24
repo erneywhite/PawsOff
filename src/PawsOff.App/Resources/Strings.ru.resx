@@ -652,9 +652,12 @@
   <data name="Reason_TookPipe" xml:space="preserve"><value>Занял канал связи Pawsoff</value></data>
   <data name="Alert_TargetTookPipe" xml:space="preserve"><value>мешает охране</value></data>
   <data name="Pin_Expired" xml:space="preserve"><value>Прошло слишком много времени. Введи PIN ещё раз.</value></data>
-  <data name="Reason_RiskyStart" xml:space="preserve"><value>Запущена с параметром, который открывает её данные другим</value></data>
+  <data name="Reason_RiskyStart" xml:space="preserve"><value>Запущена с настройкой, которая открывает её данные другим</value></data>
   <data name="Toast_Stale" xml:space="preserve"><value>Перезапусти {0}</value></data>
   <data name="Toast_StaleMany" xml:space="preserve"><value>Перезапусти программы: {0}</value></data>
   <data name="Problem_Stale" xml:space="preserve"><value>Меня перезапускали, пока программа была открыта. Новые входы и настройки в ней могут не сохраниться. Выйди из неё и открой заново.</value></data>
   <data name="Toast_StaleManyNote" xml:space="preserve"><value>Меня перезапускали, пока они были открыты. Новые входы и настройки в них могут не сохраниться. Выйди из них и открой заново.</value></data>
+  <data name="Reason_OwnCopy" xml:space="preserve"><value>Программу просили скопировать её же базу</value></data>
+  <data name="Toast_Loses" xml:space="preserve"><value>{0} теряет входы</value></data>
+  <data name="Problem_Loses" xml:space="preserve"><value>Браузер включил у себя защиту, с которой моя пока не уживается. Входы на сайты могут пропасть, когда он закроется. Пока это так, лучше перестань сторожить этот браузер.</value></data>
 </root>

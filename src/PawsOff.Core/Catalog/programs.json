@@ -169,11 +169,14 @@
       "ssl-key-log-file",
       "ignore-certificate-errors",
       "ignore-certificate-errors-spki-list",
-      "disable-web-security"
+      "disable-web-security",
+      "inspect-port",
+      "inspect-publish-uid",
+      "inspect-brk-node",
+      "remote-debugging-address"
     ],
     "forbidEnv": [
       "ELECTRON_RUN_AS_NODE",
-      "NODE_OPTIONS",
       "SSLKEYLOGFILE",
       "ELECTRON_LOG_FILE",
       "CHROME_LOG_FILE"
@@ -211,11 +214,14 @@
       "ssl-key-log-file",
       "ignore-certificate-errors",
       "ignore-certificate-errors-spki-list",
-      "disable-web-security"
+      "disable-web-security",
+      "inspect-port",
+      "inspect-publish-uid",
+      "inspect-brk-node",
+      "remote-debugging-address"
     ],
     "forbidEnv": [
       "ELECTRON_RUN_AS_NODE",
-      "NODE_OPTIONS",
       "SSLKEYLOGFILE",
       "ELECTRON_LOG_FILE",
       "CHROME_LOG_FILE"
@@ -315,7 +321,17 @@
       "headless",
       "dump-dom",
       "allow-file-access-from-files",
-      "disable-web-security"
+      "disable-web-security",
+      "browser-subprocess-path",
+      "renderer-cmd-prefix",
+      "utility-cmd-prefix",
+      "gpu-launcher",
+      "load-component-extension",
+      "load-and-launch-app",
+      "load-apps",
+      "log-file",
+      "remote-debugging-address",
+      "remote-allow-origins"
     ],
     "quiet": [
       "*\\Installer\\setup.exe"
@@ -323,6 +339,16 @@
     "forbidEnv": [
       "SSLKEYLOGFILE",
       "CHROME_LOG_FILE"
+    ],
+    "databases": [
+      "Login Data",
+      "Login Data For Account",
+      "Cookies",
+      "Extension Cookies",
+      "Web Data",
+      "Account Web Data",
+      "History",
+      "Favicons"
     ],
     "level": "Must",
     "support": "ready",
@@ -374,7 +400,17 @@
       "headless",
       "dump-dom",
       "allow-file-access-from-files",
-      "disable-web-security"
+      "disable-web-security",
+      "browser-subprocess-path",
+      "renderer-cmd-prefix",
+      "utility-cmd-prefix",
+      "gpu-launcher",
+      "load-component-extension",
+      "load-and-launch-app",
+      "load-apps",
+      "log-file",
+      "remote-debugging-address",
+      "remote-allow-origins"
     ],
     "quiet": [
       "*\\Installer\\setup.exe"
@@ -382,6 +418,16 @@
     "forbidEnv": [
       "SSLKEYLOGFILE",
       "CHROME_LOG_FILE"
+    ],
+    "databases": [
+      "Login Data",
+      "Login Data For Account",
+      "Cookies",
+      "Extension Cookies",
+      "Web Data",
+      "Account Web Data",
+      "History",
+      "Favicons"
     ],
     "level": "Must",
     "support": "ready",
@@ -412,7 +458,11 @@
       "app",
       "greomni",
       "appomni",
-      "xpcshell"
+      "xpcshell",
+      "jsdebugger",
+      "jsconsole",
+      "wait-for-jsdebugger",
+      "remote-allow-system-access"
     ],
     "quiet": [
       "pingsender.exe"
@@ -495,7 +545,17 @@
       "headless",
       "dump-dom",
       "allow-file-access-from-files",
-      "disable-web-security"
+      "disable-web-security",
+      "browser-subprocess-path",
+      "renderer-cmd-prefix",
+      "utility-cmd-prefix",
+      "gpu-launcher",
+      "load-component-extension",
+      "load-and-launch-app",
+      "load-apps",
+      "log-file",
+      "remote-debugging-address",
+      "remote-allow-origins"
     ],
     "quiet": [
       "*\\Installer\\setup.exe"
@@ -503,6 +563,16 @@
     "forbidEnv": [
       "SSLKEYLOGFILE",
       "CHROME_LOG_FILE"
+    ],
+    "databases": [
+      "Login Data",
+      "Login Data For Account",
+      "Cookies",
+      "Extension Cookies",
+      "Web Data",
+      "Account Web Data",
+      "History",
+      "Favicons"
     ],
     "level": "Must",
     "support": "ready",
@@ -545,7 +615,17 @@
       "headless",
       "dump-dom",
       "allow-file-access-from-files",
-      "disable-web-security"
+      "disable-web-security",
+      "browser-subprocess-path",
+      "renderer-cmd-prefix",
+      "utility-cmd-prefix",
+      "gpu-launcher",
+      "load-component-extension",
+      "load-and-launch-app",
+      "load-apps",
+      "log-file",
+      "remote-debugging-address",
+      "remote-allow-origins"
     ],
     "forbidEnv": [
       "SSLKEYLOGFILE",
@@ -554,6 +634,16 @@
     "quiet": [
       "autoupdate\\opera_autoupdate.exe",
       "*\\opera_crashreporter.exe"
+    ],
+    "databases": [
+      "Login Data",
+      "Login Data For Account",
+      "Cookies",
+      "Extension Cookies",
+      "Web Data",
+      "Account Web Data",
+      "History",
+      "Favicons"
     ],
     "level": "Must",
     "support": "ready",
@@ -633,14 +723,35 @@
       "headless",
       "dump-dom",
       "allow-file-access-from-files",
-      "disable-web-security"
+      "disable-web-security",
+      "browser-subprocess-path",
+      "renderer-cmd-prefix",
+      "utility-cmd-prefix",
+      "gpu-launcher",
+      "load-component-extension",
+      "load-and-launch-app",
+      "load-apps",
+      "log-file",
+      "remote-debugging-address",
+      "remote-allow-origins"
     ],
     "quiet": [
+      "update_notifier.exe",
       "*\\Installer\\setup.exe"
     ],
     "forbidEnv": [
       "SSLKEYLOGFILE",
       "CHROME_LOG_FILE"
+    ],
+    "databases": [
+      "Login Data",
+      "Login Data For Account",
+      "Cookies",
+      "Extension Cookies",
+      "Web Data",
+      "Account Web Data",
+      "History",
+      "Favicons"
     ],
     "level": "Must",
     "support": "ready",

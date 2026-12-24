@@ -25,7 +25,14 @@ internal sealed class VisibleRights(byte[] usual)
         for (var cut = path.LastIndexOf('\\'); cut >= 0; cut = path.LastIndexOf('\\', cut - 1))
         {
             if (_own.TryGetValue(path[..cut], out var above))
-                return Inherited(above, directory);
+            {
+                // По шагу на каждую папку: правило «только на один уровень» дальше не идёт.
+                for (var next = path.IndexOf('\\', cut + 1); next >= 0; next = path.IndexOf('\\', next + 1))
+                    above = Inherited(above, true);
+                // Наследовать нечего: Windows дала бы тогда обычные права, а пустой список закрыл бы файл от всех.
+                return Inherited(above, directory) is var result && new RawSecurityDescriptor(result, 0).DiscretionaryAcl is { Count: > 0 } ? result : usual;
+            }
+
             if (cut == 0)
                 break;
         }

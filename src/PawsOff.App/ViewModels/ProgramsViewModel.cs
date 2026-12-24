@@ -352,6 +352,8 @@ public sealed class ProgramsViewModel(
             facts.Add(new(Loc.T("Detail_Problem"), ProblemText(problem)));
         if (state is { Stale: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Stale")));
+        if (state is { LosesLogins: true, Status: ProtectionStatus.Protected })
+            facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Loses")));
         facts.Add(new(Loc.T("Detail_Risk"), Loc.T("Risk_" + card.Kind)));
         if (card.Places.Count > 0)
             facts.Add(new(Loc.T("Detail_Places"), string.Join('\n', card.Places.Select(EventText.ShortFolder)), IsCode: true));

@@ -652,9 +652,12 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Reason_TookPipe" xml:space="preserve"><value>Took over a Pawsoff connection</value></data>
   <data name="Alert_TargetTookPipe" xml:space="preserve"><value>blocks my guard</value></data>
   <data name="Pin_Expired" xml:space="preserve"><value>That took too long. Enter the PIN again.</value></data>
-  <data name="Reason_RiskyStart" xml:space="preserve"><value>Started with an option that opens its data to others</value></data>
+  <data name="Reason_RiskyStart" xml:space="preserve"><value>Started with a setting that opens its data to others</value></data>
   <data name="Toast_Stale" xml:space="preserve"><value>Restart {0}</value></data>
   <data name="Toast_StaleMany" xml:space="preserve"><value>Restart these programs: {0}</value></data>
   <data name="Problem_Stale" xml:space="preserve"><value>I was restarted while the program was open. New logins and settings in it may not be saved. Quit it and open it again.</value></data>
   <data name="Toast_StaleManyNote" xml:space="preserve"><value>I was restarted while they were open. New logins and settings in them may not be saved. Quit them and open them again.</value></data>
+  <data name="Reason_OwnCopy" xml:space="preserve"><value>The program was made to copy its own database</value></data>
+  <data name="Toast_Loses" xml:space="preserve"><value>{0} is losing logins</value></data>
+  <data name="Problem_Loses" xml:space="preserve"><value>The browser turned on a protection of its own that doesn't work with mine yet. Site logins may be lost when it closes. For now it's better to stop guarding this browser.</value></data>
 </root>

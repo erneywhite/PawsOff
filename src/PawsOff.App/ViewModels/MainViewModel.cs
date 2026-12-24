@@ -142,6 +142,8 @@ public sealed class MainViewModel : ViewModelBase
                 fields.Add(new(Loc.T("Detail_Problem"), ProgramsViewModel.ProblemText(problem)));
             else if (program.Stale)
                 fields.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Stale")));
+            else if (program.LosesLogins)
+                fields.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Loses")));
             return fields;
         }
     }

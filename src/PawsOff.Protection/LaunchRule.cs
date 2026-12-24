@@ -29,13 +29,18 @@ internal static class LaunchRule
         if (line is null)
             return "?";
         var arguments = WindowsSources.Split(line).Skip(1).ToArray();
-        // Помощникам Firefox сам передаёт папки со своим кодом. Без него такой помощник ничего не делает.
-        if (arguments is ["-contentproc", ..])
-            return null;
+        // Помощникам Firefox сам передаёт папки со своим кодом.
+        var wanted = arguments is ["-contentproc", ..] ? names.Except(["greomni", "appomni"]).ToArray() : names;
+        // Кавычки каждая программа разбирает по-своему, поэтому смотрим ещё и на строку как есть.
         return arguments.Where(a => a.Length > 1 && a[0] is '-' or '/')
             .Select(a => a.TrimStart('-', '/').Split('=')[0])
-            .FirstOrDefault(a => names.Contains(a, StringComparer.OrdinalIgnoreCase));
+            .Concat(line.Split([' ', '\t', '"', '\'', '='], StringSplitOptions.RemoveEmptyEntries).Where(a => a[0] is '-' or '/').Select(a => a.TrimStart('-', '/')))
+            .FirstOrDefault(a => wanted.Contains(a, StringComparer.OrdinalIgnoreCase));
     }
+
+    /// <summary>Chrome запустил свой сетевой процесс в AppContainer.</summary>
+    public static bool HasNetworkSandbox(string? line) => line is not null && line.Contains("network.mojom", StringComparison.Ordinal)
+        && WindowsSources.Split(line).Contains("--service-sandbox-type=network");
 
     /// <summary>Какая из запрещённых переменных задана. Пустая не считается: программы её не замечают.</summary>
     /// <param name="block">Строки «ИМЯ=значение»; null, если прочитать не вышло.</param>

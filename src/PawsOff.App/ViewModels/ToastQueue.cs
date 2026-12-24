@@ -35,6 +35,9 @@ public sealed record PlainStartToast(string Id) : Toast;
 /// <summary>Стража не было, пока программа оставалась открытой: её файлы для неё потеряны до перезапуска.</summary>
 public sealed record StaleToast(IReadOnlyList<string> Ids, IReadOnlyList<string> Names) : Toast;
 
+/// <summary>Браузер запустил сетевую песочницу, и входы на сайты под охраной не сохранятся.</summary>
+public sealed record LosesToast(string Id, string Name) : Toast;
+
 /// <summary>В программе незнакомый плагин, и к её же файлам её не пустили.</summary>
 public sealed record PluginToast(string Id, string Name, IReadOnlyList<KnownModule> Plugins) : Toast;
 
@@ -78,6 +81,8 @@ public sealed class ToastQueue(Func<bool> isBusy)
     private StillFailedToast? _still;
     private PlainStartToast? _plain;
     private PluginToast? _plugin;
+    private LosesToast? _loses;
+    private readonly HashSet<string> _toldLoses = [];
     private readonly Dictionary<string, (string Name, bool Told)> _stale = [];
     private bool _resumed;
     private TimeSpan _left, _total, _age, _rest, _overGame;
@@ -100,7 +105,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     public event Action<ToastChange>? Changed;
     public event Action<IReadOnlyList<MutedProgram>>? MutedChanged;
 
-    private bool HasNext => _plugin is not null || _plain is not null || _stale.Values.Any(s => !s.Told) || _still is not null || _self.Count > 0 || _resumed || _waiting.Count > 0;
+    private bool HasNext => _plugin is not null || _loses is not null || _plain is not null || _stale.Values.Any(s => !s.Told) || _still is not null || _self.Count > 0 || _resumed || _waiting.Count > 0;
 
     public static bool CanMute(MutedProgram program) =>
         // Неподписанный файл по тому же пути может подменить кто угодно.
@@ -144,7 +149,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
             Changed?.Invoke(ToastChange.Bumped);
         }
         // Ошибка охраны важнее, отказ останется в журнале.
-        else if (Current is not (FailedToast or StillFailedToast or PlainStartToast or PluginToast or StaleToast))
+        else if (Current is not (FailedToast or StillFailedToast or PlainStartToast or PluginToast or StaleToast or LosesToast))
             Show(new DeniedToast([item], false));
     }
 
@@ -189,6 +194,16 @@ public sealed class ToastQueue(Func<bool> isBusy)
 
         _stale.Remove(state.Id);
         TrimStale();
+    }
+
+    /// <summary>О каждом браузере один раз: человек сделать тут может немного, а запускает он его по десять раз на дню.</summary>
+    public void Loses(ProtectedProgramState state)
+    {
+        if (!state.LosesLogins || !_toldLoses.Add(state.Id))
+            return;
+        _loses = new(state.Id, state.Name);
+        if (Current is not (SelfToast or FailedToast or PluginToast or PlainStartToast or StaleToast) && !isBusy())
+            Next();
     }
 
     private void TrimStale()
@@ -434,6 +449,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
             _waiting.InsertRange(0, denied.Items);
         _plain ??= Current as PlainStartToast;
         _plugin ??= Current as PluginToast;
+        _loses ??= Current as LosesToast;
         foreach (var id in (Current as StaleToast)?.Ids ?? [])
             _stale[id] = _stale[id] with { Told = false };
         Hide();
@@ -474,6 +490,11 @@ public sealed class ToastQueue(Func<bool> isBusy)
         {
             _plugin = null;
             Show(plugin);
+        }
+        else if (_loses is { } loses)
+        {
+            _loses = null;
+            Show(loses);
         }
         else if (_plain is { } plain)
         {

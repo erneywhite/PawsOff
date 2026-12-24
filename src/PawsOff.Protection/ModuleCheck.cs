@@ -22,8 +22,9 @@ internal static class ModuleCheck
 
     /// <param name="seen">Уже проверенные модули этого процесса.</param>
     /// <param name="plugins">Какие модули без подписи человек признал своими.</param>
+    /// <param name="onlyFrom">Чья подпись годится в папках пользователя, кроме Microsoft; null, если любая.</param>
     /// <returns>Что не понравилось или null.</returns>
-    public static string? Find(int pid, HashSet<string> seen, Plugins plugins)
+    public static string? Find(int pid, HashSet<string> seen, Plugins plugins, string? onlyFrom = null)
     {
         using var process = Processes.Open(pid, Native.ProcessQuery | Native.ProcessVmRead);
         if (process.IsInvalid)
@@ -48,7 +49,7 @@ internal static class ModuleCheck
             var key = info.Allocation + device;
             if (seen.Contains(key))
                 continue;
-            if ((Limited.Run("module " + device, ProgramIdentity.FileLimit, () => Suspicious(device, pid, plugins), out var found, stranger: false) ? found : device) is { } bad
+            if ((Limited.Run("module " + device, ProgramIdentity.FileLimit, () => Suspicious(device, pid, plugins, onlyFrom), out var found, stranger: false) ? found : device) is { } bad
                 && !string.Equals(bad, main, StringComparison.OrdinalIgnoreCase)) // сам exe уже проверен
                 return bad;
             seen.Add(key);
@@ -57,8 +58,16 @@ internal static class ModuleCheck
         return null;
     }
 
+    private static readonly string[] Common = [.. new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.Windows }
+        .Select(f => Environment.GetFolderPath(f) + "\\")];
+
+    // Подпись можно купить или взять чужой уязвимый модуль. Рядом с браузером, поставленным в профиль, таким не место.
+    // Без UAC пользователь пишет везде, а в общих папках лежат драйверы и антивирусы: их не трогаем.
+    internal static bool IsTrusted(string path, string? publisher, string? onlyFrom) => onlyFrom is null || publisher == onlyFrom
+        || publisher is "Microsoft Corporation" or "Microsoft Windows" || Common.Any(c => path.StartsWith(c, StringComparison.OrdinalIgnoreCase));
+
     // Опасен файл без подписи в месте, куда пользователь может писать без прав администратора.
-    internal static string? Suspicious(string device, int pid, Plugins plugins)
+    internal static string? Suspicious(string device, int pid, Plugins plugins, string? onlyFrom = null)
     {
         var inside = Volumes.Values.FirstOrDefault(v => v.Device is { } d && device.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase));
         var path = inside is null ? @"\\?\GLOBALROOT" + device : inside.Real + device[inside.Device!.Length..];
@@ -73,6 +82,6 @@ internal static class ModuleCheck
         // Из охраняемой папки без подписи не пускаем никого, хранилище при этом закрыто и от пользователя.
         if (inside is not null)
             return Signatures.Embedded(file, real, out _) != 0 && !Signatures.InCatalog(file) && !plugins.Knows(file) ? inside.View + device[inside.Device!.Length..] : null;
-        return Processes.UserWritable(real, pid) && Signatures.Embedded(file, real, out _) != 0 && !Signatures.InCatalog(file) && !plugins.Knows(file) ? real : null;
+        return Processes.UserWritable(real, pid) && (Signatures.Embedded(file, real, out var from) != 0 || !IsTrusted(real, from, onlyFrom)) && !Signatures.InCatalog(file) && !plugins.Knows(file) ? real : null;
     }
 }

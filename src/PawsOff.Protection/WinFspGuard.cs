@@ -54,7 +54,8 @@ public sealed class WinFspGuard : IVaultGuard
         public bool HasLogin;
         public IReadOnlyList<string> Survivors = [];
         public long SurvivorsAt;
-        public bool Stale;
+        public bool Stale, LosesLogins;
+        public long NetworkAt;
     }
 
     /// <param name="data">Папка службы, закрытая от всех, кроме SYSTEM.</param>
@@ -85,6 +86,7 @@ public sealed class WinFspGuard : IVaultGuard
     {
         var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
         {
+            User = v.UserSid, OnlyFrom = v.Kind == ProgramKind.Browser ? v.Publisher : null,
             Forbid = v.Forbid, ForbidEnv = v.ForbidEnv, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
         };
         var vault = new Vault(v, identity);
@@ -142,7 +144,7 @@ public sealed class WinFspGuard : IVaultGuard
     private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Stale = v.Stale };
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Stale = v.Stale, LosesLogins = v.LosesLogins };
 
     public void Start()
     {
@@ -476,7 +478,7 @@ public sealed class WinFspGuard : IVaultGuard
         if (Native.GetFileAttributes(mount) != Native.InvalidAttributes)
             Native.RemoveDirectory(mount);
 
-        var volume = new GuardedVolume(config.RealPath, config.UserSid, (pid, file) => Allow(vault, pid, file),
+        var volume = new GuardedVolume(config.RealPath, config.UserSid, (pid, file, access) => Allow(vault, pid, file, access),
             () => _paused || !IsWanted(vault) ? null : _badge);
         vault.Host = new FileSystemHost(volume) { FileSystemName = "PawsOff" };
         var status = vault.Host.Mount(mount, null, false, 0);
@@ -506,10 +508,11 @@ public sealed class WinFspGuard : IVaultGuard
     private bool Linked(Vault vault) =>
         string.Equals(SystemFolders.LinkTarget(vault.Config.ViewPath), Mount(vault), StringComparison.OrdinalIgnoreCase);
 
-    private bool Allow(Vault vault, int pid, string file)
+    private bool Allow(Vault vault, int pid, string file, uint access)
     {
         // Себя пускаем: страж и так читает хранилище напрямую, а отказать себе значило бы отказать программе.
-        if (_paused || !IsWanted(vault) || pid == Environment.ProcessId || vault.Identity.Check(pid) is not { } rejection)
+        if (_paused || !IsWanted(vault) || pid == Environment.ProcessId
+            || (vault.Identity.Check(pid) ?? (vault.Config.IsCopying(file, access) ? new Rejection(DenialReason.OwnCopy, Path.GetFileName(file)) : null)) is not { } rejection)
             return true;
         _incidents.Report(pid, rejection, vault.Config.Id, vault.Config.ViewPath + file);
         return false;
@@ -540,6 +543,7 @@ public sealed class WinFspGuard : IVaultGuard
                     {
                         CheckLogin(vault);
                         CheckSurvivors(vault);
+                        CheckNetwork(vault);
                         continue;
                     }
 
@@ -564,6 +568,21 @@ public sealed class WinFspGuard : IVaultGuard
         if (vault.Config.LoginFile is not { } file || File.Exists(Path.Combine(vault.Config.RealPath, file)) is var has && has == vault.HasLogin)
             return;
         vault.HasLogin = has;
+        Set(vault, vault.Status, vault.Problem, always: true);
+    }
+
+    // https://github.com/winfsp/winfsp/issues/705: до тома песочница не доходит, и отказа мы бы даже не увидели.
+    private void CheckNetwork(Vault vault)
+    {
+        if (vault.Config.Kind != ProgramKind.Browser || Environment.TickCount64 - vault.NetworkAt < 10_000)
+            return;
+        vault.NetworkAt = Environment.TickCount64;
+        var found = Processes.CommandLines(vault.Config.Exe, vault.Config.Masks).Any(LaunchRule.HasNetworkSandbox);
+        if (found == vault.LosesLogins)
+            return;
+        vault.LosesLogins = found;
+        if (found)
+            _log($"{vault.Config.Id}: сетевой процесс в песочнице, до тома ему не дойти");
         Set(vault, vault.Status, vault.Problem, always: true);
     }
 

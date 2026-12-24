@@ -120,6 +120,7 @@ public partial class App : Application
             {
                 _toasts.Plugins(program);
                 _toasts.Stale(program);
+                _toasts.Loses(program);
             }
 
             _toastWindow.Wake();
@@ -142,6 +143,7 @@ public partial class App : Application
             _toasts.Program(program);
             _toasts.Plugins(program);
             _toasts.Stale(program);
+            _toasts.Loses(program);
             _toastWindow.Wake();
             UpdateTray();
             // Лапа на папке видна, только пока охрана включена. Служба до Проводника не достаёт: она в другом сеансе.
@@ -368,6 +370,8 @@ public partial class App : Application
             _mainWindow!.ShowProgram(plugin.Id);
         else if (toast is StaleToast stale)
             _mainWindow!.ShowProgram(stale.Ids[0]);
+        else if (toast is LosesToast loses)
+            _mainWindow!.ShowProgram(loses.Id);
         else if (toast is PlainStartToast plain)
             _mainWindow!.ShowProgram(plain.Id);
     }

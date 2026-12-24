@@ -222,10 +222,50 @@ public sealed class ProtectionTests : IDisposable
     [InlineData("firefox.exe -osint -url https://example.com/?marionette=1", null)]
     [InlineData("firefox.exe marionette", null)]
     [InlineData("firefox.exe -contentproc -greomni a.ja", null)]
+    [InlineData("firefox.exe -contentproc -marionette", "marionette")]
+    [InlineData("firefox.exe \"a\"\" -marionette \"", "marionette")]
     [InlineData("firefox.exe", null)]
     [InlineData(null, "?")]
     public void Browser_that_gives_its_data_away_is_recognized(string? line, string? found) =>
         Assert.Equal(found, LaunchRule.Forbidden(line, ["remote-debugging-port", "marionette", "greomni"]));
+
+    [Theory]
+    [InlineData(@"\Default\Network\Cookies", 0x120089u, true)]
+    [InlineData(@"\Default\login data", 0x80000001u, true)]
+    [InlineData(@"\Default\Network\Cookies", 0x12019Fu, false)]
+    [InlineData(@"\Default\Network\Cookies", 0x120080u, false)]
+    [InlineData(@"\Default\Network\Cookies-journal", 0x120089u, false)]
+    [InlineData(@"\Local State", 0x120089u, false)]
+    public void Browser_does_not_copy_its_own_databases(string file, uint access, bool copying) =>
+        Assert.Equal(copying, new VaultConfig { Id = "", Name = "", Exe = "", RealPath = "", ViewPath = "", UserSid = "", Databases = ["Cookies", "Login Data"] }.IsCopying(file, access));
+
+    [Theory]
+    [InlineData("chrome.exe --type=utility --utility-sub-type=network.mojom.NetworkService --service-sandbox-type=network", true)]
+    [InlineData("chrome.exe --type=utility --utility-sub-type=network.mojom.NetworkService --service-sandbox-type=none", false)]
+    [InlineData("chrome.exe", false)]
+    [InlineData(null, false)]
+    public void Network_sandbox_is_noticed(string? line, bool found) => Assert.Equal(found, LaunchRule.HasNetworkSandbox(line));
+
+    [Theory]
+    [InlineData(@"C:\Users\u\AppData\Local\Vivaldi\a.dll", "Vivaldi Technologies AS", true)]
+    [InlineData(@"C:\Users\u\AppData\Local\Vivaldi\a.dll", "Microsoft Corporation", true)]
+    [InlineData(@"C:\Users\u\AppData\Local\Vivaldi\a.dll", "Some Company", false)]
+    [InlineData(@"C:\Users\u\AppData\Local\Vivaldi\a.dll", null, false)]
+    [InlineData(@"C:\Program Files\Antivirus\a.dll", "Some Company", true)]
+    public void Strange_signature_does_not_pass_next_to_a_browser(string path, string? publisher, bool trusted)
+    {
+        Assert.Equal(trusted, ModuleCheck.IsTrusted(path, publisher, "Vivaldi Technologies AS"));
+        Assert.True(ModuleCheck.IsTrusted(path, publisher, null));
+    }
+
+    [Fact]
+    public void Owner_of_a_process_is_known()
+    {
+        using var handle = Processes.Open(Environment.ProcessId, Native.ProcessQueryLimited);
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        Assert.Equal(me.User!.Value, Processes.UserOf(handle));
+        Assert.NotEmpty(Processes.CommandLines(Environment.ProcessPath!, []));
+    }
 
     [Fact]
     public void Environment_of_another_process_is_read_and_checked()

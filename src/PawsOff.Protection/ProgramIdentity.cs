@@ -29,6 +29,12 @@ internal sealed class ProgramIdentity
     public IReadOnlyList<string> Forbid { get; init; } = [];
     public IReadOnlyList<string> ForbidEnv { get; init; } = [];
 
+    /// <summary>Чьи это файлы. Та же программа другого пользователя к ним не попадёт.</summary>
+    public string? User { get; init; }
+
+    /// <summary>Из папок пользователя годятся модули только этого издателя и Microsoft; null, если любого.</summary>
+    public string? OnlyFrom { get; init; }
+
     /// <summary>Закрыть папки плагинов, пока программа открыта. Возвращает путь, если поручиться за них нельзя.</summary>
     public Func<string?>? HoldPlugins { get; init; }
 
@@ -127,11 +133,13 @@ internal sealed class ProgramIdentity
             return new Rejection(DenialReason.BadSignature, bad ?? "файл программы не открывается");
         if (start < Interlocked.Read(ref _guardedSince))
             return new Rejection(DenialReason.StartedBeforeGuard);
+        if (User is not null && Processes.UserOf(process) is var user && user != User)
+            return new Rejection(DenialReason.OtherProgram, user);
         if (_require is not null && !LaunchRule.Holds(WindowsSources.CommandLine(process), _require))
             return new Rejection(DenialReason.WrongStart, _require);
         if (Forbid.Count > 0 && LaunchRule.Forbidden(WindowsSources.CommandLine(process), Forbid) is { } risky)
             return new Rejection(DenialReason.RiskyStart, risky);
-        if (ForbidEnv.Count > 0 && LaunchRule.ForbiddenVariable(Processes.Environment(process), ForbidEnv) is { } variable)
+        if (ForbidEnv.Count > 0 && LaunchRule.ForbiddenVariable(ReadEnvironment(process), ForbidEnv) is { } variable)
             return new Rejection(DenialReason.RiskyStart, variable);
 
         // До первого же файла: плагин загрузится позже, но вытащит прочитанное прямо из памяти программы.
@@ -157,6 +165,17 @@ internal sealed class ProgramIdentity
         }
 
         return null;
+    }
+
+    // Программа меняет свои переменные на ходу, и блок может переехать между двумя чтениями.
+    private static string[]? ReadEnvironment(SafeProcessHandle process)
+    {
+        for (var i = 0; ; i++, Thread.Sleep(20))
+        {
+            var block = Processes.Environment(process);
+            if (block is not null || i == 3)
+                return block;
+        }
     }
 
     private string? Verify(SafeProcessHandle process, string path)
@@ -206,7 +225,7 @@ internal sealed class ProgramIdentity
         {
             if (state.Bad is null && Environment.TickCount64 - state.CheckedAt > ModuleCheckEveryMs)
             {
-                state.Bad = ModuleCheck.Find(pid, state.Seen, Plugins);
+                state.Bad = ModuleCheck.Find(pid, state.Seen, Plugins, OnlyFrom);
                 state.CheckedAt = Environment.TickCount64;
             }
 
