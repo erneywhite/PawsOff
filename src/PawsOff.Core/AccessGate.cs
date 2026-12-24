@@ -288,7 +288,7 @@ public sealed class AccessGate : IAccess, IDisposable
                 return new(PinOutcome.NotSet);
             if (RecoveryKey.Normalize(key) != RecoveryKey.Normalize(_pendingKey))
                 return new(PinOutcome.Wrong, MaxAttempts);
-            if (!Save((_pendingPin ?? _stored) with { RecoveryHash = RecoveryKey.Hash(_pendingKey) }))
+            if (KeyChanging?.Invoke(_pendingKey) == false || !Save((_pendingPin ?? _stored) with { RecoveryHash = RecoveryKey.Hash(_pendingKey) }))
                 return new(PinOutcome.Unavailable);
             var first = _pendingPin is not null;
             _pendingKey = null;
@@ -296,6 +296,16 @@ public sealed class AccessGate : IAccess, IDisposable
             Happened?.Invoke(first ? SelfEventKind.PinSet : SelfEventKind.KeyChanged);
             return new(PinOutcome.Ok);
         }
+    }
+
+    /// <summary>Завернуть сейф новой фразой до того, как она начнёт действовать. false: фраза останется прежней.</summary>
+    public Func<string, bool>? KeyChanging { get; set; }
+
+    /// <summary>Этой ли фразе принадлежит хеш. В журнал ничего не пишет.</summary>
+    public bool IsCurrentKey(byte[] hash)
+    {
+        lock (_gate)
+            return _stored.RecoveryHash is { } known && CryptographicOperations.FixedTimeEquals(known, hash);
     }
 
     public bool CheckRecoveryKey(string key)
@@ -392,6 +402,9 @@ public static class RecoveryKey
         return text.ToString();
     }
 
+    /// <summary>Как мы его показываем: группы через дефис. Таким он служит паролем сейфа.</summary>
+    public static string Format(string text) => string.Join('-', Normalize(text).Chunk(GroupSize).Select(g => new string(g)));
+
     /// <summary>
     /// Оставляем только буквы и цифры: при копировании к ключу прилипают пробелы, переносы, кавычки и
     /// невидимые знаки. Чужие буквы не выбрасываем, это уже опечатка, а не мусор.
@@ -411,7 +424,7 @@ public static class RecoveryKey
     }
 
     // Ключ случайный и длинный, перебирать его бессмысленно, поэтому хватает быстрого хеша без соли.
-    internal static byte[] Hash(string key) => SHA256.HashData(Encoding.ASCII.GetBytes(Normalize(key)));
+    public static byte[] Hash(string key) => SHA256.HashData(Encoding.ASCII.GetBytes(Normalize(key)));
 
     private static byte[] Decode(string key)
     {

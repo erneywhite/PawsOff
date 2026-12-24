@@ -566,7 +566,7 @@ public sealed class WinFspGuard : IVaultGuard
 
     // Если WinFsp не загрузится внутри своей обёртки, .NET запомнит неудачу до конца процесса, и следующие
     // попытки будут бесполезны. Поэтому сначала пробуем сами, тем же путём, что и обёртка.
-    private static void EnsureDriver()
+    internal static void EnsureDriver()
     {
         var folder = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\WinFsp", "InstallDir", null) as string
             ?? throw new DllNotFoundException("WinFsp не установлен");

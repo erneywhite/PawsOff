@@ -10,7 +10,8 @@ using PawsOff.Protection;
 var here = AppContext.BaseDirectory;
 using var defense = new SelfDefense(ServiceNames.Guard, here);
 Action<string>? returned = null;
-if (WindowsService.Run(ServiceNames.Guard, (arguments, ct) => GuardAsync(arguments, defense, ct), defense, why => returned?.Invoke(why)))
+Action<int?, string>? left = null;
+if (WindowsService.Run(ServiceNames.Guard, (arguments, ct) => GuardAsync(arguments, defense, ct), defense, why => returned?.Invoke(why), (session, why) => left?.Invoke(session, why)))
     return 0;
 Console.Error.WriteLine("Запуск не из диспетчера служб.");
 return 1;
@@ -48,7 +49,8 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         // Раньше всего долгого: до этой строки службу можно остановить.
         defense.Locked = access.State.HasRecoveryKey;
         defense.Hold([configPath]);
-        using var guard = new WinFspGuard(config, data, Path.Combine(common, "PawsOffMnt"), log.Write, changed =>
+        var mounts = Path.Combine(common, "PawsOffMnt");
+        using var guard = new WinFspGuard(config, data, mounts, log.Write, changed =>
         {
             // Мы сами держим файл открытым, чтобы его не подменили; на миг записи отпускаем.
             defense.Release(configPath);
@@ -61,8 +63,12 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
                 defense.Hold([configPath]);
             }
         });
+        using var safe = new SafeKeeper(data, mounts, access.IsCurrentKey, () => guard.Vaults.All.SelectMany(v => new[] { v.View, v.Real }).Where(p => p.Length > 0), log.Write);
+        access.KeyChanging = safe.PreparePhrase;
+        // Сразу, а не в фоне: перед сном второго шанса не будет.
+        left = safe.Left;
         var server = new GuardServer(guard, access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.Service.exe"))), log: log.Write);
-        var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write);
+        var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write, safe: safe);
         server.Forged += pins.Alarm;
         void Accuse(ProcessKey other) => Background.Start(() =>
         {
@@ -82,7 +88,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             using (var main = new SelfDefense(ServiceNames.Main, Path.GetFullPath(Path.Combine(here, ".."))) { Log = log.Write })
                 main.Apply();
             return [.. Dismantle(guard, configPath), .. StopForGood(), .. guard.StillFrozen.Select(p => "Осталась заморожена, заверши её в диспетчере задач: " + p)];
-        }, log.Write);
+        }, log.Write, safe.Leave);
         if (arguments.Contains(ServiceRecovery.RecoverArgument))
         {
             log.Write("охрана не включается: ждём ключ восстановления");
@@ -113,6 +119,9 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             _ = started.ContinueWith(t => log.Write(t.Exception is { } failed ? "охрана не поднялась: " + failed : "охрана поднялась"), TaskScheduler.Default);
         }
 
+        // После программ и отдельно: сбой сейфа их не касается.
+        Background.Start(safe.Start, log.Write);
+
         var paused = false;
         void Refresh()
         {
@@ -128,8 +137,10 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         };
         access.Happened += kind =>
         {
-            if (kind is SelfEventKind.PinSet or SelfEventKind.KeyChanged)
-                Refresh();
+            if (kind is not (SelfEventKind.PinSet or SelfEventKind.KeyChanged))
+                return;
+            Refresh();
+            Background.Start(safe.SettlePhrase, log.Write);
         };
         Refresh();
         Background.Start(defense.HoldProgram, log.Write);

@@ -41,6 +41,16 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GuardApply), "guardApply")]
 [JsonDerivedType(typeof(Allow), "allow")]
 [JsonDerivedType(typeof(GuardAlarm), "guardAlarm")]
+[JsonDerivedType(typeof(CreateSafe), "createSafe")]
+[JsonDerivedType(typeof(OpenSafe), "openSafe")]
+[JsonDerivedType(typeof(ExtendSafe), "extendSafe")]
+[JsonDerivedType(typeof(CloseSafe), "closeSafe")]
+[JsonDerivedType(typeof(AllowInSafe), "allowInSafe")]
+[JsonDerivedType(typeof(ForbidInSafe), "forbidInSafe")]
+[JsonDerivedType(typeof(ForgetSafe), "forgetSafe")]
+[JsonDerivedType(typeof(SafeAnswer), "safeAnswer")]
+[JsonDerivedType(typeof(SafeNow), "safeNow")]
+[JsonDerivedType(typeof(SafeKnocked), "safeKnocked")]
 [JsonDerivedType(typeof(GuardAllowed), "guardAllowed")]
 [JsonDerivedType(typeof(GuardAccuse), "guardAccuse")]
 [JsonDerivedType(typeof(GuardWindows), "guardWindows")]
@@ -79,7 +89,23 @@ public sealed record ConfirmRecoveryKey(int RequestId, string Key) : IpcMessage;
 /// <summary>PIN вместе с тем, на что человек его ввёл.</summary>
 public sealed record Allow(int RequestId, PinAction Action, string Pin) : IpcMessage;
 
+// Сейф окно просит у стража напрямую: служба не должна уметь его открыть, даже взломанная.
+/// <param name="Old">В папке уже лежит сейф, открыть его фразой.</param>
+public sealed record CreateSafe(int RequestId, string Pin, string Phrase, string Place, string View, bool Old) : IpcMessage;
+/// <param name="Minutes">null: до блокировки экрана.</param>
+public sealed record OpenSafe(int RequestId, string Pin, int? Minutes) : IpcMessage;
+public sealed record ExtendSafe(int RequestId, int Minutes) : IpcMessage;
+public sealed record CloseSafe(int RequestId) : IpcMessage;
+public sealed record AllowInSafe(int RequestId, string Pin, string Exe) : IpcMessage;
+public sealed record ForbidInSafe(int RequestId, string Exe) : IpcMessage;
+/// <summary>Перестать держать сейф, файлы остаются зашифрованными.</summary>
+public sealed record ForgetSafe(int RequestId, string Pin, string Phrase) : IpcMessage;
+
 // Страж → приложение.
+/// <param name="Problem">null, если всё вышло. Имеет смысл, только когда PIN верный.</param>
+public sealed record SafeAnswer(int RequestId, PinResult Pin, string? Problem) : IpcMessage;
+public sealed record SafeNow(SafeInfo Safe) : IpcMessage;
+public sealed record SafeKnocked(SafeKnock Knock) : IpcMessage;
 /// <summary>Служба просила снять охрану, а PIN на это никто не вводил.</summary>
 public sealed record GuardAlarm : IpcMessage;
 

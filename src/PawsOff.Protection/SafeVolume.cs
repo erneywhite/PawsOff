@@ -28,14 +28,23 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     /// <summary>Word закрывает файл, пишет рядом новый и переставляет их местами. Между шагами у него ничего не открыто.</summary>
     public static readonly TimeSpan TenantGrace = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Программа файл отпустила, а кэш Windows держит его и дальше, иногда часами. Ждём только, чтобы к нему перестали
+    /// обращаться. shortcut: программа, которая закрыла файл, но смотрит в него через отображение в память и потом
+    /// вернулась к непрочитанному, получит ошибку. Отличить её от кэша нечем.
+    /// </summary>
+    public static readonly TimeSpan CacheGrace = TimeSpan.FromSeconds(3);
+
     private const uint DirectoryFile = 0x1, WriteData = 0x2, AppendData = 0x4;
     private const ulong AllocationUnit = 4096;
     private const int NameInvalid = unchecked((int)0xC0000033), DataError = unchecked((int)0xC000003E), Collision = unchecked((int)0xC0000035),
         PathNotFound = unchecked((int)0xC000003A), Deleting = unchecked((int)0xC0000056), DiskFull = unchecked((int)0xC000007F);
     private const FileAttributes Kept = FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive | FileAttributes.NotContentIndexed;
 
-    private readonly VisibleRights _rights = new(Descriptor(
-        $"O:{userSid}G:{userSid}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{userSid})"));
+    // У файлов нет права на запуск: программу из сейфа не запустить, и подменять в нём exe незачем.
+    private readonly byte[] _fileRights = Descriptor($"O:{userSid}G:{userSid}D:P(A;;0x1f01df;;;SY)(A;;0x1f01df;;;BA)(A;;0x1f01df;;;{userSid})");
+    private readonly byte[] _folderRights = Descriptor($"O:{userSid}G:{userSid}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{userSid})");
+    private byte[] Rights(bool folder) => folder ? _folderRights : _fileRights;
     private readonly byte[] _readOnly = Descriptor("O:SYG:SYD:P(A;;FA;;;SY)(A;;FR;;;WD)");
 
     // Дерево и списки ниже. Чтение и запись содержимого под ней не ждут.
@@ -45,6 +54,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     // Номер процесса и когда у него в последний раз видели файл, открытый на запись.
     private readonly Dictionary<int, long> _tenants = [];
     private SafeStore? _store;
+    // Когда в последний раз трогали файл, который программа уже закрыла.
+    private long _cacheAt;
     private SafeState _state;
 
     /// <summary>Один на файл или папку, сколько бы раз их ни открыли.</summary>
@@ -78,6 +89,14 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
 
     private readonly record struct Entry(string Name, FspFileInfo Info);
 
+    /// <summary>В закрытый сейф заглянули: номер процесса. Из потока тома, ждать нельзя.</summary>
+    public Action<int>? Knocked { get; init; }
+
+    /// <summary>
+    /// Файлы корня появились (true) или пропали. Без этого открытое окно Проводника показывало бы имена и в закрытом сейфе.
+    /// </summary>
+    public Action<IReadOnlyList<(string Name, bool Folder)>, bool>? Shown { get; init; }
+
     public SafeState State
     {
         get
@@ -87,13 +106,13 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         }
     }
 
-    /// <summary>Файлы, которые сейчас открыты на запись: с ними закрываться рано, о них и предупреждаем.</summary>
-    public IReadOnlyList<(int Pid, string Path)> Writing
+    /// <summary>Файлы, открытые на запись: о них предупреждаем. Когда сейф закрывается, сюда входят и те, что ещё читают: их ждём.</summary>
+    public IReadOnlyList<(int Pid, string Path)> Busy
     {
         get
         {
             lock (_gate)
-                return [.. _opened.Where(o => o is { Released: false, Write: true, Live: { Deleted: false, Node.IsFolder: false } }).Select(o => (o.Pid, o.Live!.Path)).Distinct()];
+                return [.. _opened.Where(o => o is { Released: false, Live: { Deleted: false, Node.IsFolder: false } } && (o.Write || _state == SafeState.Closing)).Select(o => (o.Pid, o.Live!.Path)).Distinct()];
         }
     }
 
@@ -108,6 +127,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                 store.Dispose();
             _tenants.Clear();
             _state = SafeState.Open;
+            Show(true);
         }
     }
 
@@ -120,6 +140,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             _state = SafeState.Closing;
             foreach (var opened in _opened.Where(o => o is { Released: false, Write: true, IsFolder: false }))
                 _tenants[opened.Pid] = Environment.TickCount64;
+            Show(false);
         }
 
         Tick();
@@ -142,19 +163,59 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                     _tenants.Remove(pid);
             }
 
-            // Кто открыл на чтение, дочитывает: оборвать отображённый в память файл значит уронить программу.
-            if (_tenants.Count > 0 || _lives.Values.Any(l => !l.Node.IsFolder))
+            // Кто открыл на чтение, дочитывает.
+            if (_tenants.Count > 0 || _opened.Any(o => o is { Released: false, IsFolder: false }))
                 return _state;
+            if (_opened.Any(o => !o.IsFolder) && now - Interlocked.Read(ref _cacheAt) < CacheGrace.TotalMilliseconds)
+                return _state;
+            foreach (var live in _lives.Values)
+                Release(live);
             _store?.Dispose();
             _store = null;
             return _state = SafeState.Closed;
         }
     }
 
-    // Проверка программы читает её файл с диска, поэтому не под _gate.
-    private bool Enter(string name, uint access)
+    // Файл с ключом внутри закрываем, запись о нём остаётся: через неё Windows дочитает его, когда сейф откроют снова.
+    private static void Release(Live live)
     {
-        var pid = GetOperationProcessId();
+        lock (live.Gate)
+        {
+            if (live.File is { } file)
+            {
+                Quietly(file.Complete);
+                file.Dispose();
+            }
+
+            live.File = null;
+        }
+    }
+
+    // Под _gate. Кто получит больше, чем мы назвали, перечитает папку сам.
+    private void Show(bool appeared)
+    {
+        const int most = 500;
+        Quietly(() => Shown?.Invoke([.. _store!.List("").Take(most).Select(n => (n.Name, n.IsFolder))], appeared));
+    }
+
+    /// <summary>Том уже снят, ждать некого.</summary>
+    public void Drop()
+    {
+        lock (_gate)
+        {
+            _state = SafeState.Closed;
+            foreach (var live in _lives.Values)
+                Release(live);
+            _store?.Dispose();
+            _store = null;
+        }
+    }
+
+    // Проверка программы читает её файл с диска, поэтому не под _gate.
+    /// <param name="known">Кто открыл файл, если он уже открыт. Переименование папки приходит от самой Windows, без номера программы.</param>
+    private bool Enter(string name, uint access, int? known = null)
+    {
+        var pid = known ?? GetOperationProcessId();
         lock (_gate)
         {
             if (_store is null || _state == SafeState.Closed)
@@ -233,7 +294,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             if (!IsRoot(name) || State == SafeState.Open)
                 return STATUS_ACCESS_DENIED;
             if (security is not null)
-                security = _rights.Of(name, true);
+                security = _folderRights;
             return STATUS_SUCCESS;
         }
 
@@ -243,7 +304,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                 return Missing(name);
             attributes = (uint)AttributesOf(node, new FileInfo(_store.DiskOf(node)).Attributes);
             if (security is not null)
-                security = _rights.Of(name, node.IsFolder);
+                security = Rights(node.IsFolder);
             return STATUS_SUCCESS;
         }
     }
@@ -255,20 +316,13 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     public override int GetSecurity(object node, object desc, ref byte[] security)
     {
         var opened = (Opened)desc;
-        security = opened.Sign is not null ? _readOnly : _rights.Of(opened.Live?.Path ?? "\\", opened.IsFolder);
+        security = opened.Sign is not null ? _readOnly : Rights(opened.IsFolder);
         return STATUS_SUCCESS;
     }
 
-    public override int SetSecurity(object node, object desc, AccessControlSections sections, byte[] security)
-    {
-        if (((Opened)desc).Live is not { } live)
-            return STATUS_ACCESS_DENIED;
-        byte[] changed = null!;
-        var status = ModifySecurityDescriptorEx(_rights.Of(live.Path, live.Node.IsFolder), sections, security, ref changed);
-        if (status != STATUS_SUCCESS)
-            return status;
-        return _rights.Set(live.Path, changed) ? STATUS_SUCCESS : STATUS_INSUFFICIENT_RESOURCES;
-    }
+    // Соглашаемся и ничего не меняем: копирование и сохранение через замену назначают права и на отказе бы споткнулись.
+    public override int SetSecurity(object node, object desc, AccessControlSections sections, byte[] security) =>
+        ((Opened)desc).Live is null ? STATUS_ACCESS_DENIED : STATUS_SUCCESS;
 
     public override int Create(string name, uint options, uint access, uint attributes, byte[] security, ulong allocation,
         out object node, out object desc, out FspFileInfo info, out string normalized)
@@ -337,7 +391,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         {
             if (!IsRoot(name) || State == SafeState.Open || (access & ~Native.ReadOnlyAccess) != 0)
                 return STATUS_ACCESS_DENIED;
-            desc = new Opened(null, 0, write: false);
+            desc = new Opened(null, GetOperationProcessId(), write: false);
             info = ClosedRoot();
             return STATUS_SUCCESS;
         }
@@ -408,6 +462,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         var opened = (Opened)desc;
         lock (_gate)
             opened.Released = true;
+        Interlocked.Exchange(ref _cacheAt, Environment.TickCount64);
         if (opened.Live is not { Deleted: false } live)
             return;
         if ((flags & CleanupDelete) == 0)
@@ -432,8 +487,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             if (_store is null)
                 return;
             Abandon(live);
-            if (Quietly(() => _store.Delete(live.Path[1..])))
-                _rights.Remove(live.Path);
+            Quietly(() => _store.Delete(live.Path[1..]));
         }
     }
 
@@ -467,19 +521,10 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                 _lives.Remove(live.Node.Data);
         }
 
-        lock (live.Gate)
-        {
-            if (live.File is { } file)
-            {
-                Quietly(file.Complete);
-                file.Dispose();
-            }
-
-            live.File = null;
-        }
+        Release(live);
     }
 
-    // Программа уже закрыла файл, и сказать об ошибке некому: недописанный хвост останется короче, чем обещали.
+    // Программа уже закрыла файл, сообщить ей об ошибке нельзя.
     private static bool Quietly(Action action)
     {
         try
@@ -496,6 +541,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     public override unsafe int Read(object node, object desc, IntPtr buffer, ulong offset, uint length, out uint done)
     {
         var opened = (Opened)desc;
+        if (opened.Released)
+            Interlocked.Exchange(ref _cacheAt, Environment.TickCount64);
         var target = new Span<byte>((void*)buffer, (int)length);
         done = (uint)(opened.Sign is { } sign ? RandomAccess.Read(sign, target, (long)offset) : Content(opened.Live!).Read((long)offset, target));
         return done == 0 && length != 0 ? STATUS_END_OF_FILE : STATUS_SUCCESS;
@@ -520,6 +567,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             length = (uint)Math.Min(length, size - offset);
         }
 
+        if (((Opened)desc).Released)
+            Interlocked.Exchange(ref _cacheAt, Environment.TickCount64);
         live.Dirty = true;
         file.Write((long)(toEnd ? size : offset), new ReadOnlySpan<byte>((void*)buffer, (int)length));
         if (live.TimeSet && live.Handle is { } handle)
@@ -634,7 +683,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
 
     public override int Rename(object node, object desc, string from, string to, bool replace)
     {
-        if (Sign(from) is not null || Sign(to) is not null || !Enter(to, GuardedVolume.Creating))
+        if (Sign(from) is not null || Sign(to) is not null || !Enter(to, GuardedVolume.Creating, ((Opened)desc).Pid))
             return STATUS_ACCESS_DENIED;
         if (!CanName(to[(to.LastIndexOf('\\') + 1)..]))
             return NameInvalid;
@@ -668,7 +717,6 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                     other.Path = to + other.Path[from.Length..];
             }
 
-            _rights.Move(from, to);
             return STATUS_SUCCESS;
         }
     }
@@ -705,9 +753,12 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         lock (_gate)
         {
             // Проводник держит папку открытой и после закрытия сейфа. Список по старому описателю уже не отдаём.
-            var pid = GetOperationProcessId();
+            // Номер процесса Windows сообщает только при открытии.
+            var pid = opened.Pid;
             if (opened.Live is not { Deleted: false } live || _store is null || _state != SafeState.Open && !_tenants.ContainsKey(pid))
             {
+                if (_state != SafeState.Open)
+                    Knocked?.Invoke(pid);
                 if (opened.Live is null || IsRoot(opened.Live.Path))
                     entries.AddRange(signs(_state).Where(s => Fits(s.Key)).Select(s => new Entry(s.Key, SignInfo(s.Value))));
             }

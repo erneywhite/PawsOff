@@ -12,7 +12,9 @@ public static class WindowsService
     private const uint OwnProcess = 0x10;
     private const uint Stopped = 1, StartPending = 2, StopPending = 3, Running = 4;
     private const uint AcceptStop = 0x1, AcceptShutdown = 0x4, AcceptPower = 0x40, AcceptSessions = 0x80;
-    private const uint ControlStop = 1, ControlInterrogate = 4, ControlShutdown = 5, ControlPower = 13, ControlSession = 14, SessionLogon = 5, Resumed = 0x12;
+    private const uint ControlStop = 1, ControlInterrogate = 4, ControlShutdown = 5, ControlPower = 13, ControlSession = 14, SessionLogon = 5, Suspending = 4, Resumed = 0x12;
+    // Отключили экран или удалённый вход, вышли, заблокировали.
+    private static readonly uint[] SessionLeft = [2, 4, 6, 7];
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Status
@@ -34,8 +36,10 @@ public static class WindowsService
     /// запоминает такую просьбу, и потом службу не остановить и после PIN. Выключению Windows это не мешает.</param>
     /// <param name="returned">Кто-то вошёл в Windows, или компьютер проснулся. После быстрого запуска это единственный
     /// признак, что его выключали: службы такое переживают. Не ждать.</param>
+    /// <param name="left">Человек отошёл: сеанс заблокирован, отключён или закрыт. Без номера сеанса, если засыпает весь компьютер.
+    /// Windows ждёт ответа, но долго работать здесь нельзя.</param>
     /// <returns>false, если процесс запущен не диспетчером служб.</returns>
-    public static bool Run(string name, Func<string[], CancellationToken, Task> body, SelfDefense defense, Action<string>? returned = null)
+    public static bool Run(string name, Func<string[], CancellationToken, Task> body, SelfDefense defense, Action<string>? returned = null, Action<int?, string>? left = null)
     {
         using var stop = new CancellationTokenSource();
         var handle = IntPtr.Zero;
@@ -64,12 +68,15 @@ public static class WindowsService
                 Report(Running);
         };
 
-        Handler handler = (control, kind, _, _) =>
+        Handler handler = (control, kind, data, _) =>
         {
             if (control == ControlSession)
             {
                 if (kind == SessionLogon)
                     returned?.Invoke("кто-то вошёл в Windows");
+                // WTSSESSION_NOTIFICATION: размер и номер сеанса.
+                else if (SessionLeft.Contains(kind) && data != IntPtr.Zero)
+                    left?.Invoke(Marshal.ReadInt32(data, 4), kind switch { 6 => "из Windows вышли", 7 => "экран заблокирован", _ => "сеанс отключён" });
                 return 0;
             }
 
@@ -77,6 +84,8 @@ public static class WindowsService
             {
                 if (kind == Resumed)
                     returned?.Invoke("компьютер проснулся");
+                else if (kind == Suspending)
+                    left?.Invoke(null, "компьютер засыпает");
                 return 0;
             }
 

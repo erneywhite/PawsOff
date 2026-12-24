@@ -91,6 +91,41 @@ internal static class VaultTake
         }
     }
 
+    /// <summary>
+    /// Права на папку сейфа, тем же порядком. Человеку чтение, чтобы работали его резервные копии: внутри шифротекст.
+    /// Всё он получает, когда сейф отпускаем.
+    /// </summary>
+    /// <returns>Первая найденная внутри ссылка или null.</returns>
+    public static string? Share(string path, string sid, bool full)
+    {
+        using var restore = new RestorePrivilege();
+        var (owner, rights) = full ? (sid, "FA") : ("SY", "0x1200a9");
+        var folder = Bytes($"O:{owner}G:SYD:AI(A;OICIID;FA;;;SY)(A;OICIID;{rights};;;{sid})");
+        return Share(path, Bytes($"O:{owner}G:SYD:P(A;OICI;FA;;;SY)(A;OICI;{rights};;;{sid})"), folder, Bytes($"O:{owner}G:SYD:AI(A;ID;FA;;;SY)(A;ID;{rights};;;{sid})"));
+    }
+
+    private static string? Share(string path, byte[]? root, byte[] folder, byte[] file)
+    {
+        using (var handle = Open(path, Native.WriteDac | Native.WriteOwner | Native.ReadControl | Native.ReadAttributes))
+        {
+            if (!Native.GetFileInformationByHandle(handle, out var info))
+                throw new IOException($"Не вижу, что это: {path}", Native.LastError());
+            var attributes = (FileAttributes)info.Attributes;
+            if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                return path;
+            var isFolder = attributes.HasFlag(FileAttributes.Directory);
+            if (!Native.SetKernelObjectSecurity(handle, Owner | Group | Dacl, root ?? (isFolder ? folder : file)))
+                throw new IOException($"Права не поставились: {path}", Native.LastError());
+            if (!isFolder)
+                return null;
+        }
+
+        string? link = null;
+        foreach (var child in Directory.EnumerateFileSystemEntries(@"\\?\" + path, "*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
+            link = Share(child[4..], null, folder, file) ?? link;
+        return link;
+    }
+
     private static void Seal(string path, byte[]? descriptor)
     {
         bool folder;

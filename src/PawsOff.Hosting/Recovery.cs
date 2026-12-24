@@ -13,9 +13,10 @@ namespace PawsOff.Hosting;
 /// Аварийный выход, сторона службы: отдельный канал только для администраторов. Одно подключение
 /// это одна попытка: пришла строка с ключом, в ответ идут строки отчёта, последняя OK или FAIL.
 /// </summary>
-public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<string>> dismantle, Action<string> log)
+public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<string>> dismantle, Action<string> log, Func<string?>? leaveSafe = null)
 {
     public const string PipeName = "PawsOff.recovery.v1";
+    internal const string SafeLine = "SAFE ";
     private readonly PipeAddress _address = new(PipeName, name => log($"имя канала {name} занято, переехал на другое"));
     private static readonly TimeSpan WrongKeyDelay = TimeSpan.FromSeconds(1);
 
@@ -70,11 +71,12 @@ public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<string>
 
         log("аварийный выход: ключ верный, снимаю охрану");
         var problems = dismantle();
+        var safe = leaveSafe?.Invoke();
         foreach (var problem in problems)
             log("аварийный выход: " + problem);
         try
         {
-            await WriteAsync(pipe, string.Concat(problems.Select(p => p.ReplaceLineEndings(" ") + "\n")) + (problems.Count == 0 ? "OK\n" : "FAIL\n"), ct)
+            await WriteAsync(pipe, (safe is null ? "" : $"{SafeLine}{safe}\n") + string.Concat(problems.Select(p => p.ReplaceLineEndings(" ") + "\n")) + (problems.Count == 0 ? "OK\n" : "FAIL\n"), ct)
                 .ConfigureAwait(false);
             pipe.WaitForPipeDrain();
         }
@@ -172,6 +174,11 @@ public static class RecoveryCommand
                     case "NOKEY":
                         Console.Error.WriteLine(T("Ключ восстановления не создан, без него команда не сработает.", "There is no recovery key, and the command does not work without one."));
                         return 1;
+                    case var _ when line.StartsWith(RecoveryServer.SafeLine, StringComparison.Ordinal):
+                        Console.WriteLine(T(
+                            $"Сейф я не расшифровываю, он остался здесь: {line[RecoveryServer.SafeLine.Length..]}\nКак его открыть, написано там же, в файле README Pawsoff.txt. Ключ восстановления не выбрасывай.",
+                            $"I did not decrypt the safe, it is still here: {line[RecoveryServer.SafeLine.Length..]}\nHow to open it is written there, in README Pawsoff.txt. Keep the recovery key."));
+                        break;
                     default:
                         Console.WriteLine(line);
                         break;

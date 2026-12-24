@@ -23,6 +23,14 @@ public static class ClientUser
             return user.User?.Value;
     }
 
+    /// <summary>Сеанс Windows, в котором открыто окно.</summary>
+    public static int? Session(NamedPipeServerStream pipe) =>
+        GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid) && ProcessIdToSessionId((int)pid, out var session) ? session : null;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ProcessIdToSessionId(int pid, out int session);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint clientProcessId);

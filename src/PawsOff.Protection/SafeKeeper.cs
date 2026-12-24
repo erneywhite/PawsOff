@@ -1,0 +1,870 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Fsp;
+using Microsoft.Win32.SafeHandles;
+using PawsOff.Core;
+using PawsOff.Core.Safe;
+
+namespace PawsOff.Protection;
+
+/// <summary>
+/// Сейф в страже: держит том, хранит ключ этой Windows, открывает по просьбе окна и закрывает сам. Открыт ли сейф,
+/// знает только память: после любого перезапуска он закрыт.
+/// </summary>
+public sealed class SafeKeeper : ISafe, IDisposable
+{
+    /// <summary>Дольше сейф открытым не бывает, даже если экран не блокируют.</summary>
+    public static readonly TimeSpan LongestOpen = TimeSpan.FromHours(12);
+    /// <summary>На столько от последнего ввода PIN можно продлить без нового.</summary>
+    public static readonly TimeSpan LongestExtended = TimeSpan.FromHours(4);
+    private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(1);
+    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 3000;
+    private const string Id = "safe", NewKey = SafeKey.FileName + ".new", ReadMe = "README Pawsoff.txt";
+
+    /// <summary>Что помним о сейфе. Ключ завёрнут для SYSTEM этой Windows и в другой не откроется.</summary>
+    internal sealed record Stored
+    {
+        public required string Place { get; init; }
+        public required string View { get; init; }
+        public required string UserSid { get; init; }
+        public required byte[] Key { get; init; }
+        /// <summary>Хеши фраз: которой завёрнут и которой завернём, если смена не дошла до конца.</summary>
+        public required byte[] Phrase { get; init; }
+        public byte[]? NextPhrase { get; init; }
+        public IReadOnlyList<SafeProgram> Programs { get; init; } = [];
+        /// <summary>Права отдали человеку при аварийном выходе: прежде чем снова верить папке, её надо закрыть.</summary>
+        public bool Released { get; init; }
+    }
+
+    /// <summary>Кого пускать. Том читает это без блокировок: под ними мы сами ждём том.</summary>
+    private sealed record Door(string Sid, int Session, IReadOnlyDictionary<string, ProgramIdentity> Programs);
+
+    private readonly string _file, _copies, _mount, _badge;
+    private readonly Func<byte[], bool> _isCurrentPhrase;
+    private readonly Func<IEnumerable<string>> _taken;
+    private readonly Action<string> _log;
+    private readonly TimeProvider _time;
+    private readonly Lock _gate = new();
+    private readonly ConcurrentDictionary<string, long> _asked = new(StringComparer.OrdinalIgnoreCase);
+    private Stored? _stored;
+    private SafeVolume? _volume;
+    private FileSystemHost? _host;
+    private SafeFileHandle? _link, _hold;
+    private volatile Door? _door;
+    private volatile bool _otherPhrase;
+    private string? _problem;
+    private long _retryAt, _knockedAt = long.MinValue / 2;
+    // По часам, которые нельзя перевести.
+    private long _pinAt;
+    private TimeSpan _limit;
+    private DateTimeOffset? _until;
+    private Timer? _watch;
+    private bool _stopped;
+    private SafeStatus _told;
+    private int _busy;
+
+    public event Action<SafeInfo>? Changed;
+    public event Action<SafeKnock>? Knocked;
+
+    /// <param name="data">Папка службы, закрытая от всех, кроме SYSTEM.</param>
+    /// <param name="mounts">Папка для томов.</param>
+    /// <param name="isCurrentPhrase">Та ли это фраза восстановления, что действует сейчас. Приходит её хеш.</param>
+    /// <param name="taken">Папки под охраной.</param>
+    public SafeKeeper(string data, string mounts, Func<byte[], bool> isCurrentPhrase, Func<IEnumerable<string>> taken, Action<string> log, TimeProvider? time = null)
+    {
+        (_file, _copies) = (Path.Combine(data, "safe.json"), Path.Combine(data, "safe"));
+        (_mount, _badge) = (Path.Combine(mounts, Id), Path.Combine(mounts, "folder.ini"));
+        (_isCurrentPhrase, _taken, _log, _time) = (isCurrentPhrase, taken, log, time ?? TimeProvider.System);
+    }
+
+    public void Start()
+    {
+        lock (_gate)
+        {
+            _stored = Load();
+            if (_stored is not null)
+                Raise();
+            _watch = new Timer(_ => Background.Run(Watch, _log), null, WatchEvery, WatchEvery);
+        }
+
+        SettlePhrase();
+    }
+
+    // Испорчены оба файла: сейф цел и откроется фразой, а страж из-за него падать не должен.
+    private Stored? Load()
+    {
+        foreach (var path in new[] { _file, _file + TwinFile.Copy }.Where(File.Exists))
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<Stored>(File.ReadAllBytes(path));
+            }
+            catch (Exception ex) when (ex is JsonException or IOException)
+            {
+                _log($"сейф: {path} не читается: {ex.Message}");
+            }
+        }
+
+        return null;
+    }
+
+    private void Save(Stored stored)
+    {
+        TwinFile.Write(_file, JsonSerializer.SerializeToUtf8Bytes(stored));
+        _stored = stored;
+    }
+
+    public SafeInfo Info
+    {
+        get
+        {
+            lock (_gate)
+                return Look();
+        }
+    }
+
+    // Под _gate.
+    private SafeInfo Look()
+    {
+        if (_stored is not { } s)
+            return SafeInfo.None;
+        var status = _volume?.State switch
+        {
+            null => SafeStatus.Error,
+            SafeState.Open => SafeStatus.Open,
+            SafeState.Closing => SafeStatus.Closing,
+            _ => SafeStatus.Closed,
+        };
+        return new(status, s.View, s.Place, status == SafeStatus.Open ? _until : null, _otherPhrase, _volume is null ? _problem : null)
+        {
+            Programs = s.Programs,
+            Busy = [.. (_volume?.Busy ?? []).Select(w => new SafeBusy(NameOf(w.Pid), w.Path.TrimStart('\\')))],
+        };
+    }
+
+    private static string NameOf(int pid)
+    {
+        using var process = Processes.Open(pid, Native.ProcessQueryLimited);
+        return !process.IsInvalid && Processes.ImagePath(process) is { } path ? path : pid.ToString();
+    }
+
+    // Под _gate, но сообщаем уже без неё: обработчик спросит нас снова.
+    private void Tell()
+    {
+        var info = Look();
+        (_told, _busy) = (info.Status, info.Busy.Count);
+        Background.Start(() => Changed?.Invoke(info), _log);
+    }
+
+    public string? Create(SafeOwner owner, string place, string view, string phrase, bool old)
+    {
+        if (UserProfiles.Folder(owner.Sid) is not { } profile || SafePlace.View(profile, view) is not { } shown)
+            return SafeProblem.BadPlace;
+        if (SafePlace.Problem(profile, place, _taken(), SafePlace.Clouds()) is { } bad)
+            return bad;
+        // Нашу показываем одинаково, а чужой сейф Cryptomator заперт паролем как есть.
+        if (!old || RecoveryKey.IsWellFormed(phrase))
+            phrase = RecoveryKey.Format(phrase);
+        string? problem;
+        lock (_gate)
+        {
+            if (_stopped)
+                return GuardProblem.Unknown;
+            // Тот же сейф принимаем заново: так его возвращают, когда ключ этой Windows пропал.
+            if (_stored is { } known && !(old && Same(known.Place, place)))
+                return SafeProblem.Already;
+            if (old && _stored is not null)
+                shown = _stored.View;
+            else if (Native.GetFileAttributes(shown) != Native.InvalidAttributes || DataPathsCross(place, shown))
+                return SafeProblem.NotEmpty;
+            try
+            {
+                problem = old ? Adopt(owner, place, shown, phrase) : Make(owner, place, shown, phrase);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
+            {
+                _log("сейф не создан: " + ex);
+                problem = ex is SafeDamagedException ? SafeProblem.Damaged : GuardProblem.NotSaved;
+            }
+
+            if (problem is null)
+            {
+                Raise();
+                Tell();
+            }
+        }
+
+        if (problem is null)
+            SettlePhrase();
+        return problem;
+    }
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool DataPathsCross(string a, string b) => Core.Catalog.DataLocator.Contains(a, b) || Core.Catalog.DataLocator.Contains(b, a);
+
+    private string? Make(SafeOwner owner, string place, string view, string phrase)
+    {
+        using (SystemFolders.HoldParent(place))
+        {
+            Directory.CreateDirectory(place);
+            using var hold = SystemFolders.HoldLink(place);
+            if (!VaultTake.IsPlainFolder(hold))
+                return SafeProblem.BadPlace;
+            // Сначала пусто, и только потом закрываем: в чужой папке права не трогаем.
+            if (Directory.EnumerateFileSystemEntries(place).Any())
+                return SafeProblem.NotEmpty;
+            VaultTake.Share(place, owner.Sid, full: false);
+            if (Directory.EnumerateFileSystemEntries(place).Any())
+                return SafeProblem.NotEmpty;
+            SafeStore.Create(place, phrase).Dispose();
+            File.WriteAllText(Path.Combine(place, ReadMe), About, Encoding.UTF8);
+        }
+
+        // Читаем с диска то, что записали: фраза должна открывать сейф уже сейчас, а не когда понадобится.
+        return Remember(owner, place, view, phrase);
+    }
+
+    private string? Adopt(SafeOwner owner, string place, string view, string phrase)
+    {
+        if (!File.Exists(Path.Combine(place, SafeKey.FileName)) || !File.Exists(Path.Combine(place, SafeKey.ConfigName)))
+            return SafeProblem.NotSafe;
+        if (_volume is { State: not SafeState.Closed })
+            return SafeProblem.Busy;
+        using (SystemFolders.HoldParent(place))
+        using (var hold = SystemFolders.HoldLink(place))
+        {
+            if (!VaultTake.IsPlainFolder(hold))
+                return SafeProblem.BadPlace;
+            // Фразу проверяем до прав: чужую папку, которую нам не открыть, не трогаем.
+            using (var key = SafeKey.Unlock(File.ReadAllBytes(Path.Combine(place, SafeKey.FileName)), phrase))
+            {
+                if (key is null)
+                    return SafeProblem.WrongPhrase;
+                SafeConfig.Read(File.ReadAllText(Path.Combine(place, SafeKey.ConfigName)), key);
+            }
+
+            Lower();
+            if (VaultTake.Share(place, owner.Sid, full: false) is { } link)
+            {
+                // Писать через неё SYSTEM стал бы в чужое место.
+                _log("сейф: внутри ссылка, не беру: " + link);
+                VaultTake.Share(place, owner.Sid, full: true);
+                return SafeProblem.Damaged;
+            }
+        }
+
+        return Remember(owner, place, view, phrase);
+    }
+
+    private string? Remember(SafeOwner owner, string place, string view, string phrase)
+    {
+        using var key = SafeKey.Unlock(File.ReadAllBytes(Path.Combine(place, SafeKey.FileName)), phrase);
+        if (key is null)
+            return SafeProblem.Damaged;
+        SafeConfig.Read(File.ReadAllText(Path.Combine(place, SafeKey.ConfigName)), key);
+        SystemFolders.EnsurePrivate(_copies);
+        foreach (var name in new[] { SafeKey.FileName, SafeKey.ConfigName })
+            TwinFile.Replace(Path.Combine(_copies, name), File.ReadAllBytes(Path.Combine(place, name)));
+        var raw = key.Whole.ToArray();
+        try
+        {
+            Save(new()
+            {
+                Place = place, View = view, UserSid = owner.Sid, Phrase = RecoveryKey.Hash(phrase), Programs = _stored?.Programs ?? [],
+                Key = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser),
+            });
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(raw);
+        }
+
+        _log($"сейф: {view}, файлы в {place}");
+        return null;
+    }
+
+    private const string About = """
+        В этой папке лежит сейф Pawsoff. Файлы зашифрованы. Не удаляй и не переименовывай их: сейф потеряет содержимое.
+        Открыть его можно двумя способами.
+        1. Поставь Pawsoff, выбери «У меня уже есть сейф», покажи эту папку и введи ключ восстановления.
+        2. Без Pawsoff: программа Cryptomator (cryptomator.org). Скопируй папку, добавь копию как существующее хранилище. Пароль: ключ восстановления, с дефисами.
+        Без PIN и без ключа восстановления эти файлы не вернёт никто.
+
+        This folder is a Pawsoff safe. The files are encrypted. Do not delete or rename them: the safe will lose its contents.
+        There are two ways to open it.
+        1. Install Pawsoff, choose "I already have a safe", point to this folder and enter the recovery key.
+        2. Without Pawsoff: use Cryptomator (cryptomator.org). Copy the folder and add the copy as an existing vault. The password is the recovery key, with the dashes.
+        Without the PIN and the recovery key nobody can get these files back.
+        """;
+
+    // Под _gate. Сбой сейфа не должен задеть охрану программ, поэтому наружу ничего не бросаем.
+    private void Raise()
+    {
+        var s = _stored!;
+        try
+        {
+            if (!Directory.Exists(s.Place))
+                throw new DirectoryNotFoundException(s.Place);
+            WinFspGuard.EnsureDriver();
+            SystemFolders.EnsureReadable(Path.GetDirectoryName(_mount)!);
+            _hold = SystemFolders.HoldLink(s.Place);
+            if (s.Released)
+            {
+                if (!VaultTake.IsPlainFolder(_hold) || VaultTake.Share(s.Place, s.UserSid, full: false) is not null)
+                    throw new SafeDamagedException("в папке сейфа появились ссылки");
+                Save(s = s with { Released = false });
+            }
+
+            using var parent = SystemFolders.HoldParent(s.View);
+            // Пока нас не было, на этом месте могли создать папку. Не удаляем, отодвигаем.
+            if (Native.GetFileAttributes(s.View) != Native.InvalidAttributes && !Linked(s))
+            {
+                var aside = $"{s.View}.foreign-{DateTime.Now:yyyyMMdd-HHmmss}";
+                Directory.Move(s.View, aside);
+                _log($"сейф: на его месте было чужое, отложено: {aside}");
+            }
+
+            if (Native.GetFileAttributes(_mount) != Native.InvalidAttributes)
+                Native.RemoveDirectory(_mount);
+            var volume = new SafeVolume(s.Place, s.UserSid, Allow, Signs) { Knocked = Knock, Shown = Show };
+            _host = new FileSystemHost(volume) { FileSystemName = "PawsOff" };
+            var status = _host.Mount(_mount, null, false, 0);
+            if (status < 0)
+                throw new IOException($"Том не поднялся, 0x{status:X8}");
+            if (!Linked(s))
+                SystemFolders.CreateLink(s.View, _mount);
+            _link = SystemFolders.HoldLink(s.View);
+            if (!Linked(s))
+                throw new IOException($"Ссылка ведёт не туда: {s.View}");
+            SystemFolders.MarkLink(s.View, custom: true);
+            (_volume, _problem) = (volume, null);
+            _log("сейф на месте, закрыт");
+        }
+        catch (Exception ex)
+        {
+            Lower();
+            _retryAt = Environment.TickCount64 + RetryMs;
+            var problem = ex switch
+            {
+                DirectoryNotFoundException when !Directory.Exists(s.Place) => GuardProblem.NoData,
+                DllNotFoundException => GuardProblem.NoDriver,
+                SafeDamagedException => SafeProblem.Damaged,
+                _ => ex.Message,
+            };
+            if (_problem != problem)
+                _log("сейф не поднялся: " + ex);
+            _problem = problem;
+        }
+    }
+
+    // Том сейчас под своей блокировкой и ждёт нас.
+    private void Show(IReadOnlyList<(string Name, bool Folder)> names, bool appeared) => Background.Start(() =>
+    {
+        lock (_gate)
+        {
+            if (_host is not { } host || names.Count == 0 || host.NotifyBegin(1000) < 0)
+                return;
+            try
+            {
+                host.Notify([.. names.Select(n => new Fsp.Interop.NotifyInfo
+                {
+                    FileName = "\\" + n.Name,
+                    Action = appeared ? Fsp.Interop.NotifyAction.Added : Fsp.Interop.NotifyAction.Removed,
+                    Filter = n.Folder ? Fsp.Interop.NotifyFilter.ChangeDirName : Fsp.Interop.NotifyFilter.ChangeFileName,
+                })]);
+            }
+            finally
+            {
+                host.NotifyEnd();
+            }
+        }
+    }, _log);
+
+    private bool Linked(Stored s) => string.Equals(SystemFolders.LinkTarget(s.View), _mount, StringComparison.OrdinalIgnoreCase);
+
+    private void Unlink(Stored s)
+    {
+        // Папку с отметкой «только чтение» Windows не удаляет, а отметку ставили мы, ради значка.
+        if (Linked(s))
+            SystemFolders.MarkLink(s.View, custom: false);
+        if (!SystemFolders.RemoveLink(s.View, _mount))
+            _log($"сейф: ссылка не убралась: {s.View}");
+    }
+
+    // Под _gate.
+    private void Lower()
+    {
+        _door = null;
+        _link?.Dispose();
+        _host?.Unmount();
+        _host?.Dispose();
+        _volume?.Drop();
+        _hold?.Dispose();
+        (_link, _host, _volume, _hold, _until) = (null, null, null, null, null);
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> NoSigns = new Dictionary<string, string>();
+    private volatile IReadOnlyDictionary<string, string>? _signs;
+
+    // Значок рисует охрана, и готов он чуть позже нас.
+    private IReadOnlyDictionary<string, string> Signs(SafeState state) =>
+        _signs ?? (File.Exists(_badge) ? _signs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["desktop.ini"] = _badge } : NoSigns);
+
+    public string? Open(SafeOwner owner, TimeSpan? time)
+    {
+        lock (_gate)
+        {
+            if (_stored is not { } s || _stopped)
+                return SafeProblem.None;
+            if (owner.Sid != s.UserSid)
+                return SafeProblem.NotYours;
+            if (_volume is null)
+                Raise();
+            if (_volume is not { } volume)
+                return _problem;
+            // Уже открыт: PIN ввели ещё раз, значит, отсчёт с начала.
+            if (volume.State != SafeState.Open)
+            {
+                try
+                {
+                    if (Unwrap(s) is not { } key)
+                        return SafeProblem.NeedPhrase;
+                    volume.Unlock(OpenStore(s, key));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _log("сейф не открылся: " + ex);
+                    return ex is SafeDamagedException ? SafeProblem.Damaged : ex.Message;
+                }
+            }
+
+            _door = new(s.UserSid, owner.Session, Identities(s));
+            _pinAt = _time.GetTimestamp();
+            _limit = time is { } t && t < LongestOpen ? t : LongestOpen;
+            _until = time is null ? null : _time.GetUtcNow() + _limit;
+            _asked.Clear();
+            _log($"сейф открыт {(time is null ? "до блокировки" : $"на {_limit.TotalMinutes:0} мин")}");
+            Tell();
+            return null;
+        }
+    }
+
+    private SafeKey? Unwrap(Stored s)
+    {
+        byte[] raw;
+        try
+        {
+            raw = ProtectedData.Unprotect(s.Key, null, DataProtectionScope.CurrentUser);
+        }
+        catch (CryptographicException ex)
+        {
+            _log("сейф: ключ этой Windows не разворачивается: " + ex.Message);
+            return null;
+        }
+
+        try
+        {
+            return SafeKey.From(raw);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(raw);
+        }
+    }
+
+    // Без этих двух файлов сейф не открыть ничем. Пропавшие и битые возвращаем из своей копии.
+    private SafeStore OpenStore(Stored s, SafeKey key)
+    {
+        var file = Path.Combine(s.Place, SafeKey.FileName);
+        if (!File.Exists(file) || !SafeKey.IsReadable(File.ReadAllBytes(file)))
+            Repair(s, SafeKey.FileName);
+        try
+        {
+            return SafeStore.Open(s.Place, key);
+        }
+        catch (Exception ex) when (ex is SafeDamagedException or FileNotFoundException && File.Exists(Path.Combine(_copies, SafeKey.ConfigName)))
+        {
+            Repair(s, SafeKey.ConfigName);
+            return SafeStore.Open(s.Place, Unwrap(s) ?? throw new SafeDamagedException("ключ не развернулся"));
+        }
+    }
+
+    private void Repair(Stored s, string name)
+    {
+        var (file, copy) = (Path.Combine(s.Place, name), Path.Combine(_copies, name));
+        if (!File.Exists(copy))
+            return;
+        if (File.Exists(file))
+            File.Move(file, file + ".damaged", overwrite: true);
+        TwinFile.Replace(file, File.ReadAllBytes(copy));
+        _log($"сейф: {name} пропал или испорчен, вернул из копии");
+    }
+
+    public string? Extend(TimeSpan more)
+    {
+        lock (_gate)
+        {
+            if (_volume?.State != SafeState.Open)
+                return SafeProblem.None;
+            if (_until is null)
+                return null;
+            if (_limit >= LongestExtended || more <= TimeSpan.Zero)
+                return SafeProblem.Limit;
+            var longer = _limit + more < LongestExtended ? _limit + more : LongestExtended;
+            _until += longer - _limit;
+            _limit = longer;
+            Tell();
+            return null;
+        }
+    }
+
+    public void Close(string why)
+    {
+        lock (_gate)
+        {
+            if (_volume?.State != SafeState.Open)
+                return;
+            _volume.Lock();
+            _until = null;
+            _log($"сейф закрывается: {why}" + (_volume.State == SafeState.Closed ? "" : ", ждём открытые файлы"));
+            Tell();
+        }
+    }
+
+    /// <summary>Экран заблокировали, сеанс отключили или из него вышли. null, если это касается всех: компьютер засыпает.</summary>
+    public void Left(int? session, string why)
+    {
+        if (_door is { } door && (session is null || door.Session == session))
+            Close(why);
+    }
+
+    private void Watch()
+    {
+        if (!_gate.TryEnter())
+            return;
+        var settle = false;
+        try
+        {
+            if (_stopped || _stored is not { } s)
+                return;
+            if (_volume is null)
+            {
+                if (Environment.TickCount64 < _retryAt)
+                    return;
+                Raise();
+                if (_volume is not null)
+                    Tell();
+                return;
+            }
+
+            if (!Directory.Exists(s.Place) || (Native.GetFileAttributes(_mount) & (uint)FileAttributes.ReparsePoint) == 0 || !Linked(s))
+            {
+                _log("сейф: том, ссылка или папка с файлами пропали, поднимаю заново");
+                Lower();
+                Raise();
+                Tell();
+                return;
+            }
+
+            if (_volume.State == SafeState.Open && _time.GetElapsedTime(_pinAt) >= _limit)
+                Close("время вышло");
+            _volume.Tick();
+            settle = s.NextPhrase is not null;
+            var info = Look();
+            if (info.Status == _told && info.Busy.Count == _busy)
+                return;
+            if (info.Status == SafeStatus.Closed)
+                _log("сейф закрыт, ключа в памяти нет");
+            Tell();
+        }
+        finally
+        {
+            _gate.Exit();
+            if (settle)
+                SettlePhrase();
+        }
+    }
+
+    // Из потока тома: ни ждать, ни брать _gate нельзя.
+    private bool Allow(int pid, string file, uint access)
+    {
+        if (_door is not { } door)
+            return false;
+        using var process = Processes.Open(pid, Native.ProcessQueryLimited);
+        // Другие сеансы и службы Windows, вроде индексатора, получают отказ молча.
+        if (process.IsInvalid || Processes.ImagePath(process) is not { } path || Processes.UserOf(process) != door.Sid
+            || !Native.ProcessIdToSessionId(pid, out var session) || session != door.Session)
+            return false;
+        if (Same(path, Explorer))
+            return true;
+        if (door.Programs.TryGetValue(path, out var program))
+        {
+            if (program.Check(pid) is not { } rejection)
+                return true;
+            if (IsTime(path))
+                _log($"сейф: {path} не пущена: {rejection.Reason} {rejection.Detail}");
+            return false;
+        }
+
+        if (IsTime(path))
+            Background.Start(() =>
+            {
+                _log("сейф: просится " + path);
+                Knocked?.Invoke(new(path, Signatures.Look(path, TimeSpan.FromSeconds(10)).Publisher));
+            }, _log);
+        return false;
+    }
+
+    private bool IsTime(string path)
+    {
+        var now = Environment.TickCount64;
+        if (_asked.TryGetValue(path, out var last) && now - last < AskAgainMs)
+            return false;
+        _asked[path] = now;
+        return true;
+    }
+
+    // В закрытый сейф заглянули. Говорим, только если это человек в Проводнике.
+    private void Knock(int pid)
+    {
+        var now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _knockedAt) < KnockAgainMs)
+            return;
+        using var process = Processes.Open(pid, Native.ProcessQueryLimited);
+        if (process.IsInvalid || !Same(Processes.ImagePath(process) ?? "", Explorer))
+            return;
+        Interlocked.Exchange(ref _knockedAt, now);
+        Background.Start(() => Knocked?.Invoke(new()), _log);
+    }
+
+    private static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+
+    private static Dictionary<string, ProgramIdentity> Identities(Stored s)
+    {
+        var found = new Dictionary<string, ProgramIdentity>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in s.Programs)
+        {
+            found[p.Exe] = new(p.Exe, p.Publisher) { User = s.UserSid, Product = p.Product };
+            // Запущенную раньше сейфа пускаем: своих данных в нём у неё нет, терять ей нечего.
+            found[p.Exe].GuardedFrom(DateTimeOffset.FromFileTime(0));
+        }
+
+        return found;
+    }
+
+    // shortcut: путь точный, программы из Microsoft Store после обновления спросят разрешение снова. Переделать, если будет надоедать.
+    public string? Allow(SafeOwner owner, string exe)
+    {
+        if (_stored is null)
+            return SafeProblem.None;
+        if (!Path.IsPathFullyQualified(exe) || exe.StartsWith(@"\\", StringComparison.Ordinal) || !File.Exists(exe))
+            return GuardProblem.Unknown;
+        if (TheftSignsReader.IsRunner(exe))
+            return SafeProblem.Runner;
+        var fixedPlace = WindowsSources.IsProtected(exe) || Signatures.InWindows(exe);
+        SafeProgram program;
+        using (var file = Native.CreateFile(exe, Native.GenericRead, Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero))
+        {
+            if (file.IsInvalid)
+                return GuardProblem.Unknown;
+            var signed = Signatures.Embedded(file, exe, out var publisher) == 0 && publisher is not null;
+            if (!signed && !fixedPlace)
+                return SafeProblem.Unsigned;
+            program = new(exe, signed ? publisher : null, signed ? WindowsSources.ProductOf(exe) : null);
+        }
+
+        lock (_gate)
+        {
+            if (_stored is not { } s)
+                return SafeProblem.None;
+            if (owner.Sid != s.UserSid)
+                return SafeProblem.NotYours;
+            return SavePrograms(s, [.. s.Programs.Where(p => !Same(p.Exe, exe)), program], "разрешил " + exe);
+        }
+    }
+
+    public string? Forbid(string exe)
+    {
+        lock (_gate)
+            return _stored is { } s ? SavePrograms(s, [.. s.Programs.Where(p => !Same(p.Exe, exe))], "убрал " + exe) : SafeProblem.None;
+    }
+
+    private string? SavePrograms(Stored s, IReadOnlyList<SafeProgram> programs, string what)
+    {
+        try
+        {
+            Save(s with { Programs = programs });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log("сейф: список программ не записался: " + ex.Message);
+            return GuardProblem.NotSaved;
+        }
+
+        if (_door is { } door)
+            _door = door with { Programs = Identities(_stored!) };
+        _asked.Clear();
+        _log("сейф: " + what);
+        Tell();
+        return null;
+    }
+
+    /// <summary>
+    /// Завернуть сейф новой фразой, пока она ещё не действует. Старая обёртка остаётся: какая из двух нужна, решит
+    /// <see cref="SettlePhrase"/>, когда смена дойдёт до конца или сорвётся.
+    /// </summary>
+    /// <returns>false: сейф завернуть не вышло, и менять фразу нельзя.</returns>
+    public bool PreparePhrase(string phrase)
+    {
+        lock (_gate)
+        {
+            if (_stored is not { } s)
+                return true;
+            try
+            {
+                using var key = Unwrap(s);
+                if (key is null || !Directory.Exists(s.Place))
+                    return false;
+                var wrapped = key.Lock(phrase);
+                using (var back = SafeKey.Unlock(wrapped, phrase))
+                {
+                    if (back is null || !back.Whole.SequenceEqual(key.Whole))
+                        return false;
+                }
+
+                foreach (var folder in new[] { _copies, s.Place })
+                    TwinFile.Replace(Path.Combine(folder, NewKey), wrapped);
+                Save(s with { NextPhrase = RecoveryKey.Hash(phrase) });
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log("сейф не завернулся новой фразой: " + ex.Message);
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Довести смену фразы до конца или отменить. Не звать под блокировкой PIN: она понадобится нам.</summary>
+    public void SettlePhrase()
+    {
+        byte[]? next, now;
+        lock (_gate)
+            (next, now) = (_stored?.NextPhrase, _stored?.Phrase);
+        if (now is null)
+            return;
+        var accepted = next is not null && _isCurrentPhrase(next);
+        var other = !accepted && !_isCurrentPhrase(now);
+        lock (_gate)
+        {
+            if (_stored is not { } s || s.NextPhrase != next)
+                return;
+            var changed = _otherPhrase != other;
+            _otherPhrase = other;
+            try
+            {
+                if (next is not null && Directory.Exists(s.Place))
+                {
+                    // Сначала сейф, потом своя копия: пока копия новой обёртки жива, оборванное доделаем.
+                    foreach (var folder in new[] { s.Place, _copies })
+                    {
+                        var fresh = Path.Combine(folder, NewKey);
+                        if (!accepted)
+                            File.Delete(fresh);
+                        else if (File.Exists(fresh))
+                            File.Move(fresh, Path.Combine(folder, SafeKey.FileName), overwrite: true);
+                    }
+
+                    Save(s with { Phrase = accepted ? next : s.Phrase, NextPhrase = null });
+                    _log(accepted ? "сейф завёрнут новой фразой" : "смена фразы сорвалась, у сейфа прежняя");
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log("сейф: смена фразы не доведена, повторю: " + ex.Message);
+            }
+
+            if (changed)
+                Tell();
+        }
+    }
+
+    public string? Forget(string phrase)
+    {
+        lock (_gate)
+        {
+            if (_stored is not { } s)
+                return SafeProblem.None;
+            var file = Path.Combine(s.Place, SafeKey.FileName);
+            var here = File.Exists(file);
+            try
+            {
+                using (var key = SafeKey.Unlock(File.ReadAllBytes(here ? file : Path.Combine(_copies, SafeKey.FileName)),
+                    RecoveryKey.IsWellFormed(phrase) ? RecoveryKey.Format(phrase) : phrase))
+                {
+                    if (key is null)
+                        return SafeProblem.WrongPhrase;
+                }
+
+                Close("сейф убирают");
+                if (_volume is { State: not SafeState.Closed })
+                    return SafeProblem.Busy;
+                Lower();
+                Unlink(s);
+                if (here)
+                    VaultTake.Share(s.Place, s.UserSid, full: true);
+                File.Delete(_file);
+                File.Delete(_file + TwinFile.Copy);
+                _stored = null;
+                _log($"сейф больше не наш, файлы зашифрованы и лежат в {s.Place}");
+                // Диска с сейфом нет, и наша обёртка могла остаться единственной.
+                if (here)
+                    Directory.Delete(_copies, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log("сейф не отпущен: " + ex);
+                return ex is SafeDamagedException ? SafeProblem.Damaged : GuardProblem.NotSaved;
+            }
+            finally
+            {
+                Tell();
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Аварийный выход: папка остаётся зашифрованной, человек получает на неё все права, запись о сейфе хранится.</summary>
+    /// <returns>Где лежит сейф; null, если его нет.</returns>
+    public string? Leave()
+    {
+        lock (_gate)
+        {
+            _stopped = true;
+            if (_stored is not { } s)
+                return null;
+            Lower();
+            Background.Run(() =>
+            {
+                Unlink(s);
+                Save(s with { Released = true });
+                if (Directory.Exists(s.Place))
+                    VaultTake.Share(s.Place, s.UserSid, full: true);
+            }, _log);
+            return s.Place;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _stopped = true;
+            _watch?.Dispose();
+            Lower();
+        }
+    }
+}

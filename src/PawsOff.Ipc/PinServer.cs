@@ -9,7 +9,7 @@ namespace PawsOff.Ipc;
 /// Сторона стража для окна. PIN и ключ идут сюда напрямую, служба их не видит. Верный PIN разрешает ровно то,
 /// что человек видел в окне, и один раз: само действие потом выполняет служба.
 /// </summary>
-public sealed class PinServer(AccessGate access, IClientVerifier verifier, string pipeName = PinServer.PipeName, Action<string>? log = null)
+public sealed class PinServer(AccessGate access, IClientVerifier verifier, string pipeName = PinServer.PipeName, Action<string>? log = null, ISafe? safe = null)
 {
     public const string PipeName = "PawsOff.pin.v1";
     private const int MaxClients = 8, MostItems = 200;
@@ -35,6 +35,12 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             Volatile.Write(ref _alarmWaits, 1);
     }
 
+    private void Tell(IpcMessage message)
+    {
+        foreach (var queue in _clients.Keys)
+            queue.Writer.TryWrite(message);
+    }
+
     private void TellAlarm(Channel<IpcMessage> queue)
     {
         if (Interlocked.Exchange(ref _alarmWaits, 0) == 1 && !queue.Writer.TryWrite(new GuardAlarm()))
@@ -45,6 +51,14 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
     {
         NamedPipeServerStream? listener = null;
         var served = new List<Task>();
+        void OnSafe(SafeInfo info) => Tell(new SafeNow(info));
+        void OnKnock(SafeKnock knock) => Tell(new SafeKnocked(knock));
+        if (safe is not null)
+        {
+            safe.Changed += OnSafe;
+            safe.Knocked += OnKnock;
+        }
+
         try
         {
             while (!ct.IsCancellationRequested)
@@ -74,6 +88,12 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
         }
         finally
         {
+            if (safe is not null)
+            {
+                safe.Changed -= OnSafe;
+                safe.Knocked -= OnKnock;
+            }
+
             listener?.Dispose();
             await Task.WhenAll(served).ConfigureAwait(false);
         }
@@ -103,8 +123,18 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             writer = PumpAsync(pipe, queue.Reader, stop.Token);
             _clients[queue] = 0;
             TellAlarm(queue);
+            if (safe is not null)
+                queue.Writer.TryWrite(new SafeNow(safe.Info));
             while (await Protocol.ReadAsync(pipe, Protocol.MaxRequestBytes, stop.Token).ConfigureAwait(false) is { } message)
             {
+                if (safe is not null && Safe(pipe, message) is { } answer)
+                {
+                    log?.Invoke($"сейф, {message.GetType().Name}: {answer.Pin.Outcome} {answer.Problem}");
+                    if (!queue.Writer.TryWrite(answer))
+                        return;
+                    continue;
+                }
+
                 var (id, what, result) = message switch
                 {
                     SetPin set => (set.RequestId, "смена PIN", access.SetPin(set.OldPin, set.NewPin)),
@@ -134,6 +164,44 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             if (writer is not null)
                 await writer.ConfigureAwait(false);
             await pipe.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private static readonly PinResult Fine = new(PinOutcome.Ok);
+
+    /// <returns>null, если просьба не о сейфе.</returns>
+    private SafeAnswer? Safe(NamedPipeServerStream pipe, IpcMessage message)
+    {
+        SafeAnswer WithPin(int id, string pin, Func<SafeOwner, string?> act)
+        {
+            var result = access.Check(pin);
+            if (result.Outcome != PinOutcome.Ok)
+                return new(id, result, null);
+            return new(id, result, ClientUser.Sid(pipe) is { } sid && ClientUser.Session(pipe) is { } session ? act(new(sid, session)) : GuardProblem.Unknown);
+        }
+
+        switch (message)
+        {
+            case CreateSafe create:
+                // Новый сейф заворачиваем только действующей фразой: иначе у человека их стало бы две.
+                return WithPin(create.RequestId, create.Pin, owner => !create.Old && !access.CheckRecoveryKey(create.Phrase)
+                    ? SafeProblem.WrongPhrase : safe!.Create(owner, create.Place, create.View, create.Phrase, create.Old));
+            case OpenSafe open:
+                return WithPin(open.RequestId, open.Pin, owner => open.Minutes is <= 0 ? GuardProblem.Unknown
+                    : safe!.Open(owner, open.Minutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null));
+            case ExtendSafe extend:
+                return new(extend.RequestId, Fine, safe!.Extend(TimeSpan.FromMinutes(extend.Minutes)));
+            case CloseSafe close:
+                safe!.Close("попросил человек");
+                return new(close.RequestId, Fine, null);
+            case AllowInSafe allow:
+                return WithPin(allow.RequestId, allow.Pin, owner => safe!.Allow(owner, allow.Exe));
+            case ForbidInSafe forbid:
+                return new(forbid.RequestId, Fine, safe!.Forbid(forbid.Exe));
+            case ForgetSafe forget:
+                return WithPin(forget.RequestId, forget.Pin, _ => safe!.Forget(forget.Phrase));
+            default:
+                return null;
         }
     }
 

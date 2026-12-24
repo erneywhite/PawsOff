@@ -124,7 +124,7 @@ public sealed record GuardConfig
     /// </summary>
     public static GuardConfig Load(string path)
     {
-        var copy = path + Copy;
+        var copy = path + TwinFile.Copy;
         if (!File.Exists(path) && !File.Exists(copy))
             return new GuardConfig();
         try
@@ -136,8 +136,6 @@ public sealed record GuardConfig
             return Read(copy);
         }
     }
-
-    private const string Copy = ".bak";
 
     private static GuardConfig Read(string path)
     {
@@ -164,17 +162,6 @@ public sealed record GuardConfig
     public void Save(string path)
     {
         // Без этого файла служба не знает, чьи папки у неё в хранилище, и не вернёт их даже по аварийной команде.
-        // Поэтому пишем два одинаковых по очереди: обрыв питания испортит не больше одного.
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(this, Options);
-        foreach (var target in new[] { path, path + Copy })
-        {
-            using (var file = new FileStream(target + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
-            {
-                file.Write(bytes);
-                file.Flush(flushToDisk: true);
-            }
-
-            File.Move(target + ".tmp", target, overwrite: true);
-        }
+        TwinFile.Write(path, JsonSerializer.SerializeToUtf8Bytes(this, Options));
     }
 }

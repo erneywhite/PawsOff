@@ -88,6 +88,39 @@ public sealed class SafeKey : IDisposable
     /// <exception cref="SafeDamagedException">Файл испорчен.</exception>
     public static SafeKey? Unlock(ReadOnlySpan<byte> file, string phrase)
     {
+        var (salt, encryption, mac, cost, block) = Parse(file);
+        var kek = Derive(phrase, salt, cost, block);
+        byte[]? first = null, second = null;
+        try
+        {
+            first = SafeCrypto.Unwrap(kek, encryption);
+            second = SafeCrypto.Unwrap(kek, mac);
+            return first is null || second is null ? null : From([.. first, .. second]);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(kek);
+            CryptographicOperations.ZeroMemory(first);
+            CryptographicOperations.ZeroMemory(second);
+        }
+    }
+
+    /// <summary>Похож ли файл на целый. Подходит ли к нему фраза, так не узнать.</summary>
+    public static bool IsReadable(ReadOnlySpan<byte> file)
+    {
+        try
+        {
+            Parse(file);
+            return true;
+        }
+        catch (SafeDamagedException)
+        {
+            return false;
+        }
+    }
+
+    private static (byte[] Salt, byte[] Encryption, byte[] Mac, int Cost, int Block) Parse(ReadOnlySpan<byte> file)
+    {
         byte[] salt, encryption, mac;
         int cost, block;
         try
@@ -108,20 +141,7 @@ public sealed class SafeKey : IDisposable
         if (cost < 2 || !BitOperations.IsPow2(cost) || block is < 1 or > 64 || 128L * cost * block > 256 << 20
             || encryption.Length != Half + 8 || mac.Length != Half + 8)
             throw new SafeDamagedException("Файл ключа с недопустимыми числами");
-        var kek = Derive(phrase, salt, cost, block);
-        byte[]? first = null, second = null;
-        try
-        {
-            first = SafeCrypto.Unwrap(kek, encryption);
-            second = SafeCrypto.Unwrap(kek, mac);
-            return first is null || second is null ? null : From([.. first, .. second]);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(kek);
-            CryptographicOperations.ZeroMemory(first);
-            CryptographicOperations.ZeroMemory(second);
-        }
+        return (salt, encryption, mac, cost, block);
     }
 
     private static byte[] Derive(string phrase, byte[] salt, int cost, int block)
