@@ -13,6 +13,8 @@
 - `tests/PawsOff.VmProbe/`: проверка охраны в виртуальной машине (`run.ps1`), на своём компьютере не запускать.
 - `design/`: макеты оформления, первый круг `design/index.html`, второй `design/compare-2.html`, третий `design/compare-3.html`, четвёртый `design/round-4.html`, итог `design/round-5.html`.
 
-WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos.
+## Лицензия
 
-Автор: Erney White.
+Copyright (C) 2026 Erney White. Код распространяется по [GNU GPL версии 3](LICENSE): его можно использовать, менять и раздавать, но переделанную версию при раздаче тоже нужно открыть под этой лицензией.
+
+Папки закрываются с помощью [WinFsp](https://github.com/winfsp/winfsp): WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos, GPLv3. Шрифты под SIL OFL 1.1.
