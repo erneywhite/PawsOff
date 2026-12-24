@@ -129,7 +129,7 @@ internal sealed class Incidents : IDisposable
         incident.Path = incident.Process is { } process ? Processes.ImagePath(process) : null;
         // Установленных не трогаем и на миг: подпись проверяет служба Windows, а файл смотрит антивирус, и мы ждали бы
         // тех, кого сами остановили. Окажется без подписи, заморозим после проверки.
-        if (_settings.FreezeUnsignedPrograms && rejection.Reason == DenialReason.OtherProgram && incident.Path is { } path && !Signatures.IsInstalled(path))
+        if (_settings.FreezeUnsignedPrograms && (rejection.Reason is DenialReason.OtherProgram or DenialReason.Decoy && incident.Path is { } path && !Signatures.IsInstalled(path) || IsScript(incident)))
         {
             // Запись раньше заморозки: завершат нас сразу после неё, и отпустить его было бы некому.
             _saved.Set(new(pid, incident.Key.StartTime, rejection.Reason, rejection.Detail, programId, file, [incident.Key], Sure: false));
@@ -143,6 +143,10 @@ internal sealed class Incidents : IDisposable
         Watch(incident);
         StartStudy(incident);
     }
+
+    // Приманку открывает сценарий: сам интерпретатор подписан, и подпись тут ни о чём не говорит.
+    private static bool IsScript(Incident incident) =>
+        incident.Cause.Reason == DenialReason.Decoy && incident.Path is { } path && TheftSignsReader.IsScriptHost(path);
 
     private void StartStudy(Incident incident) =>
         incident.Study = Task.Factory.StartNew(() => Background.Run(() => Examine(incident), _log), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -322,7 +326,7 @@ internal sealed class Incidents : IDisposable
             _log($"подпись {path} не прочиталась за {_signatureLimit.TotalSeconds:0} с");
         var unsigned = look.Unsigned && !_ours.Contains(path!, StringComparer.OrdinalIgnoreCase);
         // Не узнали: считаем, что может.
-        var mayWrite = unsigned && incident.Cause.Reason == DenialReason.OtherProgram && (path!.StartsWith(@"\\", StringComparison.Ordinal)
+        var mayWrite = unsigned && incident.Cause.Reason is DenialReason.OtherProgram or DenialReason.Decoy && (path!.StartsWith(@"\\", StringComparison.Ordinal)
             || MayWrite(path, pid));
 
         // Сначала решаем, потом собираем подробности: его родители тоже могут не дать себя прочитать.
@@ -349,6 +353,8 @@ internal sealed class Incidents : IDisposable
             // Имени мало: вор назовётся explorer.exe. Молчим только о подписанном Microsoft.
             incident.Silent = path is not null && look.Publisher is "Microsoft Corporation" or "Microsoft Windows"
                 && _settings.SilentDeny.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+                // Проводник и Defender заходят в приманки сами по себе.
+                || incident.Cause.Reason == DenialReason.Decoy && look.Publisher is "Microsoft Corporation" or "Microsoft Windows" && !IsScript(incident)
                 || path is not null && incident.Cause.Reason == DenialReason.OtherProgram && IsQuiet?.Invoke(incident.Cause.ProgramId, path, look.Publisher) == true;
             if (!incident.Silent)
             {
@@ -393,8 +399,8 @@ internal sealed class Incidents : IDisposable
         // Мешавшему самой охране хватит и отсутствия подписи: с правами администратора он мог лечь куда угодно.
         // shortcut: возраст программы и её хеш ещё не учитываем.
         var reason = incident.Cause.Reason;
-        var freeze = incident.Adopted || _settings.FreezeUnsignedPrograms && unsigned
-            && (reason is DenialReason.KilledGuard or DenialReason.TookPipe || reason == DenialReason.OtherProgram && mayWrite);
+        var freeze = incident.Adopted || _settings.FreezeUnsignedPrograms && (IsScript(incident) || unsigned
+            && (reason is DenialReason.KilledGuard or DenialReason.TookPipe || reason is DenialReason.OtherProgram or DenialReason.Decoy && mayWrite));
         if (!freeze)
             Resume(incident);
         else if (incident.Frozen.Count == 0)

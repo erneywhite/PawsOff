@@ -658,6 +658,7 @@
   <data name="Problem_Stale" xml:space="preserve"><value>Меня перезапускали, пока программа была открыта. Новые входы и настройки в ней могут не сохраниться. Выйди из неё и открой заново.</value></data>
   <data name="Toast_StaleManyNote" xml:space="preserve"><value>Меня перезапускали, пока они были открыты. Новые входы и настройки в них могут не сохраниться. Выйди из них и открой заново.</value></data>
   <data name="Reason_OwnCopy" xml:space="preserve"><value>Программу просили скопировать её же базу</value></data>
+  <data name="Reason_Decoy" xml:space="preserve"><value>Читали приманку: в ней нет твоих данных, обычным программам там делать нечего</value></data>
   <data name="Toast_Loses" xml:space="preserve"><value>{0} теряет входы</value></data>
   <data name="Problem_Loses" xml:space="preserve"><value>Браузер включил у себя защиту, с которой моя пока не уживается. Входы на сайты могут пропасть, когда он закроется. Пока это так, лучше перестань сторожить этот браузер.</value></data>
   <data name="Detail_Loose" xml:space="preserve"><value>Слабое место</value></data>

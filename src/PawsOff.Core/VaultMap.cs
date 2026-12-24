@@ -4,8 +4,9 @@ namespace PawsOff.Core;
 
 /// <summary>Папка под охраной: где её видит программа и где данные лежат на самом деле.</summary>
 /// <param name="Linked">На её месте может стоять наша ссылка.</param>
+/// <param name="Decoy">Это приманка, данных в ней нет.</param>
 /// <param name="Wanted">Ещё сторожим; false, если папка ждёт возвращения на место.</param>
-public sealed record VaultPlace(string Id, string View, string Real, string Exe, string User, bool Linked, bool Wanted);
+public sealed record VaultPlace(string Id, string View, string Real, string Exe, string User, bool Linked, bool Wanted, bool Decoy = false);
 
 /// <summary>Охрана, которая прячет данные в хранилища.</summary>
 public interface IVaultGuard : IGuard
@@ -29,6 +30,9 @@ public sealed class VaultMap(IReadOnlyList<VaultPlace> places)
     /// <summary>Все папки, на месте которых может стоять наша ссылка, и те, что ещё не вернулись, тоже.</summary>
     public IReadOnlyList<string> Places => [.. All.Where(v => v.Linked).Select(v => v.View)];
 
+    /// <summary>Папки, которых для поиска программ нет.</summary>
+    public IReadOnlyList<string> Decoys => [.. All.Where(v => v.Decoy).Select(v => v.View)];
+
     /// <summary>Где на самом деле файл, который программа видит по этому пути. Себя охрана тоже не пускает.</summary>
     public string RealPath(string path) =>
         All.FirstOrDefault(v => v.Linked && DataLocator.Contains(v.View, path)) is { } found ? found.Real + path[found.View.Length..] : path;
@@ -42,7 +46,7 @@ public sealed class VaultMap(IReadOnlyList<VaultPlace> places)
     /// <summary>Лежит ли в папке что-нибудь. Пока её не перенесли, смотрим на обычном месте.</summary>
     public bool HasFiles(string id)
     {
-        if (All.FirstOrDefault(v => v.Id == id) is not { } vault)
+        if (All.FirstOrDefault(v => v.Id == id && !v.Decoy) is not { } vault)
             return false;
         try
         {

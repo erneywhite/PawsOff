@@ -15,6 +15,20 @@ public interface IScanFileSystem
     IEnumerable<(string Name, FileAttributes Attributes, long Size)> GetEntries(string directory);
 }
 
+/// <summary>Тот же диск, но без указанных папок: на месте приманки поиск не должен увидеть программу.</summary>
+public sealed class HidingFileSystem(IScanFileSystem inner, IReadOnlyList<string> hidden) : IScanFileSystem
+{
+    private bool IsHidden(string path) => hidden.Any(h => DataLocator.Contains(h, path));
+
+    public FileAttributes? GetAttributes(string path) => IsHidden(path) ? null : inner.GetAttributes(path);
+
+    public IEnumerable<string> GetNames(string directory) =>
+        IsHidden(directory) ? [] : inner.GetNames(directory).Where(n => !IsHidden(Path.Join(directory, n)));
+
+    public IEnumerable<(string Name, FileAttributes Attributes, long Size)> GetEntries(string directory) =>
+        IsHidden(directory) ? [] : inner.GetEntries(directory).Where(e => !IsHidden(Path.Join(directory, e.Name)));
+}
+
 public sealed class PhysicalFileSystem : IScanFileSystem
 {
     public FileAttributes? GetAttributes(string path)

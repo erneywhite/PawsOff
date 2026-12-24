@@ -79,7 +79,7 @@ public sealed record ProtectedProgramState(
 public sealed record KnownModule(string Path, string Hash);
 
 /// <summary>Почему отказали. Порядок не менять: значения лежат в журнале.</summary>
-public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule, WrongStart, KilledGuard, TookPipe, RiskyStart, OwnCopy }
+public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule, WrongStart, KilledGuard, TookPipe, RiskyStart, OwnCopy, Decoy }
 
 public enum UserDecision { None, Quarantine, ReleaseWithoutAccess, KeepFrozen }
 

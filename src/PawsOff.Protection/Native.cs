@@ -38,6 +38,10 @@ internal static class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool RemoveDirectory(string path);
 
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateDirectoryW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool CreateDirectory(string path, IntPtr security);
+
     [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "GetFinalPathNameByHandleW")]
     public static extern int GetFinalPathNameByHandle(SafeFileHandle file, StringBuilder buffer, int size, int flags);
 

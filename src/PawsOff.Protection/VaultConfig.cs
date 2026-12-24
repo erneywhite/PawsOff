@@ -47,7 +47,7 @@ public sealed record VaultConfig
     public IReadOnlyList<string> Databases { get; init; } = [];
 
     /// <summary>Базу открывают только на чтение: сама программа так не делает.</summary>
-    public bool IsCopying(string file, uint access) => (access & 0x7) == 0x1
+    public bool IsCopying(string file, uint access) => (access & (0x7 | GuardedVolume.Creating)) == 0x1
         && Databases.Contains(file[(file.LastIndexOf('\\') + 1)..], StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<string> Quiet { get; init; } = [];
@@ -111,6 +111,7 @@ public sealed record GuardConfig
 {
     public GuardSettings Settings { get; init; } = new();
     public IReadOnlyList<VaultConfig> Vaults { get; init; } = [];
+    public DecoyState Decoys { get; init; } = new();
 
     private static readonly JsonSerializerOptions Options = new()
     {

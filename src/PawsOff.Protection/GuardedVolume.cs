@@ -16,6 +16,9 @@ namespace PawsOff.Protection;
 /// <param name="badge">Наш desktop.ini со значком папки; null, если значок показывать не надо.</param>
 internal sealed class GuardedVolume(string root, string userSid, Func<int, string, uint, bool> allow, Func<string?>? badge = null) : FileSystemBase
 {
+    /// <summary>В правах, которые спрашивают у allow: создают новый файл или папку. Настоящие права этот бит не занимают.</summary>
+    public const uint Creating = 0x10000000;
+
     private const uint DirectoryFile = 0x1; // FILE_DIRECTORY_FILE
     private const uint WriteData = 0x2, AppendData = 0x4;
     private const ulong AllocationUnit = 4096;
@@ -133,7 +136,7 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         node = desc = null!;
         normalized = null!;
         info = default;
-        if (Badge(name) is not null || !Allowed(name))
+        if (Badge(name) is not null || !Allowed(name, access & ~Creating | Creating))
             return STATUS_ACCESS_DENIED;
 
         var directory = (options & DirectoryFile) != 0;

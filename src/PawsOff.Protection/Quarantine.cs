@@ -9,6 +9,8 @@ namespace PawsOff.Protection;
 /// <summary>Завершает программу и убирает её файл в папку, доступную только SYSTEM.</summary>
 internal static class Quarantine
 {
+    private static bool ProgramSigned(ProcessInfo info) => info.Publisher is not null;
+
     public static GuardActionResult Take(SafeProcessHandle process, ProcessInfo info, SafeProcessHandle[] tree, string folder)
     {
         // Файл открываем, пока программа заморожена, и сверяем с образом процесса. Дальше работаем
@@ -24,6 +26,9 @@ internal static class Quarantine
             killed &= Native.TerminateProcess(handle, 1);
         if (!killed)
             return new(false, "Часть процессов завершить не удалось.");
+        // Сценарий читает чужой, подписанный интерпретатор: убрав его, мы сломали бы человеку Python или PowerShell.
+        if (TheftSignsReader.IsScriptHost(info.ImagePath) && ProgramSigned(info))
+            return GuardActionResult.Ok;
         if (!ours)
             return new(false, error == 0
                 ? "Программа завершена, но файл на диске уже другой. Он не тронут."

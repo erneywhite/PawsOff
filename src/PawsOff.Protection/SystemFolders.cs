@@ -48,8 +48,13 @@ public static class SystemFolders
     /// <summary>Куда ведёт junction; null — это не он или пути нет.</summary>
     internal static string? LinkTarget(string path)
     {
-        const uint getReparsePoint = 0x900A8, mountPoint = 0xA0000003;
         using var handle = OpenLink(path, 0x80, Native.ShareAll);
+        return LinkTarget(handle);
+    }
+
+    private static string? LinkTarget(SafeFileHandle handle)
+    {
+        const uint getReparsePoint = 0x900A8, mountPoint = 0xA0000003;
         var data = new byte[16384];
         if (handle.IsInvalid || !Native.DeviceIoControl(handle, getReparsePoint, null, 0, data, data.Length, out _, IntPtr.Zero)
             || BitConverter.ToUInt32(data) != mountPoint)
@@ -60,8 +65,46 @@ public static class SystemFolders
 
     internal static void CreateLink(string path, string target)
     {
-        const uint setReparsePoint = 0x900A4, mountPoint = 0xA0000003;
         Directory.CreateDirectory(path);
+        SetLink(path, target);
+    }
+
+    /// <summary>Ссылка только на пустом месте: занять чужую папку, даже пустую, нельзя.</summary>
+    /// <param name="born">Дата, с которой её увидят.</param>
+    internal static void CreateNewLink(string path, string target, DateTimeOffset born)
+    {
+        if (!Native.CreateDirectory(path, IntPtr.Zero))
+            throw new IOException($"Место занято: {path}", Native.LastError());
+        try
+        {
+            SetLink(path, target);
+        }
+        catch (IOException)
+        {
+            Native.RemoveDirectory(path);
+            throw;
+        }
+
+        using var handle = OpenLink(path, 0x100, Native.ShareAll);
+        var time = (ulong)born.ToFileTime();
+        var basic = new Native.BasicInfo { Created = time, Accessed = time, Written = time, Changed = time };
+        if (!handle.IsInvalid)
+            Native.SetBasicInfo(handle, 0, ref basic, Marshal.SizeOf<Native.BasicInfo>());
+    }
+
+    /// <summary>Снять ссылку, если она ведёт именно туда. Сверяем и удаляем через один описатель: подменить её между делом нельзя.</summary>
+    internal static bool RemoveLink(string path, string target)
+    {
+        using var handle = OpenLink(path, Native.Delete | Native.ReadAttributes, Native.ShareAll);
+        return !handle.IsInvalid && string.Equals(LinkTarget(handle), target, StringComparison.OrdinalIgnoreCase) && GuardedVolume.SetDisposition(handle, true);
+    }
+
+    /// <summary>Файл с размером, но без содержимого: места на диске он не займёт.</summary>
+    internal static void MakeSparse(SafeFileHandle file) => Native.DeviceIoControl(file, 0x900C4, null, 0, null, 0, out _, IntPtr.Zero);
+
+    private static void SetLink(string path, string target)
+    {
+        const uint setReparsePoint = 0x900A4, mountPoint = 0xA0000003;
         var substitute = Encoding.Unicode.GetBytes(@"\??\" + target);
         var print = Encoding.Unicode.GetBytes(target);
         using var stream = new MemoryStream();

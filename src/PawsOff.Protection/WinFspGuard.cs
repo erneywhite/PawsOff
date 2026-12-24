@@ -81,10 +81,23 @@ public sealed class WinFspGuard : IVaultGuard
         _incidents.Exited += k => ProcessExited?.Invoke(k);
         var catalog = ProgramCatalog.LoadAll();
         _vaults = [.. config.Vaults.Select(v => Create(v.WithRules(catalog).WithoutOldPlace()))];
+        _decoys = new(config.Decoys, Path.Combine(_data, "decoys"), _mounts, Caught, () => Save(), () => _paused, _log);
         _movedExe = _vaults.Where((v, i) => v.Config.Exe != config.Vaults[i].Exe).Select(v => $"{v.Config.Id}: программу переставили, теперь {v.Config.Exe}").ToArray();
     }
 
     private readonly string[] _movedExe;
+    private readonly DecoyField _decoys;
+    private readonly Lock _saveGate = new();
+
+    private void Caught(int pid, string program, string file)
+    {
+        foreach (var culprit in DecoyRule.Culprits(pid))
+        {
+            _incidents.Report(culprit, new Rejection(DenialReason.Decoy), program, file);
+            if (_incidents.Frozen.Any(f => f.Pid == culprit))
+                return;
+        }
+    }
 
     private Vault Create(VaultConfig v)
     {
@@ -136,10 +149,11 @@ public sealed class WinFspGuard : IVaultGuard
     }
 
     /// <summary>Настройки, как они есть сейчас, вместе с добавленным на ходу.</summary>
-    public GuardConfig Config => _config with { Vaults = [.. _vaults.Select(v => v.Config)] };
+    public GuardConfig Config => _config with { Vaults = [.. _vaults.Select(v => v.Config)], Decoys = _decoys.State };
 
     public VaultMap Vaults => new([.. _vaults.Select(v => new VaultPlace(
-        v.Config.Id, v.Config.ViewPath, v.Config.RealPath, v.Config.Exe, v.Config.UserSid, v.Config.Stage != VaultStage.Taking, IsWanted(v)))]);
+        v.Config.Id, v.Config.ViewPath, v.Config.RealPath, v.Config.Exe, v.Config.UserSid, v.Config.Stage != VaultStage.Taking, IsWanted(v))),
+        .. _decoys.Placed.Select(d => new VaultPlace(d.Id, d.ViewPath, "", "", d.UserSid, Linked: false, Wanted: false, Decoy: true))]);
 
     public GuardSettings Settings { get; }
 
@@ -182,6 +196,8 @@ public sealed class WinFspGuard : IVaultGuard
         }
 
         _ = Task.Run(ShowBadge);
+        // После хранилищ: данные важнее.
+        Background.Start(() => _decoys.Start(_vaults.FirstOrDefault(IsWanted)?.Config.UserSid, [.. _vaults.Select(v => v.Config.ViewPath)]), _log);
     }
 
     // Только после того, как папки закрыты: рисование занимает время, а охрана без значка обойдётся.
@@ -231,6 +247,7 @@ public sealed class WinFspGuard : IVaultGuard
     public IReadOnlyDictionary<string, string> Dismantle()
     {
         var problems = new Dictionary<string, string>();
+        _decoys.Clear();
         lock (_gate)
         {
             _stopped = true;
@@ -365,7 +382,8 @@ public sealed class WinFspGuard : IVaultGuard
     {
         try
         {
-            _save(Config);
+            lock (_saveGate)
+                _save(Config);
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -692,6 +710,7 @@ public sealed class WinFspGuard : IVaultGuard
     public void Dispose()
     {
         _watch?.Dispose();
+        _decoys.Dispose();
         lock (_gate)
         {
             _stopped = true;

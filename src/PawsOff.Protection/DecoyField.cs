@@ -1,0 +1,268 @@
+using Fsp;
+using PawsOff.Core.Catalog;
+
+namespace PawsOff.Protection;
+
+/// <summary>
+/// Приманки. Правила обратны хранилищам: своих данных тут нет, поэтому при любом сомнении приманка уходит и ничего
+/// чужого не трогает. Ссылка живёт, только пока жив её том: мёртвая помешала бы поставить настоящую программу.
+/// </summary>
+/// <param name="data">Папка только для SYSTEM: здесь файлы-пустышки, у которых есть лишь имена, размеры и даты.</param>
+/// <param name="report">Номер процесса, программа и файл: содержимое просили прочитать.</param>
+internal sealed class DecoyField(DecoyState state, string data, string mounts, Action<int, string, string> report, Action save, Func<bool> paused, Action<string> log) : IDisposable
+{
+    private static readonly TimeSpan WatchEvery = TimeSpan.FromMilliseconds(500);
+
+    private sealed class Standing(PlacedDecoy placed, DecoyPlan plan, IReadOnlyList<string> signs)
+    {
+        public readonly PlacedDecoy Placed = placed;
+        public readonly DecoyPlan Plan = plan;
+        public readonly IReadOnlyList<string> Signs = signs;
+        public FileSystemHost? Host;
+        public int Gone;
+    }
+
+    private readonly Lock _gate = new();
+    private readonly List<Standing> _standing = [];
+    private Timer? _watch;
+    private bool _stopped;
+    private volatile DecoyState _state = state;
+
+    public DecoyState State => _state;
+
+    /// <summary>Места, где сейчас стоит приманка: свой поиск программ должен их пропускать.</summary>
+    public IReadOnlyList<PlacedDecoy> Placed => _state.Placed;
+
+    /// <param name="user">Чей профиль. shortcut: приманки ставим одному человеку, даже если за компьютером работают двое.</param>
+    /// <param name="guarded">Папки под охраной.</param>
+    public void Start(string? user, IReadOnlyList<string> guarded)
+    {
+        lock (_gate)
+        {
+            if (_stopped)
+                return;
+            // Стража могли завершить силой, тогда ссылки остались без томов.
+            foreach (var old in _state.Placed)
+                Unlink(old);
+            if (!_state.Enabled || user is null || UserProfiles.Folder(user) is not { } folder)
+            {
+                Change(_state with { Placed = [] });
+                return;
+            }
+
+            var profile = ProfileEnvironment.For(folder);
+            var free = DecoyPlan.All.Where(p => IsFree(p, profile, guarded)).Select(p => p.Id).ToList();
+            // Пока нас не было, на место могла встать настоящая программа.
+            var kept = _state with { Placed = [.. _state.Placed.Where(p => p.UserSid == user && free.Contains(p.Id))] };
+            // Пустышки прежних приманок: даты у новых будут другие.
+            foreach (var plan in DecoyPlan.All.Where(p => kept.Placed.All(k => k.Id != p.Id)))
+                Erase(plan.Id);
+            Change(kept.Next(free, user, id => profile.Expand(Plan(id)!.Place)!, DateTimeOffset.Now, Random.Shared));
+            foreach (var placed in _state.Placed)
+            {
+                var plan = Plan(placed.Id)!;
+                Raise(new(placed, plan, [.. plan.Signs.Select(profile.Expand).OfType<string>()]));
+            }
+
+            _watch = new Timer(_ => Core.Background.Run(Watch, log), null, WatchEvery, WatchEvery);
+        }
+    }
+
+    private static DecoyPlan? Plan(string id) => DecoyPlan.All.FirstOrDefault(p => p.Id == id);
+
+    private static bool IsFree(DecoyPlan plan, ProfileEnvironment profile, IReadOnlyList<string> guarded) =>
+        profile.Expand(plan.Place) is { } place && !Exists(place) && !guarded.Any(g => DataLocator.Contains(place, g))
+        && !plan.Signs.Select(profile.Expand).OfType<string>().Any(Exists);
+
+    private static bool Exists(string path) => Native.GetFileAttributes(path) != Native.InvalidAttributes;
+
+    private string Mount(string id) => Path.Combine(mounts, id);
+    private string Body(string id) => Path.Combine(data, id);
+
+    private void Raise(Standing decoy)
+    {
+        var (placed, mount) = (decoy.Placed, Mount(decoy.Placed.Id));
+        try
+        {
+            MakeBody(decoy);
+            // Точка прошлого тома после жёсткого выключения ведёт в никуда.
+            if (Exists(mount))
+                Native.RemoveDirectory(mount);
+            decoy.Host = new FileSystemHost(new GuardedVolume(Body(placed.Id), placed.UserSid, (pid, file, access) => Allow(decoy, pid, file, access))) { FileSystemName = "PawsOff" };
+            var status = decoy.Host.Mount(mount, null, false, 0);
+            if (status < 0)
+                throw new IOException($"том не поднялся, 0x{status:X8}");
+            _standing.Add(decoy);
+            using var parent = SystemFolders.HoldParent(placed.ViewPath);
+            SystemFolders.CreateNewLink(placed.ViewPath, mount, placed.Born);
+            log($"приманка {placed.Id} стоит: {placed.ViewPath}");
+        }
+        catch (Exception ex)
+        {
+            log($"приманка {placed.Id} не встала: {ex.Message}");
+            Leave(decoy, why: null);
+        }
+    }
+
+    private void MakeBody(Standing decoy)
+    {
+        var body = Body(decoy.Placed.Id);
+        SystemFolders.EnsurePrivate(data);
+        if (Directory.Exists(body))
+            return;
+        var born = decoy.Placed.Born.UtcDateTime;
+        var age = (int)Math.Max(1, (DateTime.UtcNow - born).TotalMinutes);
+        foreach (var (path, min, max) in decoy.Plan.Files)
+        {
+            var file = Path.Combine(body, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            using (var stream = new FileStream(file, FileMode.CreateNew))
+            {
+                SystemFolders.MakeSparse(stream.SafeFileHandle);
+                stream.SetLength(Random.Shared.Next(min, max));
+            }
+
+            File.SetCreationTimeUtc(file, born.AddSeconds(Random.Shared.Next(1, 40)));
+            File.SetLastWriteTimeUtc(file, born.AddMinutes(Random.Shared.Next(1, age)));
+        }
+
+        // Папки после файлов: каждый новый файл обновляет дату своей папки.
+        foreach (var folder in Directory.EnumerateDirectories(body, "*", SearchOption.AllDirectories).Append(body))
+        {
+            Directory.SetCreationTimeUtc(folder, born);
+            Directory.SetLastWriteTimeUtc(folder, born.AddMinutes(Random.Shared.Next(1, age)));
+        }
+    }
+
+    // Мы внутри запроса к тому.
+    private bool Allow(Standing decoy, int pid, string file, uint access)
+    {
+        if (pid == Environment.ProcessId)
+            return true;
+        // Своей программе хватит имени: вор, который так назовётся, только уберёт приманку, а красть в ней нечего.
+        if (DecoyRule.PathOf(pid) is { } exe && decoy.Plan.IsItsOwn(exe))
+        {
+            LeaveNow(decoy, $"пришла сама программа, {exe}");
+            return false;
+        }
+
+        switch (DecoyRule.Of(decoy.Plan.IsFolder(file), access))
+        {
+            case DecoyAnswer.Pass:
+                return true;
+            case DecoyAnswer.Theft when !paused():
+                report(pid, decoy.Placed.Id, decoy.Placed.ViewPath + file);
+                return false;
+            case DecoyAnswer.Leave:
+                LeaveNow(decoy, $"на это место пишут, pid {pid}");
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    // Ссылку снимаем до ответа, чтобы повторная попытка попала уже в обычную папку. Том потом: он ждёт, пока мы ответим.
+    private void LeaveNow(Standing decoy, string why)
+    {
+        if (Interlocked.Exchange(ref decoy.Gone, 1) != 0)
+            return;
+        Unlink(decoy.Placed, emptyFolder: true);
+        Core.Background.Start(() =>
+        {
+            lock (_gate)
+                Leave(decoy, why);
+        }, log);
+    }
+
+    private void Leave(Standing decoy, string? why)
+    {
+        decoy.Gone = 1;
+        Lower(decoy);
+        _standing.Remove(decoy);
+        Change(_state with { Placed = [.. _state.Placed.Where(p => p != decoy.Placed)] });
+        if (why is not null)
+            log($"приманка {decoy.Placed.Id} убрана: {why}");
+        Erase(decoy.Placed.Id);
+    }
+
+    private void Erase(string id) => Core.Background.Run(() =>
+    {
+        if (Directory.Exists(Body(id)))
+            Directory.Delete(Body(id), recursive: true);
+    }, log);
+
+    private void Lower(Standing decoy)
+    {
+        Unlink(decoy.Placed);
+        decoy.Host?.Unmount();
+        decoy.Host?.Dispose();
+        decoy.Host = null;
+    }
+
+    /// <param name="emptyFolder">Тот, кто сюда пишет, ждёт, что папка есть.</param>
+    private void Unlink(PlacedDecoy placed, bool emptyFolder = false)
+    {
+        try
+        {
+            using var parent = SystemFolders.HoldParent(placed.ViewPath);
+            if (SystemFolders.RemoveLink(placed.ViewPath, Mount(placed.Id)) && emptyFolder)
+                Native.CreateDirectory(placed.ViewPath, IntPtr.Zero);
+        }
+        catch (IOException ex)
+        {
+            log($"ссылка приманки {placed.Id} не снята: {ex.Message}");
+        }
+    }
+
+    private void Watch()
+    {
+        if (!_gate.TryEnter())
+            return;
+        try
+        {
+            foreach (var decoy in _standing.Where(d => d.Gone == 0).ToArray())
+            {
+                if (decoy.Signs.FirstOrDefault(Exists) is { } sign)
+                    Leave(decoy, "программу ставят, появилась " + sign);
+                else if (!string.Equals(SystemFolders.LinkTarget(decoy.Placed.ViewPath), Mount(decoy.Placed.Id), StringComparison.OrdinalIgnoreCase))
+                    Leave(decoy, "ссылку убрали");
+                else if (!Exists(Mount(decoy.Placed.Id)))
+                    Leave(decoy, "том пропал");
+            }
+        }
+        finally
+        {
+            _gate.Exit();
+        }
+    }
+
+    private void Change(DecoyState state)
+    {
+        if (state == _state)
+            return;
+        _state = state;
+        save();
+    }
+
+    /// <summary>Аварийный выход: ничего не оставить.</summary>
+    public void Clear()
+    {
+        Dispose();
+        foreach (var plan in DecoyPlan.All)
+            Erase(plan.Id);
+        _state = new();
+    }
+
+    // Набор в настройках остаётся: после перезагрузки встанут те же.
+    public void Dispose()
+    {
+        _watch?.Dispose();
+        lock (_gate)
+        {
+            _stopped = true;
+            foreach (var decoy in _standing)
+                Lower(decoy);
+            _standing.Clear();
+        }
+    }
+}
