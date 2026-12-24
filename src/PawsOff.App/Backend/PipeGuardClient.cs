@@ -97,6 +97,8 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
 
     public Task<GuardActionResult> GuardProgramAsync(string id) => ActAsync(request => new GuardProgram(request, id));
 
+    public Task<GuardActionResult> KeepMoveAsync(string id) => ActAsync(request => new KeepMove(request, id));
+
     // Запрос ограничен 16 КБ: длинный список делим.
     public async Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths)
     {

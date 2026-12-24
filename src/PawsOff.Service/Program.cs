@@ -226,7 +226,8 @@ static async Task RunAsync(
     using var host = new GuardHost(guard, journal, access: access, self: self)
     {
         Registry = new ProgramRegistry(guard, Path.Combine(options.DataDirectory, "choices.json"),
-            sid => UserScan.Run(sid, guard as WinFspGuard, log), guard is WinFspGuard real ? () => real.Places : null, recognize: UserScan.Recognize),
+            sid => UserScan.Run(sid, guard as WinFspGuard, log), guard is WinFspGuard real ? () => real.Places : null, recognize: UserScan.Recognize,
+            hasData: guard is WinFspGuard vaults ? vaults.HasFiles : null),
     };
     host.Faulted += ex => log("Журнал не записан: " + ex.Message);
     host.EventChanged += e => log(
@@ -276,6 +277,15 @@ static async Task RunAsync(
         Refresh();
         ThreadPool.QueueUserWorkItem(_ => defense.HoldProgram());
     }
+
+    using var recheck = guard is WinFspGuard own ? new Recheck(() => Recheck.Look(own.Exes), () =>
+    {
+        foreach (var user in own.Owners)
+            host.Registry.Check(user.Key, [.. user]);
+    }, log) : null;
+    if (recheck is not null)
+        host.PausedChanged += value => recheck.Paused = value;
+    recheck?.Start();
 
     var server = new PipeServer(
         host, new ExePathClientVerifier(options.AppPath, keeper is null ? null : keeper.Owns), options.PipeName, log);

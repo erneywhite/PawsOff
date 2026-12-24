@@ -573,4 +573,37 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Steal_PasswordManager" xml:space="preserve"><value>all your passwords</value></data>
   <data name="Steal_Remote" xml:space="preserve"><value>server passwords</value></data>
   <data name="Steal_Developer" xml:space="preserve"><value>keys and tokens</value></data>
+  <data name="Move_Window" xml:space="preserve"><value>A program moved its data</value></data>
+  <data name="Move_Title" xml:space="preserve"><value>moved its data</value></data>
+  <data name="Move_NoteLocked" xml:space="preserve"><value>I've already locked the new folder</value></data>
+  <data name="Move_NoteOpen" xml:space="preserve"><value>It's running, so the new folder can't be locked yet</value></data>
+  <data name="Move_NoteRestart" xml:space="preserve"><value>Quitting it, then starting it again</value></data>
+  <data name="Move_NoteStuck" xml:space="preserve"><value>It didn't quit. Please quit it yourself</value></data>
+  <data name="Move_NoteSelf" xml:space="preserve"><value>Waiting for you to quit it</value></data>
+  <data name="Move_NoteFail" xml:space="preserve"><value>I couldn't lock the new folder</value></data>
+  <data name="Move_Was" xml:space="preserve"><value>Before</value></data>
+  <data name="Move_Now" xml:space="preserve"><value>Now</value></data>
+  <data name="Move_WasGone" xml:space="preserve"><value>still guarded, but the data is gone</value></data>
+  <data name="Move_WasLeft" xml:space="preserve"><value>still guarded, the old data is still there</value></data>
+  <data name="Move_NowOpen" xml:space="preserve"><value>found at {0}, not locked yet</value></data>
+  <data name="Move_NowLocked" xml:space="preserve"><value>locked, only the program itself gets in</value></data>
+  <data name="Move_Keep" xml:space="preserve"><value>Guard it here</value></data>
+  <data name="Move_KeepNote" xml:space="preserve"><value>The folder stays locked, only {0} gets in</value></data>
+  <data name="Move_KeepOpenNote" xml:space="preserve"><value>I'll lock the folder as soon as {0} exits. Until then any program can read it</value></data>
+  <data name="Move_RestartNote" xml:space="preserve"><value>I'll quit it, guard the new folder and start it again. Save your work first</value></data>
+  <data name="Move_Back" xml:space="preserve"><value>Put it back</value></data>
+  <data name="Move_BackNote" xml:space="preserve"><value>I'll unlock the new folder. Any program will be able to read it</value></data>
+  <data name="Move_BackOpenNote" xml:space="preserve"><value>I won't lock the new folder. Any program will be able to read it</value></data>
+  <data name="Move_Again" xml:space="preserve"><value>Try again</value></data>
+  <data name="Move_Ready" xml:space="preserve"><value>Done</value></data>
+  <data name="Move_Later" xml:space="preserve"><value>Decide later</value></data>
+  <data name="Move_Hint" xml:space="preserve"><value>I may be wrong, so it's your call. If you close this window, the folder stays guarded and the question waits in Programs.</value></data>
+  <data name="Move_HintOpen" xml:space="preserve"><value>You can also quit {0} yourself: I'll lock the folder right after it exits, and the question will wait in Programs.</value></data>
+  <data name="Move_HintRestart" xml:space="preserve"><value>If {0} asks whether to save something, answer it.</value></data>
+  <data name="Move_HintDone" xml:space="preserve"><value>{0} is running again, and only it gets to the folder.</value></data>
+  <data name="State_Moved" xml:space="preserve"><value>guard is waiting for your decision</value></data>
+  <data name="Tip_Moved" xml:space="preserve"><value>Decide whether to guard {0} in its new place</value></data>
+  <data name="Page_Moved" xml:space="preserve"><value>Data moved, the new place is already locked</value></data>
+  <data name="Page_MovedOpen" xml:space="preserve"><value>Data moved, I'll lock it when the program exits</value></data>
+  <data name="Detail_Was" xml:space="preserve"><value>Where it was before</value></data>
 </root>

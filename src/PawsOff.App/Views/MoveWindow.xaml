@@ -1,0 +1,141 @@
+<Window x:Class="PawsOff.App.Views.MoveWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:PawsOff.App"
+        xmlns:v="clr-namespace:PawsOff.App.Views"
+        Style="{StaticResource Look.WindowStyle}"
+        Title="{app:T Move_Window}"
+        Width="640" SizeToContent="Height" WindowStartupLocation="CenterScreen"
+        WindowStyle="None" ShowActivated="False" Topmost="True" ResizeMode="NoResize">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+        <Style x:Key="Pair" TargetType="Button" BasedOn="{StaticResource Look.Button}">
+            <Setter Property="Height" Value="Auto" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="12" Padding="16,12">
+                            <ContentPresenter VerticalAlignment="Top" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PairTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="LineHeight" Value="20" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="Small" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="LineHeight" Value="18" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
+        </Style>
+        <Style x:Key="Code" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Look.CodeFont}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="LineHeight" Value="20" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Line" TargetType="Border">
+            <Setter Property="Padding" Value="24,8" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Look.Rule}" />
+            <Setter Property="Background" Value="{DynamicResource Look.Sheet}" />
+        </Style>
+        <DataTemplate x:Key="Back">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource PairTitle}" Text="{app:T Move_Back}" />
+                <Border Margin="8,0,0,0" Padding="4,0" VerticalAlignment="Center" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Look.Muted}">
+                    <TextBlock FontSize="11" LineHeight="14" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" Foreground="{DynamicResource Look.Text2}" Text="PIN" />
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+    <Border BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1">
+        <StackPanel>
+            <Border Height="148" Background="{DynamicResource Look.Sheet}" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1"
+                    ClipToBounds="True" MouseLeftButtonDown="OnDrag">
+                <Grid>
+                    <Canvas HorizontalAlignment="Right" VerticalAlignment="Top" Width="200" IsHitTestVisible="False">
+                        <v:PawScale Canvas.Top="14" Size="176" Dim="{DynamicResource Look.Paw}" PalmFill="{DynamicResource Look.Paw}" />
+                    </Canvas>
+                    <StackPanel Margin="24,0,0,0" Width="388" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="24" LineHeight="32"
+                                   TextTrimming="CharacterEllipsis" Text="{Binding Name}" ToolTip="{Binding Name}" />
+                        <TextBlock FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="24" LineHeight="32" Text="{app:T Move_Title}" />
+                        <TextBlock FontSize="16" FontWeight="Medium" LineHeight="24" TextWrapping="Wrap" Text="{Binding Note}" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Line}">
+                <DockPanel>
+                    <TextBlock Width="92" Margin="0,0,12,0" LineHeight="20" Foreground="{DynamicResource Look.Text2}" Text="{app:T Move_Was}" />
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Code}" Text="{Binding WasPath}" />
+                        <TextBlock LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding WasNote}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Line}">
+                <DockPanel>
+                    <TextBlock Width="92" Margin="0,0,12,0" LineHeight="20" Foreground="{DynamicResource Look.Text2}" Text="{app:T Move_Now}" />
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Code}" Text="{Binding NowPath}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock LineHeight="20" Text="{Binding NowNote}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsLocked}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Look.On}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <v:WaitDots Margin="8,2,0,0" Visibility="{Binding IsWorking, Converter={StaticResource Visible}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Grid Margin="24,12,24,0" Visibility="{Binding IsPair, Converter={StaticResource Visible}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="Main" Style="{StaticResource Pair}" Click="OnMain" AutomationProperties.Name="{Binding MainText}" AutomationProperties.HelpText="{Binding MainNote}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource PairTitle}" Text="{Binding MainText}" ToolTip="{Binding MainText}" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Small}" Text="{Binding MainNote}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="Undo" Grid.Column="2" Style="{StaticResource Pair}" Click="OnBack" AutomationProperties.Name="{app:T Move_Back}" AutomationProperties.HelpText="{Binding BackNote}">
+                    <StackPanel>
+                        <ContentControl Focusable="False" ContentTemplate="{StaticResource Back}" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Small}" Text="{Binding BackNote}" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <WrapPanel Margin="24,12,16,0" Visibility="{Binding HasButtons, Converter={StaticResource Visible}}">
+                <Button x:Name="Again" Margin="0,0,8,0" Style="{StaticResource Look.PrimaryButton}" Height="44" Content="{app:T Move_Again}" Click="OnAgain" Visibility="{Binding HasAgain, Converter={StaticResource Visible}}" />
+                <Button x:Name="Self" Margin="0,0,8,0" Style="{StaticResource Look.Button}" Content="{app:T Wiz_SelfOne}" Click="OnSelf" Visibility="{Binding HasAgain, Converter={StaticResource Visible}}" />
+                <Button x:Name="Ready" Margin="0,0,8,0" Style="{StaticResource Look.PrimaryButton}" Height="44" MinWidth="140" Content="{app:T Move_Ready}" Click="OnReady" Visibility="{Binding HasReady, Converter={StaticResource Visible}}" />
+                <Button x:Name="UndoSmall" Style="{StaticResource Look.Button}" ContentTemplate="{StaticResource Back}" Click="OnBack" AutomationProperties.Name="{app:T Move_Back}" Visibility="{Binding HasBack, Converter={StaticResource Visible}}" />
+            </WrapPanel>
+
+            <DockPanel Margin="24,12,14,16" MinHeight="44">
+                <Button x:Name="LaterButton" DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Style="{StaticResource Look.QuietButton}"
+                        Content="{app:T Move_Later}" Click="OnLater" Visibility="{Binding HasLater, Converter={StaticResource Visible}}" />
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource Small}" Text="{Binding Hint}" />
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

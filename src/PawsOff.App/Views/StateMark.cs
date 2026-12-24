@@ -54,7 +54,7 @@ public sealed class StateMark : Grid
     {
         var state = State;
         // Точка: всё закрыто, но ждёт решения человека.
-        _dot.Visibility = state is "New" or "Pending" ? Visibility.Visible : Visibility.Collapsed;
+        _dot.Visibility = state is "New" or "Moved" or "Pending" ? Visibility.Visible : Visibility.Collapsed;
         // Под целой заливкой рамку прячем, иначе красный виден на скруглениях. До конца движения она нужна.
         _back.Visibility = Visibility.Visible;
         if (!IsFull)
@@ -106,5 +106,5 @@ public sealed class StateMark : Grid
 
     private void HideBack() => _back.Visibility = IsFull ? Visibility.Hidden : Visibility.Visible;
 
-    private bool IsFull => State is "On" or "New" or "Pending";
+    private bool IsFull => State is "On" or "New" or "Moved" or "Pending";
 }

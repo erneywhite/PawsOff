@@ -19,6 +19,8 @@ public partial class App : Application
     private AlertViewModel? _alerts;
     private MainWindow? _mainWindow;
     private AlertWindow? _alertWindow;
+    private MoveViewModel? _move;
+    private MoveWindow? _moveWindow;
     private TrayIcon? _tray;
     private PinWindow? _pinWindow;
     private WizardViewModel? _wizard;
@@ -52,7 +54,7 @@ public partial class App : Application
         UseTheme(settings.Theme);
 
         _client = options.Demo
-            ? new LocalGuardClient(directory, options.DemoInterval, empty: options.Wizard)
+            ? new LocalGuardClient(directory, options.DemoInterval, empty: options.Wizard, moved: options.Moved)
             : new PipeGuardClient(options.PipeName, options.RequireSystemServer);
 
         _main = new MainViewModel(
@@ -62,8 +64,10 @@ public partial class App : Application
             entry => _alerts!.Reopen(entry),
             Environment.UserName, Environment.MachineName)
         {
-            Catalog = new ProgramsViewModel(_client.GuardProgramAsync, AskSkip, _client.FindPrograms),
+            Catalog = new ProgramsViewModel(_client.GuardProgramAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync),
         };
+        _move = new MoveViewModel(_client.KeepMoveAsync, AskSkip, _client as IProgramRestart ?? new ProgramRestart());
+        _move.PropertyChanged += (_, _) => SyncMoveWindow();
         _main.ThemeChanged += UseTheme;
         _alerts = new AlertViewModel(_client.DecideAsync, _main.Text);
         _alerts.QueueChanged += SyncAlertWindow;
@@ -85,6 +89,8 @@ public partial class App : Application
         {
             _main.SetConnected(connected);
             _wizard?.SetLink(connected);
+            if (!connected)
+                _move.Forget();
             UpdateTray();
         });
         _client.SnapshotStarted += (programs, guard) => Post(() =>
@@ -111,6 +117,7 @@ public partial class App : Application
         {
             _main.UpdateProgram(program);
             _wizard?.UpdateProgram(program);
+            _move.UpdateProgram(program);
             _toasts.Program(program);
             _toastWindow.Wake();
             UpdateTray();
@@ -121,6 +128,7 @@ public partial class App : Application
         {
             _main.SetPrograms(list);
             _wizard?.Load(list);
+            _move.Load(list);
             _toasts.Keep([.. list.Guarded.Select(p => p.Id)]);
             UpdateTray();
             foreach (var place in list.Programs.Where(p => p.Choice != ProgramChoice.Undecided).SelectMany(p => p.Places))
@@ -233,7 +241,8 @@ public partial class App : Application
             return;
         }
 
-        _pinWindow = new PinWindow(_client!, purpose, skip);
+        // Алерт о переезде поверх всех окон, иначе он закрыл бы собой вопрос о PIN.
+        _pinWindow = new PinWindow(_client!, purpose, skip) { Topmost = _moveWindow is not null };
         _pinWindow.Closed += (_, _) =>
         {
             var done = _pinWindow.Done;
@@ -261,6 +270,7 @@ public partial class App : Application
     private void Quit()
     {
         _alertWindow?.ForceClose();
+        _moveWindow?.ForceClose();
         _toastWindow?.Close();
         Shutdown();
     }
@@ -268,6 +278,7 @@ public partial class App : Application
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         _alertWindow?.ForceClose();
+        _moveWindow?.ForceClose();
         base.OnSessionEnding(e);
     }
 
@@ -335,6 +346,24 @@ public partial class App : Application
             _alertWindow = new AlertWindow(_alerts, () =>
                 _alerts.Current is { } e ? _main!.Text.Report(e, Environment.UserName, Environment.MachineName) : null);
             _alertWindow.Show();
+        }
+
+        SyncMoveWindow();
+    }
+
+    // Замороженный процесс важнее переезда, а в мастере человек как раз выбирает, что сторожить.
+    private void SyncMoveWindow()
+    {
+        if (!_move!.HasMove || _alerts!.HasAlert || _wizardShown)
+        {
+            var window = _moveWindow;
+            _moveWindow = null;
+            window?.ForceClose();
+        }
+        else if (_moveWindow is null)
+        {
+            _moveWindow = new MoveWindow(_move);
+            _moveWindow.Show();
         }
     }
 

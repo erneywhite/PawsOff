@@ -28,6 +28,9 @@ public interface IGuardClient : IDisposable
 
     Task<GuardActionResult> GuardProgramAsync(string id);
 
+    /// <summary>Программа переехала, сторожить её на новом месте.</summary>
+    Task<GuardActionResult> KeepMoveAsync(string id);
+
     /// <summary>Рассказать службе о копиях, найденных на дисках. Новый список приходит раньше ответа.</summary>
     Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths);
 

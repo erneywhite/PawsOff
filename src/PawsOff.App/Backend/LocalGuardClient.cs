@@ -14,10 +14,14 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
     private readonly string _selfPath;
     private readonly string _choicesPath;
     private readonly ProgramRegistry _registry;
+    private readonly bool _moved;
+    private volatile bool _hasMoved;
 
     /// <param name="empty">Как сразу после установки: под охраной ещё ничего нет, а Telegram запущен.</param>
-    public LocalGuardClient(string directory, TimeSpan? interval, bool empty = false)
+    /// <param name="moved">Через пару секунд изобразить, что запущенный Telegram сменил папку.</param>
+    public LocalGuardClient(string directory, TimeSpan? interval, bool empty = false, bool moved = false)
     {
+        _moved = moved;
         _guard = new DemoGuard(interval);
         if (empty)
         {
@@ -33,8 +37,9 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         var self = new SelfJournal(new JournalFile<SelfEvent>(_selfPath));
         self.Changed += e => SelfChanged?.Invoke(e);
         _choicesPath = Path.Combine(directory, $"choices-{Environment.ProcessId}.json");
-        _registry = new ProgramRegistry(_guard, _choicesPath, _ => DemoPrograms(),
+        _registry = new ProgramRegistry(_guard, _choicesPath, _ => _hasMoved ? DemoPrograms(NewPlace) : DemoPrograms(),
             recognize: (_, path) => ProgramCatalog.Load().FirstOrDefault(p => p.Id == (path.EndsWith("tdata", StringComparison.Ordinal) ? "telegram" : "firefox")));
+        _registry.Changed += user => ProgramsFound?.Invoke(_registry.Get(user, fresh: false));
         _host = new GuardHost(_guard, new Journal(_journalPath), access: _access, self: self) { Registry = _registry };
         _host.EventChanged += e => EventChanged?.Invoke(e);
         _host.ProgramChanged += p => ProgramChanged?.Invoke(p);
@@ -48,17 +53,17 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
     public event Action<SelfEvent>? SelfChanged;
     public event Action<ProgramList>? ProgramsFound;
 
-    private const string User = "demo";
+    private const string User = "demo", NewPlace = @"D:\Telegram\tdata";
 
     /// <summary>Программы из настоящего каталога, места выдуманы.</summary>
-    public static ScanResult DemoPrograms()
+    public static ScanResult DemoPrograms(params string[] more)
     {
         const string home = @"C:\Users\demo";
         var catalog = ProgramCatalog.Load().ToDictionary(p => p.Id);
         FoundProgram Found(string id, params string[] places) => new(catalog[id], id == "telegram" ? home + @"\AppData\Roaming\Telegram Desktop\Telegram.exe" : null, [.. places.Select(p => new FoundData(p, FoundBy.UsualPlace))]);
         return new(
             [
-                Found("telegram", home + @"\AppData\Roaming\Telegram Desktop\tdata", @"D:\Portable\Telegram\tdata"),
+                Found("telegram", [home + @"\AppData\Roaming\Telegram Desktop\tdata", @"D:\Portable\Telegram\tdata", .. more]),
                 Found("chrome", home + @"\AppData\Local\Google\Chrome\User Data"),
                 Found("steam", @"C:\Program Files (x86)\Steam\config"),
                 Found("obs", home + @"\AppData\Roaming\obs-studio"),
@@ -90,6 +95,22 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         ProgramsFound?.Invoke(_registry.Get(User, fresh: false));
         return result;
     }
+
+    private async Task MoveAsync()
+    {
+        _registry.Check(User, []);
+        await Task.Delay(2000);
+        _hasMoved = true;
+        _guard.Opened.Add(_registry.Get(User, fresh: true).Programs.First(p => p.Places.Contains(NewPlace)).Id);
+        _registry.Check(User, ["telegram"]);
+    }
+
+    public Task<GuardActionResult> KeepMoveAsync(string id) => Task.Run(() =>
+    {
+        _registry.KeepMove(User, id);
+        ProgramsFound?.Invoke(_registry.Get(User, fresh: false));
+        return GuardActionResult.Ok;
+    });
 
     public Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths) => Task.Run(() =>
     {
@@ -139,6 +160,8 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         SnapshotStarted?.Invoke(_host.Programs, _host.Settings);
         AccessChanged?.Invoke(_access.State);
         _host.Start();
+        if (_moved)
+            _ = Task.Run(MoveAsync);
     }
 
     public void Emit() => _guard.Emit();

@@ -106,6 +106,12 @@ public sealed class PipeServer(
             }, CancellationToken.None);
         }
 
+        void OnFound(string whose)
+        {
+            if (whose == user)
+                SendPrograms(fresh: false);
+        }
+
         try
         {
             if (_clients.Count >= MaxClients || !verifier.Verify(pipe))
@@ -125,6 +131,9 @@ public sealed class PipeServer(
             _clients[queue] = pipe;
             writer = PumpAsync(pipe, queue.Reader, stop.Token);
             Send(queue, new Welcome());
+            user = ClientUser.Sid(pipe);
+            if (host.Registry is not null)
+                host.Registry.Changed += OnFound;
 
             while (await Protocol.ReadAsync(pipe, Protocol.MaxRequestBytes, stop.Token).ConfigureAwait(false) is { } message)
             {
@@ -186,6 +195,14 @@ public sealed class PipeServer(
                         log?.Invoke($"копии с дисков: {places.Paths.Count}");
                         Send(queue, new DecisionResult(places.RequestId, true, null));
                         break;
+                    case KeepMove keep:
+                        user ??= ClientUser.Sid(pipe);
+                        if (host.Registry is { } asked && user is not null)
+                            asked.KeepMove(user, keep.Id);
+                        log?.Invoke($"сторожить на новом месте: {keep.Id}");
+                        SendPrograms(fresh: false);
+                        Send(queue, new DecisionResult(keep.RequestId, true, null));
+                        break;
                     case SkipPrograms skip:
                         user ??= ClientUser.Sid(pipe);
                         Answer(skip.RequestId, "не сторожить " + string.Join(", ", skip.Ids),
@@ -215,6 +232,8 @@ public sealed class PipeServer(
         }
         finally
         {
+            if (host.Registry is not null)
+                host.Registry.Changed -= OnFound;
             _clients.TryRemove(queue, out _);
             queue.Writer.TryComplete();
             if (writer is not null)

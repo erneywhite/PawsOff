@@ -53,6 +53,8 @@ public sealed record ProgramPage
     /// <summary>Отказ отмечен, но PIN ещё не ввели.</summary>
     public bool IsMarked { get; init; }
     public bool NeedsPin { get; init; }
+    public string GuardTitle { get; init; } = "";
+    public string SkipTitle { get; init; } = "";
     public string GuardNote { get; init; } = "";
     public string SkipNote { get; init; } = "";
     public IReadOnlyList<Fact> Facts { get; init; } = [];
@@ -67,9 +69,10 @@ public sealed record SkipItem(string Id, string Name);
 /// <param name="guard">Попросить службу сторожить программу.</param>
 /// <param name="askSkip">Спросить PIN и снять охрану со всех отмеченных.</param>
 /// <param name="search">Попросить службу поискать заново.</param>
+/// <param name="keep">Согласиться, что программа переехала.</param>
 public sealed class ProgramsViewModel(
     Func<string, Task<GuardActionResult>>? guard = null, Action<IReadOnlyList<SkipItem>>? askSkip = null,
-    Action? search = null, TimeProvider? time = null) : ViewModelBase
+    Action? search = null, TimeProvider? time = null, Func<string, Task<GuardActionResult>>? keep = null) : ViewModelBase
 {
     private const string Unknown = "Unknown", Harmless = "Harmless";
     private static readonly TimeSpan SearchEvery = TimeSpan.FromMinutes(1);
@@ -97,7 +100,10 @@ public sealed class ProgramsViewModel(
     public int SkippedCount => Skipped.Count;
     public bool IsLoading => _list is null;
 
-    /// <summary>Программы, про которые человек ещё ничего не решил.</summary>
+    /// <summary>Переехавшие программы: новое место уже сторожу, но человек ещё не ответил.</summary>
+    public IReadOnlyList<SkipItem> Moved { get; private set; } = [];
+
+    /// <summary>Программы, про которые человек ещё ничего не решил, переехавшие первыми.</summary>
     public IReadOnlyList<SkipItem> Undecided { get; private set; } = [];
 
     public bool HasMarked => _marked.Count > 0;
@@ -182,13 +188,17 @@ public sealed class ProgramsViewModel(
     public async Task GuardAsync(string id)
     {
         // Папка ещё закрыта, а человек передумал: службу спрашивать не о чем.
-        if (_marked.Remove(id) && Card(id)?.Choice == ProgramChoice.Guard || Card(id)?.Choice == ProgramChoice.Guard)
+        var unmarked = _marked.Remove(id);
+        var act = guard;
+        if (Card(id) is { Choice: ProgramChoice.Guard } card)
+            act = card.Move is not null && !unmarked ? keep : null;
+        if (act is null)
         {
             Build();
             return;
         }
 
-        if (_busy is not null || guard is null)
+        if (_busy is not null)
         {
             Build();
             return;
@@ -196,7 +206,7 @@ public sealed class ProgramsViewModel(
 
         (_busy, _failed) = (id, null);
         Build();
-        var result = await guard(id);
+        var result = await act(id);
         _busy = null;
         if (!result.Success)
             _failed = (id, ProblemText(result.Error));
@@ -251,7 +261,8 @@ public sealed class ProgramsViewModel(
     {
         var programs = _list?.Programs ?? [];
         var others = _list?.Others ?? [];
-        Undecided = [.. programs.Where(p => p is { Choice: ProgramChoice.Undecided, CanChoose: true } && !_marked.Contains(p.Id))
+        Moved = [.. programs.Where(p => p.Move is not null && !_marked.Contains(p.Id)).Select(p => new SkipItem(p.Id, Name(p.Id)))];
+        Undecided = [.. Moved, .. programs.Where(p => p is { Choice: ProgramChoice.Undecided, CanChoose: true } && !_marked.Contains(p.Id))
             .Select(p => new SkipItem(p.Id, Name(p.Id)))];
         Skipped = [.. programs.Where(p => p.Choice == ProgramChoice.Skip).Select(p => new SkippedRow(p.Id, Name(p.Id), IconOf(p),
             p.Since is { } since ? Loc.F("Programs_Since", since.ToLocalTime().ToString("M", Loc.Culture)) : ""))];
@@ -304,7 +315,7 @@ public sealed class ProgramsViewModel(
         }
 
         string Mark(ProgramCard p) => _marked.Contains(p.Id) ? Loc.T("Programs_NeedsPin")
-            : p.Choice == ProgramChoice.Guard ? "" : p.CanChoose ? Loc.T("Programs_Undecided") : Loc.T("Programs_NoLogin");
+            : p.Move is not null ? Loc.T("Programs_Undecided") : p.Choice == ProgramChoice.Guard ? "" : p.CanChoose ? Loc.T("Programs_Undecided") : Loc.T("Programs_NoLogin");
         string LockOf(ProgramCard p) => _marked.Contains(p.Id) || p.Choice != ProgramChoice.Guard ? ""
             : IsClosed(p) ? "closed" : "open";
     }
@@ -320,14 +331,17 @@ public sealed class ProgramsViewModel(
         var problem = state is { Status: not ProtectionStatus.Protected } ? state.Problem : null;
         var waits = state is { Status: ProtectionStatus.Off, Problem: GuardProblem.Running };
         var bad = state is { Status: not ProtectionStatus.Protected };
+        var moved = card.Move is not null && !marked;
         var facts = new List<Fact>();
         if (_failed is { } failed && failed.Id == card.Id)
             facts.Add(new(Loc.T("Detail_Problem"), failed.Text));
-        else if (problem is not null)
+        else if (problem is not null && !(moved && waits))
             facts.Add(new(Loc.T("Detail_Problem"), ProblemText(problem)));
         facts.Add(new(Loc.T("Detail_Risk"), Loc.T("Risk_" + card.Kind)));
         if (card.Places.Count > 0)
             facts.Add(new(Loc.T("Detail_Places"), string.Join('\n', card.Places.Select(EventText.ShortFolder)), IsCode: true));
+        if (card.Move is { } move)
+            facts.Add(new(Loc.T("Detail_Was"), EventText.ShortFolder(move.From), IsCode: true));
         if (card.Unclear is { } unclear)
             facts.Add(new(Loc.T("Detail_Unclear"), EventText.ShortFolder(unclear), IsCode: true));
         if (card.Publisher is { } publisher)
@@ -343,21 +357,24 @@ public sealed class ProgramsViewModel(
                 : !card.CanChoose ? Loc.T("Page_NoLogin")
                 : _busy == card.Id ? Loc.T("Page_Busy")
                 : marked ? Loc.T("Page_Marked")
+                : moved && (waits || !bad) ? Loc.T(waits ? "Page_MovedOpen" : "Page_Moved")
                 : waits ? Loc.T("Page_Waits")
                 : bad ? Loc.T(state!.Status == ProtectionStatus.Error ? "Page_Failed" : "Page_Open")
                 : guarded ? Loc.T("Page_Guarded")
                 : card.Choice == ProgramChoice.Skip ? Loc.T("Page_Skipped") : Loc.T("Page_Undecided"),
             Say = card.Ready && !card.CanChoose ? Loc.T("Page_NoLoginSay") : "",
             HasChoice = card.CanChoose,
-            IsGuard = (guarded || _busy == card.Id) && !marked,
+            GuardTitle = Loc.T(card.Move is null ? "Programs_Guard" : "Move_Keep"),
+            SkipTitle = Loc.T(card.Move is null ? "Programs_Skip" : "Move_Back"),
+            IsGuard = (guarded && !moved || _busy == card.Id) && !marked,
             IsSkip = card.Choice == ProgramChoice.Skip && _busy != card.Id || marked,
             IsMarked = marked,
             NeedsPin = card.Choice != ProgramChoice.Skip,
-            GuardNote = Loc.T(marked && guarded ? "Choice_GuardStill" : guarded && !bad ? "Choice_GuardOn" : "Choice_GuardOff"),
-            SkipNote = Loc.T(card.Choice == ProgramChoice.Skip ? "Choice_SkipOn" : marked ? "Choice_SkipMarked" : "Choice_SkipOff"),
+            GuardNote = moved ? Loc.F(waits ? "Move_KeepOpenNote" : "Move_KeepNote", card.Name) : Loc.T(marked && guarded ? "Choice_GuardStill" : guarded && !bad ? "Choice_GuardOn" : "Choice_GuardOff"),
+            SkipNote = moved ? Loc.T(waits ? "Move_BackOpenNote" : "Move_BackNote") : Loc.T(card.Choice == ProgramChoice.Skip ? "Choice_SkipOn" : marked ? "Choice_SkipMarked" : "Choice_SkipOff"),
             Facts = facts,
             Tail = card.Ready ? "" : Loc.T("Page_SoonTail"),
-            HasPaw = guarded && !bad && !marked && !HasBar,
+            HasPaw = guarded && !bad && !marked && !moved && !HasBar,
         };
     }
 

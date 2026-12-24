@@ -75,6 +75,27 @@ public sealed class WinFspGuard : IGuard
     /// <summary>Все папки, на месте которых может стоять наша ссылка, и те, что ещё не вернулись, тоже.</summary>
     public IReadOnlyList<string> Places => [.. _vaults.Where(v => v.Config.Stage != VaultStage.Taking).Select(v => v.Config.ViewPath)];
 
+    /// <summary>Чьи папки под охраной: SID пользователя и имена его программ.</summary>
+    public ILookup<string, string> Owners => _vaults.Where(IsWanted).ToLookup(v => v.Config.UserSid, v => v.Config.Id);
+
+    /// <summary>Чем запускают то, что под охраной.</summary>
+    public IReadOnlyList<string> Exes => [.. _vaults.Where(IsWanted).Select(v => v.Config.Exe)];
+
+    /// <summary>Лежит ли в папке что-нибудь. Пока её не перенесли, смотрим на обычном месте.</summary>
+    public bool HasFiles(string id)
+    {
+        if (_vaults.FirstOrDefault(v => v.Config.Id == id) is not { Config: var config })
+            return false;
+        try
+        {
+            return Directory.EnumerateFileSystemEntries(config.Stage == VaultStage.Taking ? config.ViewPath : config.RealPath).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public GuardSettings Settings { get; }
 
     public IReadOnlyList<ProtectedProgramState> Programs => [.. _vaults.Where(IsWanted).Select(State)];

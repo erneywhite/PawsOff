@@ -272,7 +272,46 @@ public class WindowTests
         Loc.Use("ru");
         StretchWindow(guard, full);
         Toasts(application);
+        Moves(application);
     });
+
+    /// <summary>Алерт о переезде на всех шагах и страница той же программы на вкладке.</summary>
+    private static void Moves(Application application)
+    {
+        var problems = new List<string>();
+        foreach (var (theme, language, name) in new[] { ("Dark", "ru", "Telegram Desktop"), ("Light", "en", "Telegram Desktop"), ("Dark", "ru", "SMX Panel Configuration and Update Utility") })
+        {
+            application.Resources.MergedDictionaries[0] = Dictionary("Look." + theme);
+            Loc.Use(language);
+            var suffix = $"{language}{(name.Length > 20 ? "-long" : "")}";
+            foreach (var step in Enum.GetValues<MoveStep>())
+            {
+                var model = MoveModelTests.At(step, name);
+                Assert.Equal(step, model.Step);
+                var window = new MoveWindow(model);
+                Render(window, $"move-{suffix}-{step}");
+                problems.AddRange(Cut((FrameworkElement)window.Content).Select(text => $"{suffix} {step}: {text}"));
+                window.ForceClose();
+            }
+
+            foreach (var open in new[] { false, true })
+            {
+                var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
+                var list = MoveModelTests.List(name, open);
+                main.Reset(list.Guarded, new GuardSettings());
+                main.SetPrograms(list);
+                Assert.Equal(open ? "Partial" : "Moved", main.State);
+                main.Catalog.ShowTrouble();
+                Assert.Equal("new", main.Catalog.Page!.Id);
+                var window = new MainWindow(main);
+                ((System.Windows.Controls.TabControl)window.FindName("Tabs")).SelectedIndex = 1;
+                Render(window, $"move-{suffix}-page{(open ? "-open" : "")}");
+            }
+        }
+
+        Loc.Use("ru");
+        Assert.True(problems.Count == 0, string.Join('\n', problems.Distinct()));
+    }
 
     /// <summary>Все виды уведомлений в обеих темах и на обоих языках, в том числе с длинными именами.</summary>
     private static void Toasts(Application application)
@@ -597,6 +636,7 @@ public class WindowTests
         public void Start() { }
         public void FindPrograms() { }
         public Task<GuardActionResult> GuardProgramAsync(string id) => Task.FromResult(GuardActionResult.Ok);
+        public Task<GuardActionResult> KeepMoveAsync(string id) => Task.FromResult(GuardActionResult.Ok);
         public Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths) => Task.FromResult(GuardActionResult.Ok);
         public Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public void Dispose() { }

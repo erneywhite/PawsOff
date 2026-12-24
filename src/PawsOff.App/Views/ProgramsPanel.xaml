@@ -229,14 +229,14 @@
                                             </Grid.ColumnDefinitions>
                                             <v:Option x:Name="GuardOption" Style="{StaticResource OptionStyle}" Margin="4,0" IsChecked="{Binding Page.IsGuard, Mode=OneWay}"
                                                       Tag="{Binding Page.GuardNote, Mode=OneWay}" Click="OnGuard"
-                                                      AutomationProperties.Name="{app:T Programs_Guard}" AutomationProperties.HelpText="{Binding Page.GuardNote, Mode=OneWay}">
-                                                <TextBlock LineHeight="20" FontWeight="Medium" Text="{app:T Programs_Guard}" />
+                                                      AutomationProperties.Name="{Binding Page.GuardTitle, Mode=OneWay}" AutomationProperties.HelpText="{Binding Page.GuardNote, Mode=OneWay}">
+                                                <TextBlock LineHeight="20" FontWeight="Medium" Text="{Binding Page.GuardTitle, Mode=OneWay}" />
                                             </v:Option>
                                             <v:Option x:Name="SkipOption" Grid.Column="1" Style="{StaticResource OptionStyle}" Margin="4,0" IsChecked="{Binding Page.IsSkip, Mode=OneWay}"
                                                       IsWaiting="{Binding Page.IsMarked, Mode=OneWay}" Tag="{Binding Page.SkipNote, Mode=OneWay}" Click="OnSkip"
-                                                      AutomationProperties.Name="{app:T Programs_Skip}" AutomationProperties.HelpText="{Binding Page.SkipNote, Mode=OneWay}">
+                                                      AutomationProperties.Name="{Binding Page.SkipTitle, Mode=OneWay}" AutomationProperties.HelpText="{Binding Page.SkipNote, Mode=OneWay}">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock LineHeight="20" FontWeight="Medium" Text="{app:T Programs_Skip}" />
+                                                    <TextBlock LineHeight="20" FontWeight="Medium" Text="{Binding Page.SkipTitle, Mode=OneWay}" />
                                                     <Border Margin="8,0,0,0" Padding="4,0" VerticalAlignment="Center" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Look.Muted}"
                                                             Visibility="{Binding Page.NeedsPin, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
                                                         <TextBlock FontSize="11" LineHeight="14" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" Foreground="{DynamicResource Look.Text2}" Text="PIN" />

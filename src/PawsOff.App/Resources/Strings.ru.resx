@@ -573,4 +573,37 @@
   <data name="Steal_PasswordManager" xml:space="preserve"><value>все пароли</value></data>
   <data name="Steal_Remote" xml:space="preserve"><value>пароли от серверов</value></data>
   <data name="Steal_Developer" xml:space="preserve"><value>ключи и токены</value></data>
+  <data name="Move_Window" xml:space="preserve"><value>Программа сменила папку</value></data>
+  <data name="Move_Title" xml:space="preserve"><value>сменил папку с данными</value></data>
+  <data name="Move_NoteLocked" xml:space="preserve"><value>Новую папку я уже закрыл от других</value></data>
+  <data name="Move_NoteOpen" xml:space="preserve"><value>Он запущен, поэтому новую папку пока не закрыть</value></data>
+  <data name="Move_NoteRestart" xml:space="preserve"><value>Выключаю его, потом сразу запущу снова</value></data>
+  <data name="Move_NoteStuck" xml:space="preserve"><value>Он не вышел. Выйди из него сам</value></data>
+  <data name="Move_NoteSelf" xml:space="preserve"><value>Жду, пока выйдешь из него</value></data>
+  <data name="Move_NoteFail" xml:space="preserve"><value>Новую папку закрыть не получилось</value></data>
+  <data name="Move_Was" xml:space="preserve"><value>Было</value></data>
+  <data name="Move_Now" xml:space="preserve"><value>Стало</value></data>
+  <data name="Move_WasGone" xml:space="preserve"><value>охраняю, но данных там больше нет</value></data>
+  <data name="Move_WasLeft" xml:space="preserve"><value>охраняю, прежние данные ещё там</value></data>
+  <data name="Move_NowOpen" xml:space="preserve"><value>нашёл в {0}, ещё не закрыл</value></data>
+  <data name="Move_NowLocked" xml:space="preserve"><value>закрыта, пускаю только саму программу</value></data>
+  <data name="Move_Keep" xml:space="preserve"><value>Сторожить здесь</value></data>
+  <data name="Move_KeepNote" xml:space="preserve"><value>Папка останется закрытой, пускать буду только {0}</value></data>
+  <data name="Move_KeepOpenNote" xml:space="preserve"><value>Закрою папку, как только {0} выйдет. До этого её может прочитать любая программа</value></data>
+  <data name="Move_RestartNote" xml:space="preserve"><value>Выключу его, поставлю охрану на новую папку и запущу снова. Несохранённое сначала сохрани</value></data>
+  <data name="Move_Back" xml:space="preserve"><value>Вернуть как было</value></data>
+  <data name="Move_BackNote" xml:space="preserve"><value>Сниму охрану с новой папки. Её сможет прочитать любая программа</value></data>
+  <data name="Move_BackOpenNote" xml:space="preserve"><value>Новую папку закрывать не буду. Её сможет прочитать любая программа</value></data>
+  <data name="Move_Again" xml:space="preserve"><value>Попробовать ещё раз</value></data>
+  <data name="Move_Ready" xml:space="preserve"><value>Готово</value></data>
+  <data name="Move_Later" xml:space="preserve"><value>Решу потом</value></data>
+  <data name="Move_Hint" xml:space="preserve"><value>Я мог и ошибиться, поэтому решаешь ты. Если закроешь это окно, папка останется под охраной, а вопрос будет ждать в «Программах».</value></data>
+  <data name="Move_HintOpen" xml:space="preserve"><value>Можешь выйти из {0} и сам: папку закрою сразу после этого, а вопрос будет ждать в «Программах».</value></data>
+  <data name="Move_HintRestart" xml:space="preserve"><value>Если {0} спросит, сохранить ли что-то, ответь ему.</value></data>
+  <data name="Move_HintDone" xml:space="preserve"><value>{0} снова запущен, пускаю к папке только его.</value></data>
+  <data name="State_Moved" xml:space="preserve"><value>сторож ждёт твоего решения</value></data>
+  <data name="Tip_Moved" xml:space="preserve"><value>Решить, сторожить ли {0} на новом месте</value></data>
+  <data name="Page_Moved" xml:space="preserve"><value>Данные переехали, новое место уже закрыл</value></data>
+  <data name="Page_MovedOpen" xml:space="preserve"><value>Данные переехали, закрою, когда программа выйдет</value></data>
+  <data name="Detail_Was" xml:space="preserve"><value>Где были раньше</value></data>
 </root>

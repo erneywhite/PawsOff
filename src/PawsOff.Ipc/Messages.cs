@@ -19,6 +19,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GuardProgram), "guardProgram")]
 [JsonDerivedType(typeof(SkipPrograms), "skipPrograms")]
 [JsonDerivedType(typeof(AddPlaces), "addPlaces")]
+[JsonDerivedType(typeof(KeepMove), "keepMove")]
 [JsonDerivedType(typeof(Programs), "programs")]
 [JsonDerivedType(typeof(PinAnswer), "pinAnswer")]
 [JsonDerivedType(typeof(Welcome), "welcome")]
@@ -46,6 +47,8 @@ public sealed record GuardProgram(int RequestId, string Id) : IpcMessage;
 public sealed record SkipPrograms(int RequestId, IReadOnlyList<string> Ids, string Pin) : IpcMessage;
 /// <summary>Копии данных, которые окно нашло на дисках. Служба проверяет каждую сама. Перед ответом приходит новый список программ.</summary>
 public sealed record AddPlaces(int RequestId, IReadOnlyList<string> Paths) : IpcMessage;
+/// <summary>Программа переехала, и человек согласен сторожить её на новом месте. Отказ это <see cref="SkipPrograms"/> с PIN.</summary>
+public sealed record KeepMove(int RequestId, string Id) : IpcMessage;
 
 // Служба → приложение.
 public sealed record Welcome : IpcMessage;

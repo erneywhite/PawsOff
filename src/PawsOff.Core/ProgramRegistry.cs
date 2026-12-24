@@ -18,7 +18,14 @@ public sealed record ProgramCard(
 {
     /// <summary>Есть что решать: программа поддержана и данные на месте.</summary>
     public bool CanChoose => Choice != ProgramChoice.Undecided || Ready && Places.Count > 0;
+
+    /// <summary>Программа сменила папку, я взял новую под охрану сам и жду, что скажет человек.</summary>
+    public DataMove? Move { get; init; }
 }
+
+/// <param name="Id">Карточка нового места.</param>
+/// <param name="Left">В прежней папке данные ещё есть: программа могла и не переехать, а завести вторые.</param>
+public sealed record DataMove(string Id, string From, string To, DateTimeOffset Found, bool Left);
 
 /// <param name="Guarded">Состояние охраны на тот же миг: после «не сторожить» программа отсюда исчезает.</param>
 public sealed record ProgramList(
@@ -36,6 +43,12 @@ public sealed record ProgramChoices
 
     /// <summary>Копии, найденные обходом дисков: обычный поиск в эти папки не заглядывает. Ключ: SID пользователя.</summary>
     public Dictionary<string, List<KnownPlace>> Places { get; init; } = [];
+
+    /// <summary>Папки, которые человеку уже показывали. Всё, чего тут нет, появилось позже. Ключ: SID пользователя.</summary>
+    public Dictionary<string, List<string>> Seen { get; init; } = [];
+
+    /// <summary>Переезды, о которых человек ещё не ответил. Ключ: SID пользователя.</summary>
+    public Dictionary<string, List<DataMove>> Moves { get; init; } = [];
 }
 
 /// <param name="Id">Программа из каталога.</param>
@@ -45,11 +58,15 @@ public sealed record KnownPlace(string Id, string Path);
 /// <param name="scan">Поиск для пользователя с этим SID, занимает секунды.</param>
 /// <param name="recognize">Чьи данные лежат в папке; null, если ничьи или эта папка не того пользователя.</param>
 /// <param name="held">Папки, на месте которых сейчас стоит наша ссылка.</param>
+/// <param name="hasData">Остались ли данные в папке, которую сторожим под этим именем.</param>
 public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<string, ScanResult> scan, Func<IReadOnlyList<string>>? held = null, TimeProvider? time = null,
-    Func<string, string, CatalogEntry?>? recognize = null)
+    Func<string, string, CatalogEntry?>? recognize = null, Func<string, bool>? hasData = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private const int MostPlaces = 200;
+
+    /// <summary>Перепроверка нашла у пользователя новое. Его SID.</summary>
+    public event Action<string>? Changed;
 
     private readonly Lock _gate = new();
     private readonly Dictionary<string, ScanResult> _scans = [];
@@ -121,8 +138,104 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
         return scan with { Found = found };
     }
 
+    /// <summary>
+    /// Поискать заново и закрыть папку, в которую переехала охраняемая программа. Человека спросим после: пока
+    /// он думает, данные были бы открыты.
+    /// </summary>
+    /// <param name="own">Что под охраной у этого пользователя: чужая папка о его переезде не говорит.</param>
+    public void Check(string user, IReadOnlyCollection<string> own)
+    {
+        var cards = Get(user, fresh: true).Programs;
+        ProgramCard[] fresh;
+        lock (_gate)
+        {
+            // Первый раз сравнивать не с чем: всё, что нашлось, видно на вкладке «Программы».
+            var first = !_choices.Seen.ContainsKey(user);
+            fresh = first ? [] : [.. cards.Where(c => c.CanChoose && c.Choice == ProgramChoice.Undecided && c.Places.Any(p => !IsSeen(user, p)))];
+            if (first)
+                Remember(user, cards);
+        }
+
+        foreach (var card in fresh)
+            Take(user, card, own);
+        if (fresh.Length > 0)
+            Changed?.Invoke(user);
+    }
+
+    private void Take(string user, ProgramCard card, IReadOnlyCollection<string> own)
+    {
+        var place = card.Places[0];
+        var program = BaseId(card.Id, place);
+        var before = guard.Programs.Where(g => own.Contains(g.Id) && BaseId(g.Id, g.DataPath) == program).OrderBy(g => g.Id.Length).FirstOrDefault();
+        lock (_gate)
+        {
+            Remember(user, [card]);
+            // Копию с дисков программа не открывала. Чужой профиль и папку без примет recognize не признает.
+            if (before is null || card.Places.Count != 1 || IsFromDrives(user, place) || recognize is not null && recognize(user, place)?.Id != program)
+                return;
+            // На один вопрос за раз: иначе подставными папками можно завалить человека алертами.
+            var moves = Moves(user);
+            if (moves.Any(m => BaseId(m.Id, m.To) == program))
+                return;
+            // Вопрос записываем раньше охраны: закрыть папку и промолчать нельзя.
+            _choices.Moves[user] = [.. moves, new(card.Id, before.DataPath, place, _time.GetUtcNow(), hasData?.Invoke(before.Id) ?? true)];
+            Save();
+        }
+
+        if (Add(user, card.Id) is { Success: true })
+            return;
+        // Не вышло: программа остаётся нерешённой, и об этом говорит шапка.
+        lock (_gate)
+            Forget(user, [card.Id]);
+    }
+
+    /// <summary>Человек согласен сторожить на новом месте.</summary>
+    public void KeepMove(string user, string id)
+    {
+        lock (_gate)
+            Forget(user, [id]);
+    }
+
+    private List<DataMove> Moves(string user) => _choices.Moves.TryGetValue(user, out var moves) ? moves : [];
+
+    private void Forget(string user, IReadOnlyCollection<string> ids)
+    {
+        if (Moves(user).RemoveAll(m => ids.Contains(m.Id)) > 0)
+            Save();
+    }
+
+    private bool IsSeen(string user, string place) => _choices.Seen.TryGetValue(user, out var seen) && seen.Any(s => Same(s, place));
+
+    private bool IsFromDrives(string user, string place) => _choices.Places.TryGetValue(user, out var known) && known.Any(k => Same(k.Path, place));
+
+    private void Remember(string user, IEnumerable<ProgramCard> cards)
+    {
+        var places = cards.Where(c => c.Ready).SelectMany(c => c.Places).Where(p => !IsSeen(user, p)).ToArray();
+        if (places.Length == 0 && _choices.Seen.ContainsKey(user))
+            return;
+        _choices.Seen[user] = [.. (_choices.Seen.GetValueOrDefault(user) ?? []).Concat(places).TakeLast(MostPlaces)];
+        Save();
+    }
+
     /// <summary>Под охрану можно без PIN. Если программа открыта, папка закроется, когда из неё выйдут.</summary>
     public GuardActionResult Guard(string user, string id)
+    {
+        var result = Add(user, id);
+        if (result.Success)
+        {
+            lock (_gate)
+            {
+                // Человек выбирает, глядя на список: всё, что в нём есть, он видел.
+                if (_scans.TryGetValue(user, out var scan))
+                    Remember(user, Build(user, scan).Programs);
+                Forget(user, [id]);
+            }
+        }
+
+        return result;
+    }
+
+    private GuardActionResult Add(string user, string id)
     {
         if (Get(user, fresh: false).Programs.FirstOrDefault(p => p.Id == id) is not { } card)
             return new(false, GuardProblem.Unknown);
@@ -149,6 +262,7 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             // Сначала выбор на диск: если снять охрану не выйдет, программа останется закрытой, а не забытой.
             foreach (var place in cards.SelectMany(c => c.Places))
                 _choices.Skipped[Key(user, place)] = _time.GetUtcNow();
+            Moves(user).RemoveAll(m => ids.Contains(m.Id));
             Save();
             // Пока папка была закрыта, поиск мог её не видеть: старый список тут уже не годится.
             _scans.Remove(user);
@@ -193,13 +307,14 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
                 DateTimeOffset? since = _choices.Skipped.TryGetValue(Key(user, place), out var when) ? when : null;
                 var choice = state is not null ? ProgramChoice.Guard : since is not null || links.Any(l => Same(l, place)) ? ProgramChoice.Skip : ProgramChoice.Undecided;
                 cards.Add(new(id, entry.Name, entry.Kind, entry.Level, true, i > 0 || stray || IsCopy(id, place), entry.Publisher, ExeFor(f, place), [place],
-                    i == 0 ? f.Unclear : null, choice, choice == ProgramChoice.Skip ? since : null));
+                    i == 0 ? f.Unclear : null, choice, choice == ProgramChoice.Skip ? since : null)
+                    { Move = choice == ProgramChoice.Guard ? Moves(user).FirstOrDefault(m => m.Id == id) : null });
             }
         }
 
         // Программу могли удалить или переставить, а папка всё ещё под охраной: из списка она пропасть не должна.
         foreach (var g in guarded.Where(g => cards.All(c => c.Id != g.Id)))
-            cards.Add(new(g.Id, g.Name, g.Kind, ProtectionLevel.Must, true, IsCopy(g.Id, g.DataPath), g.ExpectedPublisher, null, [g.DataPath], null, ProgramChoice.Guard, null));
+            cards.Add(new(g.Id, g.Name, g.Kind, ProtectionLevel.Must, true, IsCopy(g.Id, g.DataPath), g.ExpectedPublisher, null, [g.DataPath], null, ProgramChoice.Guard, null) { Move = Moves(user).FirstOrDefault(m => m.Id == g.Id) });
         return new(cards, found.Others, guarded);
     }
 
@@ -220,6 +335,8 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
         $"{id}-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(place.ToUpperInvariant())))[..8]}";
 
     private static bool IsCopy(string id, string place) => id.LastIndexOf('-') is > 0 and var dash && CopyId(id[..dash], place) == id;
+
+    private static string BaseId(string id, string place) => IsCopy(id, place) ? id[..id.LastIndexOf('-')] : id;
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

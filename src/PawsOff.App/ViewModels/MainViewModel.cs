@@ -164,7 +164,7 @@ public sealed class MainViewModel : ViewModelBase
             var open = Programs.Count(p => !p.IsClosed);
             return open > waits ? closed ? "Partial" : "Off"
                 : open > 0 ? closed ? "Partial" : "Setup"
-                : closed ? HasPending ? "Pending" : Catalog.Undecided.Count > 0 ? "New" : "On"
+                : closed ? HasPending ? "Pending" : Catalog.Moved.Count > 0 ? "Moved" : Catalog.Undecided.Count > 0 ? "New" : "On"
                 : Catalog.Undecided.Count > 0 ? "Setup" : "Empty";
         }
     }
@@ -187,7 +187,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public string StateText => Loc.T("State_" + State);
 
-    public string HeadTip => State != "New" ? Loc.T("Tip_" + State)
+    public string HeadTip => State == "Moved" ? Loc.F("Tip_Moved", Catalog.Moved[0].Name) : State != "New" ? Loc.T("Tip_" + State)
         : Catalog.Undecided is [var one] ? Loc.F("Tip_New", one.Name) : Loc.F("Tip_NewMany", Catalog.Undecided.Count);
 
     public string HeadName => $"{Loc.T("AppName")}, {StateText}. {HeadTip}";
