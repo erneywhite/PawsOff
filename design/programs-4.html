@@ -316,8 +316,10 @@ button.gh:hover{background:var(--hover)}
 @keyframes w-veil{from{opacity:0}}
 @keyframes w-peek{from{transform:translateY(330px)}}
 @keyframes w-wave{0%{transform:rotate(0)}22%{transform:rotate(-18deg)}44%{transform:rotate(10deg)}66%{transform:rotate(-18deg)}84%{transform:rotate(-5deg)}100%{transform:rotate(-10deg)}}
-.hi.bye{animation:w-bye .36s ease-in both}
-@keyframes w-bye{35%{opacity:1}to{opacity:0;transform:translate(-20px,-14px) scale(1.12)}}
+/* Лапа с приветствия и лапа на фоне одна и та же: перелёт считает fly() */
+.fly .lit{animation:none}.fly .wt>*{animation-delay:.2s}.fly .rows>*{animation-delay:calc(var(--i,0)*45ms + 280ms)}.fly .scroll>.rows~*{animation:w-row .24s .42s cubic-bezier(.2,.8,.3,1) both}
+.leave,.leave *{animation:none!important;pointer-events:none}
+.flypaw{position:absolute;z-index:6;left:0;top:0;width:360px;height:360px;overflow:visible;transform-origin:0 0;fill:#FFC31A;pointer-events:none}
 body:not(.mv) .bye{display:none}
 .hintpin{color:var(--text2);font-size:13px;line-height:18px;padding:0 16px}
 .wz .wt{flex:none;padding:10px 16px 12px;border-bottom:1px solid var(--rule)}
@@ -604,7 +606,7 @@ class App{
   const f7=op.length&&!re?`<button class="btn" style="margin-right:auto" data-key="skip" data-act="skip">${L("Не сейчас","Not now")}</button>${is("self").length?"":`<button class="btn" data-key="self" data-act="selfClose">${L(many?"Выйду из них сам":"Выйду из него сам",many?"I'll quit them myself":"I'll quit it myself")}</button><button class="btn pri" data-key="wn" data-act="restart">${is("stuck").length?L("Попробовать ещё раз","Try again"):many?L("Перезапустить все","Restart all"):L("Перезапустить ","Restart ")+esc(nm(op[0]))}</button>`}`:`<span class="dim cut">${re?L("Выключаю, ставлю охрану, запускаю снова","Quitting, locking, starting again"):""}</span><button class="btn pri" data-key="wn" data-act="wzNext" ${re?"disabled":""}>${nx}</button>`;
   const lit=n,bright=w=="7"&&end&&!wt&&!none,was=this.was||0,go=this.go;this.go="";this.was=lit;
   const bg=`<div class="wpaw ${bright?"full":""}" aria-hidden="true"><svg viewBox="43 38 360 360"><g class="fingers">${[0,1,2,3,4].map(i=>`<g transform="translate(${F[i][1]} ${F[i][2]})"><path style="--k:${i}" class="${i<lit?"on":""} ${i+1==lit&&lit>was?"lit":i==lit&&lit<was?"unlit":""}" d="${F[i][0]}"/></g>`).join("")}</g><path class="${lit>5?"on":""} ${lit==6&&was<6?"lit":lit==5&&was>5?"unlit":""}" fill-rule="evenodd" d="${PALM}"/></svg></div>`,hi=c=>`<div class="hi ${c}" aria-hidden="true">${paw()}</div>`;
-  return `<div class="veil"><div class="wz ${go?"go-"+go:""} ${w=="2"?"busy":""}" role="dialog" aria-modal="true" aria-labelledby="wzt"><div class="wh"><span class="logo">${paw()}</span><span class="nm">${L("Настройка Pawsoff","Pawsoff setup")}</span>${n?`<span class="dim">${L(`Шаг ${n} из 7`,`Step ${n} of 7`)}</span>`:""}<button class="x" aria-label="${L("Закрыть настройку","Close setup")}" data-key="wx" data-act="wzQuit">${cross}</button></div>${n?bg:hi("")}${n==1&&go=="next"?hi("bye"):""}${n?`<div class="wt"><h3 id="wzt">${T}</h3>${S?`<p ${n==7?'role="status"':""}>${S}</p>`:""}</div>`:""}${n==7?body:`<div class="scroll" data-sc="w">${body}</div>`}<div class="wf">${n==7?f7:foot}</div></div></div>`}
+  return `<div class="veil"><div class="wz ${go?"go-"+go:""} ${w=="2"?"busy":""}" role="dialog" aria-modal="true" aria-labelledby="wzt"><div class="wh"><span class="logo">${paw()}</span><span class="nm">${L("Настройка Pawsoff","Pawsoff setup")}</span>${n?`<span class="dim">${L(`Шаг ${n} из 7`,`Step ${n} of 7`)}</span>`:""}<button class="x" aria-label="${L("Закрыть настройку","Close setup")}" data-key="wx" data-act="wzQuit">${cross}</button></div>${n?bg:hi("")}${n?`<div class="wt"><h3 id="wzt">${T}</h3>${S?`<p ${n==7?'role="status"':""}>${S}</p>`:""}</div>`:""}${n==7?body:`<div class="scroll" data-sc="w">${body}</div>`}<div class="wf">${n==7?f7:foot}</div></div></div>`}
 
  /* Действия */
  kset(i,v){const k=KEYS(40)[i];this.kst={...Object.fromEntries(Object.entries(this.kst||{}).filter(x=>x[1]!="ask")),[k.id]:v};return i}
@@ -648,20 +650,45 @@ class App{
   if(!e)return this.close();this.dlg.err=e;this.render();["p0","p1","p2"].forEach((k,i)=>this.el.querySelector(`[data-key=${k}]`).value=v[i]);this.el.querySelector(`[data-key=${!v[0]?"p0":weak(v[1])?"p1":"p2"}]`).select()}
  sety(id){this.get(id).dec="yes";this.render()}
  setn(id){this.get(id).dec="no";this.render()}
+ /* Куда на экране попадает контур лапы: место блока, его поворот и размер. По двум таким матрицам одна лапа переезжает на место другой */
+ pawAt(){const d=this.el.querySelector(".wz>.hi,.wz>.wpaw");if(!d||P.anim!="1")return null;
+  const m=e=>{const c=getComputedStyle(e),o=c.transformOrigin.split(" ").map(parseFloat);return new DOMMatrix().translate(o[0],o[1]).multiply(new DOMMatrix(c.transform=="none"?"":c.transform)).translate(-o[0],-o[1])};
+  return {d,s:d.firstElementChild,m:new DOMMatrix().translate(d.offsetLeft,d.offsetTop).multiply(m(d)).multiply(m(d.firstElementChild)).scale(d.offsetWidth/360)}}
+ fly(from){const to=this.pawAt();if(!from||!to)return;
+  const back=new DOMMatrix().translate(to.d.offsetLeft,to.d.offsetTop).inverse(),x=m=>({transform:back.multiply(m).scale(360/to.d.offsetWidth).toString(),transformOrigin:"0 0"}),o={duration:640,easing:"cubic-bezier(.3,0,.15,1)"};
+  this.el.querySelector(".wz").classList.add("fly");to.s.animate([x(from.m),x(to.m)],o);
+  to.s.querySelectorAll("path").forEach((e,i)=>{const end=getComputedStyle(e).fill,start=from.fill[i];e.animate(this.wiz=="1"&&!i?[{fill:start},{fill:getComputedStyle(e).getPropertyValue("--paw-hot"),offset:.7},{fill:end}]:[{fill:start},{fill:end}],{duration:640,easing:"ease-out"})})}
+ grab(){const a=this.pawAt();if(a)a.fill=[...a.s.querySelectorAll("path")].map(e=>getComputedStyle(e).fill);return a}
+ /* Выход. home: карточка тает, лапа становится большой лапой на вкладке «Охрана», а если там её нет, улетает в значок в шапке. Иначе лапа прячется вместе с карточкой */
+ leave(home){const a=this.grab();if(!a)return this.render();
+  const v=this.el.querySelector(".veil"),w=v.querySelector(".wz"),at=new DOMMatrix().translate(w.offsetLeft+w.clientLeft,w.offsetTop+w.clientTop).multiply(a.m),g=v.cloneNode(true),top=v.querySelector(".scroll")?.scrollTop||0;
+  this.render();const win=this.el.querySelector(".win");g.classList.add("leave");g.inert=true;g.setAttribute("aria-hidden","true");g.querySelectorAll("[id],[data-key]").forEach(e=>{e.removeAttribute("id");e.removeAttribute("data-key")});
+  win.append(g);if(g.querySelector(".scroll"))g.querySelector(".scroll").scrollTop=top;
+  const card=g.querySelector(".wz"),f=(e,k,o)=>e.animate(k,{fill:"both",...o});
+  if(!home){f(g.querySelector(".hi svg,.wpaw svg"),[{transform:getComputedStyle(g.querySelector(".hi svg,.wpaw svg")).transform},{transform:"translateY(110%)"}],{duration:240,easing:"ease-in"});f(card,[{},{opacity:0,transform:"translateY(18px)"}],{duration:200,delay:120});f(g,[{},{opacity:0}],{duration:220,delay:120}).onfinish=()=>g.remove();return}
+  g.querySelector(".wpaw")?.remove();
+  const b=win.getBoundingClientRect(),big=win.querySelector(".bigpaw"),goal=big&&big.getBoundingClientRect().width?big:win.querySelector(".head .tile svg"),tile=goal==big?null:goal.closest(".tile"),q=goal.getBoundingClientRect(),low=tile?0:Math.max(0,(q.bottom-goal.parentElement.getBoundingClientRect().bottom)/q.height*100),s=a.s.cloneNode(true);
+  s.setAttribute("class","flypaw");s.removeAttribute("style");win.append(s);
+  s.querySelectorAll("path").forEach((e,i)=>f(e,[{fill:a.fill[i]},{fill:"#FFC31A"}],{duration:200}));
+  f(card,[{},{opacity:0,transform:"scale(.97)"}],{duration:260});f(g,[{},{opacity:0}],{duration:320}).onfinish=()=>g.remove();
+  if(tile)f(tile,[{opacity:0,transform:"scale(.5)"},{opacity:1,transform:"scale(1.18)",offset:.55},{opacity:1,transform:"none"}],{duration:300,delay:500,easing:"ease-out"});
+  if(!tile)f(big,[{opacity:0},{opacity:0}],{duration:540,fill:"none"});
+  f(s,[{clipPath:"inset(-60% -60% -60% -60%)",transform:at.toString()},{clipPath:`inset(-60% -60% ${low}% -60%)`,transform:new DOMMatrix().translate(q.left-b.left-win.clientLeft,q.top-b.top-win.clientTop).scale(q.width/360).toString()}],{duration:540,easing:"cubic-bezier(.5,0,.2,1)"}).onfinish=()=>s.remove()}
  wzNext(){const o=["0","1","2","2d","3","4","5","6","6c","7"],i=o.indexOf(this.wiz);
   if(this.wiz=="5"){const [a,b]=["p1","p2"].map(k=>this.el.querySelector(`[data-key=${k}]`).value);this.werr=pinErr(a,b);if(this.werr){this.render();["p1","p2"].forEach((k,i)=>this.el.querySelector(`[data-key=${k}]`).value=[a,b][i]);return this.el.querySelector(weak(a)?"[data-key=p1]":"[data-key=p2]").select()}}
   if(this.wiz=="6c"){const v=this.el.querySelector("[data-key=rk]").value.replace(/[\s-]/g,"").toUpperCase();if(v!="7K2M9XQ4C0TWH8VN3JRAE5ZD1BGS"){this.werr=L("Ключ не совпал. Вставь все 7 групп или вернись назад и сохрани его ещё раз.","The key does not match. Paste all 7 groups, or go back and save it again.");this.focus="rk";return this.render()}}
   this.werr="";
   const none=!this.guarded().length,wt=this.guarded().filter(p=>["open","stuck","self","left","fail"].includes(this.o[p.id])||this.o[p.id]=="wait"&&OPENED.includes(p.id));
-  if(this.wiz=="7"){this.wiz=null;this.state=none?"Empty":wt.length?"Partial":"On";this.tab=none?"programs":"guard";this.focus=none?"head":"row";return this.render()}
-  this.go="next";this.wiz=o[i+1];if(this.wiz=="7"){this.o={};this.q=null;this.guarded().forEach(p=>this.o[p.id]="wait")}this.focus={5:"p1","6c":"rk",2:"wb"}[this.wiz]||"wn";if(this.wiz=="2")this.pc=0;this.render();if(this.wiz=="2")this.search();if(this.wiz=="7"&&this.guarded().length)setTimeout(()=>this.lock(),P.anim=="1"?260:0)}
+  if(this.wiz=="7"){this.wiz=null;this.state=none?"Empty":wt.length?"Partial":"On";this.tab=none?"programs":"guard";this.focus=none?"head":"row";return this.leave(1)}
+  const from=this.wiz=="0"?this.grab():null;
+  this.go="next";this.wiz=o[i+1];if(this.wiz=="7"){this.o={};this.q=null;this.guarded().forEach(p=>this.o[p.id]="wait")}this.focus={5:"p1","6c":"rk",2:"wb"}[this.wiz]||"wn";if(this.wiz=="2")this.pc=0;this.render();this.fly(from);if(this.wiz=="2")this.search();if(this.wiz=="7"&&this.guarded().length)setTimeout(()=>this.lock(),P.anim=="1"?260:0)}
  hello(){this.wiz="0";this.quit="0";this.was=0;this.go="open";this.focus="wn";this.render()}
- wzBack(){const o={"1":"0","2":"1","2d":"1","3":"2d","4":"3","5":"4","6":"5","6c":"6"};this.go="prev";this.werr="";this.wiz=o[this.wiz];this.focus="wn";this.render()}
+ wzBack(){const o={"1":"0","2":"1","2d":"1","3":"2d","4":"3","5":"4","6":"5","6c":"6"};const from=this.wiz=="1"?this.grab():null;this.go="prev";this.werr="";this.wiz=o[this.wiz];this.focus="wn";this.render();this.fly(from)}
  /* На седьмом шаге PIN и ключ уже действуют, крестик просто закрывает мастер */
  wzQuit(){if(this.wiz=="7"){this.guarded().forEach(p=>{if(["open","stuck","self"].includes(this.o[p.id]))this.o[p.id]="left"});return this.wzNext()}this.quit="ask";this.focus="qn";this.render()}
  quitNo(){this.quit="0";this.focus="wn";this.render()}
- quitYes(){this.quit="closed";this.state="Setup";this.tab="guard";this.focus="resume";this.render()}
- resume(){this.quit="0";this.focus="wn";this.render()}
+ quitYes(){this.quit="closed";this.state="Setup";this.tab="guard";this.focus="resume";this.leave()}
+ resume(){this.quit="0";this.go="open";this.focus="wn";this.render()}
  confirm(){this.back0="confirm";this.dlg={t:"pin"};this.focus="pin";this.render()}
  undo(){this.back0="undo";this.dlg={t:"pin",id:"undo"};this.focus="pin";this.render()}
  go(t){this.tab=t;this.render()}
