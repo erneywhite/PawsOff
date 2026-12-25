@@ -68,7 +68,6 @@ internal static class Processes
     public static bool IsSame(string path, string exe, IReadOnlyList<string> masks) =>
         string.Equals(path, exe, StringComparison.OrdinalIgnoreCase) || masks.Any(m => ExeMask.Matches(m, path));
 
-    /// <summary>Открыта ли сейчас программа из этого файла, другая её версия или помощник: он тоже держит файлы.</summary>
     /// <summary>Командные строки всех процессов программы, какие удалось прочитать.</summary>
     public static IReadOnlyList<string> CommandLines(string exe, IReadOnlyList<string> masks)
     {
@@ -87,7 +86,11 @@ internal static class Processes
         return lines;
     }
 
-    public static bool IsRunning(string exe, IReadOnlyList<string> masks)
+    /// <summary>Открыта ли сейчас программа из этого файла, другая её версия или помощник: он тоже держит файлы.</summary>
+    public static bool IsRunning(string exe, IReadOnlyList<string> masks) => Running(exe, masks).Any();
+
+    /// <summary>Пути открытых процессов программы.</summary>
+    public static IEnumerable<string> Running(string exe, IReadOnlyList<string> masks)
     {
         var names = masks.Append(exe).Select(m => Path.GetFileNameWithoutExtension(m)).Distinct(StringComparer.OrdinalIgnoreCase);
         foreach (var process in names.SelectMany(n => System.Diagnostics.Process.GetProcessesByName(n)))
@@ -96,11 +99,9 @@ internal static class Processes
             using (var handle = Open(process.Id, Native.ProcessQueryLimited))
             {
                 if (!handle.IsInvalid && ImagePath(handle) is { } path && IsSame(path, exe, masks))
-                    return true;
+                    yield return path;
             }
         }
-
-        return false;
     }
 
     /// <summary>Номер процесса → номер родителя.</summary>

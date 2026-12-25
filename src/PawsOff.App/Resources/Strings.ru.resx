@@ -662,6 +662,17 @@
   <data name="Reason_Decoy" xml:space="preserve"><value>Читали приманку: в ней нет твоих данных, обычным программам там делать нечего</value></data>
   <data name="Toast_Loses" xml:space="preserve"><value>{0} теряет входы</value></data>
   <data name="Problem_Loses" xml:space="preserve"><value>Браузер включил у себя защиту, с которой моя пока не уживается. Входы на сайты могут пропасть, когда он закроется. Пока это так, лучше перестань сторожить этот браузер.</value></data>
+  <data name="Discord_Old" xml:space="preserve"><value>{0} (старый клиент)</value></data>
+  <data name="Detail_Client" xml:space="preserve"><value>Какой Discord сейчас</value></data>
+  <data name="Client_Old" xml:space="preserve"><value>старый клиент</value></data>
+  <data name="Client_Open" xml:space="preserve"><value>{0}, запущен</value></data>
+  <data name="Client_Quit" xml:space="preserve"><value>{0}, не запущен</value></data>
+  <data name="Detail_WhyOld" xml:space="preserve"><value>Зачем сторожу и это</value></data>
+  <data name="Client_WhyOld" xml:space="preserve"><value>Discord у тебя уже обновился до Phoenix, но в этой папке мог остаться вход от старого клиента. С ним могут зайти в твой аккаунт, поэтому её я тоже закрываю. Phoenix сюда заглядывает при запуске, его я пускаю.</value></data>
+  <data name="Client_Loose" xml:space="preserve"><value>Это старый клиент Discord. Его скрипты может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу. В новом клиенте, Phoenix, таких скриптов нет. Если Discord предложит перейти на него, соглашайся.</value></data>
+  <data name="Client_LooseLeft" xml:space="preserve"><value>Старый клиент ещё лежит на диске. Любая программа может подменить его скрипты, запустить его и через него добраться до этой папки. С Phoenix так не выйдет.</value></data>
+  <data name="Problem_RunningAs" xml:space="preserve"><value>Сейчас запущена программа {0}, она держит и эти файлы. Выйди из неё, и я сразу закрою папку.</value></data>
+  <data name="Problem_StaleAs" xml:space="preserve"><value>Меня перезапускали, пока была открыта программа {0}. Новые входы и настройки в ней могут не сохраниться. Выйди из неё и открой заново.</value></data>
   <data name="Detail_Loose" xml:space="preserve"><value>Слабое место</value></data>
   <data name="Problem_Loose" xml:space="preserve"><value>Браузер поставлен только для тебя, и его файлы может подменить любая программа. Тогда он сам отдаст ей входы и пароли, а я этого не замечу. Надёжнее переустановить его для всех пользователей. Когда будешь удалять старый, не соглашайся удалить данные браузера, иначе пропадут закладки и пароли.</value></data>
   <data name="Programs_NoSignature" xml:space="preserve"><value>Не могу охранять: нет подписи</value></data>

@@ -82,13 +82,16 @@ internal sealed class ProgramIdentity
         return [.. keys.Where(k => StartOf(k) < since && IsAlive(k))];
     }
 
-    internal static bool IsAlive(string key)
+    internal static bool IsAlive(string key) => PathOf(key) is not null;
+
+    /// <summary>Откуда запущен этот процесс; null, если он уже вышел.</summary>
+    internal static string? PathOf(string key)
     {
         if (!int.TryParse(key.AsSpan(0, Math.Max(0, key.IndexOf(':'))), out var pid))
-            return false;
+            return null;
         using var process = Processes.Open(pid, Native.ProcessQueryLimited);
         // У вышедшего, чей описатель ещё кто-то держит, время запуска есть, а пути уже нет.
-        return !process.IsInvalid && Processes.StartTime(process) == StartOf(key) && Processes.ImagePath(process) is not null;
+        return !process.IsInvalid && Processes.StartTime(process) == StartOf(key) ? Processes.ImagePath(process) : null;
     }
 
     private static long StartOf(string key) => long.TryParse(key.AsSpan(key.IndexOf(':') + 1), out var start) ? start : long.MaxValue;

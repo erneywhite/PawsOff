@@ -662,6 +662,17 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Reason_Decoy" xml:space="preserve"><value>Read a decoy: it holds none of your data, and ordinary programs have no business there</value></data>
   <data name="Toast_Loses" xml:space="preserve"><value>{0} is losing logins</value></data>
   <data name="Problem_Loses" xml:space="preserve"><value>The browser turned on a protection of its own that doesn't work with mine yet. Site logins may be lost when it closes. For now it's better to stop guarding this browser.</value></data>
+  <data name="Discord_Old" xml:space="preserve"><value>{0} (old client)</value></data>
+  <data name="Detail_Client" xml:space="preserve"><value>Which Discord you have</value></data>
+  <data name="Client_Old" xml:space="preserve"><value>old client</value></data>
+  <data name="Client_Open" xml:space="preserve"><value>{0}, running</value></data>
+  <data name="Client_Quit" xml:space="preserve"><value>{0}, not running</value></data>
+  <data name="Detail_WhyOld" xml:space="preserve"><value>Why I guard this too</value></data>
+  <data name="Client_WhyOld" xml:space="preserve"><value>Your Discord has already moved to Phoenix, but a sign-in from the old client may still be in this folder. It could be used to get into your account, so I lock this one too. Phoenix looks in here when it starts, and I let it.</value></data>
+  <data name="Client_Loose" xml:space="preserve"><value>This is the old Discord client. Any program can swap its scripts, and then it will hand over your sign-in itself without me noticing. The new client, Phoenix, has no such scripts. If Discord offers to switch to it, say yes.</value></data>
+  <data name="Client_LooseLeft" xml:space="preserve"><value>The old client is still on the disk. Any program can swap its scripts, launch it and get to this folder through it. Phoenix does not have this problem.</value></data>
+  <data name="Problem_RunningAs" xml:space="preserve"><value>{0} is running and holds these files too. Quit it and I will lock the folder right away.</value></data>
+  <data name="Problem_StaleAs" xml:space="preserve"><value>I was restarted while {0} was running. New sign-ins and settings in it may not be saved. Quit it and open it again.</value></data>
   <data name="Detail_Loose" xml:space="preserve"><value>Weak spot</value></data>
   <data name="Problem_Loose" xml:space="preserve"><value>The browser is installed only for you, so any program can replace its files. It would then hand over logins and passwords itself, and I wouldn't notice. It's safer to reinstall it for all users. When you uninstall the old one, don't agree to delete browsing data, or you'll lose bookmarks and passwords.</value></data>
   <data name="Programs_NoSignature" xml:space="preserve"><value>Can't guard: not signed</value></data>

@@ -360,10 +360,13 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
             if (IsRestarting)
                 return Loc.T("Wiz_GuardRestart");
             if (IsAsking)
-                return OpenRows is [var one] ? Loc.F("Wiz_GuardOpenOne", one.Name) : Loc.T("Wiz_GuardOpenMany");
+                return OpenNames is [var one] ? Loc.F("Wiz_GuardOpenOne", one) : Loc.T("Wiz_GuardOpenMany");
             return Loc.T(!IsEnd ? "Wiz_GuardRun" : DoneCount == 0 ? "Wiz_GuardOff" : DoneCount < Rows.Count ? "Wiz_GuardPartly" : "Wiz_GuardOn");
         }
     }
+
+    // Phoenix держит и папку старого Discord, а выйти надо один раз.
+    private string[] OpenNames => [.. OpenRows.Select(r => _states.GetValueOrDefault(r.Id)?.OpenAs ?? r.Name).Distinct()];
 
     private string GuardNote
     {
@@ -373,7 +376,7 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
                 return Loc.T("Wiz_GuardNoneNote");
             if (!IsAsking)
                 return Loc.F("Wiz_Count", DoneCount, Rows.Count) + (HasStamp ? ". " + Loc.T("Wiz_Decoys") + " " + Loc.T("Wiz_Safe") : "");
-            var many = OpenRows.Length > 1 ? "Many" : "One";
+            var many = OpenNames.Length > 1 ? "Many" : "One";
             return Loc.T((Rows.Any(r => r.State == OpState.Stuck) ? "Wiz_StuckNote" : Rows.Any(r => r.State == OpState.Self) ? "Wiz_SelfNote"
                 : CanRestart ? "Wiz_AskNote" : "Wiz_SelfNote") + many);
         }

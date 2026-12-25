@@ -40,7 +40,7 @@ The name is written Pawsoff. In folders, services and the repository it is spell
 | Program | Notes |
 | --- | --- |
 | Telegram Desktop | including extra copies of its data found on your drives |
-| Discord | the regular client |
+| Discord | the old client. Weaker protection: any program can swap its scripts without being noticed |
 | Discord Phoenix | needs an extra start option. Pawsoff explains the change and asks before making it, and you sign in once more |
 | Google Chrome, Microsoft Edge, Mozilla Firefox, Brave, Opera, Vivaldi | |
 | Steam | both the login and the interface scripts are guarded: only Steam itself can change them. Does not work under guard with debugging of its built-in browser turned on |

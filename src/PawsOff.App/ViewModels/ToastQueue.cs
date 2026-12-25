@@ -264,12 +264,12 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
             _stale.Remove(state.Id);
             TrimStale();
         }
-        else if (_stale.TryAdd(state.Id, (state.Name, false)))
+        else if (_stale.TryAdd(state.Id, (state.OpenAs ?? state.Name, false)))
         {
             _hadTurn.Remove(nameof(StaleToast));
             if (Current is StaleToast shown)
             {
-                _stale[state.Id] = (state.Name, true);
+                _stale[state.Id] = (state.OpenAs ?? state.Name, true);
                 Show(MakeStale([.. shown.Ids, state.Id]), ToastChange.Refreshed);
             }
             else
@@ -773,7 +773,7 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
     private StaleToast MakeStale(IEnumerable<string> ids)
     {
         string[] left = [.. ids.Where(_stale.ContainsKey)];
-        return new(left, [.. left.Select(id => _stale[id].Name)]);
+        return new(left, [.. left.Select(id => _stale[id].Name).Distinct()]);
     }
 
     private static bool IsDue(Failure f) => f.Age >= RepairTime;

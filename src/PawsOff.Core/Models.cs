@@ -64,6 +64,12 @@ public sealed record ProtectedProgramState(
     /// <summary>Программа открыта с тех пор, как стража не было: её файлы остались в прошлом томе, и новое в них не попадает.</summary>
     public bool Stale { get; init; }
 
+    /// <summary>
+    /// Как называется программа, которая сейчас держит эти файлы, если это не она сама. Phoenix при запуске заходит и в
+    /// папку старого Discord: без этого человека просили бы перезапустить обоих.
+    /// </summary>
+    public string? OpenAs { get; init; }
+
     /// <summary>Сетевой процесс браузера сидит в песочнице, до тома она не дотягивается, и входы на сайты пропадут.</summary>
     public bool LosesLogins { get; init; }
 

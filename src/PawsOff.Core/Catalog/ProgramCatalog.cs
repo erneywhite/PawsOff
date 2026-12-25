@@ -105,6 +105,17 @@ public static class ProgramCatalog
     /// <summary>Когда каталог последний раз проверяли и меняли. Менять вместе с programs.json, её видит человек.</summary>
     public static readonly DateOnly Date = new(2026, 12, 25);
 
+    /// <summary>
+    /// Чьи это процессы на самом деле, если пускаем мы их и в чужую папку. Один exe подходит нескольким записям, когда новая
+    /// программа читает данные старой; тогда он принадлежит той, у которой своих мест меньше.
+    /// </summary>
+    /// <returns>null, если это сама программа, или открыто сразу несколько разных.</returns>
+    public static string? OpenAs(string id, IEnumerable<string> paths, ProfileEnvironment profile, IReadOnlyList<CatalogEntry> catalog)
+    {
+        var owners = paths.Select(path => catalog.Where(e => e.Exe.Any(t => profile.Expand(t) is { } mask && ExeMask.Matches(mask, path))).MinBy(e => e.Exe.Count)).Distinct().ToArray();
+        return owners is [{ } owner] && owner.Id != id && catalog.FirstOrDefault(e => e.Id == id) is { } own && owner.Exe.All(own.Exe.Contains) ? owner.Name : null;
+    }
+
     public static IReadOnlyList<CatalogEntry> Load()
     {
         var families = LoadFamilies();

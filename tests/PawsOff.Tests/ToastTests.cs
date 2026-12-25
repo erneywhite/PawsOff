@@ -90,6 +90,18 @@ public class ToastTests
         Assert.Equal(["DISCORD", "FIREFOX"], Assert.IsType<StaleToast>(_queue.Current).Names);
     }
 
+    // Открыт один Phoenix, а папок у него две: своя и старого Discord.
+    [Fact]
+    public void Program_that_holds_two_folders_is_asked_to_restart_once()
+    {
+        _queue.Stale(Stale("discord") with { OpenAs = "PHOENIX" });
+        _queue.Stale(Stale("phoenix"));
+
+        var toast = Assert.IsType<StaleToast>(_queue.Current);
+        Assert.Equal(["PHOENIX"], toast.Names);
+        Assert.Equal(["discord", "phoenix"], toast.Ids);
+    }
+
     private static ProtectedProgramState Stale(string id, bool stale = true) => State(id, ProtectionStatus.Protected) with { Stale = stale };
 
     [Fact]

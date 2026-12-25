@@ -149,9 +149,9 @@ public sealed class MainViewModel : ViewModelBase
             if (program.Status != ProtectionStatus.Off)
                 fields.Add(new(Loc.T("Detail_Denials"), Loc.F("Denials_Week", denials)));
             if (program.Problem is { } problem)
-                fields.Add(new(Loc.T("Detail_Problem"), ProgramsViewModel.ProblemText(problem)));
+                fields.Add(new(Loc.T("Detail_Problem"), ProgramsViewModel.ProblemText(problem, program.OpenAs)));
             else if (program.Stale)
-                fields.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Stale")));
+                fields.Add(new(Loc.T("Detail_Problem"), ProgramsViewModel.StaleText(program)));
             else if (program.LosesLogins)
                 fields.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Loses")));
             else if (program.Loose)

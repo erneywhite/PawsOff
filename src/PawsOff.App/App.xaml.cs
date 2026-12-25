@@ -27,6 +27,8 @@ public partial class App : Application
     private bool _wizardShown;
     private ToastWindow? _toastWindow;
     private PhoenixKeeper? _phoenix;
+    private DiscordClient? _discord;
+    private ProgramList? _found;
     private readonly ToastQueue _toasts = new(NativeWindow.IsScreenBusy, () => TimeSpan.FromMilliseconds(Environment.TickCount64));
     private SafeWindow? _safeWindow;
     private SafeMoveWindow? _safeMove;
@@ -78,7 +80,8 @@ public partial class App : Application
             entry => _alerts!.Reopen(entry),
             Environment.UserName, Environment.MachineName)
         {
-            Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust),
+            Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust,
+                discord: options.Demo ? null : DiscordClient.OnThisComputer),
             Safe = new SafeViewModel(_client.Safe),
         };
         // В демонстрации настоящие ярлыки и реестр не трогаем.
@@ -91,6 +94,8 @@ public partial class App : Application
             }, settings.PhoenixKey, _main.RememberPhoenix);
             var check = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             check.Tick += (_, _) => _ = _phoenix.CheckAsync();
+            _discord = DiscordClient.OnThisComputer();
+            check.Tick += (_, _) => CheckDiscord();
             check.Start();
         }
 
@@ -127,8 +132,9 @@ public partial class App : Application
                 _move.Forget();
             UpdateTray();
         });
-        _client.SnapshotStarted += (programs, guard) => Post(() =>
+        _client.SnapshotStarted += (states, guard) => Post(() =>
         {
+            var programs = states.Select(Named).ToArray();
             _alerts.Clear();
             _main.Reset(programs, guard);
             foreach (var program in programs)
@@ -154,8 +160,9 @@ public partial class App : Application
             if (!options.Demo || options.Wizard)
                 SetUp(access, show: options.Demo || options.FromService);
         });
-        _client.ProgramChanged += program => Post(() =>
+        _client.ProgramChanged += state => Post(() =>
         {
+            var program = Named(state);
             _main.UpdateProgram(program);
             _wizard?.UpdateProgram(program);
             _move.UpdateProgram(program);
@@ -169,8 +176,10 @@ public partial class App : Application
             // Лапа на папке видна, только пока охрана включена. Служба до Проводника не достаёт: она в другом сеансе.
             NativeWindow.RefreshFolder(program.DataPath);
         });
-        _client.ProgramsFound += list => Post(() =>
+        _client.ProgramsFound += found => Post(() =>
         {
+            _found = found;
+            var list = Named(found);
             _main.SetPrograms(list);
             _wizard?.Load(list);
             _move.Load(list);
@@ -715,6 +724,22 @@ public partial class App : Application
         _alertWindow?.ForceClose();
         _moveWindow?.ForceClose();
         base.OnSessionEnding(e);
+    }
+
+    private ProtectedProgramState Named(ProtectedProgramState state) => state with { Name = DiscordClient.NameOf(state.Id, state.Name, _discord) };
+    private ProgramList Named(ProgramList list) => list with { Guarded = [.. list.Guarded.Select(Named)], Programs = [.. list.Programs.Select(p => p with { Name = DiscordClient.NameOf(p.Id, p.Name, _discord) })] };
+
+    // Discord обновили, открыли или закрыли, пока окно на экране.
+    private void CheckDiscord()
+    {
+        var (before, now) = (_discord, DiscordClient.OnThisComputer());
+        if (now == before)
+            return;
+        _discord = now;
+        if (now?.IsPhoenix != before?.IsPhoenix && _found is { } found)
+            _main!.SetPrograms(Named(found));
+        else
+            _main!.Catalog.Redraw();
     }
 
     private void Post(Action action) => Dispatcher.BeginInvoke(DispatcherPriority.Normal, action);

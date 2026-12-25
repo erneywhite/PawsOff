@@ -409,9 +409,10 @@ public sealed class ProtectionTests : IDisposable
         try
         {
             var identity = Identity();
-            Assert.Null(identity.Check(process.Id));
+            // Моды вроде Windhawk вставляют свои dll во все процессы, и отказ из-за них здесь возможен. Проверяем только имя.
+            Assert.NotEqual(DenialReason.OtherProgram, identity.Check(process.Id)?.Reason);
             File.Move(exe, exe + ".old");
-            Assert.Null(identity.Check(process.Id));
+            Assert.NotEqual(DenialReason.OtherProgram, identity.Check(process.Id)?.Reason);
             // Кто пришёл уже под чужим именем, своим не становится.
             Assert.Equal(DenialReason.OtherProgram, Identity().Check(process.Id)!.Reason);
         }

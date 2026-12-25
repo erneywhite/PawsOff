@@ -58,6 +58,7 @@ public sealed class WinFspGuard : IVaultGuard
         public bool HasLogin;
         public IReadOnlyList<string> Survivors = [];
         public long SurvivorsAt;
+        public string? OpenAs;
         public bool Stale, LosesLogins, Loose;
         public long NetworkAt;
     }
@@ -192,7 +193,7 @@ public sealed class WinFspGuard : IVaultGuard
     private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Stale = v.Stale, LosesLogins = v.LosesLogins, Loose = v.Loose };
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Stale = v.Stale, OpenAs = v.Stale || v.Problem == GuardProblem.Running ? v.OpenAs : null, LosesLogins = v.LosesLogins, Loose = v.Loose };
 
     public void Start()
     {
@@ -456,8 +457,8 @@ public sealed class WinFspGuard : IVaultGuard
             else if (!Directory.Exists(config.ViewPath))
                 problem = GuardProblem.NoData;
             // Программа держит файлы открытыми: перенос всё равно бы не прошёл, а она осталась бы без данных.
-            else if (Processes.IsRunning(config.Exe, config.Masks))
-                problem = GuardProblem.Running;
+            else if (Processes.Running(config.Exe, config.Masks).ToArray() is { Length: > 0 } open)
+                (problem, vault.OpenAs) = (GuardProblem.Running, OpenAs(vault, open));
             else
                 VaultTake.Run(config.ViewPath, config.RealPath);
             if (problem is null && Change(vault, VaultStage.Guarded) is not null)
@@ -765,6 +766,9 @@ public sealed class WinFspGuard : IVaultGuard
         Set(vault, vault.Status, vault.Problem, always: true);
     }
 
+    private static string? OpenAs(Vault vault, IEnumerable<string> paths) => UserProfiles.Folder(vault.Config.UserSid) is { } profile
+        ? ProgramCatalog.OpenAs(vault.Config.Id, paths, ProfileEnvironment.For(profile), ProgramCatalog.Load()) : null;
+
     // Одни программы без своих файлов сразу вылетают, другие живут дальше и молча ничего не сохраняют. Первым даём время выйти.
     private void CheckSurvivors(Vault vault)
     {
@@ -774,6 +778,7 @@ public sealed class WinFspGuard : IVaultGuard
         if (vault.Survivors.Count > 0 == vault.Stale)
             return;
         vault.Stale = !vault.Stale;
+        vault.OpenAs = OpenAs(vault, vault.Survivors.Select(ProgramIdentity.PathOf).OfType<string>());
         _log($"{vault.Config.Id}: " + (vault.Stale ? "открыта с прошлого тома, новое может не сохраниться" : "прошлые процессы вышли"));
         Set(vault, vault.Status, vault.Problem, always: true);
     }

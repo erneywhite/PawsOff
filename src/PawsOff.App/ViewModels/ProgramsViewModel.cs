@@ -75,11 +75,12 @@ public sealed record SkipItem(string Id, string Name);
 /// <param name="askSkip">Спросить PIN и снять охрану со всех отмеченных.</param>
 /// <param name="search">Попросить службу поискать заново.</param>
 /// <param name="keep">Согласиться, что программа переехала.</param>
+/// <param name="discord">Какой Discord сейчас стоит.</param>
 /// <param name="askTrust">Спросить PIN и признать плагины своими.</param>
 public sealed class ProgramsViewModel(
     Func<string, Task<GuardActionResult>>? guard = null, Action<IReadOnlyList<SkipItem>>? askSkip = null,
     Action? search = null, TimeProvider? time = null, Func<string, Task<GuardActionResult>>? keep = null,
-    Action<Views.PinRequest>? askTrust = null) : ViewModelBase
+    Action<Views.PinRequest>? askTrust = null, Func<Backend.DiscordClient?>? discord = null) : ViewModelBase
 {
     private const string Unknown = "Unknown", Harmless = "Harmless";
     private static readonly TimeSpan SearchEvery = TimeSpan.FromMinutes(1);
@@ -157,6 +158,9 @@ public sealed class ProgramsViewModel(
         _states = new(states);
         Build();
     }
+
+    /// <summary>Снаружи изменилось то, что написано на странице.</summary>
+    public void Redraw() => Build();
 
     public void Select(string id)
     {
@@ -240,8 +244,11 @@ public sealed class ProgramsViewModel(
     }
 
     /// <summary>Причина словами, если для неё есть строка; остальное приходит от службы готовым текстом.</summary>
-    public static string ProblemText(string? problem) =>
-        problem is null ? Loc.T("Problem_Unknown") : GuardProblem.All.Contains(problem) ? Loc.T("Problem_" + problem) : problem;
+    /// <param name="openAs">См. <see cref="ProtectedProgramState.OpenAs"/>.</param>
+    public static string ProblemText(string? problem, string? openAs = null) =>
+        problem == GuardProblem.Running && openAs is not null ? Loc.F("Problem_RunningAs", openAs) : problem is null ? Loc.T("Problem_Unknown") : GuardProblem.All.Contains(problem) ? Loc.T("Problem_" + problem) : problem;
+
+    public static string StaleText(ProtectedProgramState state) => state.OpenAs is { } name ? Loc.F("Problem_StaleAs", name) : Loc.T("Problem_Stale");
 
     private ProgramCard? Card(string? id) => _list?.Programs.FirstOrDefault(p => p.Id == id);
     private string Name(string id) => _names.GetValueOrDefault(id, id);
@@ -353,9 +360,11 @@ public sealed class ProgramsViewModel(
         if (_failed is { } failed && failed.Id == card.Id)
             facts.Add(new(Loc.T("Detail_Problem"), failed.Text));
         else if (problem is not null && !(moved && waits))
-            facts.Add(new(Loc.T("Detail_Problem"), ProblemText(problem)));
+            facts.Add(new(Loc.T("Detail_Problem"), ProblemText(problem, state?.OpenAs)));
         if (state is { Stale: true, Status: ProtectionStatus.Protected })
-            facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Stale")));
+            facts.Add(new(Loc.T("Detail_Problem"), StaleText(state)));
+        if (card.Kind == ProgramKind.Discord && discord?.Invoke() is { } client)
+            facts.AddRange(client.Facts(card.Id));
         if (state is { LosesLogins: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Loses")));
         if (card is { IsFork: true, Ready: true })
