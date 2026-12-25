@@ -65,4 +65,6 @@ public sealed class DemoSafe(AccessGate access) : ISafeClient
     public Task<SafeResult> ForbidAsync(string exe) => Task.FromResult(Set(_info with { Programs = [.. _info.Programs.Where(p => p.Exe != exe)] }));
 
     public Task<SafeResult> ForgetAsync(string pin, string key) => WithPin(pin, () => access.CheckRecoveryKey(key) ? Set(SafeInfo.None) : No(SafeProblem.WrongPhrase));
+
+    public Task<SafeResult> RemoveEmptyAsync() => Task.FromResult(Set(SafeInfo.None));
 }

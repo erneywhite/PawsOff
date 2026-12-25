@@ -49,6 +49,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(AllowInSafe), "allowInSafe")]
 [JsonDerivedType(typeof(ForbidInSafe), "forbidInSafe")]
 [JsonDerivedType(typeof(ForgetSafe), "forgetSafe")]
+[JsonDerivedType(typeof(RemoveEmptySafe), "removeEmptySafe")]
 [JsonDerivedType(typeof(SafeAnswer), "safeAnswer")]
 [JsonDerivedType(typeof(SafeNow), "safeNow")]
 [JsonDerivedType(typeof(SafeKnocked), "safeKnocked")]
@@ -103,6 +104,8 @@ public sealed record AllowInSafe(int RequestId, string Pin, string Exe) : IpcMes
 public sealed record ForbidInSafe(int RequestId, string Exe) : IpcMessage;
 /// <summary>Перестать держать сейф, файлы остаются зашифрованными.</summary>
 public sealed record ForgetSafe(int RequestId, string Pin, string Phrase) : IpcMessage;
+/// <summary>Стереть сейф, в котором не осталось файлов.</summary>
+public sealed record RemoveEmptySafe(int RequestId) : IpcMessage;
 
 // Страж → приложение.
 /// <param name="Problem">null, если всё вышло. Имеет смысл, только когда PIN верный.</param>

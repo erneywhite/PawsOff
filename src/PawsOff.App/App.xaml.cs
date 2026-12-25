@@ -31,6 +31,7 @@ public partial class App : Application
     private SafeWindow? _safeWindow;
     private SafeMoveWindow? _safeMove;
     private SafeDamageWindow? _safeDamage;
+    private SafeLeaveWindow? _safeLeave;
     private bool _damageAsked;
     private DateTimeOffset _safeAsked;
 
@@ -498,9 +499,30 @@ public partial class App : Application
                     AskPin(PinWindow.Purpose.SafeProgram, null, subject: dialog.FileName);
                 break;
             case SafeWish.Forget:
-                AskPin(PinWindow.Purpose.SafeForget, null, subject: safe.Info?.Place ?? "");
+                LeaveSafe(safe);
                 break;
         }
+    }
+
+    private void LeaveSafe(SafeViewModel safe)
+    {
+        void Forget() => AskPin(PinWindow.Purpose.SafeForget, null, subject: safe.Info?.Place ?? "");
+        // Папка сейфа не работает: достать из неё сейчас нечего.
+        if (safe.Info is not { Status: not SafeStatus.Error })
+        {
+            Forget();
+            return;
+        }
+
+        if (_safeLeave is null)
+        {
+            _safeLeave = new SafeLeaveWindow(safe, _client!.Safe, SafeLeaveWindow.UsualWhere());
+            _safeLeave.Keeping += Forget;
+            _safeLeave.Closed += (_, _) => _safeLeave = null;
+            _safeLeave.Show();
+        }
+
+        _safeLeave.Activate();
     }
 
     private void AskDamage()

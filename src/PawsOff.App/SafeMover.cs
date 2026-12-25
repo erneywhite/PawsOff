@@ -31,11 +31,17 @@ public sealed record SafeMoveResult(int Files, IReadOnlyList<string> Gone, IRead
 /// диск, читаем копию заново, сверяем и только тогда удаляем исходник, насовсем. Исходник держим открытым от начала до
 /// удаления: ни дописать, ни подменить его за это время нельзя.
 /// </summary>
-/// <param name="target">Папка внутри сейфа.</param>
-public sealed class SafeMover(string target)
+/// <param name="target">Папка внутри сейфа, а в обратную сторону обычная.</param>
+/// <param name="back">
+/// Из сейфа. Папки сливаем с тем, что уже лежит на месте: после обрыва достаточно начать снова, перенесённого в сейфе уже нет.
+/// Недописанную копию человек принял бы за свой файл, поэтому до сверки она лежит под именем <see cref="Part"/>.
+/// </param>
+public sealed class SafeMover(string target, bool back = false)
 {
     // shortcut: мелочи вроде пометки «скачано из интернета» теряем молча; переделать, если том научится хранить потоки.
     private const long SmallStreams = 4096;
+    /// <summary>Одно на папку: оставшееся после обрыва перепишет следующая попытка.</summary>
+    public const string Part = "~pawsoff.part";
     private readonly byte[] _buffer = new byte[1 << 20];
     private readonly List<SafeMoveProblem> _problems = [];
     private long _passed;
@@ -64,7 +70,7 @@ public sealed class SafeMover(string target)
             foreach (var source in sources)
             {
                 ct.ThrowIfCancellationRequested();
-                if (Move(source, OnTarget(() => Free(target, Path.GetFileName(source))), ct))
+                if (Move(source, OnTarget(() => back ? Path.Combine(target, Path.GetFileName(source)) : Free(target, Path.GetFileName(source))), ct))
                     gone.Add(source);
             }
         }
@@ -124,6 +130,8 @@ public sealed class SafeMover(string target)
     {
         // Сначала список: не прочитали его, и пустую папку в сейфе не заводим.
         var inside = Directory.GetFileSystemEntries(from);
+        if (back && File.Exists(to))
+            to = Free(Path.GetDirectoryName(to)!, Path.GetFileName(to));
         OnTarget(() => Directory.CreateDirectory(to));
         var all = true;
         try
@@ -170,6 +178,23 @@ public sealed class SafeMover(string target)
         if (StreamsOf(from) > SmallStreams)
             return Fail(from, SafeMoveTrouble.Streams);
 
+        if (back && Path.Exists(to))
+        {
+            // Прошлый раз прервали между копией и удалением: второй такой же файл не нужен.
+            if (IsSame(source, to, ct))
+            {
+                if (!Remove(source, from, attributes))
+                    return Fail(from, SafeMoveTrouble.Denied);
+                _files++;
+                return true;
+            }
+
+            to = Free(Path.GetDirectoryName(to)!, Path.GetFileName(to));
+        }
+
+        var ready = to;
+        if (back)
+            to = Path.Combine(Path.GetDirectoryName(to)!, Part);
         (_mine, var kept) = (false, false);
         try
         {
@@ -192,6 +217,18 @@ public sealed class SafeMover(string target)
             });
             if (!was.AsSpan().SequenceEqual(now))
                 return Fail(from, SafeMoveTrouble.Mismatch);
+            if (back)
+            {
+                OnTarget(() => File.Move(to, ready));
+                to = ready;
+                // Новое имя должно пережить отключение питания раньше, чем исчезнет исходник.
+                OnTarget(() =>
+                {
+                    using var named = File.OpenHandle(ready, access: FileAccess.ReadWrite);
+                    RandomAccess.FlushToDisk(named);
+                });
+            }
+
             if (!Remove(source, from, attributes))
                 return Fail(from, SafeMoveTrouble.Denied);
             kept = true;
@@ -208,10 +245,25 @@ public sealed class SafeMover(string target)
         return true;
     }
 
+    private bool IsSame(SafeFileHandle source, string other, CancellationToken ct)
+    {
+        try
+        {
+            if (Directory.Exists(other))
+                return false;
+            using var file = File.OpenHandle(other, options: FileOptions.SequentialScan);
+            return RandomAccess.GetLength(file) == RandomAccess.GetLength(source) && Read(source, null, ct).AsSpan().SequenceEqual(Read(file, null, ct));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private byte[] Copy(SafeFileHandle source, string to, CancellationToken ct)
     {
         var length = RandomAccess.GetLength(source);
-        using var copy = OnTarget(() => File.OpenHandle(to, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None));
+        using var copy = OnTarget(() => File.OpenHandle(to, back ? FileMode.Create : FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None));
         _mine = true;
         OnTarget(() => RandomAccess.SetLength(copy, length));
         byte[] hash;
@@ -337,7 +389,7 @@ public sealed class SafeMover(string target)
             || untouchable.Any(p => IsUnder(path, p) || IsUnder(p, path)) || whole.Any(p => IsUnder(p, path)) ? SafeMoveTrouble.System : null;
     }
 
-    private static bool IsUnder(string? path, string? folder) => path is { Length: > 0 } && folder is { Length: > 0 }
+    public static bool IsUnder(string? path, string? folder) => path is { Length: > 0 } && folder is { Length: > 0 }
         && (path.TrimEnd('\\') + '\\').StartsWith(folder.TrimEnd('\\') + '\\', StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Сколько файлов и байт предстоит перенести. По ссылкам не ходим.</summary>

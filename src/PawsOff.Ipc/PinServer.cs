@@ -206,6 +206,9 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 return new(forbid.RequestId, Fine, safe!.Forbid(forbid.Exe));
             case ForgetSafe forget:
                 return WithPin(forget.RequestId, forget.Pin, owner => safe!.Forget(owner, forget.Phrase));
+            case RemoveEmptySafe remove:
+                return new(remove.RequestId, Fine, ClientUser.Sid(pipe) is { } sid && ClientUser.Session(pipe) is { } session
+                    ? safe!.RemoveEmpty(new(sid, session)) : GuardProblem.Unknown);
             default:
                 return null;
         }

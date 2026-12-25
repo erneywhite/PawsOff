@@ -1257,6 +1257,78 @@ public sealed class SafeKeeper : ISafe, IDisposable
         }
     }
 
+    public string? RemoveEmpty(SafeOwner owner)
+    {
+        lock (_gate)
+        {
+            if (_stored is not { } s)
+                return SafeProblem.None;
+            if (owner.Sid != s.UserSid)
+                return SafeProblem.NotYours;
+            try
+            {
+                if (Unwrap(s) is not { } key)
+                    return SafeProblem.NeedPhrase;
+                Close("файлы забрали, сейф убирают");
+                if (_volume is { State: not SafeState.Closed })
+                {
+                    key.Dispose();
+                    return SafeProblem.Busy;
+                }
+
+                using (var store = SafeStore.Open(s.Place, key))
+                {
+                    if (HasFiles(store))
+                        return SafeProblem.HasFiles;
+                }
+
+                DropCheck();
+                _round?.Cancel();
+                Lower();
+                Unlink(s);
+                File.Delete(_file);
+                File.Delete(_file + TwinFile.Copy);
+                (_stored, _checkProblem, _damaged) = (null, null, []);
+                _log("сейф пуст, стираю");
+                Directory.Delete(_copies, recursive: true);
+                SafeStore.Erase(s.Place);
+                // Осталось чужое: папку не трогаем, только возвращаем человеку права.
+                if (Directory.Exists(s.Place))
+                    GiveBack(s);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log("пустой сейф не стёрся: " + ex);
+                // Запись уже убрана: от сейфа остались только пустые папки.
+                return _stored is null ? null : ex is SafeDamagedException ? SafeProblem.Damaged : GuardProblem.NotSaved;
+            }
+            finally
+            {
+                Tell();
+            }
+
+            return null;
+        }
+    }
+
+    // Корзину сейфа за файлы не считаем: человек их уже удалил. Нечитаемое считаем, даже если имя не расшифровалось.
+    private static bool HasFiles(SafeStore store)
+    {
+        var folders = new Stack<string>([""]);
+        while (folders.TryPop(out var folder))
+        {
+            foreach (var node in store.List(folder))
+            {
+                if (!node.IsFolder)
+                    return true;
+                if (folder.Length > 0 || !node.Name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase))
+                    folders.Push(folder.Length == 0 ? node.Name : folder + '\\' + node.Name);
+            }
+        }
+
+        return store.Unreadable.Count > 0;
+    }
+
     /// <summary>Аварийный выход: папка остаётся зашифрованной, человек получает на неё все права, запись о сейфе хранится.</summary>
     /// <returns>Где лежит сейф и что не вышло; null, если сейфа нет.</returns>
     public (string Place, IReadOnlyList<RecoveryProblem> Problems)? Leave()

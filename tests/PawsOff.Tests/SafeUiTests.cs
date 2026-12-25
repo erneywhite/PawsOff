@@ -10,6 +10,7 @@ namespace PawsOff.Tests;
 /// <summary>Страж понарошку: отвечает, что велено, и помнит, о чём просили.</summary>
 internal sealed class SafeClient : ISafeClient
 {
+    public Task<SafeResult> RemoveEmptyAsync() => Task.FromResult(SafeResult.Unavailable);
     public SafeResult Answer { get; set; } = new(new PinResult(PinOutcome.Ok));
     public List<string> Calls { get; } = [];
     public event Action<SafeInfo?>? Changed { add { } remove { } }

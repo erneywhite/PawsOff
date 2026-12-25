@@ -110,6 +110,8 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
     public Task<SafeResult> ForbidAsync(string exe) => AskSafeAsync(id => new ForbidInSafe(id, exe));
     public Task<SafeResult> ForgetAsync(string pin, string key) => AskSafeAsync(id => new ForgetSafe(id, pin, key), LongTimeout);
 
+    public Task<SafeResult> RemoveEmptyAsync() => AskSafeAsync(id => new RemoveEmptySafe(id), LongTimeout);
+
     /// <returns>null, если ответа нет.</returns>
     private async Task<IpcMessage?> SendAsync(Func<int, IpcMessage> message, TimeSpan limit)
     {

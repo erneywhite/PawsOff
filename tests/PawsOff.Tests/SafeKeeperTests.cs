@@ -122,6 +122,7 @@ public sealed class SafeKeeperTests : IDisposable
         public string? Allow(SafeOwner owner, string exe) => Did("allow " + exe);
         public string? Forbid(string exe) => Did("forbid " + exe);
         public string? Forget(SafeOwner owner, string phrase) => Did("forget");
+        public string? RemoveEmpty(SafeOwner owner) => Did("remove empty");
     }
 
     private sealed class Anyone : IClientVerifier

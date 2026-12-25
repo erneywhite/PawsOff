@@ -54,6 +54,8 @@ public static class SafeProblem
         /// <summary>Папку синхронизирует облако: оно пишет в неё само.</summary>
         Cloud = "SafeCloud",
         NotEmpty = "SafeNotEmpty",
+        /// <summary>В сейфе ещё есть файлы, стирать его нельзя.</summary>
+        HasFiles = "SafeHasFiles",
         /// <summary>По этому пути сейфа нет.</summary>
         NotSafe = "SafeNotSafe",
         Damaged = "SafeDamaged",
@@ -95,4 +97,6 @@ public interface ISafe
     string? Forbid(string exe);
     /// <summary>Перестать держать сейф. Файлы остаются зашифрованными на месте, поэтому сначала проверяем фразу.</summary>
     string? Forget(SafeOwner owner, string phrase);
+    /// <summary>Стереть сейф, из которого всё забрали. Есть ли там файлы, страж смотрит сам, поэтому PIN не нужен.</summary>
+    string? RemoveEmpty(SafeOwner owner);
 }

@@ -17,7 +17,7 @@ public sealed record SafeMoveRow(string Path, string Name, string Why = "")
 /// <summary>«Убрать в сейф»: спрашиваем, переносим и рассказываем, что вышло. Всё в одном окне.</summary>
 public partial class SafeMoveWindow : Window
 {
-    private const int Shown = 5, Minutes = 15, KeepMinutes = 3;
+    private const int Shown = 5, Minutes = 15;
 
     private readonly SafeViewModel _safe;
     private readonly Backend.ISafeClient _client;
@@ -28,8 +28,8 @@ public partial class SafeMoveWindow : Window
     private readonly bool _closed;
     private Task<(int Files, long Bytes)> _count = Task.FromResult((0, 0L));
     private SafeMover? _mover;
-    private bool _busy, _over, _extending;
-    private DateTimeOffset _keptAt;
+    private readonly SafeHold _hold;
+    private bool _busy, _over;
 
     /// <summary>Что ушло целиком: об этих местах Windows ещё помнит.</summary>
     public event Action<IReadOnlyList<string>>? Moved;
@@ -37,7 +37,7 @@ public partial class SafeMoveWindow : Window
     /// <param name="first">Человек делает это впервые: рассказать, чего удаление не может.</param>
     public SafeMoveWindow(SafeViewModel safe, Backend.ISafeClient client, IReadOnlyList<string> files, bool first)
     {
-        (_safe, _client, _closed) = (safe, client, safe.Info?.Status != SafeStatus.Open);
+        (_safe, _client, _closed, _hold) = (safe, client, safe.Info?.Status != SafeStatus.Open, new(safe, client));
         string?[] own = [safe.Info?.View, safe.Info?.Place];
         foreach (var file in files)
         {
@@ -203,18 +203,7 @@ public partial class SafeMoveWindow : Window
         Current.Text = EventText.Visible(mover.Current);
         if (_count is { IsCompletedSuccessfully: true, Result.Bytes: > 0 and var bytes })
             Bar.Value = Math.Min(1, mover.Passed / 2.0 / bytes);
-        Keep();
-    }
-
-    // Большое переносится дольше, чем открыт сейф. Дальше своего предела страж без PIN не пустит, тогда остановимся.
-    private async void Keep()
-    {
-        if (_extending || _safe.Info is not { Status: SafeStatus.Open, Until: { } until } || until - DateTimeOffset.Now > TimeSpan.FromMinutes(KeepMinutes)
-            || DateTimeOffset.Now - _keptAt < TimeSpan.FromSeconds(30))
-            return;
-        (_extending, _keptAt) = (true, DateTimeOffset.Now);
-        await _client.ExtendAsync(Minutes);
-        _extending = false;
+        _hold.Keep();
     }
 
     /// <summary>Показать итог.</summary>

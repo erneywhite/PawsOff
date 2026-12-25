@@ -115,6 +115,59 @@ public sealed class SafeMoverTests : IDisposable
     }
 
     [Fact]
+    public void Way_back_goes_on_after_a_break()
+    {
+        var folder = Path.GetDirectoryName(Put("дерево\\a.txt", 100))!;
+        Put("дерево\\внутри\\b.txt", 300_000);
+        Put("дерево\\c.txt", 50);
+        var there = Path.Combine(_safe, "дерево");
+        Directory.CreateDirectory(there);
+        // a: копия готова, исходник удалить не успели. c: имя занято чужим. И хвост оборванной копии.
+        File.Copy(Path.Combine(folder, "a.txt"), Path.Combine(there, "a.txt"));
+        File.WriteAllText(Path.Combine(there, "c.txt"), "чужой");
+        File.WriteAllText(Path.Combine(there, SafeMover.Part), "огрызок");
+
+        var result = new SafeMover(_safe, back: true).Run([folder]);
+        Assert.Equal((3, SafeMoveStop.None), (result.Files, result.Stop));
+        Assert.Empty(result.Problems);
+        Assert.False(Directory.Exists(folder));
+        Assert.Equal(["a.txt", "c (2).txt", "c.txt", "внутри"], Directory.GetFileSystemEntries(there).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("чужой", File.ReadAllText(Path.Combine(there, "c.txt")));
+        Assert.Equal(300_000, new FileInfo(Path.Combine(there, "внутри", "b.txt")).Length);
+    }
+
+    [Fact]
+    public void Erased_safe_leaves_only_what_is_not_ours()
+    {
+        var root = Path.Combine(_safe, "сейф");
+        using (var store = PawsOff.Core.Safe.SafeStore.Create(root, "ключ"))
+            File.SetAttributes(store.DiskOf(store.CreateFolder("папка")), FileAttributes.ReadOnly);
+        File.WriteAllText(Path.Combine(root, "чужое.txt"), "");
+        PawsOff.Core.Safe.SafeStore.Erase(root);
+        Assert.Equal(["чужое.txt"], Directory.GetFileSystemEntries(root).Select(Path.GetFileName));
+        File.Delete(Path.Combine(root, "чужое.txt"));
+        PawsOff.Core.Safe.SafeStore.Erase(root);
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
+    public void Way_back_never_shows_an_unchecked_copy()
+    {
+        var file = Put("a.bin", 1000);
+        var result = new SafeMover(_safe, back: true)
+        {
+            Copied = copy =>
+            {
+                Assert.Equal(SafeMover.Part, Path.GetFileName(copy));
+                File.WriteAllText(copy, "не то");
+            },
+        }.Run([file]);
+        Assert.Equal([new(file, SafeMoveTrouble.Mismatch)], result.Problems);
+        Assert.True(File.Exists(file));
+        Assert.Empty(Directory.GetFileSystemEntries(_safe));
+    }
+
+    [Fact]
     public void Stopping_and_a_closed_safe_leave_the_originals()
     {
         var file = Put("a.txt");

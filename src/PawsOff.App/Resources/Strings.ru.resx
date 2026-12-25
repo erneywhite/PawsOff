@@ -792,6 +792,36 @@
   <data name="SafeDamage_Kept" xml:space="preserve"><value>снова читается или занят, поэтому оставил</value></data>
   <data name="SafeDamage_NotSaved" xml:space="preserve"><value>Спасти ничего не вышло</value></data>
   <data name="SafeDamage_NotSavedNote" xml:space="preserve"><value>Причина рядом с каждым файлом. Если есть целые копии, положи в сейф их.</value></data>
+  <data name="SafeLeave_Title" xml:space="preserve"><value>Убрать сейф?</value></data>
+  <data name="SafeLeave_Note" xml:space="preserve"><value>Что сделать с файлами внутри?</value></data>
+  <data name="SafeLeave_Back" xml:space="preserve"><value>Расшифровать и вернуть</value></data>
+  <data name="SafeLeave_BackNote" xml:space="preserve"><value>Переложу всё в обычную папку, а пустой сейф сотру.</value></data>
+  <data name="SafeLeave_Keep" xml:space="preserve"><value>Оставить зашифрованными</value></data>
+  <data name="SafeLeave_KeepNote" xml:space="preserve"><value>Файлы останутся в {0}. Открыть их можно будет только ключом восстановления, в Pawsoff или Cryptomator.</value></data>
+  <data name="SafeLeave_WhereTitle" xml:space="preserve"><value>Расшифровать файлы</value></data>
+  <data name="SafeLeave_WhereNote" xml:space="preserve"><value>В обычной папке их сможет прочитать любая программа. То, что лежит в корзине сейфа, удалится вместе с ним: нужное верни оттуда заранее.</value></data>
+  <data name="SafeLeave_Where" xml:space="preserve"><value>Куда сложить</value></data>
+  <data name="SafeLeave_Folder" xml:space="preserve"><value>Из сейфа</value></data>
+  <data name="SafeLeave_Cloud" xml:space="preserve"><value>Эту папку синхронизирует OneDrive: расшифрованные файлы уйдут в облако.</value></data>
+  <data name="SafeLeave_BadWhere" xml:space="preserve"><value>Это папка самого сейфа. Выбери другую.</value></data>
+  <data name="SafeLeave_Ok" xml:space="preserve"><value>Расшифровать</value></data>
+  <data name="SafeLeave_Return" xml:space="preserve"><value>Назад</value></data>
+  <data name="SafeLeave_Runs" xml:space="preserve"><value>Расшифровываю файлы</value></data>
+  <data name="SafeLeave_RunNote" xml:space="preserve"><value>Файл уходит из сейфа, только когда копия сверена. Можно остановить в любой момент и продолжить потом.</value></data>
+  <data name="SafeLeave_Erasing" xml:space="preserve"><value>Стираю пустой сейф…</value></data>
+  <data name="SafeLeave_Done" xml:space="preserve"><value>Сейфа больше нет, файлы у тебя</value></data>
+  <data name="SafeLeave_Taken" xml:space="preserve"><value>Файлы у тебя, но сейф не стёрся</value></data>
+  <data name="SafeLeave_Part" xml:space="preserve"><value>В сейфе ещё остались файлы</value></data>
+  <data name="SafeLeave_Files" xml:space="preserve"><value>Расшифровал файлов: {0}. Они в {1}.</value></data>
+  <data name="SafeLeave_Rest" xml:space="preserve"><value>Остальные лежат в сейфе, как и раньше.</value></data>
+  <data name="SafeLeave_Unread" xml:space="preserve"><value>испорчен. В настройках нажми «Проверить», потом «Что делать»: спасу, что читается</value></data>
+  <data name="SafeLeave_StopAsked" xml:space="preserve"><value>Остановлено. Начнёшь снова, продолжу с того же места.</value></data>
+  <data name="SafeLeave_StopFull" xml:space="preserve"><value>На диске кончилось место. Освободи его или выбери папку на другом диске, и я продолжу.</value></data>
+  <data name="SafeLeave_StopSafe" xml:space="preserve"><value>Не могу писать в эту папку. Выбери другую, и я продолжу.</value></data>
+  <data name="SafeLeave_StopClosed" xml:space="preserve"><value>Сейф закрылся. Начнёшь снова, продолжу с того же места.</value></data>
+  <data name="SafeLeave_Again" xml:space="preserve"><value>Продолжить</value></data>
+  <data name="SafeLeave_Show" xml:space="preserve"><value>Показать папку</value></data>
+  <data name="SafeProblem_SafeHasFiles" xml:space="preserve"><value>В сейфе ещё есть файлы, поэтому я его не стёр. Если их не видно, нажми «Проверить» в настройках: возможно, они испорчены.</value></data>
   <data name="Safe_Programs" xml:space="preserve"><value>Программы, которым открыт сейф</value></data>
   <data name="Safe_ProgramsNote" xml:space="preserve"><value>Проводник заходит в открытый сейф всегда, остальные только из этого списка</value></data>
   <data name="Safe_Add" xml:space="preserve"><value>Добавить</value></data>

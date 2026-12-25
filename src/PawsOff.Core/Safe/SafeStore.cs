@@ -120,6 +120,37 @@ public sealed class SafeStore : IDisposable
         }
     }
 
+    /// <summary>Стереть с диска всё, что завёл сейф. Чужое, если оно тут есть, остаётся вместе с папкой.</summary>
+    public static void Erase(string root)
+    {
+        // Первым ключ: без него остальное уже не сейф, даже если нас прервут.
+        foreach (var file in Directory.GetFiles(root).Where(f => IsOurs(Path.GetFileName(f))))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+            File.Delete(file);
+        }
+
+        var data = Path.Combine(root, "d");
+        if (Directory.Exists(data))
+        {
+            // Папки «только чтение» Windows не удаляет.
+            foreach (var entry in Directory.EnumerateFileSystemEntries(data, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+            {
+                if (File.GetAttributes(entry) is var was && was.HasFlag(FileAttributes.ReadOnly))
+                    File.SetAttributes(entry, was & ~FileAttributes.ReadOnly);
+            }
+        }
+
+        if (Directory.Exists(data))
+            Directory.Delete(data, recursive: true);
+        if (!Directory.EnumerateFileSystemEntries(root).Any())
+            Directory.Delete(root);
+    }
+
+    // Рядом с ключом лежат его запасные копии с тем же началом имени.
+    private static bool IsOurs(string name) => name.Equals(SafeInfo.ReadMe, StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith(SafeKey.FileName, StringComparison.OrdinalIgnoreCase) || name.StartsWith(SafeKey.ConfigName, StringComparison.OrdinalIgnoreCase);
+
     /// <param name="path">Через «\», без «\» в начале; корень это пустая строка.</param>
     public SafeNode? Find(string path)
     {

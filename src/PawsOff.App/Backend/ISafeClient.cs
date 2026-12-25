@@ -29,4 +29,6 @@ public interface ISafeClient
     Task<SafeResult> ForbidAsync(string exe);
     /// <summary>Перестать держать сейф: файлы остаются зашифрованными на месте.</summary>
     Task<SafeResult> ForgetAsync(string pin, string key);
+    /// <summary>Стереть сейф, в котором не осталось файлов.</summary>
+    Task<SafeResult> RemoveEmptyAsync();
 }

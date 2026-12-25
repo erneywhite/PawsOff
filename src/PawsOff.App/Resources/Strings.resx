@@ -792,6 +792,36 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="SafeDamage_Kept" xml:space="preserve"><value>it can be read again or is in use, so I left it</value></data>
   <data name="SafeDamage_NotSaved" xml:space="preserve"><value>Nothing could be saved</value></data>
   <data name="SafeDamage_NotSavedNote" xml:space="preserve"><value>The reason is next to each file. If you have intact copies, put them in the safe instead.</value></data>
+  <data name="SafeLeave_Title" xml:space="preserve"><value>Remove the safe?</value></data>
+  <data name="SafeLeave_Note" xml:space="preserve"><value>What should happen to the files inside?</value></data>
+  <data name="SafeLeave_Back" xml:space="preserve"><value>Decrypt and return the files</value></data>
+  <data name="SafeLeave_BackNote" xml:space="preserve"><value>I will move everything to an ordinary folder and delete the empty safe.</value></data>
+  <data name="SafeLeave_Keep" xml:space="preserve"><value>Leave them encrypted</value></data>
+  <data name="SafeLeave_KeepNote" xml:space="preserve"><value>The files stay in {0}. They can only be opened with the recovery key, in Pawsoff or Cryptomator.</value></data>
+  <data name="SafeLeave_WhereTitle" xml:space="preserve"><value>Decrypt the files</value></data>
+  <data name="SafeLeave_WhereNote" xml:space="preserve"><value>In an ordinary folder any program can read them. Files in the safe's Recycle Bin will be deleted with the safe: restore what you need first.</value></data>
+  <data name="SafeLeave_Where" xml:space="preserve"><value>Folder for the files</value></data>
+  <data name="SafeLeave_Folder" xml:space="preserve"><value>From the safe</value></data>
+  <data name="SafeLeave_Cloud" xml:space="preserve"><value>OneDrive syncs this folder: the decrypted files will go to the cloud.</value></data>
+  <data name="SafeLeave_BadWhere" xml:space="preserve"><value>This folder belongs to the safe. Pick another one.</value></data>
+  <data name="SafeLeave_Ok" xml:space="preserve"><value>Decrypt</value></data>
+  <data name="SafeLeave_Return" xml:space="preserve"><value>Back</value></data>
+  <data name="SafeLeave_Runs" xml:space="preserve"><value>Decrypting the files</value></data>
+  <data name="SafeLeave_RunNote" xml:space="preserve"><value>A file leaves the safe only after its copy is checked. You can stop at any time and continue later.</value></data>
+  <data name="SafeLeave_Erasing" xml:space="preserve"><value>Deleting the empty safe…</value></data>
+  <data name="SafeLeave_Done" xml:space="preserve"><value>The safe is gone, the files are back</value></data>
+  <data name="SafeLeave_Taken" xml:space="preserve"><value>The files are back, but the safe is still here</value></data>
+  <data name="SafeLeave_Part" xml:space="preserve"><value>Some files are still in the safe</value></data>
+  <data name="SafeLeave_Files" xml:space="preserve"><value>Files decrypted: {0}. They are in {1}.</value></data>
+  <data name="SafeLeave_Rest" xml:space="preserve"><value>The rest are still encrypted in the safe.</value></data>
+  <data name="SafeLeave_Unread" xml:space="preserve"><value>damaged. Choose "Check" in the settings, then "What to do": I will save what I can</value></data>
+  <data name="SafeLeave_StopAsked" xml:space="preserve"><value>Stopped. When you start again, I will continue from the same place.</value></data>
+  <data name="SafeLeave_StopFull" xml:space="preserve"><value>The disk is out of space. Free some or pick a folder on another disk, and I will continue.</value></data>
+  <data name="SafeLeave_StopSafe" xml:space="preserve"><value>I cannot write to this folder. Pick another one, and I will continue.</value></data>
+  <data name="SafeLeave_StopClosed" xml:space="preserve"><value>The safe was locked. When you start again, I will continue from the same place.</value></data>
+  <data name="SafeLeave_Again" xml:space="preserve"><value>Continue</value></data>
+  <data name="SafeLeave_Show" xml:space="preserve"><value>Open the folder</value></data>
+  <data name="SafeProblem_SafeHasFiles" xml:space="preserve"><value>There are still files in the safe, so I did not delete it. If you do not see them, choose "Check" in the settings: some may be damaged.</value></data>
   <data name="Safe_Programs" xml:space="preserve"><value>Programs that can use the safe</value></data>
   <data name="Safe_ProgramsNote" xml:space="preserve"><value>File Explorer can always use an open safe, other programs only if they're on this list</value></data>
   <data name="Safe_Add" xml:space="preserve"><value>Add</value></data>
