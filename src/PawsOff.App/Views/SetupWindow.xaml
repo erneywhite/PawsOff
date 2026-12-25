@@ -31,7 +31,7 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource Look.CaptionButton}" Tag="M0 5.5 H10" Click="OnMinimize"
                             AutomationProperties.Name="{app:T Window_Minimize}" />
                     <TextBlock x:Name="Version" DockPanel.Dock="Right" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource Look.Text2}" />
-                    <TextBlock VerticalAlignment="Center" FontWeight="Medium" Text="{app:T Setup_Title}" />
+                    <TextBlock x:Name="Caption" VerticalAlignment="Center" FontWeight="Medium" Text="{app:T Setup_Title}" />
                 </DockPanel>
             </Border>
 
@@ -39,6 +39,7 @@
                 <TextBlock x:Name="Heading" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="30" LineHeight="38" TextWrapping="Wrap"
                            AutomationProperties.HeadingLevel="Level1" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock x:Name="Big" Margin="0,12,0,0" FontSize="16" LineHeight="24" TextWrapping="Wrap" />
+                <TextBlock x:Name="Note" Margin="0,8,0,0" LineHeight="20" TextWrapping="Wrap" />
                 <ItemsControl x:Name="Facts" Margin="0,12,0,0" IsTabStop="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -63,6 +64,16 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Border x:Name="FactsEnd" Height="1" Background="{DynamicResource Look.Rule}" />
+                <StackPanel x:Name="PinPanel">
+                    <v:PinMarkLine Margin="0,12,0,0" />
+                    <DockPanel Margin="0,12,0,0">
+                        <TextBlock x:Name="PinLabel" Width="112" Margin="0,0,16,0" VerticalAlignment="Center" Foreground="{DynamicResource Look.Text2}" Text="{app:T Pin_Pin}" />
+                        <PasswordBox x:Name="Pin" Width="160" HorizontalAlignment="Left" MaxLength="8" FontSize="20" Template="{StaticResource Look.Field}"
+                                     Foreground="{DynamicResource Look.Text}" CaretBrush="{DynamicResource Look.Text}" PreviewTextInput="OnDigitsOnly" PasswordChanged="OnPin"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=PinLabel}" />
+                    </DockPanel>
+                </StackPanel>
+                <TextBlock x:Name="Problem" Margin="0,8,0,0" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Look.Refused}" AutomationProperties.LiveSetting="Assertive" />
                 <ItemsControl x:Name="Steps" Margin="0,12,0,0" IsTabStop="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>

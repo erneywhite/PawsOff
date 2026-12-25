@@ -94,6 +94,63 @@ public sealed class SetupTests : IDisposable
         File.SetAttributes(Path.Combine(target, "a.txt"), FileAttributes.Normal);
     }
 
+    [Fact]
+    public void Old_program_works_until_the_swap_and_a_torn_swap_is_mended()
+    {
+        var (folder, target) = Program();
+        // Прошлое обновление оборвалось между двумя переездами.
+        Directory.CreateDirectory(target + ".old");
+        File.WriteAllText(Path.Combine(target + ".old", "a.txt"), "прежний");
+        var result = Run(default, new(SetupPart.CheckDriver, c =>
+        {
+            folder.Copy(c);
+            Assert.False(Directory.Exists(target));
+        }), new(SetupPart.Driver, folder.Swap), new(SetupPart.Guard, _ => throw new InvalidOperationException("не запустилась")));
+        Assert.True(result.Clean, string.Join('\n', _log));
+        Assert.Equal("прежний", File.ReadAllText(Path.Combine(target, "a.txt")));
+        Assert.Equal(["PawsOff", "from"], Directory.GetDirectories(_root).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public long Milliseconds = 1_000_000;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => Milliseconds;
+    }
+
+    [Fact]
+    public void Update_permit_outlives_the_guard_but_not_ten_minutes_or_a_reboot()
+    {
+        var file = Path.Combine(_root, "update.txt");
+        var clock = new Clock();
+        Assert.Equal(TimeSpan.Zero, new PawsOff.Hosting.UpdatePermit(file, clock).Left);
+        new PawsOff.Hosting.UpdatePermit(file, clock).Give();
+        clock.Milliseconds += 60_000;
+        var permit = new PawsOff.Hosting.UpdatePermit(file, clock);
+        Assert.Equal(TimeSpan.FromMinutes(9), permit.Left);
+        clock.Milliseconds += 9 * 60_000;
+        Assert.Equal(TimeSpan.Zero, permit.Left);
+        clock.Milliseconds = 5_000;
+        Assert.Equal(TimeSpan.Zero, permit.Left);
+        permit.Give();
+        Assert.True(permit.Left > TimeSpan.Zero);
+        permit.Take();
+        Assert.Equal(TimeSpan.Zero, permit.Left);
+        File.WriteAllText(file, "мусор");
+        Assert.Equal(TimeSpan.Zero, permit.Left);
+    }
+
+    [Theory]
+    [InlineData(PawsOff.Core.ProgramKind.Browser, "edge", "\"C:\\e\\msedge.exe\" https://a.lv", "--restore-last-session")]
+    [InlineData(PawsOff.Core.ProgramKind.Browser, "edge", "\"C:\\e\\msedge.exe\"", "--no-startup-window", false)]
+    [InlineData(PawsOff.Core.ProgramKind.Discord, "discord", null, "--start-minimized", false)]
+    [InlineData(PawsOff.Core.ProgramKind.Browser, "firefox", "\"C:\\f\\firefox.exe\"", "")]
+    [InlineData(PawsOff.Core.ProgramKind.Telegram, "tg", "\"C:\\t\\Telegram.exe\" -workdir D:\\tg", "-workdir D:\\tg")]
+    [InlineData(PawsOff.Core.ProgramKind.Game, "steam", "\"C:\\s\\steam.exe\"", "-silent")]
+    [InlineData(PawsOff.Core.ProgramKind.Discord, "discord", null, "")]
+    public void Programs_come_back_the_way_they_were(PawsOff.Core.ProgramKind kind, string id, string? line, string expected, bool shown = true) =>
+        Assert.Equal(expected, PawsOff.App.Backend.ProgramExit.ReturnArguments(new(id, id, kind, [1]), line, shown));
+
     [Theory]
     [InlineData(null, false)]
     [InlineData("2.1.25156", false)]

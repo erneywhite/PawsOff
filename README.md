@@ -99,7 +99,7 @@ The safe's item in the new Windows 11 menu is built separately, before the main 
 src\PawsOff.Menu\build.cmd dist\menu
 ```
 
-`build-setup.ps1` puts everything into one file, `dist\setup\PawsoffSetup.exe`. It needs [winfsp-2.2.26323.msi](https://github.com/winfsp/winfsp/releases/tag/v2.2) in `dist\winfsp` and the menu item built as above. The installer cannot update or remove Pawsoff yet.
+`build-setup.ps1` puts everything into one file, `dist\setup\PawsoffSetup.exe`. It needs [winfsp-2.2.26323.msi](https://github.com/winfsp/winfsp/releases/tag/v2.2) in `dist\winfsp` and the menu item built as above. Run over an older version, it asks for the PIN, updates Pawsoff and puts the old version back if something fails. It cannot remove Pawsoff yet.
 
 The WinFsp volume, freezing and quarantine are checked separately in a virtual machine by `tests/PawsOff.VmProbe` (`run.ps1`). Do not run it on your own computer.
 

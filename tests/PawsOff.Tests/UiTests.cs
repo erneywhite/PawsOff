@@ -917,6 +917,19 @@ public class WindowTests
     }
 
     // Окно установщика: все страницы, обе темы и английский, где строки длиннее.
+    /// <param name="needsPin">null: страж не отвечает.</param>
+    private sealed class FakeUpdate(bool? needsPin, IReadOnlyList<PawsOff.Core.OpenProgram> open) : IProgramUpdate
+    {
+        public Version? From => new(0, 1, 0);
+        public Version To => new(0, 2, 0);
+        public int? Mark => 7;
+        public bool IsGuarding { get; init; } = true;
+        public IReadOnlyList<string> Restarted => [.. open.Select(p => p.Name)];
+        public Task<PawsOff.Ipc.UpdateInfo?> LookAsync() => Task.FromResult(needsPin is { } pin ? new PawsOff.Ipc.UpdateInfo(1, pin, open) : null);
+        public Task<PinResult> AllowAsync(string pin) => throw new InvalidOperationException();
+        public PawsOff.Setup.SetupResult Run(IReadOnlyList<PawsOff.Core.OpenProgram> programs, Action<PawsOff.Setup.SetupPart, double> progress, CancellationToken stop) => throw new InvalidOperationException();
+    }
+
     private static void Setup(Application application)
     {
         SetupWindow Window(Version? driver = null, bool installed = false) => new((_, _) => throw new InvalidOperationException(), 187L << 20, driver, installed, still: true);
@@ -944,6 +957,41 @@ public class WindowTests
             Failed("setup-service" + tail, new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.Guard, PawsOff.Setup.SetupProblem.Service, "", 1053, Clean: false));
             Failed("setup-files" + tail, new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.Files, PawsOff.Setup.SetupProblem.NoSpace));
             Failed("setup-reboot" + tail, new(PawsOff.Setup.SetupEnd.Reboot, PawsOff.Setup.SetupPart.Open));
+
+            SetupWindow Update(FakeUpdate update)
+            {
+                var window = new SetupWindow(update, 187L << 20, still: true);
+                window.LookAsync().GetAwaiter().GetResult();
+                return window;
+            }
+
+            PawsOff.Core.OpenProgram Open(string name, ProgramKind kind) => new(name, name, kind, [1]);
+            var two = new[] { Open("Telegram", ProgramKind.Telegram), Open("Microsoft Edge", ProgramKind.Browser) };
+            var ask = Update(new(true, two));
+            Assert.False(((System.Windows.Controls.Button)ask.FindName("Ok")).IsEnabled);
+            ((System.Windows.Controls.PasswordBox)ask.FindName("Pin")).Password = "4071";
+            Assert.True(((System.Windows.Controls.Button)ask.FindName("Ok")).IsEnabled);
+            Render(ask, "setup-update" + tail);
+            Render(Update(new(true, [])), "setup-update-none" + tail);
+            var live = Update(new(true, [.. two, Open("Discord", ProgramKind.Discord), Open("Steam", ProgramKind.Game), Open("OBS Studio", ProgramKind.Streaming)]));
+            ((System.Windows.Controls.PasswordBox)live.FindName("Pin")).Password = "4071";
+            Assert.False(((System.Windows.Controls.Button)live.FindName("Ok")).IsEnabled);
+            Render(live, "setup-update-obs" + tail);
+            Render(Update(new(null, [])), "setup-update-stuck" + tail);
+            var going = Update(new(true, two));
+            going.BeginRun();
+            going.Pour.Report(PawsOff.Setup.SetupPart.Driver, 0);
+            for (var i = 0; i < 150; i++)
+                going.Advance(20);
+            Render(going, "setup-update-run" + tail);
+            going.Over(new(PawsOff.Setup.SetupEnd.Done, PawsOff.Setup.SetupPart.Open));
+            Render(going, "setup-updated" + tail);
+            going.Over(new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.Guard, PawsOff.Setup.SetupProblem.Service, "", 1053));
+            Render(going, "setup-update-failed" + tail);
+            var broken = Update(new(true, two) { IsGuarding = false });
+            broken.Over(new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.Driver, PawsOff.Setup.SetupProblem.FileInUse, Clean: false));
+            Render(broken, "setup-update-broken" + tail);
+            PinMarkLine.Set(null);
         }
 
         application.Resources.MergedDictionaries[0] = Dictionary("Look.Dark");

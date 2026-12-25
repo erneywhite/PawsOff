@@ -9,7 +9,8 @@ namespace PawsOff.Ipc;
 /// Сторона стража для окна. PIN и ключ идут сюда напрямую, служба их не видит. Верный PIN разрешает ровно то,
 /// что человек видел в окне, и один раз: само действие потом выполняет служба.
 /// </summary>
-public sealed class PinServer(AccessGate access, IClientVerifier verifier, string pipeName = PinServer.PipeName, Action<string>? log = null, ISafe? safe = null)
+public sealed class PinServer(AccessGate access, IClientVerifier verifier, string pipeName = PinServer.PipeName, Action<string>? log = null, ISafe? safe = null,
+    IClientVerifier? setup = null, Func<IReadOnlyList<OpenProgram>>? open = null)
 {
     public const string PipeName = "PawsOff.pin.v1";
     private const int MaxClients = 8, MostItems = 200;
@@ -20,6 +21,27 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
     private readonly ConcurrentDictionary<Channel<IpcMessage>, byte> _clients = new();
     private int _alarmWaits;
     private PipeAddress? _address;
+
+    /// <summary>
+    /// true: PIN введён, установщик сейчас заменит файлы, самозащиту снять. false: он пропал, вернуть.
+    /// Ответ уходит, только когда обработчик закончил.
+    /// </summary>
+    public event Action<bool>? Updating;
+
+    /// <summary>Прошлый страж уже получил PIN на обновление, а нас из-за него и запустили.</summary>
+    public bool IsUpdating
+    {
+        get => _isUpdating;
+        set => _isUpdating = value;
+    }
+
+    private volatile bool _isUpdating;
+
+    private void SetUpdating(bool on)
+    {
+        _isUpdating = on;
+        Updating?.Invoke(on);
+    }
 
     /// <summary>Имя канала занял кто-то другой.</summary>
     public event Action<ProcessKey>? Taken;
@@ -106,7 +128,14 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
         Task? writer = null;
         try
         {
-            if (_clients.Count >= MaxClients || !verifier.Verify(pipe))
+            var ours = verifier.Verify(pipe);
+            if (!ours && setup?.Verify(pipe) == true)
+            {
+                await ServeSetupAsync(pipe, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (_clients.Count >= MaxClients || !ours)
             {
                 log?.Invoke("к каналу PIN подключалось не наше окно, отказано");
                 return;
@@ -173,6 +202,71 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             if (writer is not null)
                 await writer.ConfigureAwait(false);
             await pipe.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private readonly SemaphoreSlim _setups = new(1, 1);
+
+    private async Task ServeSetupAsync(NamedPipeServerStream pipe, CancellationToken ct)
+    {
+        if (!await _setups.WaitAsync(0, ct).ConfigureAwait(false))
+            return;
+        var allowed = _isUpdating;
+        try
+        {
+            using (var hello = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                hello.CancelAfter(TimeSpan.FromSeconds(5));
+                if (await Protocol.ReadAsync(pipe, Protocol.MaxRequestBytes, hello.Token).ConfigureAwait(false) is not Hello)
+                    return;
+            }
+
+            log?.Invoke("установщик на связи");
+            await Protocol.WriteAsync(pipe, new Welcome(), Protocol.MaxResponseBytes, ct).ConfigureAwait(false);
+            if (access.Mark is { } mark)
+                await Protocol.WriteAsync(pipe, new MarkNow(mark), Protocol.MaxResponseBytes, ct).ConfigureAwait(false);
+            while (await Protocol.ReadAsync(pipe, Protocol.MaxRequestBytes, ct).ConfigureAwait(false) is { } message)
+            {
+                IpcMessage answer;
+                switch (message)
+                {
+                    case AskUpdate ask:
+                        answer = new UpdateInfo(ask.RequestId, access.State.HasRecoveryKey, open?.Invoke() ?? []);
+                        break;
+                    case PrepareUpdate prepare:
+                        var result = access.State.HasRecoveryKey ? access.Check(prepare.Pin) : Fine;
+                        log?.Invoke($"PIN на обновление: {result.Outcome}");
+                        if (result.Outcome == PinOutcome.Ok)
+                        {
+                            allowed = true;
+                            SetUpdating(true);
+                        }
+
+                        answer = new PinAnswer(prepare.RequestId, result, access.State);
+                        break;
+                    case FinishUpdate finish:
+                        if (allowed)
+                            SetUpdating(false);
+                        allowed = false;
+                        answer = new PinAnswer(finish.RequestId, Fine, access.State);
+                        break;
+                    default:
+                        throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение от установщика страж не принимает.");
+                }
+
+                await Protocol.WriteAsync(pipe, answer, Protocol.MaxResponseBytes, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            // Стража останавливают ради обновления: запирать файлы уже незачем.
+            if (allowed && !ct.IsCancellationRequested)
+            {
+                log?.Invoke("установщик пропал, возвращаю самозащиту");
+                SetUpdating(false);
+            }
+
+            _setups.Release();
         }
     }
 

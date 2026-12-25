@@ -99,7 +99,7 @@ dotnet test PawsOff.slnx
 src\PawsOff.Menu\build.cmd dist\menu
 ```
 
-`build-setup.ps1` собирает всё в один файл `dist\setup\PawsoffSetup.exe`. Ему нужны [winfsp-2.2.26323.msi](https://github.com/winfsp/winfsp/releases/tag/v2.2) в папке `dist\winfsp` и собранный пункт меню. Обновлять и удалять Pawsoff установщик пока не умеет.
+`build-setup.ps1` собирает всё в один файл `dist\setup\PawsoffSetup.exe`. Ему нужны [winfsp-2.2.26323.msi](https://github.com/winfsp/winfsp/releases/tag/v2.2) в папке `dist\winfsp` и собранный пункт меню. Поверх старой версии он просит PIN, обновляет Pawsoff и при сбое возвращает прежнюю. Удалять Pawsoff пока не умеет.
 
 Том WinFsp, заморозка и карантин проверяются отдельно в виртуальной машине: `tests/PawsOff.VmProbe` (`run.ps1`). На своём компьютере эту проверку не запускай.
 

@@ -266,8 +266,21 @@ public partial class App : Application
         }
 
         UseTheme(new AppSettings().Theme);
-        var driver = WinFspDriver.Installed();
-        var window = new SetupWindow(new FreshInstall(source).Run, ProgramFolder.SizeOf(source), WinFspDriver.IsEnough(driver) ? driver : null, FreshInstall.IsInstalled);
+        var size = ProgramFolder.SizeOf(source);
+        SetupWindow window;
+        if (FreshInstall.IsInstalled && (UpdateInstall.Installed() is not { } now || now < UpdateInstall.Ours || now == UpdateInstall.Ours && !UpdateInstall.IsHealthy))
+        {
+            var update = new ProgramUpdate(source);
+            window = new(update, size);
+            window.Closed += (_, _) => update.Dispose();
+        }
+        else
+        {
+            // Прежнюю версию поверх новой не ставим: так возвращали бы уже закрытые дыры.
+            var driver = WinFspDriver.Installed();
+            window = new(new FreshInstall(source).Run, size, WinFspDriver.IsEnough(driver) ? driver : null, FreshInstall.IsInstalled);
+        }
+
         window.Closed += (_, _) => Shutdown(window.End switch { SetupEnd.Done => 0, SetupEnd.Reboot => 3010, null or SetupEnd.Cancelled => 1602, _ => 1603 });
         window.Show();
     }

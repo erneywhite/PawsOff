@@ -1,10 +1,10 @@
 namespace PawsOff.Setup;
 
-/// <summary>Чем занята установка. Порядок как у частей лапы в окне: ладонь, потом пальцы слева направо.</summary>
+/// <summary>Чем занята установка. У обновления те же части, но в них другие дела. Порядок как у частей лапы в окне: ладонь, потом пальцы слева направо.</summary>
 public enum SetupPart { Files, CheckDriver, Driver, Guard, Service, Open }
 
 /// <summary>Чем кончился шаг, который не обязан был удаться.</summary>
-public enum SetupProblem { Other, NoSpace, Busy, Driver, FileInUse, Service }
+public enum SetupProblem { Other, NoSpace, Busy, Driver, FileInUse, Service, ProgramOpen }
 
 /// <summary>Шаг не вышел, и мы знаем почему.</summary>
 public sealed class SetupException(SetupProblem problem, string message, int code = 0) : Exception(message)

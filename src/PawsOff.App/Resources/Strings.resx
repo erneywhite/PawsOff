@@ -992,4 +992,54 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Setup_Log" xml:space="preserve"><value>Log</value></data>
   <data name="Setup_Again" xml:space="preserve"><value>Try again</value></data>
   <data name="Setup_ShowLog" xml:space="preserve"><value>Show the log in its folder</value></data>
+  <data name="Update_Title" xml:space="preserve"><value>Pawsoff Update</value></data>
+  <data name="Update_Ask" xml:space="preserve"><value>Update Pawsoff to {0}?</value></data>
+  <data name="Update_Repair" xml:space="preserve"><value>Reinstall Pawsoff?</value></data>
+  <data name="Update_Looking" xml:space="preserve"><value>Asking the service which programs are open</value></data>
+  <data name="Update_FromTo" xml:space="preserve"><value>Installed now: {0}</value></data>
+  <data name="Update_NoteOpen" xml:space="preserve"><value>During the update the folders stay locked for everyone, even for their own programs, so those programs have to quit. Save your work. I'll start them again afterwards.</value></data>
+  <data name="Update_NoteNone" xml:space="preserve"><value>During the update the folders stay locked for everyone, even for their own programs. None of them is running now.</value></data>
+  <data name="Update_Running" xml:space="preserve"><value>running</value></data>
+  <data name="Update_QuitObs" xml:space="preserve"><value>I won't quit it myself: you may be streaming</value></data>
+  <data name="Update_More" xml:space="preserve"><value>And {0} more</value></data>
+  <data name="Update_Waiting" xml:space="preserve"><value>Waiting for you to quit {0}</value></data>
+  <data name="Update_NotNow" xml:space="preserve"><value>Not now</value></data>
+  <data name="Update_Go" xml:space="preserve"><value>Update</value></data>
+  <data name="Update_QuitGo" xml:space="preserve"><value>Quit them and update</value></data>
+  <data name="Update_GoRepair" xml:space="preserve"><value>Reinstall</value></data>
+  <data name="Update_QuitGoRepair" xml:space="preserve"><value>Quit them and reinstall</value></data>
+  <data name="Update_Stuck" xml:space="preserve"><value>The Pawsoff service does not answer</value></data>
+  <data name="Update_StuckNote" xml:space="preserve"><value>Without it I can't check your PIN, and nobody can replace the files without a PIN. Restart the computer and open this installer again.</value></data>
+  <data name="Update_Running2" xml:space="preserve"><value>Updating to {0}</value></data>
+  <data name="Update_RunningRepair" xml:space="preserve"><value>Installing again</value></data>
+  <data name="Update_Step_Files" xml:space="preserve"><value>Quit the programs</value></data>
+  <data name="Update_Step_Driver" xml:space="preserve"><value>Replace the files</value></data>
+  <data name="Update_Step_Services" xml:space="preserve"><value>Start the services</value></data>
+  <data name="Update_Step_Open" xml:space="preserve"><value>Start the programs again</value></data>
+  <data name="Update_Now_Files" xml:space="preserve"><value>Waiting for them to save everything</value></data>
+  <data name="Update_Now_CheckDriver" xml:space="preserve"><value>Copying the new version</value></data>
+  <data name="Update_Now_Driver" xml:space="preserve"><value>Swapping the old version for the new one</value></data>
+  <data name="Update_Now_Guard" xml:space="preserve"><value>Starting the one that locks folders</value></data>
+  <data name="Update_Now_Service" xml:space="preserve"><value>Starting the one that keeps the journal</value></data>
+  <data name="Update_Now_Open" xml:space="preserve"><value>Checking that the services answer</value></data>
+  <data name="Update_Done" xml:space="preserve"><value>Done, this is {0}</value></data>
+  <data name="Update_Repaired" xml:space="preserve"><value>Done, {0} is installed again</value></data>
+  <data name="Update_Guarded" xml:space="preserve"><value>The folders are locked, the guard is on.</value></data>
+  <data name="Update_Restarted" xml:space="preserve"><value>Started again: {0}.</value></data>
+  <data name="Update_SamePin" xml:space="preserve"><value>Your PIN and recovery key are the same.</value></data>
+  <data name="Update_Open" xml:space="preserve"><value>Open Pawsoff</value></data>
+  <data name="Update_Failed" xml:space="preserve"><value>Could not update</value></data>
+  <data name="Update_UndoneAll" xml:space="preserve"><value>I put version {0} back and started its services</value></data>
+  <data name="Update_UndoneEarly" xml:space="preserve"><value>I had not replaced anything yet</value></data>
+  <data name="Update_UndoneSome" xml:space="preserve"><value>I could not put everything back, the log says what</value></data>
+  <data name="Update_StillGuarded" xml:space="preserve"><value>The folders are locked, the guard is on</value></data>
+  <data name="Update_NoGuard" xml:space="preserve"><value>The guard is off</value></data>
+  <data name="Update_ClosedForAll" xml:space="preserve"><value>The folders are locked for everyone, even for their own programs</value></data>
+  <data name="Update_ProgramOpen" xml:space="preserve"><value>{0} did not quit. Quit it yourself and press Try again.</value></data>
+  <data name="Update_ServiceSilent" xml:space="preserve"><value>The new version did not start its service. Details are in the log.</value></data>
+  <data name="Update_RebootNote" xml:space="preserve"><value>A WinFsp file was in use. Windows will replace it during the restart, and the new version will start then.</value></data>
+  <data name="Update_RebootNow" xml:space="preserve"><value>Until the restart the folders are locked for everyone, even for their own programs</value></data>
+  <data name="Update_CheckGuard" xml:space="preserve"><value>Open Pawsoff and check what is guarded.</value></data>
+  <data name="Update_SeeLog" xml:space="preserve"><value>Details are in the log</value></data>
+  <data name="Update_NoteUnknown" xml:space="preserve"><value>The guard is off right now, so I can't see what is running. Quit the programs it protects.</value></data>
 </root>

@@ -176,6 +176,63 @@ public sealed class PipeTests : IDisposable
     }
 
     [Fact]
+    public async Task Installer_may_only_replace_the_files_and_only_while_it_is_there()
+    {
+        _access.SetPin(null, "4071");
+        var name = _name + ".s";
+        var pins = new PinServer(_access, new Verdict(false), name, setup: new Verdict(true), open: () => [new("tg", "Telegram", ProgramKind.Telegram, [5])]);
+        var updating = new System.Collections.Concurrent.BlockingCollection<bool>();
+        pins.Updating += updating.Add;
+        var serving = pins.RunAsync(_stop.Token);
+        Task<PawsOff.Setup.GuardLink?> Link() => PawsOff.Setup.GuardLink.ConnectAsync(null, TimeSpan.FromSeconds(10), pipeName: name);
+
+        // Настройка не пройдена, снимать нечего.
+        using (var early = await Link())
+        {
+            Assert.False((await early!.AskAsync())!.NeedsPin);
+            Assert.Equal(PinOutcome.Ok, (await early.PrepareAsync("")).Outcome);
+            Assert.True(updating.Take(_stop.Token));
+            Assert.True(await early.FinishAsync());
+            Assert.False(updating.Take(_stop.Token));
+        }
+
+        var key = _access.SetPin(null, "4071").RecoveryKey!;
+        _access.ConfirmRecoveryKey(key);
+        using (var link = await Link())
+        {
+            var info = await link!.AskAsync();
+            Assert.True(info!.NeedsPin);
+            Assert.Equal("Telegram", Assert.Single(info.Open).Name);
+            Assert.Equal(_access.Mark, link.Mark);
+            Assert.Equal(PinOutcome.Wrong, (await link.PrepareAsync("1704")).Outcome);
+            Assert.Empty(updating);
+            Assert.Equal(PinOutcome.Ok, (await link.PrepareAsync("4071")).Outcome);
+            Assert.True(updating.Take(_stop.Token));
+        }
+
+        // Пропал, не закончив.
+        Assert.False(updating.Take(_stop.Token));
+        Assert.False(pins.IsUpdating);
+
+        // Других просьб от него не принимаем, даже с верным PIN.
+        await using (var client = await PipeClient.ConnectAsync(name, false, TimeSpan.FromSeconds(10), _stop.Token))
+        {
+            Assert.IsType<MarkNow>(await client.ReadAsync(_stop.Token));
+            await client.SendAsync(new Allow(1, PinAction.Pause, "4071"), _stop.Token);
+            Assert.Null(await client.ReadAsync(_stop.Token));
+        }
+
+        // Нового стража запустили посреди обновления: PIN уже введён в прежнего.
+        pins.IsUpdating = true;
+        using (var link = await Link())
+            Assert.True(await link!.FinishAsync());
+        Assert.False(updating.Take(_stop.Token));
+        Assert.Empty(updating);
+        _stop.Cancel();
+        await serving;
+    }
+
+    [Fact]
     public async Task Alarm_waits_for_the_window_and_a_stranger_cannot_try_pins()
     {
         var pins = new PinServer(_access, new Verdict(true), _name + ".a");

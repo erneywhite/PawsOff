@@ -12,7 +12,7 @@ public sealed class FreshInstall(string source)
     private static readonly TimeSpan ServiceLimit = TimeSpan.FromSeconds(60), WindowLimit = TimeSpan.FromSeconds(30);
 
     public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawsOff");
-    private static string App => Path.Combine(Folder, "PawsOff.App.exe");
+    internal static string App => Path.Combine(Folder, "PawsOff.App.exe");
     private static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "Pawsoff.lnk");
 
     /// <summary>Папка журнала. Данные самой программы открыты только SYSTEM, и показать их человеку нельзя.</summary>
@@ -68,7 +68,7 @@ public sealed class FreshInstall(string source)
             ServiceControl.Launch(name, ServiceLimit);
     }
 
-    private static void CloseWindows()
+    internal static void CloseWindows()
     {
         foreach (var process in System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(App)))
         {
@@ -123,7 +123,12 @@ public sealed class FreshInstall(string source)
         link.Save();
         if (context.NeedsReboot)
             return;
-        // Окно открывает служба. Не дождались: программа всё равно стоит и работает, отменять незачем.
+        WaitForWindow(context);
+    }
+
+    /// <summary>Окно открывает служба. Не дождались: программа всё равно стоит и работает, отменять незачем.</summary>
+    internal static void WaitForWindow(SetupContext context)
+    {
         var until = Environment.TickCount64 + (long)WindowLimit.TotalMilliseconds;
         while (!VisibleWindow.Of(App))
         {

@@ -52,6 +52,10 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     /// <summary>Аварийный выход: охраны больше нет.</summary>
     public event Action? Ended;
 
+    /// <summary>Установщик меняет файлы программы, или перестал.</summary>
+    public event Action? UpdatingChanged;
+    public bool Updating => _state.Updating;
+
     public bool IsConnected => _client is not null;
     public IReadOnlyList<ProtectedProgramState> Programs => _state.Programs;
     public GuardSettings Settings => _state.Settings;
@@ -202,7 +206,10 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
         // Не сказали: раньше подключения мы его всё равно не знали.
         _guardStart = ProcessClock.Of(pid) ?? DateTimeOffset.UtcNow;
         _silent = false;
+        var wasUpdating = _state.Updating;
         _state = state;
+        if (wasUpdating != state.Updating)
+            _events.Writer.TryWrite(() => UpdatingChanged?.Invoke());
         _events.Writer.TryWrite(() => StateChanged?.Invoke(state.Access));
         _events.Writer.TryWrite(() => DecoysChanged?.Invoke(state.Decoys));
         _client = client;
@@ -238,6 +245,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
                 _state = state;
                 if (!before.Decoys.Same(state.Decoys))
                     _events.Writer.TryWrite(() => DecoysChanged?.Invoke(state.Decoys));
+                if (before.Updating != state.Updating)
+                    _events.Writer.TryWrite(() => UpdatingChanged?.Invoke());
                 if (before.Access != state.Access)
                     _events.Writer.TryWrite(() => StateChanged?.Invoke(state.Access));
                 // Страж сам закончил паузу: вышло время или кто-то вошёл в Windows.

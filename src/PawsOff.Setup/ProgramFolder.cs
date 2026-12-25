@@ -10,6 +10,13 @@ public sealed class ProgramFolder(string source, string target)
 
     public void Install(SetupContext context)
     {
+        Copy(context);
+        Swap(context);
+    }
+
+    /// <summary>Положить новые файлы рядом. Прежняя программа при этом работает.</summary>
+    public void Copy(SetupContext context)
+    {
         var files = Directory.GetFiles(source, "*", SearchOption.AllDirectories);
         var total = Math.Max(1, files.Sum(f => new FileInfo(f).Length));
         // Запас, чтобы не забить диск Windows под завязку.
@@ -32,16 +39,44 @@ public sealed class ProgramFolder(string source, string target)
                 throw new IOException("Файл скопировался не целиком: " + copy);
             context.Progress((double)(done += size) / total);
         }
+    }
 
+    /// <summary>Поменять папки местами. Из прежней уже никто не должен работать.</summary>
+    public void Swap(SetupContext context)
+    {
+        // Прошлое обновление оборвалось, когда прежнюю папку уже убрали, а новую ещё не поставили.
+        if (!Directory.Exists(target) && Directory.Exists(_old))
+            Directory.Move(_old, target);
         Remove(_old);
         if (Directory.Exists(target))
         {
-            Directory.Move(target, _old);
+            MovePatiently(target, _old);
             context.OnFail("прежние файлы", () => Directory.Move(_old, target));
         }
 
-        Directory.Move(_new, target);
+        MovePatiently(_new, target);
         context.OnFail("папка программы", () => Remove(target));
+    }
+
+    // Антивирус и только что закрытые программы держат файлы ещё немного.
+    private static void MovePatiently(string from, string to)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                Directory.Move(from, to);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && i < 20)
+            {
+                Thread.Sleep(250);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new SetupException(SetupProblem.FileInUse, $"{from}: {ex.Message}");
+            }
+        }
     }
 
     /// <summary>Всё вышло, прежние файлы больше не нужны.</summary>

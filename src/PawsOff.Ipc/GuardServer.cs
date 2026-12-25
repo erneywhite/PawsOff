@@ -50,6 +50,19 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
     /// <summary>Служба просила открыть доступ, на который человек PIN не вводил. Исправная служба так не делает.</summary>
     public event Action? Forged;
 
+    /// <summary>Файлы программы сейчас меняет установщик.</summary>
+    public bool Updating
+    {
+        get => _updating;
+        set
+        {
+            _updating = value;
+            SendState();
+        }
+    }
+
+    private volatile bool _updating;
+
     public bool OwnsWindow(int pid) => ProcessClock.Of(pid) is { } start && _windows.Contains(new(pid, start));
 
     /// <summary>До запуска охраны: иначе первые отказы потерялись бы.</summary>
@@ -384,7 +397,7 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
         client.Queue.Writer.TryWrite(new DecisionResult(id, result.Success, result.Error));
     }
 
-    private GuardState State() => new(guard.Programs, guard.Vaults.All, guard.Settings, access.State, _paused, guard.Frozen, guard.Decoys);
+    private GuardState State() => new(guard.Programs, guard.Vaults.All, guard.Settings, access.State, _paused, guard.Frozen, guard.Decoys) { Updating = _updating };
 
     private void SendState()
     {

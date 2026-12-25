@@ -99,7 +99,9 @@ internal static class Processes
     }
 
     /// <summary>Пути открытых процессов программы.</summary>
-    public static IEnumerable<string> Running(string exe, IReadOnlyList<string> masks)
+    public static IEnumerable<string> Running(string exe, IReadOnlyList<string> masks) => RunningWithPids(exe, masks).Select(p => p.Path);
+
+    public static IEnumerable<(int Pid, string Path)> RunningWithPids(string exe, IReadOnlyList<string> masks)
     {
         var names = masks.Append(exe).Select(m => Path.GetFileNameWithoutExtension(m)).Distinct(StringComparer.OrdinalIgnoreCase);
         foreach (var process in names.SelectMany(n => System.Diagnostics.Process.GetProcessesByName(n)))
@@ -108,7 +110,7 @@ internal static class Processes
             using (var handle = Open(process.Id, Native.ProcessQueryLimited))
             {
                 if (!handle.IsInvalid && ImagePath(handle) is { } path && IsSame(path, exe, masks))
-                    yield return path;
+                    yield return (process.Id, path);
             }
         }
     }

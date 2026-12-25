@@ -16,12 +16,18 @@ public interface IVaultGuard : IGuard
     /// <summary>Замороженные сейчас, вместе с теми, кого заморозил прошлый страж.</summary>
     IReadOnlyList<ProcessKey> Frozen => [];
 
+    /// <summary>Какие из программ под охраной сейчас запущены.</summary>
+    IReadOnlyList<OpenProgram> Open => [];
+
     /// <summary>Отвечают ли сами папки. Проверка не ждёт: смотрит, чем кончилась прошлая.</summary>
     bool Answers => true;
 
     /// <summary>Этот процесс завершил охрану или мешает ей. Успех значит, что он без подписи и заморожен, решает человек.</summary>
     GuardActionResult Accuse(ProcessKey process, DenialReason reason = DenialReason.KilledGuard) => new(false, GuardProblem.Unknown);
 }
+
+/// <summary>Запущенная программа, чья папка под охраной.</summary>
+public sealed record OpenProgram(string Id, string Name, ProgramKind Kind, IReadOnlyList<int> Pids);
 
 public sealed class VaultMap(IReadOnlyList<VaultPlace> places)
 {

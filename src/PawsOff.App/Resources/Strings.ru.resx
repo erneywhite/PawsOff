@@ -992,4 +992,54 @@
   <data name="Setup_Log" xml:space="preserve"><value>Журнал</value></data>
   <data name="Setup_Again" xml:space="preserve"><value>Повторить</value></data>
   <data name="Setup_ShowLog" xml:space="preserve"><value>Показать журнал в папке</value></data>
+  <data name="Update_Title" xml:space="preserve"><value>Обновление Pawsoff</value></data>
+  <data name="Update_Ask" xml:space="preserve"><value>Обновить до {0}?</value></data>
+  <data name="Update_Repair" xml:space="preserve"><value>Поставить Pawsoff заново?</value></data>
+  <data name="Update_Looking" xml:space="preserve"><value>Спрашиваю службу, какие программы запущены</value></data>
+  <data name="Update_FromTo" xml:space="preserve"><value>Сейчас стоит {0}</value></data>
+  <data name="Update_NoteOpen" xml:space="preserve"><value>На это время папки останутся закрытыми от всех, даже от своих программ, поэтому из них надо выйти. Сохрани несохранённое. После обновления запущу их снова.</value></data>
+  <data name="Update_NoteNone" xml:space="preserve"><value>На это время папки останутся закрытыми от всех, даже от своих программ. Сейчас ни одна из них не запущена.</value></data>
+  <data name="Update_Running" xml:space="preserve"><value>запущен</value></data>
+  <data name="Update_QuitObs" xml:space="preserve"><value>Сам не выключу: вдруг идёт эфир</value></data>
+  <data name="Update_More" xml:space="preserve"><value>И ещё {0}</value></data>
+  <data name="Update_Waiting" xml:space="preserve"><value>Жду, пока ты выйдешь из {0}</value></data>
+  <data name="Update_NotNow" xml:space="preserve"><value>Не сейчас</value></data>
+  <data name="Update_Go" xml:space="preserve"><value>Обновить</value></data>
+  <data name="Update_QuitGo" xml:space="preserve"><value>Выйти из них и обновить</value></data>
+  <data name="Update_GoRepair" xml:space="preserve"><value>Поставить заново</value></data>
+  <data name="Update_QuitGoRepair" xml:space="preserve"><value>Выйти из них и поставить</value></data>
+  <data name="Update_Stuck" xml:space="preserve"><value>Служба Pawsoff не отвечает</value></data>
+  <data name="Update_StuckNote" xml:space="preserve"><value>Без неё не проверить PIN, а без PIN файлы не заменит никто. Перезагрузи компьютер и открой установщик ещё раз.</value></data>
+  <data name="Update_Running2" xml:space="preserve"><value>Обновляюсь до {0}</value></data>
+  <data name="Update_RunningRepair" xml:space="preserve"><value>Ставлюсь заново</value></data>
+  <data name="Update_Step_Files" xml:space="preserve"><value>Выйти из программ</value></data>
+  <data name="Update_Step_Driver" xml:space="preserve"><value>Заменить файлы</value></data>
+  <data name="Update_Step_Services" xml:space="preserve"><value>Запустить службы</value></data>
+  <data name="Update_Step_Open" xml:space="preserve"><value>Снова запустить программы</value></data>
+  <data name="Update_Now_Files" xml:space="preserve"><value>Жду, пока они всё сохранят</value></data>
+  <data name="Update_Now_CheckDriver" xml:space="preserve"><value>Копирую новую версию</value></data>
+  <data name="Update_Now_Driver" xml:space="preserve"><value>Меняю прежнюю версию на новую</value></data>
+  <data name="Update_Now_Guard" xml:space="preserve"><value>Запускаю ту, что закрывает папки</value></data>
+  <data name="Update_Now_Service" xml:space="preserve"><value>Запускаю ту, что ведёт журнал</value></data>
+  <data name="Update_Now_Open" xml:space="preserve"><value>Проверяю, отвечают ли службы</value></data>
+  <data name="Update_Done" xml:space="preserve"><value>Готово, теперь {0}</value></data>
+  <data name="Update_Repaired" xml:space="preserve"><value>Готово, {0} стоит заново</value></data>
+  <data name="Update_Guarded" xml:space="preserve"><value>Папки закрыты, охрана работает.</value></data>
+  <data name="Update_Restarted" xml:space="preserve"><value>Снова запустил: {0}.</value></data>
+  <data name="Update_SamePin" xml:space="preserve"><value>PIN и ключ восстановления прежние.</value></data>
+  <data name="Update_Open" xml:space="preserve"><value>Открыть Pawsoff</value></data>
+  <data name="Update_Failed" xml:space="preserve"><value>Не получилось обновиться</value></data>
+  <data name="Update_UndoneAll" xml:space="preserve"><value>Вернул версию {0} и запустил её службы</value></data>
+  <data name="Update_UndoneEarly" xml:space="preserve"><value>Заменить ничего не успел</value></data>
+  <data name="Update_UndoneSome" xml:space="preserve"><value>Вернуть всё не вышло, что именно, написано в журнале</value></data>
+  <data name="Update_StillGuarded" xml:space="preserve"><value>Папки закрыты, охрана работает</value></data>
+  <data name="Update_NoGuard" xml:space="preserve"><value>Охрана не работает</value></data>
+  <data name="Update_ClosedForAll" xml:space="preserve"><value>Папки закрыты от всех, даже от своих программ</value></data>
+  <data name="Update_ProgramOpen" xml:space="preserve"><value>{0}: выйти не получилось. Выйди сам и нажми «Повторить».</value></data>
+  <data name="Update_ServiceSilent" xml:space="preserve"><value>Служба новой версии не заработала. Подробности в журнале.</value></data>
+  <data name="Update_RebootNote" xml:space="preserve"><value>Файл WinFsp был занят. Windows заменит его при перезагрузке, тогда же заработает новая версия.</value></data>
+  <data name="Update_RebootNow" xml:space="preserve"><value>До перезагрузки папки закрыты от всех, даже от своих программ</value></data>
+  <data name="Update_CheckGuard" xml:space="preserve"><value>Открой Pawsoff и проверь, что под охраной.</value></data>
+  <data name="Update_SeeLog" xml:space="preserve"><value>Подробности в журнале</value></data>
+  <data name="Update_NoteUnknown" xml:space="preserve"><value>Охрана сейчас не работает, и увидеть, что запущено, я не могу. Выйди из программ, которые под охраной.</value></data>
 </root>

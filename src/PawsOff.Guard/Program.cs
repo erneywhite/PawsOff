@@ -47,7 +47,11 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         var config = GuardConfig.Load(configPath);
         using var access = new AccessGate(Path.Combine(data, "access.json"), hold: true);
         // Раньше всего долгого: до этой строки службу можно остановить.
-        defense.Locked = access.State.HasRecoveryKey;
+        var permit = new UpdatePermit(Path.Combine(data, "update.txt"));
+        var updating = permit.Left > TimeSpan.Zero;
+        if (updating)
+            log.Write("идёт обновление, самозащиту пока не включаю");
+        defense.Locked = access.State.HasRecoveryKey && !updating;
         defense.Hold([configPath]);
         var mounts = Path.Combine(common, "PawsOffMnt");
         using var guard = new WinFspGuard(config, data, mounts, log.Write, changed =>
@@ -68,7 +72,10 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         // Сразу, а не в фоне: перед сном второго шанса не будет.
         left = safe.Left;
         var server = new GuardServer(guard, access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.Service.exe"))), log: log.Write);
-        var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write, safe: safe);
+        var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write, safe: safe,
+            // Папка рядом с программой, писать в неё может только администратор.
+            setup: new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "..", "PawsOff.Setup", "PawsOff.App.exe"))), open: () => guard.Open) { IsUpdating = updating };
+        server.Updating = updating;
         server.Forged += pins.Alarm;
         void Accuse(ProcessKey other) => Background.Start(() =>
         {
@@ -78,14 +85,19 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         server.Taken += Accuse;
         pins.Taken += Accuse;
         returned = why => Background.Start(() => server.EndPause(why), log.Write);
+        void OpenMain()
+        {
+            using var main = new SelfDefense(ServiceNames.Main, Path.GetFullPath(Path.Combine(here, ".."))) { Log = log.Write };
+            main.Apply();
+        }
+
         var recovery = new RecoveryServer(access, () =>
         {
             server.Note(SelfEventKind.Emergency);
             defense.Release(configPath);
             defense.Locked = false;
             // Основная служба могла не ответить, а её папку после этого человек захочет удалить.
-            using (var main = new SelfDefense(ServiceNames.Main, Path.GetFullPath(Path.Combine(here, ".."))) { Log = log.Write })
-                main.Apply();
+            OpenMain();
             // Своя папка внутри той, поэтому второй.
             defense.Apply();
             return [.. Dismantle(guard, configPath), .. StopForGood(), .. guard.StillFrozen.Select(p => new RecoveryProblem(RecoveryTrouble.Frozen, p))];
@@ -126,7 +138,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         var paused = false;
         void Refresh()
         {
-            defense.Locked = access.State.HasRecoveryKey && !paused;
+            defense.Locked = access.State.HasRecoveryKey && !paused && !server.Updating;
             // Права на сотни файлов меняются не мгновенно, а ответа на PIN ждёт человек.
             Background.Start(defense.Apply, log.Write);
         }
@@ -135,6 +147,33 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         {
             paused = value;
             Refresh();
+        };
+        // Установщик могли закрыть силой, а окно с введённым PIN забыть открытым.
+        void ExpireUpdate() => _ = Task.Delay(permit.Left + TimeSpan.FromSeconds(1), ct).ContinueWith(_ =>
+        {
+            if (!server.Updating || permit.Left > TimeSpan.Zero)
+                return;
+            log.Write("обновление не закончилось, возвращаю самозащиту");
+            pins.IsUpdating = server.Updating = false;
+            Refresh();
+        }, TaskContinuationOptions.NotOnCanceled);
+
+        if (updating)
+            ExpireUpdate();
+        pins.Updating += on =>
+        {
+            if (on)
+                permit.Give();
+            else
+                permit.Take();
+            server.Updating = on;
+            Refresh();
+            if (!on)
+                return;
+            ExpireUpdate();
+            // Установщик ждёт ответа и сразу остановит службы, поэтому не в фоне. Сначала папка службы: наша внутри неё.
+            OpenMain();
+            defense.Apply();
         };
         access.Happened += kind =>
         {

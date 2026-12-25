@@ -863,6 +863,11 @@ public sealed class WinFspGuard : IVaultGuard
         vault.Volume = null;
     }
 
+    // Старый Discord и Phoenix бывают в двух папках сразу, а программа одна.
+    public IReadOnlyList<OpenProgram> Open => [.. _vaults.Where(IsWanted).Select(v => v.Config)
+        .Select(c => new OpenProgram(c.Id, c.Name, c.Kind, [.. Processes.RunningWithPids(c.Exe, c.Masks).Select(p => p.Pid)]))
+        .Where(p => p.Pids.Count > 0).DistinctBy(p => p.Pids.Min())];
+
     /// <summary>После аварийного выхода отпустить их будет некому.</summary>
     public IReadOnlyList<string> StillFrozen => _incidents.FrozenNames;
 

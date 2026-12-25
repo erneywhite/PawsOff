@@ -178,7 +178,7 @@ static async Task RunAsync(
         var paused = false;
         void Refresh()
         {
-            defense.Locked = access.State.HasRecoveryKey && !paused;
+            defense.Locked = access.State.HasRecoveryKey && !paused && (guard as RemoteGuard)?.Updating != true;
             // Права на сотни файлов меняются не мгновенно, а ответа на PIN ждёт человек.
             Background.Start(defense.Apply, log);
         }
@@ -193,6 +193,8 @@ static async Task RunAsync(
             if (kind is SelfEventKind.PinSet or SelfEventKind.KeyChanged)
                 Refresh();
         };
+        if (guard is RemoteGuard link)
+            link.UpdatingChanged += Refresh;
         // Служба могла стартовать раньше стража и не знать, что ключ уже есть.
         access.StateChanged += _ => Refresh();
         Refresh();

@@ -1,8 +1,13 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
+using PawsOff.App.Backend;
+using PawsOff.Core;
+using PawsOff.Ipc;
 using PawsOff.Setup;
 
 namespace PawsOff.App.Views;
@@ -16,15 +21,22 @@ public partial class SetupWindow : Window
 
     public sealed record StepRow(string Name, string Note, bool IsWaiting, bool IsDone);
 
-    private enum Step { Start, Installed, Run, Failed, Reboot, Late }
+    private enum Step { Start, Installed, Looking, Update, Stuck, Run, Failed, Reboot, Late, Updated }
+
+    // Больше программ на страницу не влезет.
+    private const int MostPrograms = 3;
 
     // Те же места, что у лапы на приветствии мастера: когда откроется его окно, она не прыгнет.
     private static readonly PawPose HelloPose = new(530, 261, 300, -10), WorkPose = new(532, 168, 300, 0), FailPose = new(540, 190, 280, 9);
-    private static readonly string[] StepNames = ["Setup_Step_Files", "Setup_Step_Driver", "Setup_Step_Services", "Setup_Step_Open"];
+    private static readonly string[] StepNames = ["Step_Files", "Step_Driver", "Step_Services", "Step_Open"];
     // Какой строке списка принадлежит шаг установки.
     private static readonly int[] RowOf = [0, 1, 1, 2, 2, 3, 4];
 
-    private readonly Work _work;
+    private readonly Work? _work;
+    private readonly IProgramUpdate? _update;
+    private readonly DispatcherTimer _look = new() { Interval = TimeSpan.FromSeconds(1) };
+    private UpdateInfo? _info;
+    private bool _asking;
     private readonly long _size;
     private readonly bool _still;
     public SetupPour Pour { get; private set; } = new();
@@ -47,6 +59,21 @@ public partial class SetupWindow : Window
         ShowStart(driver, installed);
     }
 
+    /// <summary>Поверх прежней версии.</summary>
+    public SetupWindow(IProgramUpdate update, long size, bool still = false)
+    {
+        (_update, _size, _still) = (update, size, still || !Motion.IsOn);
+        InitializeComponent();
+        Title = Caption.Text = Loc.T("Update_Title");
+        Version.Text = AboutWindow.AppVersion;
+        PinField.TypeOnly(Pin);
+        _look.Tick += (_, _) => _ = LookAsync();
+        Closed += (_, _) => _look.Stop();
+        ShowLooking();
+    }
+
+    private string Key(string install) => _update is null ? "Setup_" + install : "Update_" + install;
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
@@ -59,16 +86,24 @@ public partial class SetupWindow : Window
         Activate();
         if (!_still && _step == Step.Start)
             Paw.Peek();
+        if (_step == Step.Looking)
+            _ = LookAsync();
     }
 
     // ---- Страницы ----
 
-    private void Fill(Step step, string heading, string big, Fact[] facts, string ok, string no = "", string link = "", string hint = "")
+    private void Fill(Step step, string heading, string big, Fact[] facts, string ok, string no = "", string link = "", string hint = "", string note = "")
     {
         static Visibility If(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
         _step = step;
         (Heading.Text, Big.Text, Facts.ItemsSource) = (heading, big, facts);
-        (Ok.Content, No.Content, Link.Content, Hint.Text) = (ok, no, link, hint);
+        (Ok.Content, No.Content, Link.Content, Hint.Text, Note.Text, Problem.Text) = (ok, no, link, hint, note, "");
+        Note.Visibility = If(note != "");
+        Problem.Visibility = PinPanel.Visibility = Visibility.Collapsed;
+        Ok.IsEnabled = true;
+        // Снимок экрана с цифрами PIN никому не нужен, а вот страницу со сбоем могут захотеть показать.
+        if (_update is not null && new WindowInteropHelper(this).Handle is var window && window != IntPtr.Zero)
+            _ = step is Step.Update ? NativeWindow.HideFromCapture(window) : NativeWindow.ShowToCapture(window);
         Big.Visibility = If(big != "");
         Facts.Visibility = FactsEnd.Visibility = If(facts.Length > 0);
         Ok.Visibility = If(ok != "");
@@ -86,7 +121,6 @@ public partial class SetupWindow : Window
         Paw.Paint(0, false);
         if (installed)
         {
-            // shortcut: обновление поверх появится следующим шагом, пока только отказываемся ставить второй раз.
             Fill(Step.Installed, Loc.T("Setup_Installed"), Loc.T("Setup_InstalledNote"), [], Loc.T("Window_Close"));
             return;
         }
@@ -99,11 +133,129 @@ public partial class SetupWindow : Window
         ], Loc.T("Setup_Go"), link: Loc.T("Setup_License"), hint: Loc.T("Setup_HowLong"));
     }
 
+    // ---- Обновление ----
+
+    private void ShowLooking()
+    {
+        Paw.Put(HelloPose);
+        PaintFull();
+        Fill(Step.Looking, Heading2(), Loc.T("Update_Looking"), [], "", Loc.T("Window_Close"));
+    }
+
+    private void PaintFull()
+    {
+        for (var i = 0; i < SetupPour.Parts; i++)
+            Paw.Pour(i, 1);
+    }
+
+    private bool IsRepair => _update!.From is null || _update.From == _update.To;
+
+    private string Heading2() => IsRepair ? Loc.T("Update_Repair") : Loc.F("Update_Ask", _update!.To);
+
+    /// <summary>Узнать у стража, что запущено, и показать. Повторяется, пока человек выходит из программ.</summary>
+    public async Task LookAsync()
+    {
+        if (_asking || _step is not (Step.Looking or Step.Update))
+            return;
+        _asking = true;
+        var info = await _update!.LookAsync();
+        _asking = false;
+        if (_step is not (Step.Looking or Step.Update))
+            return;
+        PinMarkLine.Set(_update.Mark);
+        if (info is null)
+        {
+            _look.Stop();
+            Fill(Step.Stuck, Loc.T("Update_Stuck"), Loc.T("Update_StuckNote"), [], Loc.T("Setup_Again"), Loc.T("Window_Close"));
+            return;
+        }
+
+        var same = _step == Step.Update && _info is { } known && known.NeedsPin == info.NeedsPin && known.Open.Select(p => p.Id).SequenceEqual(info.Open.Select(p => p.Id));
+        _info = info;
+        if (!same)
+            ShowUpdate(info);
+        _look.Start();
+    }
+
+    private void ShowUpdate(UpdateInfo info)
+    {
+        var focus = Pin.IsKeyboardFocused || _step == Step.Looking;
+        var problem = _step == Step.Update ? Problem.Text : "";
+        var human = info.Open.Where(ProgramExit.IsLeftToHuman).ToArray();
+        // Тех, кого ждём, показываем первыми: в «и ещё» их не заметят.
+        var list = info.Open.OrderBy(p => ProgramExit.IsLeftToHuman(p) ? 0 : 1).ToArray();
+        var shown = list.Length > MostPrograms + 1 ? MostPrograms : list.Length;
+        var facts = list.Take(shown).Select(p => new Fact(p.Name, Loc.T(ProgramExit.IsLeftToHuman(p) ? "Update_QuitObs" : "Update_Running"))).ToList();
+        if (shown < list.Length)
+            facts.Add(new(Loc.F("Update_More", list.Length - shown), string.Join(", ", list.Skip(shown).Select(p => p.Name))));
+        Fill(Step.Update, Heading2(), IsRepair ? "" : Loc.F("Update_FromTo", _update!.From!, _update.To), [.. facts],
+            Loc.T(list.Length == human.Length ? IsRepair ? "Update_GoRepair" : "Update_Go" : IsRepair ? "Update_QuitGoRepair" : "Update_QuitGo"), Loc.T("Update_NotNow"),
+            hint: human.Length > 0 ? Loc.F("Update_Waiting", human[0].Name) : "",
+            note: Loc.T(list.Length > 0 ? "Update_NoteOpen" : info.RequestId == 0 ? "Update_NoteUnknown" : "Update_NoteNone"));
+        PinPanel.Visibility = info.NeedsPin ? Visibility.Visible : Visibility.Collapsed;
+        Say(problem);
+        Settle();
+        if (focus && info.NeedsPin)
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Pin.Focus());
+    }
+
+    private void Say(string problem)
+    {
+        Problem.Text = problem;
+        Problem.Visibility = problem == "" ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void Settle() => Ok.IsEnabled = _info is { } info && !info.Open.Any(ProgramExit.IsLeftToHuman) && (!info.NeedsPin || Pin.Password.Length >= AccessGate.MinPin);
+
+    private void OnPin(object sender, RoutedEventArgs e)
+    {
+        if (Pin.Password != "")
+            Say("");
+        Settle();
+    }
+
+    private void OnDigitsOnly(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
+
+    private async Task AllowAsync()
+    {
+        if (_asking || _info is null)
+            return;
+        (_asking, Ok.IsEnabled) = (true, false);
+        _look.Stop();
+        var result = await _update!.AllowAsync(Pin.Password);
+        Pin.Clear();
+        _asking = false;
+        if (!IsLoaded)
+            return;
+        if (result.Outcome == PinOutcome.Ok)
+        {
+            Start();
+            return;
+        }
+
+        Say(PinText.Refusal(result));
+        Pin.Focus();
+        _look.Start();
+    }
+
+    private void ShowUpdated()
+    {
+        Rest(HelloPose);
+        PaintFull();
+        var names = _update!.Restarted;
+        Fill(Step.Updated, Loc.F(IsRepair ? "Update_Repaired" : "Update_Done", _update.To), Loc.T(_info?.NeedsPin == true ? "Update_Guarded" : "Update_CheckGuard"), [],
+            Loc.T("Window_Close"), Loc.T("Update_Open"), note: (names.Count > 0 ? Loc.F("Update_Restarted", string.Join(", ", names)) + " " : "") + (_info?.NeedsPin == true ? Loc.T("Update_SamePin") : ""));
+        No.IsCancel = false;
+        // Запущенные заново программы открылись бы поверх, и «Готово» никто бы не увидел.
+        Topmost = true;
+    }
+
     /// <summary>Страница хода, ещё без самой установки.</summary>
     public void BeginRun()
     {
         (Pour, _result, _row, _last) = (new(), null, -1, default);
-        Fill(Step.Run, Loc.T("Setup_Running"), "", [], "", hint: "");
+        Topmost = false;
+        Fill(Step.Run, _update is null ? Loc.T("Setup_Running") : IsRepair ? Loc.T("Update_RunningRepair") : Loc.F("Update_Running2", _update.To), "", [], "", hint: "");
         ShowRow();
         for (var i = 0; i < SetupPour.Parts; i++)
             Paw.Pour(i, 0);
@@ -120,7 +272,7 @@ public partial class SetupWindow : Window
         CompositionTarget.Rendering += OnFrame;
         try
         {
-            _result = await Task.Run(() => _work((part, share) => Dispatcher.BeginInvoke(() =>
+            _result = await Task.Run(() => Do((part, share) => Dispatcher.BeginInvoke(() =>
             {
                 Pour.Report(part, share);
                 // Дальше служб отменять нечего.
@@ -138,6 +290,9 @@ public partial class SetupWindow : Window
         else
             Over(_result);
     }
+
+    private SetupResult Do(Action<SetupPart, double> progress, CancellationToken stop) =>
+        _update is null ? _work!(progress, stop) : _update.Run(_info!.Open, progress, stop);
 
     private void OnFrame(object? sender, EventArgs e)
     {
@@ -170,8 +325,8 @@ public partial class SetupWindow : Window
     private void ShowRow()
     {
         _row = Pour.Shown;
-        Steps.ItemsSource = StepNames.Select((name, i) => new StepRow(Loc.T(name),
-            i == RowOf[_row] ? Loc.F("Setup_Now_" + (SetupPart)_row, FreshInstall.Folder) : "", i > RowOf[_row], i < RowOf[_row])).ToArray();
+        Steps.ItemsSource = StepNames.Select((name, i) => new StepRow(Loc.T(Key(name)),
+            i == RowOf[_row] ? Loc.F(Key("Now_" + (SetupPart)_row), FreshInstall.Folder) : "", i > RowOf[_row], i < RowOf[_row])).ToArray();
         Remains.Text = Loc.T(_row <= (int)SetupPart.Driver ? "Setup_LeftMinute" : "Setup_LeftSeconds");
         // Свернуть можно, и по кнопке на панели задач видно, сколько прошло.
         TaskbarItemInfo ??= new() { ProgressState = System.Windows.Shell.TaskbarItemProgressState.Normal };
@@ -185,6 +340,9 @@ public partial class SetupWindow : Window
         End = result.End;
         switch (result.End)
         {
+            case SetupEnd.Done when _update is not null:
+                ShowUpdated();
+                break;
             case SetupEnd.Done when result.WindowIsLate:
                 Rest(HelloPose);
                 Fill(Step.Late, Loc.T("Setup_Late"), Loc.T("Setup_LateNote"), [], Loc.T("Window_Close"));
@@ -195,7 +353,7 @@ public partial class SetupWindow : Window
                 break;
             case SetupEnd.Reboot:
                 Rest(HelloPose);
-                Fill(Step.Reboot, Loc.T("Setup_Reboot"), Loc.T("Setup_RebootNote"), [new(Loc.T("Setup_NowIs"), Loc.T("Setup_RebootNow"), Alarm: Loc.T("Setup_NoGuardYet"))],
+                Fill(Step.Reboot, Loc.T("Setup_Reboot"), Loc.T(Key("RebootNote")), [new(Loc.T("Setup_NowIs"), Loc.T(Key("RebootNow")), Alarm: _update is null ? Loc.T("Setup_NoGuardYet") : "")],
                     Loc.T("Setup_RebootGo"), Loc.T("Setup_Later"));
                 break;
             default:
@@ -214,6 +372,12 @@ public partial class SetupWindow : Window
 
     private void ShowFailed(SetupResult result)
     {
+        if (_update is not null)
+        {
+            ShowUpdateFailed(result);
+            return;
+        }
+
         for (var i = 0; i < SetupPour.Parts; i++)
             Paw.Pour(i, 0);
         Paw.Miss(PawPart((int)result.Part));
@@ -232,6 +396,30 @@ public partial class SetupWindow : Window
         ], Loc.T("Setup_Again"), Loc.T("Window_Close"), Loc.T("Setup_ShowLog"));
     }
 
+    private void ShowUpdateFailed(SetupResult result)
+    {
+        // Прежняя версия снова сторожит, тогда и лапа остаётся полной.
+        var guarding = _update!.IsGuarding;
+        if (guarding)
+            PaintFull();
+        else
+        {
+            for (var i = 0; i < SetupPour.Parts; i++)
+                Paw.Pour(i, 0);
+            Paw.Miss(PawPart((int)result.Part));
+        }
+
+        Rest(FailPose);
+        // До служб дело доходит только на третьей части, раньше прежнюю версию не трогали.
+        var undone = !result.Clean ? Loc.T("Update_UndoneSome") : result.Part < SetupPart.Driver || _update.From is null ? Loc.T("Update_UndoneEarly") : Loc.F("Update_UndoneAll", _update.From);
+        Fill(Step.Failed, Loc.T(result.End == SetupEnd.Cancelled ? "Setup_CancelFail" : "Update_Failed"), Reason(result),
+        [
+            new(Loc.T("Setup_Undone"), undone),
+            new(Loc.T("Setup_NowIs"), Loc.T(guarding ? "Update_StillGuarded" : _info?.NeedsPin == true ? "Update_ClosedForAll" : "Update_SeeLog"), Alarm: guarding ? "" : Loc.T("Update_NoGuard")),
+            new(Loc.T("Setup_Log"), Code: FreshInstall.LogFile),
+        ], Loc.T("Setup_Again"), Loc.T("Window_Close"), Loc.T("Setup_ShowLog"));
+    }
+
     private string Reason(SetupResult result) => result.Problem switch
     {
         _ when result.End == SetupEnd.Cancelled => "",
@@ -240,6 +428,8 @@ public partial class SetupWindow : Window
         SetupProblem.Driver when result.Part == SetupPart.CheckDriver => Loc.T("Setup_Damaged"),
         SetupProblem.Driver => Loc.F("Setup_DriverCode", result.Code),
         SetupProblem.FileInUse => Loc.T("Setup_InUse"),
+        SetupProblem.ProgramOpen => Loc.F("Update_ProgramOpen", result.Detail),
+        SetupProblem.Service when result.Code == 0 => Loc.T("Update_ServiceSilent"),
         SetupProblem.Service => Loc.F("Setup_ServiceCode", result.Code),
         _ => result.Detail,
     };
@@ -250,6 +440,13 @@ public partial class SetupWindow : Window
     {
         switch (_step)
         {
+            case Step.Failed or Step.Stuck when _update is not null:
+                ShowLooking();
+                _ = LookAsync();
+                break;
+            case Step.Update:
+                _ = AllowAsync();
+                break;
             case Step.Start or Step.Failed:
                 Start();
                 break;
@@ -273,7 +470,13 @@ public partial class SetupWindow : Window
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
-    private void OnClose(object sender, RoutedEventArgs e) => Close();
+    private void OnClose(object sender, RoutedEventArgs e)
+    {
+        // Окно уже запущено и ждёт в трее, второй запуск только покажет его.
+        if (_step == Step.Updated && ReferenceEquals(sender, No))
+            UserLaunch.Start(Path.Combine(FreshInstall.Folder, "PawsOff.App.exe"), "");
+        Close();
+    }
 
     protected override void OnClosing(CancelEventArgs e)
     {

@@ -28,7 +28,12 @@ public sealed record GuardWindows(int RequestId, IReadOnlyList<ProcessKey> Windo
 /// <summary>Всё сразу: приходит при подключении и после каждого изменения, раньше ответа на просьбу.</summary>
 public sealed record GuardState(
     IReadOnlyList<ProtectedProgramState> Programs, IReadOnlyList<VaultPlace> Vaults, GuardSettings Settings, AccessState Access, bool Paused,
-    IReadOnlyList<ProcessKey> Frozen, DecoyInfo Decoys) : IpcMessage;
+    IReadOnlyList<ProcessKey> Frozen, DecoyInfo Decoys) : IpcMessage
+{
+    /// <summary>Человек разрешил заменить файлы программы: службе пора снять свою самозащиту.</summary>
+    public bool Updating { get; init; }
+}
+
 public sealed record GuardDenied(DenialAttempt Attempt) : IpcMessage;
 public sealed record GuardExited(int Pid, DateTimeOffset StartTime) : IpcMessage;
 /// <param name="Since">Раньше этого времени прошлый страж не работал.</param>

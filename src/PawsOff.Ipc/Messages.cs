@@ -67,6 +67,10 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GuardExited), "guardExited")]
 [JsonDerivedType(typeof(GuardNote), "guardNote")]
 [JsonDerivedType(typeof(GuardEnded), "guardEnded")]
+[JsonDerivedType(typeof(AskUpdate), "askUpdate")]
+[JsonDerivedType(typeof(PrepareUpdate), "prepareUpdate")]
+[JsonDerivedType(typeof(FinishUpdate), "finishUpdate")]
+[JsonDerivedType(typeof(UpdateInfo), "updateInfo")]
 public abstract record IpcMessage;
 
 // Приложение → служба.
@@ -125,6 +129,21 @@ public sealed record GuardAlarm : IpcMessage;
 
 /// <summary>Личная метка для окон с PIN. Идёт только по каналу PIN: службе её знать незачем.</summary>
 public sealed record MarkNow(int Mark) : IpcMessage;
+
+// Установщик → страж. Других просьб от него страж не принимает.
+
+public sealed record AskUpdate(int RequestId) : IpcMessage;
+/// <summary>
+/// Дать заменить файлы программы. Папки остаются под охраной. Действует, пока установщик на связи: пропал, и
+/// самозащита вернулась.
+/// </summary>
+public sealed record PrepareUpdate(int RequestId, string Pin) : IpcMessage;
+/// <summary>Новые файлы на месте и работают. Самозащита возвращается.</summary>
+public sealed record FinishUpdate(int RequestId) : IpcMessage;
+
+/// <param name="NeedsPin">Настройка пройдена, и без PIN файлы не заменить.</param>
+/// <param name="Open">Программы под охраной, которые сейчас запущены.</param>
+public sealed record UpdateInfo(int RequestId, bool NeedsPin, IReadOnlyList<OpenProgram> Open) : IpcMessage;
 
 // Служба → приложение.
 public sealed record Welcome : IpcMessage;

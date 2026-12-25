@@ -6,8 +6,8 @@ namespace PawsOff.Setup;
 /// <summary>Завести, запустить и убрать службу Windows.</summary>
 public static class ServiceControl
 {
-    private const uint AllAccess = 0xF01FF, ManagerAccess = 0x0003, Delete = 0x10000, Query = 0x4, Start = 0x10, Stop = 0x20;
-    private const int NotFound = 1060, AlreadyRunning = 1056, NotActive = 1062, MarkedForDelete = 1072;
+    private const uint AllAccess = 0xF01FF, ManagerAccess = 0x0003, Delete = 0x10000, Change = 0x2, Query = 0x4, Start = 0x10, Stop = 0x20;
+    private const int AccessDenied = 5, NoSuchControl = 1052, CannotNow = 1061, NotFound = 1060, AlreadyRunning = 1056, NotActive = 1062, MarkedForDelete = 1072;
     private const uint Stopped = 1, StartPending = 2, Running = 4;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -50,6 +50,45 @@ public static class ServiceControl
         var state = Wait(service, StartPending, limit);
         return state.State == Running ? true : throw new SetupException(SetupProblem.Service, $"{name} не запустилась", (int)state.ExitCode);
     });
+
+    public static bool IsRunning(string name) => With(name, Query, service => Wait(service, 0, TimeSpan.Zero).State == Running, mayMiss: true);
+
+    /// <summary>Вернуть автозапуск: его снимает аварийный выход.</summary>
+    public static void EnableAutostart(string name) => With(name, Change, service =>
+    {
+        const uint same = 0xFFFFFFFF, auto = 2;
+        return ChangeServiceConfig(service, same, auto, same, null, null, IntPtr.Zero, null, null, null, null) ? true : throw new Win32Exception();
+    });
+
+    /// <summary>
+    /// Остановить и дождаться. Самозащиту основная служба снимает чуть позже, чем страж ответил на PIN, поэтому отказу
+    /// первые секунды не верим.
+    /// </summary>
+    public static void Halt(string name, TimeSpan limit)
+    {
+        var until = Environment.TickCount64 + (long)limit.TotalMilliseconds;
+        while (true)
+        {
+            try
+            {
+                With(name, Query | Stop, service =>
+                {
+                    if (!ControlService(service, 1, out _) && Marshal.GetLastPInvokeError() is var error and not NotActive)
+                        throw new Win32Exception(error);
+                    return Wait(service, 3, limit).State == Stopped ? true : throw new SetupException(SetupProblem.Service, $"{name} не остановилась");
+                }, mayMiss: true);
+                return;
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is AccessDenied or NoSuchControl or CannotNow && Environment.TickCount64 < until)
+            {
+                Thread.Sleep(200);
+            }
+            catch (Win32Exception ex)
+            {
+                throw new SetupException(SetupProblem.Service, $"{name}: {ex.Message}", ex.NativeErrorCode);
+            }
+        }
+    }
 
     public static void Remove(string name, TimeSpan limit) => With(name, Query | Stop | Delete, service =>
     {
@@ -104,6 +143,11 @@ public static class ServiceControl
     [DllImport("advapi32.dll", EntryPoint = "CreateServiceW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateService(IntPtr manager, string name, string title, uint access, uint type, uint start, uint errorControl,
         string path, string? group, IntPtr tag, string? dependencies, string? account, string? password);
+
+    [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfigW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChangeServiceConfig(IntPtr service, uint type, uint start, uint errorControl,
+        string? path, string? group, IntPtr tag, string? dependencies, string? account, string? password, string? title);
 
     [DllImport("advapi32.dll", EntryPoint = "StartServiceW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
