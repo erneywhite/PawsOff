@@ -687,6 +687,8 @@ public sealed class WinFspGuard : IVaultGuard
         if (_paused || !IsWanted(vault) || pid == Environment.ProcessId
             || (vault.Identity.Check(pid) ?? (vault.Config.IsCopying(file, access) ? new Rejection(DenialReason.OwnCopy, Path.GetFileName(file)) : null)) is not { } rejection)
             return true;
+        if (vault.Config.IsTaskbarIcon(file, access) && Processes.IsExplorer(pid))
+            return true;
         _incidents.Report(pid, rejection, vault.Config.Id, vault.Config.ViewPath + file);
         return false;
     }

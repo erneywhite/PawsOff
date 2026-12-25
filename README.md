@@ -64,7 +64,7 @@ The program list in the app also contains entries marked "coming soon", such as 
 
 ## Project status
 
-Protection has been tested in a Windows 11 virtual machine. Signing in to real accounts under guard has not been checked for browsers, the regular Discord client or OBS. Updates of guarded programs are mostly untested.
+Protection has been tested in a Windows 11 virtual machine. On Windows 10 22H2 only the basics have been checked: setup, Edge under guard, the safe and a restart. Signing in to real accounts under guard has not been checked for browsers, the regular Discord client or OBS. Updates of guarded programs are mostly untested.
 
 ## Emergency exit
 

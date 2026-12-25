@@ -89,6 +89,15 @@ internal static class Processes
     /// <summary>Открыта ли сейчас программа из этого файла, другая её версия или помощник: он тоже держит файлы.</summary>
     public static bool IsRunning(string exe, IReadOnlyList<string> masks) => Running(exe, masks).Any();
 
+    internal static readonly string Explorer = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Windows), "explorer.exe");
+
+    /// <summary>Настоящий ли это Проводник: в папку Windows без прав администратора свой файл не положить.</summary>
+    public static bool IsExplorer(int pid)
+    {
+        using var process = Open(pid, Native.ProcessQueryLimited);
+        return !process.IsInvalid && string.Equals(ImagePath(process), Explorer, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Пути открытых процессов программы.</summary>
     public static IEnumerable<string> Running(string exe, IReadOnlyList<string> masks)
     {

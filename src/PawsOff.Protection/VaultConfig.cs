@@ -60,6 +60,13 @@ public sealed record VaultConfig
     public bool IsCopying(string file, uint access) => (access & (0x7 | GuardedVolume.Creating)) == 0x1
         && Databases.Contains(file[(file.LastIndexOf('\\') + 1)..], StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Картинка профиля браузера, которую просят только прочитать. Значок кнопки в панели задач Проводник берёт отсюда,
+    /// без неё там пустой лист. Входа в ней нет.
+    /// </summary>
+    public bool IsTaskbarIcon(string file, uint access) => Kind == ProgramKind.Browser && (access & ~Native.ReadOnlyAccess) == 0
+        && file.EndsWith(" Profile.ico", StringComparison.OrdinalIgnoreCase) && file.Count(c => c == '\\') == 2;
+
     public IReadOnlyList<string> Quiet { get; init; } = [];
 
     /// <summary>Свой помощник, о котором незачем говорить. Имени мало: сверяем и папку, и подпись.</summary>

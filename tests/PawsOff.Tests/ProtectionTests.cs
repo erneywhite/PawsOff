@@ -294,6 +294,24 @@ public sealed class ProtectionTests : IDisposable
         Assert.True(ModuleCheck.IsTrusted(path, publisher, null));
     }
 
+    [Theory]
+    [InlineData(@"\Default\Edge Profile.ico", 0x120089u, true)]
+    [InlineData(@"\Profile 2\Google Profile.ico", 0x1u, true)]
+    [InlineData(@"\Default\Edge Profile.ico", 0x0u, true)]
+    [InlineData(@"\Default\Edge Profile.ico", 0x2u, false)]
+    [InlineData(@"\Default\Edge Profile.ico", 0x10000u, false)]
+    [InlineData(@"\Default\Edge Profile.ico", GuardedVolume.Creating, false)]
+    [InlineData(@"\Default\Login Data", 0x1u, false)]
+    [InlineData(@"\Default\Network\Edge Profile.ico", 0x1u, false)]
+    [InlineData(@"\Default\Edge Profile.ico:x", 0x1u, false)]
+    [InlineData(@"\Default", 0x1u, false)]
+    public void Explorer_may_only_read_the_profile_picture(string file, uint access, bool allowed)
+    {
+        var config = new VaultConfig { Id = "", Name = "", Exe = "", RealPath = "", ViewPath = "", UserSid = "", Kind = ProgramKind.Browser };
+        Assert.Equal(allowed, config.IsTaskbarIcon(file, access));
+        Assert.False((config with { Kind = ProgramKind.Telegram }).IsTaskbarIcon(file, access));
+    }
+
     [Fact]
     public void Owner_of_a_process_is_known()
     {

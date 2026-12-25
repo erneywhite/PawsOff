@@ -1037,7 +1037,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
         if (process.IsInvalid || Processes.ImagePath(process) is not { } path || Processes.UserOf(process) != door.Sid
             || !Native.ProcessIdToSessionId(pid, out var session) || session != door.Session)
             return false;
-        if (Same(path, Explorer))
+        if (Same(path, Processes.Explorer))
             return true;
         if (door.Programs.TryGetValue(path, out var program))
         {
@@ -1072,14 +1072,11 @@ public sealed class SafeKeeper : ISafe, IDisposable
         var now = Environment.TickCount64;
         if (now - Interlocked.Read(ref _knockedAt) < KnockAgainMs)
             return;
-        using var process = Processes.Open(pid, Native.ProcessQueryLimited);
-        if (process.IsInvalid || !Same(Processes.ImagePath(process) ?? "", Explorer))
+        if (!Processes.IsExplorer(pid))
             return;
         Interlocked.Exchange(ref _knockedAt, now);
         Background.Start(() => Knocked?.Invoke(new()), _log);
     }
-
-    private static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 
     private static readonly string OwnWindow = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "PawsOff.App.exe"));
 
