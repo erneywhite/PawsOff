@@ -7,12 +7,13 @@ namespace PawsOff.App;
 /// <summary>
 /// Пакет с пунктом «Убрать в сейф» для нового меню Windows 11 (src/PawsOff.Menu): чужие команды без пакета туда не попадают.
 /// Видимостью пункта управляет <see cref="SafeMenu"/>, пакет просто стоит. В Windows 10 хватает старого меню.
+/// Ставим сразу, не дожидаясь сейфа: Проводник запоминает список команд при первом правом клике и до перезапуска новых не видит.
 /// shortcut: пакет без подписи, Microsoft разрешает такие для проверки; подписать, когда появится сертификат.
 /// </summary>
 public static class MenuPackage
 {
     /// <summary>Номер версии и издатель те же, что в AppxManifest.xml. Меняется пакет, меняем и версию.</summary>
-    public const string Name = "PawsOff", Version = "0.1.0.0", Publisher = "e65qs1zp7ebgj";
+    public const string Name = "PawsOff", Version = "0.1.1.0", Publisher = "e65qs1zp7ebgj";
     private const int FirstWindows11 = 22000;
     private static bool _tried;
 

@@ -372,6 +372,8 @@ public partial class App : Application
         var safe = _main!.Safe;
         var link = demo ? null : new SidebarLink();
         var menu = demo ? null : new SafeMenu();
+        if (!demo)
+            MenuPackage.EnsureInBackground();
         var iconFile = Path.Combine(AppContext.BaseDirectory, "PawsOff.Safe.ico");
         var safeIcon = (File.Exists(iconFile) ? iconFile : Environment.ProcessPath) + ",0";
         void CheckLink()
@@ -381,8 +383,6 @@ public partial class App : Application
             {
                 link?.Sync(info.View, Loc.T("Safe_Folder"), safeIcon);
                 menu?.Sync(info.View is null ? null : Environment.ProcessPath, Loc.T("SafeMove_Menu"), safeIcon);
-                if (menu is not null && info.View is not null)
-                    MenuPackage.EnsureInBackground();
             }
         }
 
