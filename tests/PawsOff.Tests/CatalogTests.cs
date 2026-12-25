@@ -59,7 +59,7 @@ public class CatalogDataTests
 
     [Fact]
     public void Only_checked_programs_are_ready() =>
-        Assert.Equal(["telegram", "discord", "discord-phoenix", "chrome", "edge", "firefox", "brave", "opera", "vivaldi", "obs"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
+        Assert.Equal(["telegram", "discord", "discord-phoenix", "chrome", "edge", "firefox", "brave", "opera", "vivaldi", "steam", "obs"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
 }
 
 public class ProgramScannerTests
@@ -330,7 +330,7 @@ public class DataPlacesTests
         var found = Scan(files, sources, [.. ProgramCatalog.Load()]).Found.ToDictionary(f => f.Program.Id);
 
         Assert.Equal(["codex", "obs", "steam"], found.Keys.Order());
-        Assert.Equal([FakeProfile.Local + @"\Steam\local.vdf", @"D:\Steam\config", @"D:\Steam\ssfn123"], found["steam"].Data.Select(d => d.Path).Order());
+        Assert.Equal([new FoundData(FakeProfile.Local + @"\Steam", FoundBy.UsualPlace)], found["steam"].Data);
         Assert.Equal([new FoundData(@"D:\obs\config\obs-studio", FoundBy.NearProgram)], found["obs"].Data);
         Assert.Equal([new FoundData(FakeProfile.User + @"\ai\auth.json", FoundBy.Settings)], found["codex"].Data);
         Assert.All(found.Values, f => Assert.False(f.NeedsAnswer, f.Program.Id));

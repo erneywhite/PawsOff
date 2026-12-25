@@ -95,7 +95,7 @@ public static class ProgramCatalog
     };
 
     /// <summary>Когда каталог последний раз проверяли и меняли. Менять вместе с programs.json, её видит человек.</summary>
-    public static readonly DateOnly Date = new(2026, 12, 24);
+    public static readonly DateOnly Date = new(2026, 12, 25);
 
     public static IReadOnlyList<CatalogEntry> Load()
     {

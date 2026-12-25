@@ -24,7 +24,8 @@ public sealed class ProgramRestart : IProgramRestart
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15), Look = TimeSpan.FromMilliseconds(250);
 
     // Второй экземпляр с этим ключом передаёт первому «выходи» и закрывается сам.
-    private static string? QuitArgument(ProgramCard card) => card.Kind == ProgramKind.Telegram ? "-quit" : null;
+    private static string? QuitArgument(ProgramCard card) => card.Kind == ProgramKind.Telegram ? "-quit"
+        : card.Id == "steam" ? "-shutdown" : null;
 
     public bool Knows(ProgramCard card) => QuitArgument(card) is not null && card.ExePath is not null;
 

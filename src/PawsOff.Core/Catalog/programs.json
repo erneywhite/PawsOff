@@ -559,38 +559,45 @@
     "publisher": "Valve Corp.",
     "publisherSource": "https://www.freefixer.com/library/publisher/Valve%20Corp.",
     "exe": [
-      "%PROGRAMFILES%\\Steam\\steam.exe",
-      "%PROGRAMFILES(X86)%\\Steam\\steam.exe"
+      "%PROGRAMFILES(X86)%\\Steam\\steam.exe",
+      "%PROGRAMFILES%\\Steam\\steam.exe"
+    ],
+    "helpers": [
+      "bin\\cef\\cef.*\\steamwebhelper.exe"
     ],
     "data": [
-      "%PROGRAMFILES(X86)%\\Steam\\config",
-      "%PROGRAMFILES%\\Steam\\config",
-      "%EXEDIR%\\config",
-      "%EXEDIR%\\ssfn*",
-      "%LOCALAPPDATA%\\Steam\\local.vdf"
-    ],
-    "hints": [
-      {
-        "kind": "Registry",
-        "where": "HKCU\\Software\\Valve\\Steam",
-        "value": "SteamPath",
-        "suffix": "config"
-      },
-      {
-        "kind": "Registry",
-        "where": "HKCU\\Software\\Valve\\Steam",
-        "value": "SteamPath",
-        "suffix": "ssfn*"
-      }
+      "%LOCALAPPDATA%\\Steam"
     ],
     "marks": [
-      "loginusers.vdf"
+      "local.vdf"
     ],
-    "searchable": true,
+    "forbid": [
+      "cef-enable-debugging",
+      "cef-enable-remote-debugging",
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "remote-debugging-address",
+      "remote-allow-origins",
+      "devtools-port",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security",
+      "browser-subprocess-path",
+      "renderer-cmd-prefix",
+      "utility-cmd-prefix",
+      "gpu-launcher"
+    ],
+    "forbidEnv": [
+      "SSLKEYLOGFILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Steam можно поставить на любой диск. steamwebhelper.exe и служба тоже читают эти файлы; config трогают и сторонние программы для модов.",
+    "note": "Вход в local.vdf, куки встроенного браузера в htmlcache. Место одно, где бы ни стоял сам Steam. Без этой папки Steam просит войти заново, хотя config на месте (проверено в виртуалке на сборке 1797911173). Пустой файл .cef-enable-remote-debugging рядом с steam.exe включает отладку: steamwebhelper получает remote-debugging-port.",
     "source": "https://steamcommunity.com/discussions/forum/1/3812910660675252610"
   },
   {
