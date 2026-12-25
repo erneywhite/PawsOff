@@ -1,5 +1,6 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
+using PawsOff.Core;
 
 namespace PawsOff.Protection;
 
@@ -9,13 +10,13 @@ public static class VaultRestore
     /// <param name="wasTaken">Папка точно побывала в хранилище. Если она уже на месте, прошлый возврат оборвался, и права
     /// могли вернуться не всем файлам: раздаём ещё раз.</param>
     /// <returns>null, если всё на месте, иначе что помешало.</returns>
-    public static string? Run(string real, string view, string mount, bool wasTaken = false)
+    public static RecoveryProblem? Run(string real, string view, string mount, bool wasTaken = false)
     {
         var linked = string.Equals(SystemFolders.LinkTarget(view), mount, StringComparison.OrdinalIgnoreCase);
         if (!Directory.Exists(real))
-            return !Directory.Exists(view) || linked ? $"Нет папки с данными: {real}" : wasTaken ? GiveBack(view) : null;
+            return !Directory.Exists(view) || linked ? new(RecoveryTrouble.Missing, view, real) : wasTaken ? GiveBack(view) : null;
         if (!string.Equals(Path.GetPathRoot(real), Path.GetPathRoot(view), StringComparison.OrdinalIgnoreCase))
-            return $"Данные на другом диске, перенеси вручную: {real}";
+            return new(RecoveryTrouble.OtherDisk, view, real);
 
         Microsoft.Win32.SafeHandles.SafeFileHandle held;
         try
@@ -24,7 +25,7 @@ public static class VaultRestore
         }
         catch (IOException ex)
         {
-            return $"Папка не вернулась на место ({ex.Message}), данные лежат здесь: {real}";
+            return new(RecoveryTrouble.Kept, view, real, ex.Message);
         }
 
         using var parent = held;
@@ -44,13 +45,13 @@ public static class VaultRestore
         {
             if (linked && !Directory.Exists(view))
                 SystemFolders.CreateLink(view, mount);
-            return $"Папка не вернулась на место ({ex.Message}), данные лежат здесь: {real}";
+            return new(RecoveryTrouble.Kept, view, real, ex.Message);
         }
 
         return GiveBack(view);
     }
 
-    private static string? GiveBack(string view)
+    private static RecoveryProblem? GiveBack(string view)
     {
         try
         {
@@ -59,13 +60,13 @@ public static class VaultRestore
             using var folder = SystemFolders.HoldLink(view);
             if (File.GetAttributes(view).HasFlag(FileAttributes.ReparsePoint)
                 || !string.Equals(VaultTake.FinalPath(folder), Path.GetFullPath(view), StringComparison.OrdinalIgnoreCase))
-                return $"На месте папки ссылка в другое место, права не раздаю: {view}";
+                return new(RecoveryTrouble.Rights, view, Detail: "на месте папки ссылка в другое место");
             Inherit(view);
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            return $"Папка на месте, но права на неё не вернулись ({ex.Message}): {view}";
+            return new(RecoveryTrouble.Rights, view, Detail: ex.Message);
         }
     }
 

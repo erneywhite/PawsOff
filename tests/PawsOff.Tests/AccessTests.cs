@@ -248,6 +248,35 @@ public sealed class AccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Emergency_pipe_tells_what_went_wrong_without_words()
+    {
+        var gate = Open();
+        var key = gate.SetPin(null, "4071").RecoveryKey!;
+        gate.ConfirmRecoveryKey(key);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var cut = new RecoveryProblem(RecoveryTrouble.SafeCut, "a\tb.bin");
+        var kept = new RecoveryProblem(RecoveryTrouble.Kept, @"C:\view", @"C:\real", "подробность для журнала");
+
+        async Task<string[]> Ask(params RecoveryProblem[] folders)
+        {
+            var server = new RecoveryServer(gate, () => folders, _ => { }, () => (@"D:\Сейф", [cut])).RunAsync(stop.Token);
+            await using var pipe = new NamedPipeClientStream(".", PipeAddress.Find(RecoveryServer.PipeName), PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(stop.Token);
+            await pipe.WriteAsync(System.Text.Encoding.UTF8.GetBytes(key + "\n"), stop.Token);
+            var text = await new StreamReader(pipe).ReadToEndAsync(stop.Token);
+            Assert.True(await server);
+            return text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        // Оборванную запись повтор команды не вернёт, так что это не сбой.
+        Assert.Equal([@"SAFE D:\Сейф", "PROBLEM SafeCut\ta b.bin\t", "OK"], await Ask());
+        var lines = await Ask(kept);
+        Assert.Equal("FAIL", lines[^1]);
+        Assert.Equal(kept with { Detail = "" }, RecoveryProblem.Parse(lines[1]["PROBLEM ".Length..]));
+        Assert.Null(RecoveryProblem.Parse("непонятное"));
+    }
+
+    [Fact]
     public void Folder_returns_to_its_place_with_ordinary_rights()
     {
         var (real, view, mount) = (_folder.File("real"), _folder.File("view"), _folder.File("mount"));

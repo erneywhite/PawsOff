@@ -20,7 +20,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     /// <summary>На столько от последнего ввода PIN можно продлить без нового.</summary>
     public static readonly TimeSpan LongestExtended = TimeSpan.FromHours(4);
     private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(1);
-    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 500, StopMs = 4000, CheckAgainMs = 5000, ShortcutAgainMs = 30_000;
+    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 500, StopMs = 4000, LeaveMs = 15_000, CheckAgainMs = 5000, ShortcutAgainMs = 30_000;
     private const string Id = "safe", NewKey = SafeKey.FileName + ".new";
 
     /// <summary>Что помним о сейфе. Ключ завёрнут для SYSTEM этой Windows и в другой не откроется.</summary>
@@ -410,6 +410,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
             Save(new()
             {
                 Place = place, View = view, UserSid = owner.Sid, Phrase = RecoveryKey.Hash(phrase), Programs = _stored?.Programs ?? [],
+                // Возвращают тот же сейф, а проверить его после аварии ещё не успели.
+                CheckSince = _stored?.CheckSince ?? _stored?.OpenedAt, Damaged = _stored?.Damaged ?? [],
                 Key = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser), PlaceId = VaultTake.Identity(folder),
             });
         }
@@ -1161,8 +1163,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
     }
 
     /// <summary>Аварийный выход: папка остаётся зашифрованной, человек получает на неё все права, запись о сейфе хранится.</summary>
-    /// <returns>Где лежит сейф; null, если его нет.</returns>
-    public string? Leave()
+    /// <returns>Где лежит сейф и что не вышло; null, если сейфа нет.</returns>
+    public (string Place, IReadOnlyList<RecoveryProblem> Problems)? Leave()
     {
         lock (_gate)
         {
@@ -1171,16 +1173,46 @@ public sealed class SafeKeeper : ISafe, IDisposable
             // В режиме восстановления сейф не поднимали и запись о нём ещё не читали.
             if ((_stored ??= Load()) is not { } s)
                 return null;
+            var problems = new List<RecoveryProblem>();
+            var raised = _volume is not null;
+            var cut = LetWrite(LeaveMs);
+            problems.AddRange(cut.Select(f => new RecoveryProblem(RecoveryTrouble.SafeCut, f)));
+            // Недописанное найдёт проверка, если охрану включат снова.
+            var written = raised && cut.Count == 0;
             Lower();
-            Background.Run(() =>
+            try
             {
                 Unlink(s);
-                Save(s with { Released = true });
+                Save(s with { Released = true, OpenedAt = written ? null : s.OpenedAt });
                 if (Directory.Exists(s.Place))
                     GiveBack(s);
-            }, _log);
-            return s.Place;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                problems.Add(new(RecoveryTrouble.SafeRights, s.Place, Detail: ex.Message));
+            }
+
+            // Окно уберёт ссылку из левой панели, пока его не закрыли.
+            _telling = _telling.ContinueWith(_ => Background.Run(() => Changed?.Invoke(SafeInfo.None), _log), TaskScheduler.Default);
+            _telling.Wait(TimeSpan.FromSeconds(1));
+            return (s.Place, problems);
         }
+    }
+
+    // Под _gate. Закрывается, но начатое даём дописать. Между файлами одного копирования проходят доли секунды.
+    // Возвращает то, что дописать не успели.
+    private IReadOnlyList<string> LetWrite(long ms)
+    {
+        if (_volume is not { } volume)
+            return [];
+        volume.Lock();
+        for (var until = Environment.TickCount64 + ms; Environment.TickCount64 < until && volume.Tick(TimeSpan.FromSeconds(1)) != SafeState.Closed && volume.HasTenants;)
+            Thread.Sleep(50);
+        var cut = volume.Writing;
+        // Иначе снятие тома ещё долго принимало бы их записи.
+        if (cut.Count > 0)
+            volume.Drop();
+        return cut;
     }
 
     public void Dispose()
@@ -1190,16 +1222,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
             _stopped = true;
             _stop.Cancel();
             _watch?.Dispose();
-            var written = true;
-            if (_volume is { } volume)
-            {
-                // Перезапуск и обновление: дать дописать, но службу долго не задерживать.
-                volume.Lock();
-                for (var until = Environment.TickCount64 + StopMs; Environment.TickCount64 < until && volume.Tick() != SafeState.Closed && volume.HasTenants;)
-                    Thread.Sleep(50);
-                written = !volume.HasTenants;
-            }
-
+            // Перезапуск и обновление: службу долго не задерживаем. После аварийного выхода тома уже нет, и отметку не трогаем.
+            var written = _volume is not null && LetWrite(StopMs).Count == 0;
             Lower();
             // Кто-то не дописал: отметку оставляем, и следующий запуск проверит.
             if (written && _stored is { OpenedAt: not null } s)

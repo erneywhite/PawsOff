@@ -13,10 +13,11 @@ namespace PawsOff.Hosting;
 /// Аварийный выход, сторона службы: отдельный канал только для администраторов. Одно подключение
 /// это одна попытка: пришла строка с ключом, в ответ идут строки отчёта, последняя OK или FAIL.
 /// </summary>
-public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<string>> dismantle, Action<string> log, Func<string?>? leaveSafe = null)
+public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<RecoveryProblem>> dismantle, Action<string> log,
+    Func<(string Place, IReadOnlyList<RecoveryProblem> Problems)?>? leaveSafe = null)
 {
     public const string PipeName = "PawsOff.recovery.v1";
-    internal const string SafeLine = "SAFE ";
+    internal const string SafeLine = "SAFE ", ProblemLine = "PROBLEM ";
     private readonly PipeAddress _address = new(PipeName, name => log($"имя канала {name} занято, переехал на другое"));
     private static readonly TimeSpan WrongKeyDelay = TimeSpan.FromSeconds(1);
 
@@ -72,11 +73,13 @@ public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<string>
         log("аварийный выход: ключ верный, снимаю охрану");
         var problems = dismantle();
         var safe = leaveSafe?.Invoke();
+        problems = [.. problems, .. safe?.Problems ?? []];
         foreach (var problem in problems)
             log("аварийный выход: " + problem);
         try
         {
-            await WriteAsync(pipe, (safe is null ? "" : $"{SafeLine}{safe}\n") + string.Concat(problems.Select(p => p.ReplaceLineEndings(" ") + "\n")) + (problems.Count == 0 ? "OK\n" : "FAIL\n"), ct)
+            await WriteAsync(pipe, (safe is { } left ? $"{SafeLine}{left.Place}\n" : "") + string.Concat(problems.Select(p => $"{ProblemLine}{p.Line}\n"))
+                + (problems.Any(p => p.Again) ? "FAIL\n" : "OK\n"), ct)
                 .ConfigureAwait(false);
             pipe.WaitForPipeDrain();
         }
@@ -117,6 +120,25 @@ public static class RecoveryCommand
 {
     private static string T(string ru, string en) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? ru : en;
 
+    private static string Say(RecoveryProblem p) => p.Kind switch
+    {
+        RecoveryTrouble.Kept => T(
+            $"Папка не вернулась на место, её держит открытая программа: {p.Subject}\n  Закрой программу. Данные целы и пока лежат здесь: {p.Place}",
+            $"This folder is not back in place, an open program is holding it: {p.Subject}\n  Close the program. The data is intact and for now it is here: {p.Place}"),
+        RecoveryTrouble.Missing => T($"Не нашёл данные для папки {p.Subject}, они должны быть здесь: {p.Place}", $"No data found for the folder {p.Subject}, it should be here: {p.Place}"),
+        RecoveryTrouble.OtherDisk => T(
+            $"Данные лежат на другом диске, перенеси их сам: {p.Place}\n  Куда: {p.Subject}", $"The data is on another disk, move it yourself: {p.Place}\n  Where to: {p.Subject}"),
+        RecoveryTrouble.Rights => T($"Папка на месте, но обычные права на неё не вернулись: {p.Subject}", $"The folder is in place, but its usual permissions are not back: {p.Subject}"),
+        RecoveryTrouble.Settings => T($"Настройки охраны не записались: {p.Subject}", $"Protection settings were not saved: {p.Subject}"),
+        RecoveryTrouble.Autostart => T($"Автозапуск службы не выключился: {p.Subject}", $"Autostart of this service was not turned off: {p.Subject}"),
+        RecoveryTrouble.Frozen => T($"Программа осталась замороженной, заверши её в диспетчере задач: {p.Subject}", $"This program is still frozen, end it in Task Manager: {p.Subject}"),
+        RecoveryTrouble.SafeCut => T(
+            $"Сейф закрылся раньше, чем программа дописала файл: {p.Subject}\n  Он мог сохраниться не целиком. Если есть оригинал, скопируй его в сейф заново.",
+            $"The safe locked before a program finished writing this file: {p.Subject}\n  It may be incomplete. If you have the original, copy it to the safe again."),
+        RecoveryTrouble.SafeRights => T($"Права на папку сейфа не вернулись: {p.Subject}", $"Permissions on the safe folder are not back: {p.Subject}"),
+        _ => p.ToString(),
+    };
+
     public static async Task<int> RunAsync(string service)
     {
         using (var user = WindowsIdentity.GetCurrent())
@@ -156,6 +178,7 @@ public static class RecoveryCommand
             }
 
             await pipe.WriteAsync(Encoding.UTF8.GetBytes(RecoveryKey.Normalize(key) + "\n")).ConfigureAwait(false);
+            Console.WriteLine(T("Проверяю ключ и снимаю охрану. Если в сейф сейчас пишут, подожду, поэтому может пройти минута.", "Checking the key and turning off protection. If something is being written to the safe, I will wait, so this can take a minute."));
             using var reader = new StreamReader(pipe, Encoding.UTF8);
             using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(5));
             while (await reader.ReadLineAsync(limit.Token).ConfigureAwait(false) is { } line)
@@ -163,6 +186,8 @@ public static class RecoveryCommand
                 switch (line)
                 {
                     case "OK":
+                        // Обычно ссылку убирает окно, но оно могло и не работать.
+                        new SidebarLink().Sync(null, "", "");
                         Console.WriteLine(T("Готово: охрана выключена, данные программ на прежних местах, сам я больше не запущусь.", "Done: protection is off, program data is back in place, I will not start by myself any more."));
                         return 0;
                     case "FAIL":
@@ -178,6 +203,9 @@ public static class RecoveryCommand
                         Console.WriteLine(T(
                             $"Сейф я не расшифровываю, он остался здесь: {line[RecoveryServer.SafeLine.Length..]}\nКак его открыть, написано там же, в файле README Pawsoff.txt. Ключ восстановления не выбрасывай.",
                             $"I did not decrypt the safe, it is still here: {line[RecoveryServer.SafeLine.Length..]}\nHow to open it is written there, in README Pawsoff.txt. Keep the recovery key."));
+                        break;
+                    case var _ when line.StartsWith(RecoveryServer.ProblemLine, StringComparison.Ordinal):
+                        Console.WriteLine(RecoveryProblem.Parse(line[RecoveryServer.ProblemLine.Length..]) is { } problem ? Say(problem) : line);
                         break;
                     default:
                         Console.WriteLine(line);

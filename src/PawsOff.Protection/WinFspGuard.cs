@@ -270,9 +270,9 @@ public sealed class WinFspGuard : IVaultGuard
 
     /// <summary>Снять охрану совсем и вернуть папки программ на место. Только после ключа восстановления.</summary>
     /// <returns>Имена хранилищ, которые вернуть не удалось, с причиной.</returns>
-    public IReadOnlyDictionary<string, string> Dismantle()
+    public IReadOnlyDictionary<string, RecoveryProblem> Dismantle()
     {
-        var problems = new Dictionary<string, string>();
+        var problems = new Dictionary<string, RecoveryProblem>();
         _decoys.Clear();
         lock (_gate)
         {
@@ -284,7 +284,7 @@ public sealed class WinFspGuard : IVaultGuard
                 if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault), vault.Config.Stage != VaultStage.Taking) is { } problem)
                     problems[vault.Config.Id] = problem;
                 Set(vault, ProtectionStatus.Off, null);
-                _log($"{vault.Config.Id}: {problems.GetValueOrDefault(vault.Config.Id, "охрана снята, папка на месте")}");
+                _log($"{vault.Config.Id}: {problems.GetValueOrDefault(vault.Config.Id)?.ToString() ?? "охрана снята, папка на месте"}");
             }
         }
 
@@ -482,7 +482,7 @@ public sealed class WinFspGuard : IVaultGuard
         }
 
         Lower(vault);
-        if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault), wasTaken: true) is { } problem)
+        if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault), wasTaken: true)?.ToString() is { } problem)
         {
             if (vault.Problem != problem)
                 _log($"{vault.Config.Id}: {problem}");

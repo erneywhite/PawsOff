@@ -189,11 +189,39 @@ public sealed class SafeTests
         var disk = new Memory();
         using var file = new SafeFile(disk, key);
         file.SetLength(100 * Block);
-        Assert.Equal(0, disk.Written);
+        // Только заголовок.
+        Assert.InRange(disk.Written, 0, 100);
         Assert.Equal(100 * Block, file.Length);
         for (var i = 0; i < 100; i++)
             file.Write(i * Block, new byte[Block]);
         Assert.Equal(SafeFile.SealedLength(100 * Block), disk.Written);
+    }
+
+    [Fact]
+    public void Copy_cut_short_is_damaged_and_not_just_shorter()
+    {
+        using var key = SafeKey.Create();
+        var disk = new Memory();
+        var file = new SafeFile(disk, key);
+        file.SetLength(5 * Block + 10);
+        file.Write(0, new byte[2 * Block]);
+        // Питание пропало: Complete никто не позвал.
+        var after = new SafeFile(new Memory([.. disk.Data]), key);
+        Assert.Equal(5 * Block + 10, after.Length);
+        Assert.Equal(Block, after.Read(Block, new byte[Block]));
+        Assert.Throws<SafeDamagedException>(() => after.Read(2 * Block, new byte[10]));
+        Assert.Throws<SafeDamagedException>(() => after.Read(5 * Block, new byte[10]));
+
+        // Передумали и сделали короче: лишнего места не остаётся.
+        file.SetLength(3 * Block);
+        Assert.Equal(SafeFile.SealedLength(3 * Block), disk.Length);
+
+        // Дописывают в конец старого файла: прежнее не портим.
+        var log = new Memory();
+        using (var first = new SafeFile(log, key))
+            first.Write(0, new byte[100]);
+        new SafeFile(log, key).SetLength(Block * 3);
+        Assert.Equal(100, new SafeFile(log, key).Read(0, new byte[200]));
     }
 
     private static (Memory Disk, byte[] Plain) Sample(SafeKey key, int size)

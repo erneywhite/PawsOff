@@ -88,7 +88,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
                 main.Apply();
             // Своя папка внутри той, поэтому второй.
             defense.Apply();
-            return [.. Dismantle(guard, configPath), .. StopForGood(), .. guard.StillFrozen.Select(p => "Осталась заморожена, заверши её в диспетчере задач: " + p)];
+            return [.. Dismantle(guard, configPath), .. StopForGood(), .. guard.StillFrozen.Select(p => new RecoveryProblem(RecoveryTrouble.Frozen, p))];
         }, log.Write, safe.Leave);
         if (arguments.Contains(ServiceRecovery.RecoverArgument))
         {
@@ -170,7 +170,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
 
 // Что вернулось на место, из настроек убираем, прежний файл остаётся рядом. Что не вернулось, остаётся
 // в настройках: команду можно повторить.
-static IReadOnlyList<string> Dismantle(WinFspGuard guard, string configPath)
+static IReadOnlyList<RecoveryProblem> Dismantle(WinFspGuard guard, string configPath)
 {
     var config = guard.Config;
     var problems = guard.Dismantle();
@@ -182,24 +182,24 @@ static IReadOnlyList<string> Dismantle(WinFspGuard guard, string configPath)
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
     {
-        return [.. problems.Values, "Настройки охраны не записались: " + ex.Message];
+        return [.. problems.Values, new(RecoveryTrouble.Settings, configPath, Detail: ex.Message)];
     }
 
     return [.. problems.Values];
 }
 
-static IEnumerable<string> StopForGood()
+static IEnumerable<RecoveryProblem> StopForGood()
 {
     foreach (var service in new[] { ServiceNames.Main, ServiceNames.Guard })
     {
-        string? failed = null;
+        RecoveryProblem? failed = null;
         try
         {
             ServiceRecovery.DisableAutostart(service);
         }
         catch (Win32Exception ex)
         {
-            failed = $"Автозапуск службы {service} не выключился: {ex.Message}";
+            failed = new(RecoveryTrouble.Autostart, service, Detail: ex.Message);
         }
 
         if (failed is not null)

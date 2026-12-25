@@ -133,7 +133,8 @@ public sealed class SafeFile : IDisposable
 
     /// <summary>
     /// Рост файла только запоминаем: Проводник при копировании сразу просит полный размер, и мы дважды записали бы все
-    /// его гигабайты. Нули появятся на диске при записи дальше или в <see cref="Complete"/>.
+    /// его гигабайты. Нули появятся на диске при записи дальше или в <see cref="Complete"/>. Место при этом занимаем
+    /// сразу: оборвись копирование, незаписанный хвост не пройдёт проверку, а иначе файл молча остался бы короче.
     /// </summary>
     public void SetLength(long length)
     {
@@ -157,6 +158,14 @@ public sealed class SafeFile : IDisposable
 
                 _bytes.SetLength(SealedLength(length));
                 _stored = length;
+            }
+
+            // Неполный последний блок не трогаем: до следующей записи он перестал бы читаться, а в нём прежние данные.
+            var size = SealedLength(length);
+            if (length > _stored && _stored % Block == 0 || _bytes.Length > size)
+            {
+                EnsureHeader();
+                _bytes.SetLength(size);
             }
 
             _length = length;

@@ -131,7 +131,17 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         }
     }
 
-    /// <summary>Кто-то ещё дописывает.</summary>
+    /// <summary>Файлы, открытые на запись прямо сейчас: оборви мы их, они останутся недописанными.</summary>
+    public IReadOnlyList<string> Writing
+    {
+        get
+        {
+            lock (_gate)
+                return [.. _opened.Where(o => o is { Released: false, Write: true, IsFolder: false, Live.Deleted: false }).Select(o => o.Live!.Path.TrimStart('\\')).Distinct()];
+        }
+    }
+
+    /// <summary>Кто-то ещё дописывает или только что дописал и может открыть следующий файл.</summary>
     public bool HasTenants
     {
         get
@@ -222,14 +232,16 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     private void Shut()
     {
         _state = SafeState.Closed;
+        // Кого оборвали на записи, тому конец нулями не дописываем: файл выглядел бы целым.
+        var cut = _opened.Where(o => o is { Released: false, Write: true, IsFolder: false }).Select(o => o.Live).ToHashSet();
         foreach (var live in _lives.Values)
-            Release(live);
+            Release(live, whole: !cut.Contains(live));
         _store?.Dispose();
         _store = null;
     }
 
     // Файл с ключом внутри закрываем, запись о нём остаётся: через неё Windows дочитает его, когда сейф откроют снова.
-    private static void Release(Live live)
+    private static void Release(Live live, bool whole = true)
     {
         lock (live.Gate)
         {
@@ -237,7 +249,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             {
                 Quietly(() =>
                 {
-                    file.Complete();
+                    if (whole)
+                        file.Complete();
                     if (live.Dirty)
                         file.Flush();
                 });
@@ -256,7 +269,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         Quietly(() => Shown?.Invoke([.. _store!.List("").Take(most).Select(n => (n.Name, n.IsFolder))], appeared));
     }
 
-    /// <summary>Том уже снят, ждать некого.</summary>
+    /// <summary>Ждать больше некого: том снят или дописывающим не хватило времени.</summary>
     public void Drop()
     {
         lock (_gate)

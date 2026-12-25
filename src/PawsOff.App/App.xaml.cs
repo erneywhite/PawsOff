@@ -385,7 +385,7 @@ public partial class App : Application
             _toastWindow!.Wake();
             UpdateTray();
             CheckLink();
-            if (info?.View is { } view && info.Status != before?.Status)
+            if ((info?.View ?? before?.View) is { } view && info is not null && info.Status != before?.Status)
                 NativeWindow.RefreshFolder(view);
         });
         var looking = false;

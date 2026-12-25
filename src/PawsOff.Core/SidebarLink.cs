@@ -1,16 +1,18 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security;
 using Microsoft.Win32;
 
-namespace PawsOff.App;
+namespace PawsOff.Core;
 
 /// <summary>
 /// Ссылка на сейф в левой панели Проводника, тем же способом, что у облачных дисков. Лежит в ветке пользователя, и
 /// переписать её может любая программа: тогда «Сейф» повёл бы в чужую папку. Поэтому сверяем её всё время.
 /// </summary>
+[SupportedOSPlatform("windows")]
 public sealed class SidebarLink(string root = "Software")
 {
-    internal const string Id = "{7D2B6A54-0C0E-4E0B-9C1B-5B1F5C6F0A3E}";
+    public const string Id = "{7D2B6A54-0C0E-4E0B-9C1B-5B1F5C6F0A3E}";
     private const string FolderClass = "{0E5AAE11-A475-4c5b-AB00-C66DE400274E}";
     private string Class => $@"{root}\Classes\CLSID\{Id}";
     private string Desktop => $@"{root}\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\{Id}";
