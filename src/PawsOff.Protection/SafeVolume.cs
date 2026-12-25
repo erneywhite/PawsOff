@@ -311,7 +311,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         host.CasePreservedNames = true;
         host.UnicodeOnDisk = true;
         host.PersistentAcls = true;
-        host.PostCleanupWhenModifiedOnly = true;
+        // Иначе о закрытии файла, который только читали, мы узнаём, когда его отпустит кэш, и сейф минутами не закрывается.
+        host.PostCleanupWhenModifiedOnly = false;
         host.PassQueryDirectoryPattern = true;
         host.FlushAndPurgeOnCleanup = true;
         host.VolumeCreationTime = (ulong)Directory.GetCreationTimeUtc(root).ToFileTimeUtc();
@@ -519,9 +520,10 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                 _writers[opened.Pid] = Environment.TickCount64;
         }
 
-        Interlocked.Exchange(ref _cacheAt, Environment.TickCount64);
         if (opened.Live is not { Deleted: false } live)
             return;
+        if (!live.Node.IsFolder)
+            Interlocked.Exchange(ref _cacheAt, Environment.TickCount64);
         if ((flags & CleanupDelete) == 0)
         {
             // Пока программа ждёт, файл должен оказаться на диске. Проводник при переносе в сейф сразу после этого удаляет

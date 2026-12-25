@@ -145,6 +145,18 @@ public class SelfTests
         access.Dispose();
     }
 
+    [Theory]
+    [InlineData("D:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;0x1200a9;;;BU)", true)]
+    // Унаследовано от папки, которую ещё не открыли.
+    [InlineData("D:AI(A;OICIID;0x1200a9;;;OW)(A;OICIID;FA;;;SY)(A;OICIID;0x1200a9;;;BA)", false)]
+    [InlineData("D:P(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BA)(A;OICI;0x1200a9;;;OW)", false)]
+    public void Folder_that_inherited_the_lock_is_not_open(string sddl, bool open)
+    {
+        var rights = new System.Security.AccessControl.DirectorySecurity();
+        rights.SetSecurityDescriptorSddlForm(sddl);
+        Assert.Equal(open, SelfDefense.IsOpen(rights));
+    }
+
     [Fact]
     public void Lock_change_is_reported_once()
     {

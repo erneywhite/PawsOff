@@ -88,6 +88,20 @@ internal static class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetKernelObjectSecurity(SafeFileHandle file, uint what, byte[] descriptor);
 
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr FindFirstVolume(System.Text.StringBuilder name, int length);
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool FindNextVolume(IntPtr search, System.Text.StringBuilder name, int length);
+
+    [DllImport("kernel32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool FindVolumeClose(IntPtr search);
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern int QueryDosDevice(string name, System.Text.StringBuilder target, int length);
+
     [DllImport("advapi32", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetKernelObjectSecurity(SafeFileHandle file, uint what, byte[] descriptor, int length, out int needed);

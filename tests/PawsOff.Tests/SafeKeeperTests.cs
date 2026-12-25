@@ -48,6 +48,7 @@ public sealed class SafeKeeperTests : IDisposable
         var exe = Path.Combine(_folder, "Notes.exe");
         File.Copy(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), exe);
         Assert.Equal(SafeProblem.Runner, SafeKeeper.Judge(exe, out _));
+        Assert.Equal(SafeProblem.Runner, SafeKeeper.Judge(Path.Combine(Environment.SystemDirectory, "dllhost.exe"), out _));
         Assert.Null(SafeKeeper.Judge(Path.Combine(Environment.SystemDirectory, "notepad.exe"), out var program));
         Assert.NotNull(program);
     }

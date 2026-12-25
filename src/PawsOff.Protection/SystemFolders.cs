@@ -114,7 +114,7 @@ public static class SystemFolders
     /// <summary>Файл с размером, но без содержимого: места на диске он не займёт.</summary>
     internal static void MakeSparse(SafeFileHandle file) => Native.DeviceIoControl(file, 0x900C4, null, 0, null, 0, out _, IntPtr.Zero);
 
-    private static void SetLink(string path, string target)
+    internal static void SetLink(string path, string target)
     {
         const uint setReparsePoint = 0x900A4, mountPoint = 0xA0000003;
         var substitute = Encoding.Unicode.GetBytes(@"\??\" + target);
@@ -153,6 +153,35 @@ public static class SystemFolders
         using var handle = Native.CreateFile(folder, Native.ReadAttributes, Native.ShareRead | Native.ShareWrite | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, backupSemantics, IntPtr.Zero);
         var buffer = new System.Text.StringBuilder(32768);
         return !handle.IsInvalid && Native.GetFinalPathNameByHandle(handle, buffer, buffer.Capacity, deviceName) > 0 ? buffer.ToString().TrimEnd('\\') : null;
+    }
+
+    /// <summary>
+    /// Имя, под которым том знает Windows: «Volume{номер}\». Ссылку на него Проводник считает отдельным диском,
+    /// со своей корзиной, а ссылку на папку тома частью диска C.
+    /// </summary>
+    internal static string? VolumeName(string folder)
+    {
+        if (DevicePath(folder) is not { } device)
+            return null;
+        var (name, target) = (new StringBuilder(64), new StringBuilder(1024));
+        var search = Native.FindFirstVolume(name, name.Capacity);
+        if (search == -1)
+            return null;
+        try
+        {
+            do
+            {
+                var known = name.ToString()[4..];
+                if (Native.QueryDosDevice(known.TrimEnd('\\'), target, target.Capacity) > 0 && target.ToString().Equals(device, StringComparison.OrdinalIgnoreCase))
+                    return known;
+            }
+            while (Native.FindNextVolume(search, name, name.Capacity));
+            return null;
+        }
+        finally
+        {
+            Native.FindVolumeClose(search);
+        }
     }
 
     internal static SafeFileHandle HoldLink(string path, uint more = 0)

@@ -1,4 +1,5 @@
 using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Win32;
 
 namespace PawsOff.Hosting;
@@ -87,10 +88,28 @@ public sealed class SelfDefense(string service, string programFolder) : IDisposa
         var info = new DirectoryInfo(programFolder);
         var wanted = new DirectorySecurity();
         wanted.SetSecurityDescriptorSddlForm(sddl, AccessControlSections.Access);
-        if (sddl == OpenFolder && !info.GetAccessControl(AccessControlSections.Access).AreAccessRulesProtected)
+        if (sddl != OpenFolder)
+        {
+            info.SetAccessControl(wanted);
             return;
-        info.SetAccessControl(wanted);
+        }
+
+        // Папка стража лежит внутри папки службы, и открывают их два процесса сразу. Успей страж раньше, он унаследует
+        // ещё запертые права, и такими они останутся: обновление и удаление споткнутся о них.
+        for (var i = 0; !IsOpen(info.GetAccessControl(AccessControlSections.Access)); i++)
+        {
+            if (i == OpenTries)
+                throw new IOException("папка выше всё ещё закрыта");
+            if (i > 0)
+                Thread.Sleep(250);
+            info.SetAccessControl(wanted);
+        }
     }
+
+    private const int OpenTries = 20;
+
+    public static bool IsOpen(DirectorySecurity rights) => !rights.AreAccessRulesProtected
+        && !rights.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Any(r => ((SecurityIdentifier)r.IdentityReference).IsWellKnown(WellKnownSidType.WinCreatorOwnerRightsSid));
 
     private bool Try(string what, Action action)
     {

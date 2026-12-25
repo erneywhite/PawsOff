@@ -83,10 +83,11 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             server.Note(SelfEventKind.Emergency);
             defense.Release(configPath);
             defense.Locked = false;
-            defense.Apply();
             // Основная служба могла не ответить, а её папку после этого человек захочет удалить.
             using (var main = new SelfDefense(ServiceNames.Main, Path.GetFullPath(Path.Combine(here, ".."))) { Log = log.Write })
                 main.Apply();
+            // Своя папка внутри той, поэтому второй.
+            defense.Apply();
             return [.. Dismantle(guard, configPath), .. StopForGood(), .. guard.StillFrozen.Select(p => "Осталась заморожена, заверши её в диспетчере задач: " + p)];
         }, log.Write, safe.Leave);
         if (arguments.Contains(ServiceRecovery.RecoverArgument))

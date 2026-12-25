@@ -57,6 +57,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private SafeVolume? _volume;
     private FileSystemHost? _host;
     private SafeFileHandle? _link, _hold;
+    // Куда ведёт ссылка в профиле. Номер у тома каждый раз новый.
+    private string? _target;
     private volatile Door? _door;
     private volatile bool _otherPhrase;
     private string? _problem;
@@ -377,9 +379,12 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 Native.RemoveDirectory(_mount);
             var volume = new SafeVolume(s.Place, s.UserSid, Allow, Signs) { Knocked = Knock, Shown = Show };
             _host = new FileSystemHost(volume) { FileSystemName = "PawsOff" };
-            var status = _host.Mount(_mount, null, false, 0);
+            // Через диспетчер томов Windows. Иначе Проводник считает сейф частью диска C и удалённое из него кладёт в общую
+            // корзину, расшифрованным. А так корзина у тома своя, внутри сейфа.
+            var status = _host.Mount(@"\\.\" + _mount, null, false, 0);
             if (status < 0)
                 throw new IOException($"Том не поднялся, 0x{status:X8}");
+            _target = SystemFolders.VolumeName(_mount) ?? throw new IOException("Windows не дала тому имени");
             Link(s);
             (_volume, _problem) = (volume, null);
             _log("сейф на месте, закрыт");
@@ -426,18 +431,18 @@ public sealed class SafeKeeper : ISafe, IDisposable
         using var parent = SystemFolders.HoldParent(s.View);
         if (Native.GetFileAttributes(s.View) != Native.InvalidAttributes)
         {
-            var ours = false;
-            if (Linked(s))
+            var ours = IsOurLink(s);
+            if (ours)
             {
-                using (var old = SystemFolders.HoldLink(s.View, Native.ReadControl))
-                    ours = VaultTake.IsOurs(old);
-                // Ведёт куда надо, но создана не нами или прошлой версией: перенаправить её может кто угодно.
-                if (!ours)
-                {
-                    SystemFolders.MarkLink(s.View, custom: false);
-                    if (!SystemFolders.RemoveLink(s.View, _mount))
-                        throw new IOException($"Ссылку держит другая программа: {s.View}");
-                }
+                if (!Linked(s))
+                    SystemFolders.SetLink(s.View, _target!);
+            }
+            else if (Same(SystemFolders.LinkTarget(s.View) ?? "", _mount))
+            {
+                // От прошлой версии: перенаправить её может кто угодно.
+                SystemFolders.MarkLink(s.View, custom: false);
+                if (!SystemFolders.RemoveLink(s.View, _mount))
+                    throw new IOException($"Ссылку держит другая программа: {s.View}");
             }
             else
             {
@@ -448,11 +453,11 @@ public sealed class SafeKeeper : ISafe, IDisposable
             }
 
             if (!ours)
-                SystemFolders.CreateOwnLink(s.View, _mount, s.UserSid);
+                SystemFolders.CreateOwnLink(s.View, _target!, s.UserSid);
         }
         else
         {
-            SystemFolders.CreateOwnLink(s.View, _mount, s.UserSid);
+            SystemFolders.CreateOwnLink(s.View, _target!, s.UserSid);
         }
 
         var link = SystemFolders.HoldLink(s.View, Native.ReadControl);
@@ -500,14 +505,24 @@ public sealed class SafeKeeper : ISafe, IDisposable
         }
     }, _log);
 
-    private bool Linked(Stored s) => string.Equals(SystemFolders.LinkTarget(s.View), _mount, StringComparison.OrdinalIgnoreCase);
+    private bool Linked(Stored s) => string.Equals(SystemFolders.LinkTarget(s.View), _target, StringComparison.OrdinalIgnoreCase);
+
+    // Ссылка, созданная нами, пусть и на том, которого уже нет.
+    private static bool IsOurLink(Stored s)
+    {
+        if (SystemFolders.LinkTarget(s.View) is null)
+            return false;
+        using var link = SystemFolders.HoldLink(s.View, Native.ReadControl);
+        return VaultTake.IsOurs(link);
+    }
 
     private void Unlink(Stored s)
     {
+        if (SystemFolders.LinkTarget(s.View) is not { } target || !Same(target, _mount) && !IsOurLink(s))
+            return;
         // Папку с отметкой «только чтение» Windows не удаляет, а отметку ставили мы, ради значка.
-        if (Linked(s))
-            SystemFolders.MarkLink(s.View, custom: false);
-        if (!SystemFolders.RemoveLink(s.View, _mount))
+        SystemFolders.MarkLink(s.View, custom: false);
+        if (!SystemFolders.RemoveLink(s.View, target))
             _log($"сейф: ссылка не убралась: {s.View}");
     }
 
@@ -755,7 +770,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             return false;
         }
 
-        if (IsTime(path))
+        if (!Painters.Contains(path) && IsTime(path))
             Background.Start(() =>
             {
                 _log("сейф: просится " + path);
@@ -791,7 +806,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private static Dictionary<string, ProgramIdentity> Identities(Stored s)
     {
         var found = new Dictionary<string, ProgramIdentity>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in s.Programs)
+        foreach (var p in s.Programs.Where(p => !IsRunner(p.Exe)))
         {
             found[p.Exe] = new(p.Exe, p.Publisher) { User = s.UserSid, Product = p.Product };
             // Запущенную раньше сейфа пускаем: своих данных в нём у неё нет, терять ей нечего.
@@ -822,7 +837,14 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private static readonly HashSet<string> SafeRunners = new(StringComparer.OrdinalIgnoreCase)
     {
         "java.exe", "javaw.exe", "autohotkey.exe", "autoit3.exe", "perl.exe", "ruby.exe", "php.exe", "deno.exe", "bun.exe",
+        "dllhost.exe", "prevhost.exe",
     };
+
+    // Миниатюры и предпросмотр Windows рисует в этих двух, и любая программа может подсунуть им свою библиотеку.
+    // Приходят они сами, стоит открыть папку с фото: отказываем молча.
+    private static readonly HashSet<string> Painters = new(new[] { "dllhost.exe", "prevhost.exe" }
+        .SelectMany(n => new[] { Environment.SpecialFolder.System, Environment.SpecialFolder.SystemX86 }.Select(f => Path.Combine(Environment.GetFolderPath(f), n))),
+        StringComparer.OrdinalIgnoreCase);
 
     private static bool IsRunner(string name) => TheftSignsReader.IsRunner(name) || SafeRunners.Contains(Path.GetFileName(name));
 
