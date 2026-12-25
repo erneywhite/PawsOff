@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace PawsOff.Protection;
@@ -11,21 +10,22 @@ internal sealed class SafeSigns
     public IReadOnlyDictionary<string, string> Closed { get; private init; } = new Dictionary<string, string>();
     public IReadOnlyDictionary<string, string> Open { get; private init; } = new Dictionary<string, string>();
 
-    /// <summary>Как называется ярлык. Языка окна страж не знает, берём язык Windows.</summary>
-    public static string LinkName { get; } =
-        (CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "ru" ? "Сейф закрыт, открыть" : "Safe is locked, open it") + ".lnk";
+    /// <summary>Как называется ярлык. Языка окна страж не знает, но папку сейфа окно назвало на нём.</summary>
+    public static string LinkName(string view) =>
+        (Path.GetFileName(view).Any(c => c is >= 'А' and <= 'я') ? "Сейф закрыт, открыть" : "Safe is locked, open it") + ".lnk";
 
     /// <summary>Файлы свои, а не общие с охраной: она рисует такие же в это самое время.</summary>
     /// <param name="directory">Папка, которую читают все, а меняет SYSTEM.</param>
     /// <param name="app">Программа с окном.</param>
-    public static SafeSigns Create(string directory, string app)
+    /// <param name="view">Папка сейфа, которую видит человек.</param>
+    public static SafeSigns Create(string directory, string app, string view)
     {
         var closed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [Icon] = FolderBadge.Create(directory, name: "safe-closed") };
         if (File.Exists(app))
         {
             var link = Path.Combine(directory, "safe-open.lnk");
             WriteLink(link, app);
-            closed[LinkName] = link;
+            closed[LinkName(view)] = link;
         }
 
         return new()

@@ -818,7 +818,9 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     private static FspFileInfo SignInfo(string path)
     {
         var file = new FileInfo(path);
-        return Info(file.Attributes, (ulong)file.Length, file);
+        // Настройки папки Проводник показывать не должен.
+        var attributes = file.Extension.Equals(".ini", StringComparison.OrdinalIgnoreCase) ? file.Attributes | FileAttributes.Hidden | FileAttributes.System : file.Attributes;
+        return Info(attributes, (ulong)file.Length, file);
     }
 
     private static FspFileInfo Info(FileAttributes attributes, ulong size, FileSystemInfo times) => new()

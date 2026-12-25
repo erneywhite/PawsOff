@@ -309,7 +309,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 throw new DirectoryNotFoundException(s.Place);
             WinFspGuard.EnsureDriver();
             SystemFolders.EnsureReadable(Path.GetDirectoryName(_mount)!);
-            Draw();
+            Draw(s.View);
             _hold = SystemFolders.HoldLink(s.Place);
             if (s.Released)
             {
@@ -418,19 +418,19 @@ public sealed class SafeKeeper : ISafe, IDisposable
     }
 
     private volatile SafeSigns _signs = new();
-    private bool _drawn;
+    private string? _drawn;
 
     private IReadOnlyDictionary<string, string> Signs(SafeState state) => state == SafeState.Open ? _signs.Open : _signs.Closed;
 
     // Под _gate. Без значка и ярлыка сейф обойдётся: его открывают и из меню у часов.
-    private void Draw()
+    private void Draw(string view)
     {
-        if (_drawn)
+        if (_drawn == view)
             return;
         try
         {
-            _signs = SafeSigns.Create(Path.GetDirectoryName(_mount)!, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "PawsOff.App.exe")));
-            _drawn = true;
+            _signs = SafeSigns.Create(Path.GetDirectoryName(_mount)!, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "PawsOff.App.exe")), view);
+            _drawn = view;
         }
         catch (Exception ex)
         {
