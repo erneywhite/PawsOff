@@ -20,7 +20,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     /// <summary>На столько от последнего ввода PIN можно продлить без нового.</summary>
     public static readonly TimeSpan LongestExtended = TimeSpan.FromHours(4);
     private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(1);
-    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 3000, StopMs = 4000, CheckAgainMs = 5000;
+    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 500, StopMs = 4000, CheckAgainMs = 5000;
     private const string Id = "safe", NewKey = SafeKey.FileName + ".new";
 
     /// <summary>Что помним о сейфе. Ключ завёрнут для SYSTEM этой Windows и в другой не откроется.</summary>

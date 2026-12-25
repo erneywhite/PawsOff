@@ -765,8 +765,6 @@
   <data name="Tray_SafeCloseNow" xml:space="preserve"><value>Закрыть сейф</value></data>
   <data name="Tray_SafeUntil" xml:space="preserve"><value>Сейф открыт до {0}</value></data>
   <data name="Tray_SafeIsOpen" xml:space="preserve"><value>Сейф открыт</value></data>
-  <data name="Toast_SafeKnock" xml:space="preserve"><value>Сейф закрыт</value></data>
-  <data name="Toast_SafeKnockNote" xml:space="preserve"><value>Чтобы открыть, введи PIN. Сейф есть и в меню моего значка у часов.</value></data>
   <data name="Toast_SafeOpen" xml:space="preserve"><value>Открыть сейф</value></data>
   <data name="Toast_SafeSoon" xml:space="preserve"><value>Сейф закроется в {0}</value></data>
   <data name="Toast_SafeSoonNote" xml:space="preserve"><value>Сохрани файлы сейчас: потом записать в сейф не получится.</value></data>

@@ -113,7 +113,6 @@ public sealed record ToastView
             IsHot = true, Title = Loc.T("Toast_Plain"), Note = Loc.T("Toast_PlainNote"),
             Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
         },
-        SafeKnockToast => new() { Title = Loc.T("Toast_SafeKnock"), Note = Loc.T("Toast_SafeKnockNote"), Buttons = [new(ToastAction.SafeOpen, Loc.T("Toast_SafeOpen"))] },
         SafeSoonToast t => new()
         {
             IsHot = true, Title = Loc.F("Toast_SafeSoon", SafeViewModel.Clock(t.Until)), Rows = BusyRows(t.Busy), Extra = MoreBusy(t.Busy), Note = Loc.T("Toast_SafeSoonNote"),

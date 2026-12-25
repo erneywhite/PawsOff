@@ -12,20 +12,10 @@ public static class Explorer
     public static bool Select(string path) => Run($"/select,\"{Clean(path)}\"");
 
     /// <summary>
-    /// Открыта ли папка в каком-нибудь окне Проводника. Читает он её и сам, например при входе в Windows ради ссылки
-    /// в левой панели, а нам нужен человек. Окно узнаёт о переходе чуть позже, чем читает папку, поэтому ждём.
+    /// Сколько окон и вкладок Проводника показывают эту папку. Читает он её и сам, например при входе в Windows ради ссылки
+    /// в левой панели, а нам нужен человек.
     /// </summary>
-    public static async Task<bool> IsShowingAsync(string path)
-    {
-        for (var i = 0; i < 5; i++)
-        {
-            await Task.Delay(400);
-            if (await Task.Run(Folders) is { } folders && folders.Any(f => IsSame(f, path)))
-                return true;
-        }
-
-        return false;
-    }
+    public static async Task<int> CountAsync(string path) => (await Task.Run(Folders)).Count(f => IsSame(f, path));
 
     // Зашли по ссылке в панели: вместо пути может быть её номер.
     public static bool IsSame(string shown, string path) =>

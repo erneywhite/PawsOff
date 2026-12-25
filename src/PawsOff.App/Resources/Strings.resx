@@ -765,8 +765,6 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Tray_SafeCloseNow" xml:space="preserve"><value>Lock the safe</value></data>
   <data name="Tray_SafeUntil" xml:space="preserve"><value>The safe is open until {0}</value></data>
   <data name="Tray_SafeIsOpen" xml:space="preserve"><value>The safe is open</value></data>
-  <data name="Toast_SafeKnock" xml:space="preserve"><value>The safe is locked</value></data>
-  <data name="Toast_SafeKnockNote" xml:space="preserve"><value>Enter your PIN to open it. The safe is also in the menu of my icon by the clock.</value></data>
   <data name="Toast_SafeOpen" xml:space="preserve"><value>Open the safe</value></data>
   <data name="Toast_SafeSoon" xml:space="preserve"><value>The safe locks at {0}</value></data>
   <data name="Toast_SafeSoonNote" xml:space="preserve"><value>Save your files now: after that nothing can be written to the safe.</value></data>

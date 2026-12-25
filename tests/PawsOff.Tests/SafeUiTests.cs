@@ -51,23 +51,22 @@ public class SafeToastTests
     }
 
     [Fact]
-    public void Knocking_on_a_closed_safe_shows_one_card_a_minute()
+    public void Pin_is_asked_once_for_each_visit_to_a_closed_safe()
     {
-        _queue.SafeKnocked(new());
-        Assert.Null(_queue.Current);
-        _queue.Safe(Closed, Start);
-        _queue.SafeKnocked(new());
-        Assert.IsType<SafeKnockToast>(_queue.Current);
-        Wait(11);
-        Assert.Null(_queue.Current);
-        _queue.SafeKnocked(new());
-        Assert.Null(_queue.Current);
-        // Очередь пуста, и время в ней не идёт, а часы идут.
-        _clock += TimeSpan.FromMinutes(1);
-        _queue.SafeKnocked(new());
-        Assert.IsType<SafeKnockToast>(_queue.Current);
-        _queue.Safe(Open, Start);
-        Assert.Null(_queue.Current);
+        var visits = new SafeVisits();
+        Assert.False(visits.Look(0));
+        Assert.True(visits.Look(1));
+        // Человек ответил «Отмена», а Проводник перечитал папку.
+        Assert.False(visits.Look(1));
+        // Второе окно, потом вышел и вернулся.
+        Assert.True(visits.Look(2));
+        Assert.False(visits.Look(0));
+        Assert.True(visits.Look(1));
+        // Сейф закрылся при открытом окне: человек никуда не заходил.
+        visits.Closed();
+        Assert.False(visits.Look(1));
+        Assert.False(visits.Look(0));
+        Assert.True(visits.Look(1));
     }
 
     [Fact]
@@ -91,32 +90,6 @@ public class SafeToastTests
         var next = new ToastQueue(() => false) { CheckTold = Start };
         next.Safe(Closed with { CheckedAt = Start, Damaged = 1 }, Start);
         Assert.Null(next.Current);
-    }
-
-    [Fact]
-    public void Explorer_rereading_a_just_closed_safe_is_not_a_knock()
-    {
-        _queue.Safe(Open, Start);
-        _queue.SafeClosing();
-        _queue.Safe(Closed, Start);
-        _queue.SafeKnocked(new());
-        Assert.Null(_queue.Current);
-        _clock += TimeSpan.FromSeconds(11);
-        _queue.SafeKnocked(new());
-        Assert.IsType<SafeKnockToast>(_queue.Current);
-    }
-
-    [Fact]
-    public void Knock_during_a_game_is_dropped()
-    {
-        _queue.Safe(Closed, Start);
-        _busy = true;
-        _queue.SafeKnocked(new());
-        Wait(31);
-        _busy = false;
-        Wait(2);
-        Assert.Null(_queue.Current);
-        Assert.False(_queue.NeedsTick);
     }
 
     [Fact]

@@ -461,7 +461,6 @@ public class WindowTests
             ("on", new GuardOnToast("Telegram")),
             ("plain", new PlainStartToast(PhoenixStart.Id)),
             ("decoy", new DecoyToast("Exodus")),
-            ("safe-knock", new SafeKnockToast()),
             ("safe-soon", new SafeSoonToast(Samples.Start, [new(@"C:\Office\WINWORD.EXE", "report.docx"), new(strange.Program.Path, new string('d', 80) + ".docx")])),
             ("safe-left", new SafeLeftToast([new(@"C:\Office\WINWORD.EXE", @"work\report.docx")])),
             ("safe-whole", new SafeCheckedToast(0, [])),

@@ -47,7 +47,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     private const uint DirectoryFile = 0x1, WriteData = 0x2, AppendData = 0x4;
     private const ulong AllocationUnit = 4096;
     private const int NameInvalid = unchecked((int)0xC0000033), DataError = unchecked((int)0xC000003E), Collision = unchecked((int)0xC0000035),
-        PathNotFound = unchecked((int)0xC000003A), Deleting = unchecked((int)0xC0000056), DiskFull = unchecked((int)0xC000007F);
+        PathNotFound = unchecked((int)0xC000003A), WriteProtected = unchecked((int)0xC00000A2), Deleting = unchecked((int)0xC0000056), DiskFull = unchecked((int)0xC000007F);
     private const FileAttributes Kept = FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive | FileAttributes.NotContentIndexed;
 
     // У файлов нет права на запуск: программу из сейфа не запустить, и подменять в нём exe незачем.
@@ -289,6 +289,12 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     private string? Sign(string name) => name.LastIndexOf('\\') == 0 && signs(State).TryGetValue(name[1..], out var path) ? path : null;
     private static bool IsRoot(string name) => name.Length <= 1;
 
+    // Корзина этого тома. Проводник ищет её и в закрытом сейфе, а на отказ предлагает человеку «очистить испорченную».
+    // Поэтому говорим, что её нет и создать нельзя: так отвечает диск, на который нельзя писать.
+    private const string Bin = @"\$RECYCLE.BIN";
+    private static bool IsBin(string name) => name.StartsWith(Bin, StringComparison.OrdinalIgnoreCase) && (name.Length == Bin.Length || name[Bin.Length] == '\\');
+    private int Refuse(string name) => State != SafeState.Open && IsBin(name) ? name.Length == Bin.Length ? STATUS_OBJECT_NAME_NOT_FOUND : PathNotFound : STATUS_ACCESS_DENIED;
+
     public override int ExceptionHandler(Exception ex) => ex switch
     {
         SafeDamagedException => DataError,
@@ -345,7 +351,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         {
             // Корень видят все: внутри него в закрытом сейфе только наши вывески.
             if (!IsRoot(name) || State == SafeState.Open)
-                return STATUS_ACCESS_DENIED;
+                return Refuse(name);
             if (security is not null)
                 security = _folderRights;
             return STATUS_SUCCESS;
@@ -384,7 +390,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         normalized = null!;
         info = default;
         if (Sign(name) is not null || !Enter(name, access & ~GuardedVolume.Creating | GuardedVolume.Creating))
-            return STATUS_ACCESS_DENIED;
+            return State != SafeState.Open && IsBin(name) ? WriteProtected : STATUS_ACCESS_DENIED;
         if (!CanName(name[(name.LastIndexOf('\\') + 1)..]))
             return NameInvalid;
         lock (_gate)
@@ -443,7 +449,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         if (!Enter(name, access))
         {
             if (!IsRoot(name) || State == SafeState.Open || (access & ~Native.ReadOnlyAccess) != 0)
-                return STATUS_ACCESS_DENIED;
+                return Refuse(name);
             desc = new Opened(null, GetOperationProcessId(), write: false);
             info = ClosedRoot();
             return STATUS_SUCCESS;

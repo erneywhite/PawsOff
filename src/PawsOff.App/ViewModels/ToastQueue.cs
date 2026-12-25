@@ -98,7 +98,7 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
         // Нужно, только пока на экране ошибка установщика.
         DecoyToast or SafeSoonToast => 3,
         // Программа не работает, пока человек не ответит.
-        PluginToast or PlainStartToast or SafeKnockToast or SafeFailedToast or SafeCheckedToast { Damaged: > 0 } => 4,
+        PluginToast or PlainStartToast or SafeFailedToast or SafeCheckedToast { Damaged: > 0 } => 4,
         StaleToast or LosesToast or SafeLeftToast or SafeProgramToast => 5,
         DeniedToast => 6,
         GuardOnToast or MutedToast or StillFailedToast or SafeCheckedToast => 7,
@@ -110,7 +110,7 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
     {
         DecoyToast or SafeProgramToast => 20,
         SelfToast => 15,
-        DeniedToast or SafeKnockToast or SafeCheckedToast { Damaged: 0 } => 10,
+        DeniedToast or SafeCheckedToast { Damaged: 0 } => 10,
         MutedToast or StillFailedToast => 8,
         GuardOnToast => 6,
         _ => 0,
@@ -669,7 +669,6 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
         foreach (var decoy in _decoys)
             decoy.Age += step;
         _decoys.RemoveAll(d => d.Age > DecoyLives);
-        SafeTick();
         _held = held && Current is not null;
         _heldFor = _held ? _heldFor + step : TimeSpan.Zero;
 

@@ -2,9 +2,6 @@ using PawsOff.Core;
 
 namespace PawsOff.App.ViewModels;
 
-/// <summary>Человек зашёл в закрытый сейф.</summary>
-public sealed record SafeKnockToast : Toast;
-
 /// <summary>В открытый сейф просится программа, которой человек его не разрешал.</summary>
 public sealed record SafeProgramToast(string Exe, string? Publisher, string? Problem = null) : Toast;
 
@@ -23,18 +20,15 @@ public sealed record SafeCheckedToast(int Damaged, IReadOnlyList<string> Files) 
 public sealed partial class ToastQueue
 {
     public static readonly TimeSpan SafeWarning = TimeSpan.FromMinutes(2);
-    // Проводник перечитывает только что закрытую папку сам, и это не человек.
-    private static readonly TimeSpan KnockQuiet = TimeSpan.FromSeconds(10), KnockAgain = TimeSpan.FromMinutes(1), KnockLives = TimeSpan.FromSeconds(30);
 
     private SafeInfo? _safe;
-    private SafeKnockToast? _knock;
     private SafeSoonToast? _soon;
     private SafeLeftToast? _safeLeft;
     private SafeFailedToast? _safeFailed;
     private readonly List<SafeProgramToast> _wanting = [];
     private readonly HashSet<string> _wanted = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<SafeBusy> _written = [];
-    private TimeSpan? _knockedAt, _safeClosedAt, _safeBrokenAt;
+    private TimeSpan? _safeBrokenAt;
     private DateTimeOffset? _warned;
     private SafeCheckedToast? _checked;
     // Имена показываем один раз, когда сейф откроют.
@@ -74,8 +68,6 @@ public sealed partial class ToastQueue
                 _safeLeft = new(_written);
         }
 
-        if (IsShut(info) && before is not null && !IsShut(before))
-            _safeClosedAt = Now;
         Warn(info, now);
         Checked(info);
 
@@ -84,11 +76,8 @@ public sealed partial class ToastQueue
         else if (!_toldBroken && Now - (_safeBrokenAt ??= Now) >= RepairTime)
             (_toldBroken, _safeFailed) = (true, new(info.Problem));
 
-        if (!IsShut(info))
-            _knock = null;
         if (Current switch
         {
-            SafeKnockToast => !IsShut(info),
             SafeProgramToast p => info.Status != SafeStatus.Open || info.Programs.Any(x => x.Exe.Equals(p.Exe, StringComparison.OrdinalIgnoreCase)),
             SafeFailedToast => info.Status != SafeStatus.Error,
             SafeLeftToast => info.Status == SafeStatus.Open,
@@ -143,41 +132,19 @@ public sealed partial class ToastQueue
 
     public void SafeKnocked(SafeKnock knock)
     {
-        if (knock.Exe is { } exe)
-        {
-            // Одна и та же программа за одно открытие сейфа спрашивает один раз.
-            if (_safe?.Status != SafeStatus.Open || !_wanted.Add(exe))
-                return;
-            _wanting.Add(new(exe, knock.Publisher, knock.Problem));
-        }
-        else
-        {
-            if (_safe is null || !IsShut(_safe) || Now - _safeClosedAt < KnockQuiet || Now - _knockedAt < KnockAgain)
-                return;
-            _knockedAt = Now;
-            _knock = new();
-        }
-
+        // Одна и та же программа за одно открытие сейфа спрашивает один раз.
+        if (knock.Exe is not { } exe || _safe?.Status != SafeStatus.Open || !_wanted.Add(exe))
+            return;
+        _wanting.Add(new(exe, knock.Publisher, knock.Problem));
         Decide();
     }
 
-    // Закрывается: внутрь уже не пускает, и для человека это тот же закрытый сейф.
-    private static bool IsShut(SafeInfo info) => info.Status is SafeStatus.Closed or SafeStatus.Closing;
-
-    private void SafeTick()
-    {
-        if (_knock is not null && Now - _knockedAt > KnockLives)
-            _knock = null;
-    }
-
-    private bool IsSafeWaiting => _knock is not null || _soon is not null || _safeLeft is not null || _safeFailed is not null || _checked is not null || _wanting.Count > 0;
+    private bool IsSafeWaiting => _soon is not null || _safeLeft is not null || _safeFailed is not null || _checked is not null || _wanting.Count > 0;
 
     private IEnumerable<Toast> SafeWaiting()
     {
         if (_safeFailed is { } failed)
             yield return failed;
-        if (_knock is { } knock)
-            yield return knock;
         if (_checked is { } done)
             yield return done;
         if (_safeLeft is { } left)
@@ -192,9 +159,6 @@ public sealed partial class ToastQueue
         {
             case SafeSoonToast:
                 _soon = null;
-                break;
-            case SafeKnockToast:
-                _knock = null;
                 break;
             case SafeLeftToast:
                 _safeLeft = null;
@@ -211,7 +175,6 @@ public sealed partial class ToastQueue
         }
     }
 
-    // «Сейф закрыт» не возвращаем: через минуту это уже не ответ на щелчок.
     private void PutBackSafe()
     {
         switch (Current)

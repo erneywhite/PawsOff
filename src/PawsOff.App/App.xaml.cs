@@ -211,7 +211,7 @@ public partial class App : Application
         }
 
         if (options.FromService)
-            _openRequests = OpenRequest.Listen(ShowMainWindow, OpenSafeByShortcut);
+            _openRequests = OpenRequest.Listen(ShowMainWindow, OpenSafeAsked);
         if (options.Open || !options.FromService && !waitsForService)
             ShowMainWindow();
 
@@ -371,9 +371,12 @@ public partial class App : Application
                 link?.Sync(info.View, Loc.T("Safe_Folder"), Environment.ProcessPath + ",0");
         }
 
+        var visits = new SafeVisits();
         _client!.Safe.Changed += info => Post(() =>
         {
             var before = safe.Info;
+            if (before?.Status == SafeStatus.Open && info?.Status != SafeStatus.Open)
+                visits.Closed();
             safe.Set(info);
             _main.SafeChanged();
             _toasts.Safe(info, DateTimeOffset.Now);
@@ -383,20 +386,53 @@ public partial class App : Application
             if (info?.View is { } view && info.Status != before?.Status)
                 NativeWindow.RefreshFolder(view);
         });
+        var looking = false;
+        // Зашли в закрытый сейф: сразу спрашиваем PIN, и файлы появятся в том же окне.
+        async Task VisitAsync(int tries)
+        {
+            if (looking || safe.Info is not { View: { } view, Status: SafeStatus.Closed or SafeStatus.Closing })
+                return;
+            looking = true;
+            try
+            {
+                // Проводник читает папку чуть раньше, чем окно узнаёт о переходе.
+                for (var i = 0; i < tries; i++)
+                {
+                    var entered = visits.Look(await Explorer.CountAsync(view));
+                    if (entered && _pinWindow is null && _safeWindow is null)
+                    {
+                        OpenSafeAsked();
+                        return;
+                    }
+
+                    if (i + 1 < tries)
+                        await Task.Delay(200);
+                }
+            }
+            finally
+            {
+                looking = false;
+            }
+        }
+
         _client.Safe.Knocked += knock => Post(async () =>
         {
-            // Вопрос о PIN уже на экране.
-            bool IsAsked() => _pinWindow is not null || _safeWindow is not null;
-            if (knock.Exe is null && (IsAsked() || safe.Info?.View is not { } view || !await Explorer.IsShowingAsync(view) || IsAsked()))
+            if (knock.Exe is null)
+            {
+                await VisitAsync(tries: 8);
                 return;
+            }
+
             _toasts.SafeKnocked(knock);
             _toastWindow!.Wake();
         });
         safe.Closing += _toasts.SafeClosing;
         safe.Asked += AskSafe;
         var second = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        second.Tick += (_, _) =>
+        second.Tick += async (_, _) =>
         {
+            if (visits.IsWatching)
+                await VisitAsync(tries: 1);
             if (safe.Info is not { Status: SafeStatus.Open or SafeStatus.Error } info)
                 return;
             safe.Tick();
@@ -449,7 +485,7 @@ public partial class App : Application
         AskPin(PinWindow.Purpose.Safe, then, needsKey: () => CreateSafe(_main!.Safe.Info?.Place));
 
     // Просьбу мог послать и вирус: чаще раза в несколько секунд окно не открываем.
-    private void OpenSafeByShortcut()
+    private void OpenSafeAsked()
     {
         var now = DateTimeOffset.Now;
         if (_main!.Safe.CanOpen && now - _safeAsked > TimeSpan.FromSeconds(5))
