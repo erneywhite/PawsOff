@@ -20,7 +20,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     /// <summary>На столько от последнего ввода PIN можно продлить без нового.</summary>
     public static readonly TimeSpan LongestExtended = TimeSpan.FromHours(4);
     private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(1);
-    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 3000, StopMs = 4000;
+    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 3000, StopMs = 4000, CheckAgainMs = 5000;
     private const string Id = "safe", NewKey = SafeKey.FileName + ".new";
 
     /// <summary>Что помним о сейфе. Ключ завёрнут для SYSTEM этой Windows и в другой не откроется.</summary>
@@ -38,6 +38,13 @@ public sealed class SafeKeeper : ISafe, IDisposable
         public bool Released { get; init; }
         /// <summary>Номер папки на диске. На место настоящей могли поставить копию.</summary>
         public string? PlaceId { get; init; }
+        /// <summary>Сейф открыт с этого времени. Осталось после запуска стража, значит, закрыться он не успел.</summary>
+        public DateTimeOffset? OpenedAt { get; init; }
+        /// <summary>Проверить всё, что менялось с этого времени. Живёт, пока проверка не дойдёт до конца.</summary>
+        public DateTimeOffset? CheckSince { get; init; }
+        public DateTimeOffset? CheckedAt { get; init; }
+        /// <summary>Файлы на диске, которые не прочитались.</summary>
+        public IReadOnlyList<string> Damaged { get; init; } = [];
     }
 
     /// <summary>По пути к файлам сейфа лежит не та папка, которую мы закрывали. Своей она станет после ключа восстановления.</summary>
@@ -72,6 +79,11 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private SafeStatus _told;
     private int _busy, _unreadable;
     private Task _telling = Task.CompletedTask;
+    private readonly CancellationTokenSource _stop = new();
+    // Проверка идёт; испорченные файлы пора посмотреть ещё раз: их могли заменить или удалить.
+    private bool _checking, _recheck;
+    private long _checkAt;
+    private IReadOnlyList<string> _damaged = [];
 
     public event Action<SafeInfo>? Changed;
     public event Action<SafeKnock>? Knocked;
@@ -93,11 +105,82 @@ public sealed class SafeKeeper : ISafe, IDisposable
         {
             _stored = Load();
             if (_stored is not null)
+            {
+                Interrupted();
                 Raise();
+            }
+
             _watch = new Timer(_ => Background.Run(Watch, _log), null, WatchEvery, WatchEvery);
         }
 
         SettlePhrase();
+    }
+
+    // Под _gate. Сейф остался без присмотра открытым: что в нём менялось, надо перечитать.
+    private void Interrupted()
+    {
+        if (_stored is { OpenedAt: { } at } s)
+            SaveQuietly(s with { CheckSince = s.CheckSince ?? at, OpenedAt = null });
+    }
+
+    private void SaveQuietly(Stored stored)
+    {
+        try
+        {
+            Save(stored);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log("сейф: запись о нём не сохранилась: " + ex.Message);
+        }
+    }
+
+    // Без PIN: ключ этой Windows у нас и так есть, а человек после аварии про сейф может и не вспомнить.
+    private void Check(Stored s)
+    {
+        try
+        {
+            if (Unwrap(s) is not { } key)
+                return;
+            var started = _time.GetUtcNow();
+            IReadOnlyList<SafeDamage> found;
+            var seen = 0;
+            using (var store = SafeStore.Open(s.Place, key))
+                found = SafeCheck.Run(store, data =>
+                {
+                    var fits = s.Damaged.Contains(data) || s.CheckSince is { } since && ChangedAfter(data, since - TimeSpan.FromMinutes(1));
+                    seen += fits ? 1 : 0;
+                    return fits;
+                }, _stop.Token);
+            // Сейф открыли, и в этот файл прямо сейчас пишут.
+            found = [.. found.Where(f => !ChangedAfter(f.Data, started))];
+            lock (_gate)
+            {
+                if (_stopped || _stored is not { } now || now.Place != s.Place)
+                    return;
+                _damaged = [.. found.Where(f => f.Path.Length > 0).Select(f => f.Path)];
+                Save(now with { Damaged = [.. found.Select(f => f.Data)], CheckSince = null, CheckedAt = s.CheckSince is null ? now.CheckedAt : _time.GetUtcNow() });
+                _log($"сейф проверен{(s.CheckSince is null ? "" : " после аварии")}: файлов {seen}, не читается {found.Count}");
+                Tell();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            _log("сейф не проверен, повторю: " + ex.Message);
+        }
+        finally
+        {
+            lock (_gate)
+                (_checking, _checkAt) = (false, Environment.TickCount64 + CheckAgainMs);
+        }
+    }
+
+    // Дату изменения Проводник при копировании ставит старую, а эту меняет только сама NTFS.
+    private static bool ChangedAfter(string path, DateTimeOffset time)
+    {
+        using var file = Native.CreateFile(@"\\?\" + path, Native.ReadAttributes, Native.ShareAll, IntPtr.Zero, Native.OpenExisting, Native.BackupSemantics, IntPtr.Zero);
+        return !file.IsInvalid && Native.GetBasicInfo(file, 0, out var info, System.Runtime.InteropServices.Marshal.SizeOf<Native.BasicInfo>())
+            && info.Changed >= (ulong)time.ToFileTime();
     }
 
     // Испорчены оба файла: сейф цел и откроется фразой, а страж из-за него падать не должен.
@@ -148,6 +231,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
         return new(status, s.View, s.Place, status == SafeStatus.Open ? _until : null, _otherPhrase, _volume is null ? _problem : null)
         {
             Programs = s.Programs, Unreadable = _volume?.Unreadable ?? 0,
+            CheckedAt = s.CheckedAt, Damaged = s.Damaged.Count, DamagedFiles = status == SafeStatus.Open ? _damaged : [],
             Busy = [.. (_volume?.Busy ?? []).Select(w => new SafeBusy(NameOf(w.Pid), w.Path.TrimStart('\\')))],
         };
     }
@@ -578,7 +662,10 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 {
                     if (Unwrap(s) is not { } key)
                         return SafeProblem.NeedPhrase;
-                    volume.Unlock(OpenStore(s, key));
+                    var store = OpenStore(s, key);
+                    SaveQuietly(s = s with { OpenedAt = s.OpenedAt ?? _time.GetUtcNow() });
+                    volume.Unlock(store);
+                    _recheck = true;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -711,6 +798,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             {
                 _log("сейф: том или папка с файлами пропали, поднимаю заново");
                 Lower();
+                Interrupted();
                 Raise();
                 Tell();
                 return;
@@ -732,7 +820,18 @@ public sealed class SafeKeeper : ISafe, IDisposable
 
             if (_volume.State == SafeState.Open && _time.GetElapsedTime(_pinAt) >= _limit)
                 Close("время вышло");
-            _volume.Tick();
+            if (_volume.Tick() == SafeState.Closed && _stored is { OpenedAt: not null } done)
+            {
+                SaveQuietly(done with { OpenedAt = null });
+                _recheck = true;
+            }
+
+            if (!_checking && Environment.TickCount64 >= _checkAt && _stored is { } known && (known.CheckSince is not null || _recheck && known.Damaged.Count > 0))
+            {
+                (_checking, _recheck) = (true, false);
+                Background.Start(() => Check(known), _log);
+            }
+
             settle = s.NextPhrase is not null;
             var info = Look();
             if (info.Status == _told && info.Busy.Count == _busy && info.Unreadable == _unreadable)
@@ -1035,6 +1134,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
         lock (_gate)
         {
             _stopped = true;
+            _stop.Cancel();
             // В режиме восстановления сейф не поднимали и запись о нём ещё не читали.
             if ((_stored ??= Load()) is not { } s)
                 return null;
@@ -1055,16 +1155,22 @@ public sealed class SafeKeeper : ISafe, IDisposable
         lock (_gate)
         {
             _stopped = true;
+            _stop.Cancel();
             _watch?.Dispose();
+            var written = true;
             if (_volume is { } volume)
             {
                 // Перезапуск и обновление: дать дописать, но службу долго не задерживать.
                 volume.Lock();
                 for (var until = Environment.TickCount64 + StopMs; Environment.TickCount64 < until && volume.Tick() != SafeState.Closed && volume.HasTenants;)
                     Thread.Sleep(50);
+                written = !volume.HasTenants;
             }
 
             Lower();
+            // Кто-то не дописал: отметку оставляем, и следующий запуск проверит.
+            if (written && _stored is { OpenedAt: not null } s)
+                SaveQuietly(s with { OpenedAt = null });
         }
     }
 }

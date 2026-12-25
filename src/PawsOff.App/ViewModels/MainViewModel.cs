@@ -348,6 +348,12 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
+    public DateTimeOffset? SafeCheckTold
+    {
+        get => _settings.SafeCheckTold;
+        set => Save(_settings with { SafeCheckTold = value });
+    }
+
     public bool HasMuted => Muted.Count > 0;
     public string MutedText => string.Join(", ", Muted.Select(m => EventText.Visible(EventText.FileName(m.Path))));
 

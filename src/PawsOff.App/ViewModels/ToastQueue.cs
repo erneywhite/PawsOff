@@ -98,10 +98,10 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
         // Нужно, только пока на экране ошибка установщика.
         DecoyToast or SafeSoonToast => 3,
         // Программа не работает, пока человек не ответит.
-        PluginToast or PlainStartToast or SafeKnockToast or SafeFailedToast => 4,
+        PluginToast or PlainStartToast or SafeKnockToast or SafeFailedToast or SafeCheckedToast { Damaged: > 0 } => 4,
         StaleToast or LosesToast or SafeLeftToast or SafeProgramToast => 5,
         DeniedToast => 6,
-        GuardOnToast or MutedToast or StillFailedToast => 7,
+        GuardOnToast or MutedToast or StillFailedToast or SafeCheckedToast => 7,
         _ => throw new ArgumentOutOfRangeException(nameof(toast)),
     };
 
@@ -110,7 +110,7 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
     {
         DecoyToast or SafeProgramToast => 20,
         SelfToast => 15,
-        DeniedToast or SafeKnockToast => 10,
+        DeniedToast or SafeKnockToast or SafeCheckedToast { Damaged: 0 } => 10,
         MutedToast or StillFailedToast => 8,
         GuardOnToast => 6,
         _ => 0,

@@ -47,6 +47,31 @@ public sealed class SafeStore : IDisposable
             return Locate(path) is { FolderId: { } id } && Children(id) is not null && Broken(id);
     }
 
+    /// <summary>Дочитать файл до конца. Мешать тем, кто с ним сейчас работает, нельзя, поэтому описатель свой.</summary>
+    public bool Reads(SafeNode node, CancellationToken ct = default)
+    {
+        try
+        {
+            using var file = new SafeFile(new SafeDiskBytes(File.OpenHandle(node.Data, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)), _key);
+            var size = new FileInfo(node.Data).Length;
+            // Даже у пустого файла есть заголовок, а хвост короче блока остаётся от оборванной записи.
+            if (size != SafeFile.SealedLength(SafeFile.PlainLength(size)))
+                return false;
+            var buffer = new byte[SafeFile.Block * 8];
+            for (long at = 0; file.Read(at, buffer) is > 0 and var read; at += read)
+                ct.ThrowIfCancellationRequested();
+            return true;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <param name="root">Новая или пустая папка.</param>
     /// <exception cref="IOException">В папке уже что-то есть.</exception>
     public static SafeStore Create(string root, string phrase)

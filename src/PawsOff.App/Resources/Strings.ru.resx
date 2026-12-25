@@ -801,4 +801,11 @@
   <data name="Safe_PickFolder" xml:space="preserve"><value>Выбрать папку</value></data>
   <data name="Safe_Unreadable" xml:space="preserve"><value>Файлов и папок в сейфе, которые не читаются: {0}. В Проводнике их не видно. Они испорчены, или их положила туда другая программа.</value></data>
   <data name="Pin_Publisher" xml:space="preserve"><value>Подписал: {0}</value></data>
+  <data name="Safe_Damaged" xml:space="preserve"><value>Не читаются файлы: {0}. Открой сейф, покажу какие.</value></data>
+  <data name="Safe_DamagedFiles" xml:space="preserve"><value>Не читаются: {0}. Замени их целыми или удали.</value></data>
+  <data name="Toast_SafeWhole" xml:space="preserve"><value>Сейф цел</value></data>
+  <data name="Toast_SafeWholeNote" xml:space="preserve"><value>В прошлый раз он не успел закрыться: пропало питание или меня закрыли силой. Файлы, которые в нём менялись, я проверил, все читаются.</value></data>
+  <data name="Toast_SafeDamaged" xml:space="preserve"><value>В сейфе не дописались файлы: {0}</value></data>
+  <data name="Toast_SafeDamagedNote" xml:space="preserve"><value>Сейф не успел закрыться: пропало питание или меня закрыли силой. Открой его, и я покажу, какие файлы не читаются.</value></data>
+  <data name="Toast_SafeDamagedListNote" xml:space="preserve"><value>Эти файлы не читаются. Если остались оригиналы, положи их в сейф заново.</value></data>
 </root>

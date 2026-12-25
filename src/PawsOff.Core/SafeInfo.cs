@@ -22,6 +22,12 @@ public sealed record SafeInfo(SafeStatus Status, string? View = null, string? Pl
     public IReadOnlyList<SafeBusy> Busy { get; init; } = [];
     /// <summary>Сколько файлов и папок открытого сейфа не прочиталось: в Проводнике их не видно.</summary>
     public int Unreadable { get; init; }
+    /// <summary>Когда страж проверил сейф после аварии: он не успел закрыться, потому что пропало питание или стража убили.</summary>
+    public DateTimeOffset? CheckedAt { get; init; }
+    /// <summary>Сколько файлов при этом пострадало и до сих пор не читается.</summary>
+    public int Damaged { get; init; }
+    /// <summary>Их имена. Пока сейф закрыт, список пуст: имена тоже зашифрованы.</summary>
+    public IReadOnlyList<string> DamagedFiles { get; init; } = [];
 
     /// <summary>Записка, которую мы кладём к зашифрованным файлам. По ней свой сейф отличается от чужого хранилища Cryptomator.</summary>
     public const string ReadMe = "README Pawsoff.txt";

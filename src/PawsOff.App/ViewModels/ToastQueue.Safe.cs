@@ -16,6 +16,10 @@ public sealed record SafeLeftToast(IReadOnlyList<SafeBusy> Busy) : Toast;
 
 public sealed record SafeFailedToast(string? Problem) : Toast;
 
+/// <summary>Сейф не успел закрыться, и страж его перечитал.</summary>
+/// <param name="Files">Что испорчено; пусто, пока сейф закрыт.</param>
+public sealed record SafeCheckedToast(int Damaged, IReadOnlyList<string> Files) : Toast;
+
 public sealed partial class ToastQueue
 {
     public static readonly TimeSpan SafeWarning = TimeSpan.FromMinutes(2);
@@ -32,6 +36,14 @@ public sealed partial class ToastQueue
     private IReadOnlyList<SafeBusy> _written = [];
     private TimeSpan? _knockedAt, _safeClosedAt, _safeBrokenAt;
     private DateTimeOffset? _warned;
+    private SafeCheckedToast? _checked;
+    // Имена показываем один раз, когда сейф откроют.
+    private DateTimeOffset? _listed;
+
+    /// <summary>О какой проверке уже рассказали.</summary>
+    public DateTimeOffset? CheckTold { get; set; }
+    public event Action<DateTimeOffset>? CheckTelling;
+
     private bool _closedByHand, _toldBroken;
 
     /// <summary>Сейф закрывает сам человек: рассказывать ему об этом незачем.</summary>
@@ -65,6 +77,7 @@ public sealed partial class ToastQueue
         if (IsShut(info) && before is not null && !IsShut(before))
             _safeClosedAt = Now;
         Warn(info, now);
+        Checked(info);
 
         if (info.Status != SafeStatus.Error)
             (_safeBrokenAt, _toldBroken, _safeFailed) = (null, false, null);
@@ -79,10 +92,31 @@ public sealed partial class ToastQueue
             SafeProgramToast p => info.Status != SafeStatus.Open || info.Programs.Any(x => x.Exe.Equals(p.Exe, StringComparison.OrdinalIgnoreCase)),
             SafeFailedToast => info.Status != SafeStatus.Error,
             SafeLeftToast => info.Status == SafeStatus.Open,
+            SafeCheckedToast t => t.Damaged > 0 && (info.Damaged == 0 || t.Files.Count == 0 && info.DamagedFiles.Count > 0),
             _ => false,
         })
             Hide();
         Decide();
+    }
+
+    private void Checked(SafeInfo info)
+    {
+        if (info.CheckedAt is not { } at)
+            return;
+        if (_checked is { Damaged: > 0 } && info.Damaged == 0)
+            _checked = null;
+        if (CheckTold != at)
+        {
+            CheckTold = at;
+            CheckTelling?.Invoke(at);
+            _checked = new(info.Damaged, []);
+        }
+
+        if (info.DamagedFiles.Count > 0 && _listed != at)
+        {
+            _listed = at;
+            _checked = new(info.Damaged, info.DamagedFiles);
+        }
     }
 
     private void Warn(SafeInfo info, DateTimeOffset now)
@@ -136,7 +170,7 @@ public sealed partial class ToastQueue
             _knock = null;
     }
 
-    private bool IsSafeWaiting => _knock is not null || _soon is not null || _safeLeft is not null || _safeFailed is not null || _wanting.Count > 0;
+    private bool IsSafeWaiting => _knock is not null || _soon is not null || _safeLeft is not null || _safeFailed is not null || _checked is not null || _wanting.Count > 0;
 
     private IEnumerable<Toast> SafeWaiting()
     {
@@ -144,6 +178,8 @@ public sealed partial class ToastQueue
             yield return failed;
         if (_knock is { } knock)
             yield return knock;
+        if (_checked is { } done)
+            yield return done;
         if (_safeLeft is { } left)
             yield return left;
         foreach (var program in _wanting)
@@ -166,6 +202,9 @@ public sealed partial class ToastQueue
             case SafeFailedToast:
                 _safeFailed = null;
                 break;
+            case SafeCheckedToast:
+                _checked = null;
+                break;
             case SafeProgramToast p:
                 _wanting.Remove(p);
                 break;
@@ -185,6 +224,9 @@ public sealed partial class ToastQueue
                 break;
             case SafeFailedToast failed:
                 _safeFailed = failed;
+                break;
+            case SafeCheckedToast done:
+                _checked ??= done;
                 break;
             case SafeProgramToast p:
                 _wanting.Insert(0, p);

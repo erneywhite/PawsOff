@@ -68,6 +68,10 @@ internal static class Native
         public uint Attributes;
     }
 
+    [DllImport("kernel32", SetLastError = true, EntryPoint = "GetFileInformationByHandleEx")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetBasicInfo(SafeFileHandle file, int infoClass, out BasicInfo info, int size);
+
     [DllImport("kernel32", SetLastError = true, EntryPoint = "SetFileInformationByHandle")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetBasicInfo(SafeFileHandle file, int infoClass, ref BasicInfo info, int size);

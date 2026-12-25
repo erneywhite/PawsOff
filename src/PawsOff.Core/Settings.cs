@@ -34,6 +34,9 @@ public sealed record AppSettings
 
     /// <summary>В ярлыках Discord стоит мой параметр. Снимут охрану без окна, уберу его при следующем запуске.</summary>
     public bool PhoenixKey { get; init; }
+
+    /// <summary>О какой проверке сейфа после аварии уже рассказали. Проходит она до входа в Windows, когда окна ещё нет.</summary>
+    public DateTimeOffset? SafeCheckTold { get; init; }
 }
 
 /// <summary>По имени нельзя: им назовётся кто угодно.</summary>

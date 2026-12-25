@@ -71,6 +71,29 @@ public class SafeToastTests
     }
 
     [Fact]
+    public void Check_after_a_power_cut_is_told_once_and_names_wait_for_the_open_safe()
+    {
+        var told = new List<DateTimeOffset>();
+        _queue.CheckTelling += told.Add;
+        var broken = Closed with { CheckedAt = Start, Damaged = 1 };
+        _queue.Safe(broken, Start);
+        Assert.Equal(new SafeCheckedToast(1, []).Damaged, Assert.IsType<SafeCheckedToast>(_queue.Current).Damaged);
+        _queue.Safe(broken with { Status = SafeStatus.Open, DamagedFiles = ["a.txt"] }, Start);
+        Wait(1);
+        Assert.Equal(["a.txt"], Assert.IsType<SafeCheckedToast>(_queue.Current).Files);
+        // Файл заменили целым.
+        _queue.Safe(Open with { CheckedAt = Start }, Start);
+        Wait(1);
+        Assert.Null(_queue.Current);
+        Assert.Equal([Start], told);
+
+        // Окно открыли заново.
+        var next = new ToastQueue(() => false) { CheckTold = Start };
+        next.Safe(Closed with { CheckedAt = Start, Damaged = 1 }, Start);
+        Assert.Null(next.Current);
+    }
+
+    [Fact]
     public void Explorer_rereading_a_just_closed_safe_is_not_a_knock()
     {
         _queue.Safe(Open, Start);

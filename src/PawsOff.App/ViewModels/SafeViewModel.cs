@@ -77,11 +77,12 @@ public sealed class SafeViewModel(ISafeClient? client = null, Func<DateTimeOffse
     public string PathText => _message.Length > 0 ? _message : _info switch
     {
         { Status: SafeStatus.Error, Problem: var problem } => SafeText.Problem(problem),
+        { Damaged: > 0 and var damaged } => Loc.F("Safe_Damaged", damaged),
         { Status: not SafeStatus.None, View: { } view } => EventText.ShortFolder(view),
         _ => "",
     };
 
-    public bool HasMessage => _message.Length > 0 || _info?.Status == SafeStatus.Error;
+    public bool HasMessage => _message.Length > 0 || _info is { Status: SafeStatus.Error } or { Damaged: > 0 };
     public string Tip => Exists ? $"{_info!.View}\n{StateText}{(HasMessage ? "\n" + PathText : "")}" : StateText;
 
     /// <summary>Для подсказки значка у часов; пусто, если говорить не о чем.</summary>
@@ -112,7 +113,9 @@ public sealed class SafeViewModel(ISafeClient? client = null, Func<DateTimeOffse
 
     public string PlaceNote => _info is not { Place: { } place } info ? "" : Loc.F("Safe_PlaceNote", place)
         + (info.OtherPhrase ? "\n" + Loc.T("Safe_OtherKey") : "")
-        + (info.Unreadable > 0 ? "\n" + Loc.F("Safe_Unreadable", info.Unreadable) : "");
+        + (info.Unreadable > 0 ? "\n" + Loc.F("Safe_Unreadable", info.Unreadable) : "")
+        + (info.DamagedFiles.Count > 0 ? "\n" + Loc.F("Safe_DamagedFiles", string.Join(", ", info.DamagedFiles.Take(5).Select(EventText.Visible))
+            + (info.DamagedFiles.Count > 5 ? ", …" : "")) : "");
 
     public IReadOnlyList<SafeProgramRow> Programs => [.. (_info?.Programs ?? []).Select(p => new SafeProgramRow(p.Exe, SafeText.Name(p)))];
 

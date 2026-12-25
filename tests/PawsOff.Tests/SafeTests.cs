@@ -401,6 +401,44 @@ public sealed class SafeTests
         }
     }
 
+    [Fact]
+    public void Check_finds_files_cut_short_by_a_power_failure()
+    {
+        var root = Directory.CreateTempSubdirectory("pawsoff-safe").FullName;
+        try
+        {
+            using var store = SafeStore.Create(root, RecoveryKey.Create());
+            store.CreateFolder("Папка");
+            foreach (var name in new[] { "целый", "нули", "хвост", @"Папка\пустой", "без заголовка" })
+            {
+                using var file = store.OpenFile(store.CreateFile(name), write: true);
+                if (!name.EndsWith("пустой", StringComparison.Ordinal))
+                    file.Write(0, new byte[SafeFile.Block * 2 + 100]);
+                file.Complete();
+            }
+
+            string Data(string name) => store.Find(name)!.Data;
+            // Размер на диск успел, а содержимое нет: так выглядел файл после настоящего выключения.
+            using (var file = File.OpenWrite(Data("нули")))
+            {
+                file.Position = SafeFile.Block + 200;
+                file.Write(new byte[file.Length - file.Position]);
+            }
+
+            using (var file = File.OpenWrite(Data("хвост")))
+                file.SetLength(SafeFile.SealedLength(SafeFile.Block) + 5);
+            using (var file = File.OpenWrite(Data("без заголовка")))
+                file.SetLength(0);
+
+            Assert.Equal(["без заголовка", "нули", "хвост"], SafeCheck.Run(store, _ => true).Select(d => d.Path).Order(StringComparer.Ordinal));
+            Assert.Equal("нули", Assert.Single(SafeCheck.Run(store, d => d == Data("нули"))).Path);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     /// <summary>
     /// Для сверки с настоящим Cryptomator: PAWSOFF_SAFE_MAKE создаёт сейф, PAWSOFF_SAFE_READ проверяет то, что в него
     /// дописал Cryptomator. Без переменных ничего не делает.

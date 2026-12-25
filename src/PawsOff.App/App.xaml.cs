@@ -93,6 +93,8 @@ public partial class App : Application
         UseToastSettings();
         _main.ToastsChanged += UseToastSettings;
         _toasts.MutedChanged += muted => _main.Muted = muted;
+        _toasts.CheckTold = _main.SafeCheckTold;
+        _toasts.CheckTelling += at => _main.SafeCheckTold = at;
         _toastWindow = new ToastWindow(_toasts, OnToast);
         // Значок у часов краснеет вместе с уведомлением об ошибке, а не на каждую заминку.
         _toasts.Changed += _ => UpdateTray();

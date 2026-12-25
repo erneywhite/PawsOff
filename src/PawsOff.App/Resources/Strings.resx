@@ -801,4 +801,11 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Safe_PickFolder" xml:space="preserve"><value>Choose folder</value></data>
   <data name="Safe_Unreadable" xml:space="preserve"><value>Files and folders in the safe that cannot be read: {0}. File Explorer does not show them. They are damaged or were put there by another program.</value></data>
   <data name="Pin_Publisher" xml:space="preserve"><value>Signed by {0}</value></data>
+  <data name="Safe_Damaged" xml:space="preserve"><value>Files that cannot be read: {0}. Open the safe to see which.</value></data>
+  <data name="Safe_DamagedFiles" xml:space="preserve"><value>Cannot be read: {0}. Replace them with good copies or delete them.</value></data>
+  <data name="Toast_SafeWhole" xml:space="preserve"><value>The safe is fine</value></data>
+  <data name="Toast_SafeWholeNote" xml:space="preserve"><value>Last time it had no chance to lock: the power went out or I was shut down by force. I checked the files that were changing, and all of them can be read.</value></data>
+  <data name="Toast_SafeDamaged" xml:space="preserve"><value>Files in the safe that were not fully saved: {0}</value></data>
+  <data name="Toast_SafeDamagedNote" xml:space="preserve"><value>The safe had no chance to lock: the power went out or I was shut down by force. Open it and I will show which files cannot be read.</value></data>
+  <data name="Toast_SafeDamagedListNote" xml:space="preserve"><value>These files cannot be read. If you still have the originals, put them in the safe again.</value></data>
 </root>
