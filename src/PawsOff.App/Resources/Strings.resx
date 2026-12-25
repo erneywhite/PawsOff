@@ -669,6 +669,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Client_Quit" xml:space="preserve"><value>{0}, not running</value></data>
   <data name="Detail_WhyOld" xml:space="preserve"><value>Why I guard this too</value></data>
   <data name="Client_WhyOld" xml:space="preserve"><value>Your Discord has already moved to Phoenix, but a sign-in from the old client may still be in this folder. It could be used to get into your account, so I lock this one too. Phoenix looks in here when it starts, and I let it.</value></data>
+  <data name="Client_LooseUsual" xml:space="preserve"><value>Any program can swap Discord's scripts, and then Discord will hand over your sign-in itself without me noticing. The new client, Phoenix, has no such scripts, but not everyone can get it yet. If Discord offers to switch, say yes.</value></data>
   <data name="Client_Loose" xml:space="preserve"><value>This is the old Discord client. Any program can swap its scripts, and then it will hand over your sign-in itself without me noticing. The new client, Phoenix, has no such scripts. If Discord offers to switch to it, say yes.</value></data>
   <data name="Client_LooseLeft" xml:space="preserve"><value>The old client is still on the disk. Any program can swap its scripts, launch it and get to this folder through it. Phoenix does not have this problem.</value></data>
   <data name="Problem_RunningAs" xml:space="preserve"><value>{0} is running and holds these files too. Quit it and I will lock the folder right away.</value></data>

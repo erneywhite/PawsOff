@@ -669,6 +669,7 @@
   <data name="Client_Quit" xml:space="preserve"><value>{0}, не запущен</value></data>
   <data name="Detail_WhyOld" xml:space="preserve"><value>Зачем сторожу и это</value></data>
   <data name="Client_WhyOld" xml:space="preserve"><value>Discord у тебя уже обновился до Phoenix, но в этой папке мог остаться вход от старого клиента. С ним могут зайти в твой аккаунт, поэтому её я тоже закрываю. Phoenix сюда заглядывает при запуске, его я пускаю.</value></data>
+  <data name="Client_LooseUsual" xml:space="preserve"><value>Скрипты Discord может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу. В новом клиенте, Phoenix, таких скриптов нет, но доступен он пока не всем. Если Discord предложит на него перейти, соглашайся.</value></data>
   <data name="Client_Loose" xml:space="preserve"><value>Это старый клиент Discord. Его скрипты может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу. В новом клиенте, Phoenix, таких скриптов нет. Если Discord предложит перейти на него, соглашайся.</value></data>
   <data name="Client_LooseLeft" xml:space="preserve"><value>Старый клиент ещё лежит на диске. Любая программа может подменить его скрипты, запустить его и через него добраться до этой папки. С Phoenix так не выйдет.</value></data>
   <data name="Problem_RunningAs" xml:space="preserve"><value>Сейчас запущена программа {0}, она держит и эти файлы. Выйди из неё, и я сразу закрою папку.</value></data>

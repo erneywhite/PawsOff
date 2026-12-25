@@ -33,30 +33,30 @@ public sealed class DiscordClientTests : IDisposable
         Install("app-1.0.998");
         // Папка без самой программы остаётся после неудачного обновления.
         Directory.CreateDirectory(Path.Combine(_root, "app-1.0.9999"));
-        Assert.Equal(new(false, "1.0.9275", false, true), Look());
-        Assert.Equal(new(false, "1.0.9275", true, true), Look(old));
+        Assert.Equal(new(false, "1.0.9275", false, true, false), Look());
+        Assert.Equal(new(false, "1.0.9275", true, true, false), Look(old));
 
         // Phoenix скачался, но Discord на него ещё не перешёл.
         var phoenix = Install("phoenix-2.0.102170");
         Assert.False(Look()!.IsPhoenix);
         Choose("phoenix");
-        Assert.Equal(new(true, "2.0.102170", false, true), Look());
-        Assert.Equal(new(true, "2.0.102170", true, true), Look(phoenix));
+        Assert.Equal(new(true, "2.0.102170", false, true, true), Look());
+        Assert.Equal(new(true, "2.0.102170", true, true, true), Look(phoenix));
         // Старый запустили руками.
-        Assert.Equal(new(false, "1.0.9275", true, true), Look(old));
+        Assert.Equal(new(false, "1.0.9275", true, true, true), Look(old));
         Assert.True(Look(old, phoenix)!.IsPhoenix);
 
         Directory.Delete(Path.Combine(_root, "app-1.0.9275"), true);
         Directory.Delete(Path.Combine(_root, "app-1.0.998"), true);
         Choose("app");
-        Assert.Equal(new(true, "2.0.102170", false, false), Look());
+        Assert.Equal(new(true, "2.0.102170", false, false, true), Look());
     }
 
     [Fact]
     public void Old_folder_is_named_and_explained_only_when_phoenix_is_in_use()
     {
         Loc.Use("en");
-        DiscordClient phoenix = new(true, "2.0.1", true, true), clean = phoenix with { HasOld = false }, old = new(false, "1.0.9", false, true);
+        DiscordClient phoenix = new(true, "2.0.1", true, true, true), clean = phoenix with { HasOld = false }, old = new(false, "1.0.9", false, true, true);
         Assert.Equal("Discord (old client)", DiscordClient.NameOf("discord", "Discord", phoenix));
         Assert.Equal("Discord", DiscordClient.NameOf("discord", "Discord", old));
         Assert.Equal("Discord", DiscordClient.NameOf("discord", "Discord", null));
@@ -66,6 +66,7 @@ public sealed class DiscordClientTests : IDisposable
         Assert.Equal(["Phoenix 2.0.1, running", Loc.T("Client_WhyOld"), Loc.T("Client_LooseLeft")], Say(phoenix, "discord"));
         Assert.Equal(["Phoenix 2.0.1, running", Loc.T("Client_WhyOld")], Say(clean, "discord"));
         Assert.Equal(["old client 1.0.9, not running", Loc.T("Client_Loose")], Say(old, "discord"));
+        Assert.Equal([Loc.T("Client_LooseUsual")], Say(old with { HasPhoenix = false }, "discord"));
         Assert.Equal(["Phoenix 2.0.1, running"], Say(phoenix, "discord-phoenix"));
     }
 

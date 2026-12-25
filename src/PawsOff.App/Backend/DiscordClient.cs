@@ -9,7 +9,8 @@ namespace PawsOff.App.Backend;
 /// </summary>
 /// <param name="IsPhoenix">Сейчас открывается новый клиент.</param>
 /// <param name="HasOld">Старый клиент лежит на диске.</param>
-public sealed record DiscordClient(bool IsPhoenix, string Version, bool IsOpen, bool HasOld)
+/// <param name="HasPhoenix">Новый лежит на диске. Доступен он не всем.</param>
+public sealed record DiscordClient(bool IsPhoenix, string Version, bool IsOpen, bool HasOld, bool HasPhoenix)
 {
     private const string Id = "discord", New = "phoenix-", Old = "app-";
 
@@ -28,7 +29,7 @@ public sealed record DiscordClient(bool IsPhoenix, string Version, bool IsOpen, 
         var open = running().Select(p => Path.GetRelativePath(root, p).Split(Path.DirectorySeparatorChar)[0]).ToArray();
         var (opensPhoenix, opensOld) = (open.Any(f => f.StartsWith(New, StringComparison.OrdinalIgnoreCase)), open.Any(f => f.StartsWith(Old, StringComparison.OrdinalIgnoreCase)));
         var isPhoenix = opensPhoenix != opensOld ? opensPhoenix : phoenix is not null && (old is null || Chosen(root) == "phoenix");
-        return new(isPhoenix, (isPhoenix ? phoenix : old) ?? "", isPhoenix ? opensPhoenix : opensOld, old is not null);
+        return new(isPhoenix, (isPhoenix ? phoenix : old) ?? "", isPhoenix ? opensPhoenix : opensOld, old is not null, phoenix is not null);
     }
 
     /// <summary>Как назвать программу. Когда открывается Phoenix, просто «Discord» человек понял бы как «тот, что у меня».</summary>
@@ -38,14 +39,19 @@ public sealed record DiscordClient(bool IsPhoenix, string Version, bool IsOpen, 
     /// <summary>Что рассказать на странице программы.</summary>
     public IEnumerable<Fact> Facts(string id)
     {
-        var version = (IsPhoenix ? "Phoenix " : Loc.T("Client_Old") + " ") + Version;
-        yield return new(Loc.T("Detail_Client"), Loc.F(IsOpen ? "Client_Open" : "Client_Quit", version.TrimEnd()));
+        // Без Phoenix Discord у человека один, и уточнять, какой именно, незачем.
+        if (HasPhoenix)
+        {
+            var version = (IsPhoenix ? "Phoenix" : Loc.T("Client_Old")) + " " + Version;
+            yield return new(Loc.T("Detail_Client"), Loc.F(IsOpen ? "Client_Open" : "Client_Quit", version));
+        }
+
         if (id != Id)
             yield break;
         if (IsPhoenix)
             yield return new(Loc.T("Detail_WhyOld"), Loc.T("Client_WhyOld"));
         if (HasOld)
-            yield return new(Loc.T("Detail_Loose"), Loc.T(IsPhoenix ? "Client_LooseLeft" : "Client_Loose"));
+            yield return new(Loc.T("Detail_Loose"), Loc.T(IsPhoenix ? "Client_LooseLeft" : HasPhoenix ? "Client_Loose" : "Client_LooseUsual"));
     }
 
     private static string? Newest(string root, string prefix)
