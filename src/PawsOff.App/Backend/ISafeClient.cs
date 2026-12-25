@@ -23,6 +23,8 @@ public interface ISafeClient
     Task<SafeResult> OpenAsync(string pin, int? minutes);
     Task<SafeResult> ExtendAsync(int minutes);
     Task<SafeResult> CloseAsync();
+    /// <summary>Перечитать все файлы или бросить. Ход и итог приходят в <see cref="Changed"/>.</summary>
+    Task<SafeResult> CheckAsync(bool on);
     Task<SafeResult> AllowAsync(string pin, string exe);
     Task<SafeResult> ForbidAsync(string exe);
     /// <summary>Перестать держать сейф: файлы остаются зашифрованными на месте.</summary>

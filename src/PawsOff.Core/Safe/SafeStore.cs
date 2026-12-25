@@ -48,7 +48,7 @@ public sealed class SafeStore : IDisposable
     }
 
     /// <summary>Дочитать файл до конца. Мешать тем, кто с ним сейчас работает, нельзя, поэтому описатель свой.</summary>
-    public bool Reads(SafeNode node, CancellationToken ct = default)
+    public bool Reads(SafeNode node, CancellationToken ct = default, Action<long>? progress = null)
     {
         try
         {
@@ -59,7 +59,11 @@ public sealed class SafeStore : IDisposable
                 return false;
             var buffer = new byte[SafeFile.Block * 8];
             for (long at = 0; file.Read(at, buffer) is > 0 and var read; at += read)
+            {
                 ct.ThrowIfCancellationRequested();
+                progress?.Invoke(SafeFile.SealedLength(at + read) - SafeFile.SealedLength(at));
+            }
+
             return true;
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)

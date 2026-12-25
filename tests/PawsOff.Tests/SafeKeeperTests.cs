@@ -117,6 +117,8 @@ public sealed class SafeKeeperTests : IDisposable
             Did("close");
         }
 
+        public string? CheckAll() => Did("check");
+        public void StopCheck() => Did("stop");
         public string? Allow(SafeOwner owner, string exe) => Did("allow " + exe);
         public string? Forbid(string exe) => Did("forbid " + exe);
         public string? Forget(SafeOwner owner, string phrase) => Did("forget");
@@ -165,7 +167,9 @@ public sealed class SafeKeeperTests : IDisposable
             Assert.Equal(7, (await Read<SafeAnswer>()).RequestId);
             Assert.Equal(PinOutcome.Wrong, (await Ask(new AllowInSafe(8, "1704", "x.exe"))).Pin.Outcome);
             Assert.Null((await Ask(new ForbidInSafe(9, "x.exe"))).Problem);
-            Assert.Equal(["create D False", "create D True", "open ", "close", "forbid x.exe"], safe.Calls);
+            Assert.Null((await Ask(new CheckSafe(10, true))).Problem);
+            Assert.Null((await Ask(new CheckSafe(11, false))).Problem);
+            Assert.Equal(["create D False", "create D True", "open ", "close", "forbid x.exe", "check", "stop"], safe.Calls);
         }
 
         _stop.Cancel();

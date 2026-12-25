@@ -402,6 +402,8 @@ public class WindowTests
         Check(fresh, "old");
         Check(new PinWindow(new PinClient(), PinWindow.Purpose.Safe), "pin");
         Check(new PinWindow(new PinClient(), PinWindow.Purpose.SafeProgram, subject: @"C:\Program Files\LibreOffice\program\soffice.bin"), "pin-program");
+        Check(new PinWindow(new PinClient(), PinWindow.Purpose.SafeProgram, publisher: "Microsoft Corporation",
+            subject: @"C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2609.11.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe"), "pin-notepad");
         Check(new PinWindow(new PinClient(), PinWindow.Purpose.SafeForget, subject: place), "pin-forget");
 
         var now = Samples.Start;
@@ -427,6 +429,10 @@ public class WindowTests
             ((System.Windows.Controls.TabControl)window.FindName("Tabs")).SelectedIndex = 3;
             window.Height = 1000;
             Check(window, "settings");
+            main.Safe.Set(info with { CheckedAt = now, CheckedAll = true, Damaged = 12 });
+            Check(window, "settings-checked");
+            main.Safe.Set(info with { Checking = 42 });
+            Check(window, "settings-checking");
         }
 
         return problems;

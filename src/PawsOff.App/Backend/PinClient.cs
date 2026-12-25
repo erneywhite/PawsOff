@@ -105,6 +105,7 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
     public Task<SafeResult> OpenAsync(string pin, int? minutes) => AskSafeAsync(id => new OpenSafe(id, pin, minutes));
     public Task<SafeResult> ExtendAsync(int minutes) => AskSafeAsync(id => new ExtendSafe(id, minutes));
     public Task<SafeResult> CloseAsync() => AskSafeAsync(id => new CloseSafe(id));
+    public Task<SafeResult> CheckAsync(bool on) => AskSafeAsync(id => new CheckSafe(id, on));
     public Task<SafeResult> AllowAsync(string pin, string exe) => AskSafeAsync(id => new AllowInSafe(id, pin, exe));
     public Task<SafeResult> ForbidAsync(string exe) => AskSafeAsync(id => new ForbidInSafe(id, exe));
     public Task<SafeResult> ForgetAsync(string pin, string key) => AskSafeAsync(id => new ForgetSafe(id, pin, key), LongTimeout);

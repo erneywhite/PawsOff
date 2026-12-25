@@ -194,6 +194,12 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             case CloseSafe close:
                 safe!.Close("попросил человек");
                 return new(close.RequestId, Fine, null);
+            case CheckSafe { On: true } check:
+                // Без PIN: имена файлов страж называет, только пока сейф открыт.
+                return new(check.RequestId, Fine, safe!.CheckAll());
+            case CheckSafe check:
+                safe!.StopCheck();
+                return new(check.RequestId, Fine, null);
             case AllowInSafe allow:
                 return WithPin(allow.RequestId, allow.Pin, owner => safe!.Allow(owner, allow.Exe));
             case ForbidInSafe forbid:

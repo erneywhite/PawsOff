@@ -13,9 +13,9 @@ public sealed record SafeLeftToast(IReadOnlyList<SafeBusy> Busy) : Toast;
 
 public sealed record SafeFailedToast(string? Problem) : Toast;
 
-/// <summary>Сейф не успел закрыться, и страж его перечитал.</summary>
+/// <summary>Страж перечитал сейф: сам, потому что тот не успел закрыться, или по просьбе.</summary>
 /// <param name="Files">Что испорчено; пусто, пока сейф закрыт.</param>
-public sealed record SafeCheckedToast(int Damaged, IReadOnlyList<string> Files) : Toast;
+public sealed record SafeCheckedToast(int Damaged, IReadOnlyList<string> Files, bool Asked = false) : Toast;
 
 public sealed partial class ToastQueue
 {
@@ -81,6 +81,8 @@ public sealed partial class ToastQueue
             SafeProgramToast p => info.Status != SafeStatus.Open || info.Programs.Any(x => x.Exe.Equals(p.Exe, StringComparison.OrdinalIgnoreCase)),
             SafeFailedToast => info.Status != SafeStatus.Error,
             SafeLeftToast => info.Status == SafeStatus.Open,
+            // Имена файлов закрытого сейфа на экране не оставляем.
+            SafeCheckedToast { Files.Count: > 0 } when info.Status == SafeStatus.Closed => true,
             SafeCheckedToast t => t.Damaged > 0 && (info.Damaged == 0 || t.Files.Count == 0 && info.DamagedFiles.Count > 0),
             _ => false,
         })
@@ -98,13 +100,16 @@ public sealed partial class ToastQueue
         {
             CheckTold = at;
             CheckTelling?.Invoke(at);
-            _checked = new(info.Damaged, []);
+            _checked = new(info.Damaged, [], info.CheckedAll);
+            // Прошлый итог уже не нужен.
+            if (Current is SafeCheckedToast)
+                Hide();
         }
 
         if (info.DamagedFiles.Count > 0 && _listed != at)
         {
             _listed = at;
-            _checked = new(info.Damaged, info.DamagedFiles);
+            _checked = new(info.Damaged, info.DamagedFiles, info.CheckedAll);
         }
     }
 

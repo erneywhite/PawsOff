@@ -689,6 +689,10 @@
                                         <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Safe_Name}" Tag="{Binding PlaceNote, Mode=OneWay}">
                                             <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Safe_Forget}" Click="OnSafeForget" />
                                         </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Safe_Check}" Tag="{Binding CheckNote, Mode=OneWay}">
+                                            <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding CheckButton, Mode=OneWay}" IsEnabled="{Binding CanCheck, Mode=OneWay}" Click="OnSafeCheck"
+                                                    AutomationProperties.HelpText="{Binding CheckNote, Mode=OneWay}" />
+                                        </HeaderedContentControl>
                                         <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Safe_Programs}" Tag="{app:T Safe_ProgramsNote}">
                                             <StackPanel>
                                                 <ItemsControl ItemsSource="{Binding Programs, Mode=OneWay}" IsTabStop="False">

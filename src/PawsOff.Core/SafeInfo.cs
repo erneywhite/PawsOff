@@ -22,9 +22,15 @@ public sealed record SafeInfo(SafeStatus Status, string? View = null, string? Pl
     public IReadOnlyList<SafeBusy> Busy { get; init; } = [];
     /// <summary>Сколько файлов и папок открытого сейфа не прочиталось: в Проводнике их не видно.</summary>
     public int Unreadable { get; init; }
-    /// <summary>Когда страж проверил сейф после аварии: он не успел закрыться, потому что пропало питание или стража убили.</summary>
+    /// <summary>Когда страж проверил сейф: сам после аварии (не успел закрыться, пропало питание или стража убили) или по просьбе.</summary>
     public DateTimeOffset? CheckedAt { get; init; }
-    /// <summary>Сколько файлов при этом пострадало и до сих пор не читается.</summary>
+    /// <summary>Проверяли по просьбе и все файлы, а не только менявшиеся перед аварией.</summary>
+    public bool CheckedAll { get; init; }
+    /// <summary>Идёт полная проверка: сколько процентов прочитано.</summary>
+    public int? Checking { get; init; }
+    /// <summary>Почему полная проверка не дошла до конца.</summary>
+    public string? CheckProblem { get; init; }
+    /// <summary>Сколько файлов при проверке не прочиталось и до сих пор не читается.</summary>
     public int Damaged { get; init; }
     /// <summary>Их имена. Пока сейф закрыт, список пуст: имена тоже зашифрованы.</summary>
     public IReadOnlyList<string> DamagedFiles { get; init; } = [];
@@ -82,6 +88,9 @@ public interface ISafe
     string? Open(SafeOwner owner, TimeSpan? time);
     string? Extend(TimeSpan more);
     void Close(string why);
+    /// <summary>Перечитать все файлы. Ответ сразу, ход и итог в <see cref="Info"/>.</summary>
+    string? CheckAll();
+    void StopCheck();
     string? Allow(SafeOwner owner, string exe);
     string? Forbid(string exe);
     /// <summary>Перестать держать сейф. Файлы остаются зашифрованными на месте, поэтому сначала проверяем фразу.</summary>

@@ -723,6 +723,18 @@
   <data name="Safe_PlaceNote" xml:space="preserve"><value>Зашифрованные файлы лежат в {0}</value></data>
   <data name="Safe_OtherKey" xml:space="preserve"><value>К сейфу подходит прежний ключ восстановления. Создай новый в строке «Ключ восстановления», и дальше сейф будет открываться им.</value></data>
   <data name="Safe_Forget" xml:space="preserve"><value>Убрать</value></data>
+  <data name="Safe_Check" xml:space="preserve"><value>Проверка сейфа</value></data>
+  <data name="Safe_CheckNote" xml:space="preserve"><value>Прочитаю все файлы целиком и скажу, какие не читаются. Открывать сейф для этого не надо.</value></data>
+  <data name="Safe_CheckStart" xml:space="preserve"><value>Проверить</value></data>
+  <data name="Safe_CheckStop" xml:space="preserve"><value>Остановить</value></data>
+  <data name="Safe_CheckRuns" xml:space="preserve"><value>Проверяю, прочитано {0}%. Сейфом можно пользоваться как обычно.</value></data>
+  <data name="Safe_CheckGood" xml:space="preserve"><value>Проверка {0}: все файлы читаются.</value></data>
+  <data name="Safe_CheckBad" xml:space="preserve"><value>Проверка {0}. Не читаются файлы: {1}.</value></data>
+  <data name="Safe_CheckFailed" xml:space="preserve"><value>Проверка не закончилась. {0}</value></data>
+  <data name="Pin_SafeNotepadNote" xml:space="preserve"><value>Блокнот хранит текст несохранённых вкладок у себя, вне сейфа. Сохраняй файлы, прежде чем его закрыть.</value></data>
+  <data name="Toast_SafeWholeAskedNote" xml:space="preserve"><value>Все файлы прочитаны до конца, ошибок нет.</value></data>
+  <data name="Toast_SafeBad" xml:space="preserve"><value>В сейфе не читаются файлы: {0}</value></data>
+  <data name="Toast_SafeBadNote" xml:space="preserve"><value>Открой сейф, и я покажу, какие.</value></data>
   <data name="Safe_Programs" xml:space="preserve"><value>Программы, которым открыт сейф</value></data>
   <data name="Safe_ProgramsNote" xml:space="preserve"><value>Проводник заходит в открытый сейф всегда, остальные только из этого списка</value></data>
   <data name="Safe_Add" xml:space="preserve"><value>Добавить</value></data>

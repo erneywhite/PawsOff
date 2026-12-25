@@ -25,6 +25,7 @@ internal sealed class SafeClient : ISafeClient
     public Task<SafeResult> OpenAsync(string pin, int? minutes) => Do($"open {minutes}");
     public Task<SafeResult> ExtendAsync(int minutes) => Do($"extend {minutes}");
     public Task<SafeResult> CloseAsync() => Do("close");
+    public Task<SafeResult> CheckAsync(bool on) => Do($"check {on}");
     public Task<SafeResult> AllowAsync(string pin, string exe) => Do("allow " + exe);
     public Task<SafeResult> ForbidAsync(string exe) => Do("forbid " + exe);
     public Task<SafeResult> ForgetAsync(string pin, string key) => Do("forget");
@@ -90,6 +91,60 @@ public class SafeToastTests
         var next = new ToastQueue(() => false) { CheckTold = Start };
         next.Safe(Closed with { CheckedAt = Start, Damaged = 1 }, Start);
         Assert.Null(next.Current);
+    }
+
+    [Fact]
+    public void Check_on_request_shows_its_progress_and_result()
+    {
+        var client = new SafeClient();
+        var model = new SafeViewModel(client, () => Start);
+        model.Set(Closed);
+        Assert.False(model.IsChecking);
+        model.Check();
+        model.Set(Closed with { Checking = 42 });
+        Assert.Contains("42", model.CheckNote);
+        model.Check();
+        Assert.Equal(["check True", "check False"], client.Calls);
+
+        model.Set(Closed with { CheckProblem = GuardProblem.NoData });
+        Assert.Equal(Loc.F("Safe_CheckFailed", SafeText.Problem(GuardProblem.NoData)), model.CheckNote);
+        var good = Closed with { CheckedAt = Start, CheckedAll = true };
+        model.Set(good);
+        var whole = model.CheckNote;
+        model.Set(good with { Damaged = 2 });
+        Assert.NotEqual(whole, model.CheckNote);
+        // Проверка после аварии смотрела не всё, и за полную её не выдаём.
+        model.Set(good with { CheckedAll = false });
+        Assert.Equal(Loc.T("Safe_CheckNote"), model.CheckNote);
+        model.Set(Closed with { Status = SafeStatus.Error });
+        Assert.False(model.CanCheck);
+
+        _queue.Safe(good, Start);
+        Assert.True(Assert.IsType<SafeCheckedToast>(_queue.Current).Asked);
+
+        // Следующая проверка нашла битый файл: старую карточку меняем, а после закрытия имя с экрана уходит.
+        var bad = Open with { CheckedAt = Start.AddMinutes(1), CheckedAll = true, Damaged = 1, DamagedFiles = ["a.txt"] };
+        _queue.Safe(bad, Start);
+        Wait(1);
+        Assert.Equal(["a.txt"], Assert.IsType<SafeCheckedToast>(_queue.Current).Files);
+        _queue.Safe(bad with { Status = SafeStatus.Closed, DamagedFiles = [] }, Start);
+        Wait(1);
+        Assert.Null(_queue.Current);
+    }
+
+    [Theory]
+    [InlineData("Microsoft Edge|msedge.exe", "Microsoft Edge")]
+    [InlineData("Word", "Word")]
+    [InlineData("|x.exe", "app")]
+    [InlineData(null, "app")]
+    public void Program_is_called_by_its_product(string? product, string name) =>
+        Assert.Equal(name, SafeText.Name(new(@"C:\x\app.exe", null, product)));
+
+    [Fact]
+    public void Only_notepad_gets_a_note_about_its_tabs()
+    {
+        Assert.Contains(Loc.T("Pin_SafeNotepadNote"), SafeText.AllowNote(@"C:\Program Files\WindowsApps\N\Notepad\Notepad.exe"));
+        Assert.Equal(Loc.T("Pin_SafeProgramNote"), SafeText.AllowNote(@"C:\x\notepad++.exe"));
     }
 
     [Fact]

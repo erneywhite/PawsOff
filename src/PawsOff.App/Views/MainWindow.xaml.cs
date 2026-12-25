@@ -232,6 +232,7 @@ public partial class MainWindow : Window
     private void OnSafeAdd(object sender, RoutedEventArgs e) => _model.Safe.Ask(SafeWish.AddProgram);
     private void OnSafeForget(object sender, RoutedEventArgs e) => _model.Safe.Ask(SafeWish.Forget);
     private void OnSafeMore(object sender, RoutedEventArgs e) => _model.Safe.Extend();
+    private void OnSafeCheck(object sender, RoutedEventArgs e) => _model.Safe.Check();
     private void OnSafeClose(object sender, RoutedEventArgs e) => _model.Safe.Close();
 
     private void OnSafeForbid(object sender, RoutedEventArgs e)

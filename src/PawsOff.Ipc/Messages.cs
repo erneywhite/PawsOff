@@ -45,6 +45,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(OpenSafe), "openSafe")]
 [JsonDerivedType(typeof(ExtendSafe), "extendSafe")]
 [JsonDerivedType(typeof(CloseSafe), "closeSafe")]
+[JsonDerivedType(typeof(CheckSafe), "checkSafe")]
 [JsonDerivedType(typeof(AllowInSafe), "allowInSafe")]
 [JsonDerivedType(typeof(ForbidInSafe), "forbidInSafe")]
 [JsonDerivedType(typeof(ForgetSafe), "forgetSafe")]
@@ -96,6 +97,8 @@ public sealed record CreateSafe(int RequestId, string Pin, string Phrase, string
 public sealed record OpenSafe(int RequestId, string Pin, int? Minutes) : IpcMessage;
 public sealed record ExtendSafe(int RequestId, int Minutes) : IpcMessage;
 public sealed record CloseSafe(int RequestId) : IpcMessage;
+/// <param name="On">false: остановить проверку.</param>
+public sealed record CheckSafe(int RequestId, bool On) : IpcMessage;
 public sealed record AllowInSafe(int RequestId, string Pin, string Exe) : IpcMessage;
 public sealed record ForbidInSafe(int RequestId, string Exe) : IpcMessage;
 /// <summary>Перестать держать сейф, файлы остаются зашифрованными.</summary>

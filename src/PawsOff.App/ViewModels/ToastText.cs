@@ -123,15 +123,15 @@ public sealed record ToastView
             IsHot = true, Title = Loc.T("Toast_SafeLeft"), Rows = BusyRows(t.Busy), Extra = MoreBusy(t.Busy), Note = Loc.T("Toast_SafeLeftNote"),
             Buttons = [new(ToastAction.SafeOpen, Loc.T("Toast_SafeOpen"))],
         },
-        SafeCheckedToast { Damaged: 0 } => new() { Title = Loc.T("Toast_SafeWhole"), Note = Loc.T("Toast_SafeWholeNote") },
+        SafeCheckedToast { Damaged: 0 } t => new() { Title = Loc.T("Toast_SafeWhole"), Note = Loc.T(t.Asked ? "Toast_SafeWholeAskedNote" : "Toast_SafeWholeNote") },
         SafeCheckedToast { Files.Count: 0 } t => new()
         {
-            IsHot = true, Title = Loc.F("Toast_SafeDamaged", t.Damaged), Note = Loc.T("Toast_SafeDamagedNote"),
+            IsHot = true, Title = Loc.F(t.Asked ? "Toast_SafeBad" : "Toast_SafeDamaged", t.Damaged), Note = Loc.T(t.Asked ? "Toast_SafeBadNote" : "Toast_SafeDamagedNote"),
             Buttons = [new(ToastAction.SafeOpen, Loc.T("Toast_SafeOpen"))],
         },
         SafeCheckedToast t => new()
         {
-            IsHot = true, Title = Loc.F("Toast_SafeDamaged", t.Damaged), Rows = [.. t.Files.Take(RowsShown).Select(f => ToastRow.For(f))],
+            IsHot = true, Title = Loc.F(t.Asked ? "Toast_SafeBad" : "Toast_SafeDamaged", t.Damaged), Rows = [.. t.Files.Take(RowsShown).Select(f => ToastRow.For(f))],
             Extra = t.Files.Count > RowsShown ? Loc.F("Toast_More", t.Files.Count - RowsShown) : "", Note = Loc.T("Toast_SafeDamagedListNote"),
         },
         SafeFailedToast t => new()

@@ -43,6 +43,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
         /// <summary>Проверить всё, что менялось с этого времени. Живёт, пока проверка не дойдёт до конца.</summary>
         public DateTimeOffset? CheckSince { get; init; }
         public DateTimeOffset? CheckedAt { get; init; }
+        /// <summary>Последняя проверка была полной, по просьбе человека.</summary>
+        public bool CheckedAll { get; init; }
         /// <summary>Файлы на диске, которые не прочитались.</summary>
         public IReadOnlyList<string> Damaged { get; init; } = [];
     }
@@ -86,6 +88,12 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private bool _checking, _recheck;
     private long _checkAt;
     private IReadOnlyList<string> _damaged = [];
+    // Полная проверка: просили, идёт, сколько прочитано (−1: не идёт), почему не вышла.
+    private bool _wantAll, _all;
+    private CancellationTokenSource? _round;
+    private volatile int _percent = -1;
+    private int _toldPercent = -1;
+    private string? _checkProblem;
 
     public event Action<SafeInfo>? Changed;
     public event Action<SafeKnock>? Knocked;
@@ -138,43 +146,111 @@ public sealed class SafeKeeper : ISafe, IDisposable
     }
 
     // Без PIN: ключ этой Windows у нас и так есть, а человек после аварии про сейф может и не вспомнить.
-    private void Check(Stored s)
+    private void Check(Stored s, bool all, CancellationTokenSource round)
     {
+        string? problem = null;
         try
         {
             if (Unwrap(s) is not { } key)
+            {
+                problem = SafeProblem.NeedPhrase;
                 return;
+            }
+
             var started = _time.GetUtcNow();
             IReadOnlyList<SafeDamage> found;
             var seen = 0;
+            long total = all ? Math.Max(1, SizeOf(s.Place)) : 1, done = 0;
             using (var store = SafeStore.Open(s.Place, key))
                 found = SafeCheck.Run(store, data =>
                 {
-                    var fits = s.Damaged.Contains(data) || s.CheckSince is { } since && ChangedAfter(data, since - TimeSpan.FromMinutes(1));
+                    var fits = all || s.Damaged.Contains(data) || s.CheckSince is { } since && ChangedAfter(data, since - TimeSpan.FromMinutes(1));
                     seen += fits ? 1 : 0;
                     return fits;
-                }, _stop.Token);
+                }, round.Token, all ? read => _percent = (int)Math.Min(99, (done += read) * 100 / total) : null);
+            // Диск отключили посреди проверки: пропавшие файлы сошли бы за удалённые.
+            if (!File.Exists(Path.Combine(s.Place, SafeKey.FileName)))
+                throw new FileNotFoundException("папка сейфа пропала");
             // Сейф открыли, и в этот файл прямо сейчас пишут.
             found = [.. found.Where(f => !ChangedAfter(f.Data, started))];
             lock (_gate)
             {
-                if (_stopped || _stored is not { } now || now.Place != s.Place)
+                if (_stopped || round.IsCancellationRequested || _stored is not { } now || now.Place != s.Place)
                     return;
                 _damaged = [.. found.Where(f => f.Path.Length > 0).Select(f => f.Path)];
-                Save(now with { Damaged = [.. found.Select(f => f.Data)], CheckSince = null, CheckedAt = s.CheckSince is null ? now.CheckedAt : _time.GetUtcNow() });
-                _log($"сейф проверен{(s.CheckSince is null ? "" : " после аварии")}: файлов {seen}, не читается {found.Count}");
-                Tell();
+                Save(now with { Damaged = [.. found.Select(f => f.Data)], CheckSince = null,
+                    CheckedAt = all || s.CheckSince is not null ? _time.GetUtcNow() : now.CheckedAt,
+                    CheckedAll = all || s.CheckSince is null && now.CheckedAll });
+                _log($"сейф проверен{(all ? " целиком" : s.CheckSince is null ? "" : " после аварии")}: файлов {seen}, не читается {found.Count}");
+                if (!all)
+                    Tell();
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        catch (OperationCanceledException)
         {
-            _log("сейф не проверен, повторю: " + ex.Message);
+            _log("проверка сейфа остановлена");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problem = ex is SafeDamagedException ? SafeProblem.Damaged : GuardProblem.NoData;
+            _log($"сейф не проверен{(all ? "" : ", повторю")}: {ex.Message}");
         }
         finally
         {
             lock (_gate)
-                (_checking, _checkAt) = (false, Environment.TickCount64 + CheckAgainMs);
+            {
+                (_checking, _checkAt, _round) = (false, Environment.TickCount64 + CheckAgainMs, null);
+                round.Dispose();
+                // Остановили и тут же попросили снова: ход и итог уже не наши.
+                if (all && _all)
+                {
+                    (_all, _percent, _checkProblem) = (false, -1, problem);
+                    if (!_stopped)
+                        Tell();
+                }
+            }
         }
+    }
+
+    private static long SizeOf(string place) => new DirectoryInfo(place)
+        .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 }).Sum(f => f.Length);
+
+    public string? CheckAll()
+    {
+        lock (_gate)
+        {
+            if (_stored is null || _stopped)
+                return SafeProblem.None;
+            if (_volume is null)
+                return _problem ?? GuardProblem.Unknown;
+            if (_wantAll || _all)
+                return null;
+            (_wantAll, _percent, _checkProblem) = (true, 0, null);
+            // Полная покроет и ту, что идёт после аварии.
+            _round?.Cancel();
+            Tell();
+            return null;
+        }
+    }
+
+    public void StopCheck()
+    {
+        lock (_gate)
+        {
+            if (DropCheck())
+                Tell();
+        }
+    }
+
+    // Под _gate. Проверку после аварии не отменяем: о ней не просили, и она начнётся снова сама.
+    private bool DropCheck()
+    {
+        if (!_wantAll && !_all)
+            return false;
+        if (_all)
+            _round?.Cancel();
+        (_wantAll, _all, _percent) = (false, false, -1);
+        return true;
     }
 
     // Дату изменения Проводник при копировании ставит старую, а эту меняет только сама NTFS.
@@ -233,7 +309,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
         return new(status, s.View, s.Place, status == SafeStatus.Open ? _until : null, _otherPhrase, _volume is null ? _problem : null)
         {
             Programs = s.Programs, Unreadable = _volume?.Unreadable ?? 0,
-            CheckedAt = s.CheckedAt, Damaged = s.Damaged.Count, DamagedFiles = status == SafeStatus.Open ? _damaged : [],
+            CheckedAt = s.CheckedAt, CheckedAll = s.CheckedAll, Checking = _percent is >= 0 and var percent ? percent : null, CheckProblem = _checkProblem, Damaged = s.Damaged.Count, DamagedFiles = status == SafeStatus.Open ? _damaged : [],
             Busy = [.. (_volume?.Busy ?? []).Select(w => new SafeBusy(NameOf(w.Pid), w.Path.TrimStart('\\')))],
         };
     }
@@ -248,7 +324,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private void Tell()
     {
         var info = Look();
-        (_told, _busy, _unreadable) = (info.Status, info.Busy.Count, info.Unreadable);
+        (_told, _busy, _unreadable, _toldPercent) = (info.Status, info.Busy.Count, info.Unreadable, info.Checking ?? -1);
         // По очереди: приди старое последним, окно так и показывало бы его.
         _telling = _telling.ContinueWith(_ => Background.Run(() => Changed?.Invoke(info), _log), TaskScheduler.Default);
     }
@@ -861,17 +937,20 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 _recheck = true;
             }
 
-            if (!_checking && Environment.TickCount64 >= _checkAt && _stored is { } known && (known.CheckSince is not null || _recheck && known.Damaged.Count > 0))
+            if (!_checking && _stored is { } known
+                && (_wantAll || Environment.TickCount64 >= _checkAt && (known.CheckSince is not null || _recheck && known.Damaged.Count > 0)))
             {
-                (_checking, _recheck) = (true, false);
-                Background.Start(() => Check(known), _log);
+                var all = _wantAll;
+                var round = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                (_checking, _recheck, _wantAll, _all, _round) = (true, false, false, all, round);
+                Background.Start(() => Check(known, all, round), _log);
             }
 
             settle = s.NextPhrase is not null;
             var info = Look();
-            if (info.Status == _told && info.Busy.Count == _busy && info.Unreadable == _unreadable)
+            if (info.Status == _told && info.Busy.Count == _busy && info.Unreadable == _unreadable && (info.Checking ?? -1) == _toldPercent)
                 return;
-            if (info.Status == SafeStatus.Closed)
+            if (info.Status == SafeStatus.Closed && _told != SafeStatus.Closed)
                 _log("сейф закрыт, ключа в памяти нет");
             Tell();
         }
@@ -1136,6 +1215,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 Close("сейф убирают");
                 if (_volume is { State: not SafeState.Closed })
                     return SafeProblem.Busy;
+                DropCheck();
+                _round?.Cancel();
                 Lower();
                 Unlink(s);
                 if (here)
@@ -1143,6 +1224,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 File.Delete(_file);
                 File.Delete(_file + TwinFile.Copy);
                 _stored = null;
+                _checkProblem = null;
                 _log($"сейф больше не наш, файлы зашифрованы и лежат в {s.Place}");
                 // Диска с сейфом нет, и наша обёртка могла остаться единственной.
                 if (here)

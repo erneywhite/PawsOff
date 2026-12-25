@@ -37,6 +37,28 @@ public sealed class DemoSafe(AccessGate access) : ISafeClient
 
     public Task<SafeResult> CloseAsync() => Task.FromResult(Set(_info with { Status = SafeStatus.Closed, Until = null }));
 
+    public Task<SafeResult> CheckAsync(bool on)
+    {
+        var was = _info.Checking is not null;
+        var result = Set(_info with { Checking = on ? 0 : null });
+        if (on && !was)
+            _ = RunAsync();
+        return Task.FromResult(result);
+    }
+
+    private async Task RunAsync()
+    {
+        for (var percent = 0; percent < 100; percent += 10)
+        {
+            await Task.Delay(500);
+            if (_info.Checking is null)
+                return;
+            Set(_info with { Checking = percent });
+        }
+
+        Set(_info with { Checking = null, CheckedAt = DateTimeOffset.Now, CheckedAll = true });
+    }
+
     public Task<SafeResult> AllowAsync(string pin, string exe) => WithPin(pin, () => TheftSignsReader.IsRunner(exe) ? No(SafeProblem.Runner)
         : Set(_info with { Programs = [.. _info.Programs.Where(p => p.Exe != exe), new(exe, null, null)] }));
 

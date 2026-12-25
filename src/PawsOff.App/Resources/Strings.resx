@@ -723,6 +723,18 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Safe_PlaceNote" xml:space="preserve"><value>The encrypted files are in {0}</value></data>
   <data name="Safe_OtherKey" xml:space="preserve"><value>This safe still opens with your old recovery key. Create a new one in the Recovery key row, and the safe will use it from then on.</value></data>
   <data name="Safe_Forget" xml:space="preserve"><value>Remove</value></data>
+  <data name="Safe_Check" xml:space="preserve"><value>Check the safe</value></data>
+  <data name="Safe_CheckNote" xml:space="preserve"><value>I will read every file and tell you which ones cannot be read. The safe can stay locked.</value></data>
+  <data name="Safe_CheckStart" xml:space="preserve"><value>Check</value></data>
+  <data name="Safe_CheckStop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Safe_CheckRuns" xml:space="preserve"><value>Checking, {0}% read. You can use the safe as usual.</value></data>
+  <data name="Safe_CheckGood" xml:space="preserve"><value>Checked {0}: every file can be read.</value></data>
+  <data name="Safe_CheckBad" xml:space="preserve"><value>Checked {0}. Files that cannot be read: {1}.</value></data>
+  <data name="Safe_CheckFailed" xml:space="preserve"><value>The check did not finish. {0}</value></data>
+  <data name="Pin_SafeNotepadNote" xml:space="preserve"><value>Notepad keeps the text of unsaved tabs in its own folder, outside the safe. Save your files before you close it.</value></data>
+  <data name="Toast_SafeWholeAskedNote" xml:space="preserve"><value>I read every file, and all of them are readable.</value></data>
+  <data name="Toast_SafeBad" xml:space="preserve"><value>Files in the safe that cannot be read: {0}</value></data>
+  <data name="Toast_SafeBadNote" xml:space="preserve"><value>Open the safe and I will show which ones.</value></data>
   <data name="Safe_Programs" xml:space="preserve"><value>Programs that can use the safe</value></data>
   <data name="Safe_ProgramsNote" xml:space="preserve"><value>File Explorer can always use an open safe, other programs only if they're on this list</value></data>
   <data name="Safe_Add" xml:space="preserve"><value>Add</value></data>

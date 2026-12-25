@@ -460,6 +460,10 @@ public sealed class SafeTests
 
             Assert.Equal(["без заголовка", "нули", "хвост"], SafeCheck.Run(store, _ => true).Select(d => d.Path).Order(StringComparer.Ordinal));
             Assert.Equal("нули", Assert.Single(SafeCheck.Run(store, d => d == Data("нули"))).Path);
+            long read = 0;
+            SafeCheck.Run(store, d => d == Data("целый"), read: more => read += more);
+            // Без заголовка файла.
+            Assert.InRange(read, new FileInfo(Data("целый")).Length - 100, new FileInfo(Data("целый")).Length);
         }
         finally
         {

@@ -10,6 +10,8 @@ public enum SafeWish { Create, Open, Show, AddProgram, Forget }
 public sealed record SafeProgramRow(string Exe, string Name)
 {
     public string RemoveName => Loc.F("Safe_ProgramRemove", Name);
+    // Это читает экранный диктор.
+    public override string ToString() => Name;
 }
 
 /// <summary>Сейф: полоса на вкладке «Охрана», строки в настройках и строка в меню у часов.</summary>
@@ -117,6 +119,24 @@ public sealed class SafeViewModel(ISafeClient? client = null, Func<DateTimeOffse
         + (info.DamagedFiles.Count > 0 ? "\n" + Loc.F("Safe_DamagedFiles", string.Join(", ", info.DamagedFiles.Take(5).Select(EventText.Visible))
             + (info.DamagedFiles.Count > 5 ? ", …" : "")) : "");
 
+    public bool IsChecking => _info?.Checking is not null;
+    // Папка сейфа не работает: читать нечего, а почему, сказано в полосе сейфа.
+    public bool CanCheck => _info is { Status: not (SafeStatus.None or SafeStatus.Error) };
+    public string CheckButton => Loc.T(IsChecking ? "Safe_CheckStop" : "Safe_CheckStart");
+
+    public string CheckNote => _info switch
+    {
+        { Checking: { } percent } => Loc.F("Safe_CheckRuns", percent),
+        { CheckProblem: { } problem } => Loc.F("Safe_CheckFailed", SafeText.Problem(problem)),
+        { CheckedAll: true, CheckedAt: { } at } info => Loc.T("Safe_CheckNote") + "\n" + (info.Damaged > 0
+            ? Loc.F("Safe_CheckBad", Day(at), info.Damaged) : Loc.F("Safe_CheckGood", Day(at))),
+        _ => Loc.T("Safe_CheckNote"),
+    };
+
+    private static string Day(DateTimeOffset time) => time.ToLocalTime().ToString("g", Loc.Culture);
+
+    public async void Check() => await DoAsync(c => c.CheckAsync(!IsChecking));
+
     public IReadOnlyList<SafeProgramRow> Programs => [.. (_info?.Programs ?? []).Select(p => new SafeProgramRow(p.Exe, SafeText.Name(p)))];
 
     public void Ask(SafeWish wish) => Asked?.Invoke(wish);
@@ -165,6 +185,11 @@ public static class SafeText
 
     public static string Refusal(SafeResult result) => result.Problem is { } problem ? Problem(problem) : Loc.T("Pin_Unavailable");
 
+    /// <summary>Что скажем, прежде чем пустить программу в сейф. У Блокнота текст вкладок остаётся в его папке.</summary>
+    public static string AllowNote(string exe) => Loc.T("Pin_SafeProgramNote")
+        + (Path.GetFileName(exe).Equals("Notepad.exe", StringComparison.OrdinalIgnoreCase) ? "\n" + Loc.T("Pin_SafeNotepadNote") : "");
+
+    // Страж хранит название вместе с именем файла: «Microsoft Edge|msedge.exe».
     public static string Name(SafeProgram program) => EventText.Visible(
-        program.Product is { Length: > 0 } product ? product : Path.GetFileNameWithoutExtension(program.Exe));
+        program.Product?.Split('|')[0] is { Length: > 0 } product ? product : Path.GetFileNameWithoutExtension(program.Exe));
 }

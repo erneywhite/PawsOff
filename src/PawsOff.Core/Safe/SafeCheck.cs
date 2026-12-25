@@ -8,7 +8,8 @@ public sealed record SafeDamage(string Data, string Path);
 public static class SafeCheck
 {
     /// <param name="pick">Какие файлы на диске проверять. Имена обходим все.</param>
-    public static IReadOnlyList<SafeDamage> Run(SafeStore store, Func<string, bool> pick, CancellationToken ct = default)
+    /// <param name="read">Сколько байт на диске прочитали с прошлого раза.</param>
+    public static IReadOnlyList<SafeDamage> Run(SafeStore store, Func<string, bool> pick, CancellationToken ct = default, Action<long>? read = null)
     {
         var found = new List<SafeDamage>();
         var folders = new Stack<string>([""]);
@@ -20,7 +21,7 @@ public static class SafeCheck
                 var path = folder.Length == 0 ? node.Name : folder + '\\' + node.Name;
                 if (node.IsFolder)
                     folders.Push(path);
-                else if (pick(node.Data) && !store.Reads(node, ct))
+                else if (pick(node.Data) && !store.Reads(node, ct, read))
                     found.Add(new(node.Data, path));
             }
         }
