@@ -29,12 +29,19 @@ public partial class App : Application
     private PhoenixKeeper? _phoenix;
     private readonly ToastQueue _toasts = new(NativeWindow.IsScreenBusy, () => TimeSpan.FromMilliseconds(Environment.TickCount64));
     private SafeWindow? _safeWindow;
+    private SafeMoveWindow? _safeMove;
     private DateTimeOffset _safeAsked;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         var options = AppOptions.Parse(e.Args);
+
+        if (options.Take)
+        {
+            Take();
+            return;
+        }
 
         // Окно от службы на мьютекс не смотрит: его имя мог занять кто угодно, и окно не открылось бы никогда.
         if (!options.FromService)
@@ -211,7 +218,7 @@ public partial class App : Application
         }
 
         if (options.FromService)
-            _openRequests = OpenRequest.Listen(ShowMainWindow, OpenSafeAsked);
+            _openRequests = OpenRequest.Listen(ShowMainWindow, OpenSafeAsked, files => Post(() => MoveToSafe(files)));
         if (options.Open || !options.FromService && !waitsForService)
             ShowMainWindow();
 
@@ -364,13 +371,17 @@ public partial class App : Application
     {
         var safe = _main!.Safe;
         var link = demo ? null : new SidebarLink();
+        var menu = demo ? null : new SafeMenu();
         var iconFile = Path.Combine(AppContext.BaseDirectory, "PawsOff.Safe.ico");
         var safeIcon = (File.Exists(iconFile) ? iconFile : Environment.ProcessPath) + ",0";
         void CheckLink()
         {
             // Страж не отвечает: что с сейфом, не знаем, и ссылку не трогаем.
             if (safe.Info is { } info)
+            {
                 link?.Sync(info.View, Loc.T("Safe_Folder"), safeIcon);
+                menu?.Sync(info.View is null ? null : Environment.ProcessPath, Loc.T("SafeMove_Menu"), safeIcon);
+            }
         }
 
         var visits = new SafeVisits();
@@ -504,6 +515,49 @@ public partial class App : Application
             OpenSafe(ShowSafeOnce);
         else if (safe.Info?.Status == SafeStatus.Open)
             ShowSafe(safe);
+    }
+
+    // Нас позвал Проводник: взять у него файлы, отдать окну службы и закрыться.
+    private void Take()
+    {
+        var wait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        wait.Tick += (_, _) => Shutdown();
+        wait.Start();
+        if (!SafeDrop.Listen(files => Post(() =>
+        {
+            OpenRequest.Send(files);
+            Shutdown();
+        })))
+            Shutdown();
+    }
+
+    // Попросить мог кто угодно, поэтому без ответа человека ничего не трогаем.
+    private void MoveToSafe(IReadOnlyList<string> files)
+    {
+        if (_safeMove is not null)
+        {
+            _safeMove.Activate();
+            return;
+        }
+
+        var safe = _main!.Safe;
+        if (safe.CanCreate)
+        {
+            CreateSafe(null);
+            return;
+        }
+
+        if (safe.Info?.View is not { } view)
+            return;
+        _safeMove = new SafeMoveWindow(safe, _client!.Safe, files, first: !_main.SafeMoveTold);
+        _safeMove.Moved += gone =>
+        {
+            _main.SafeMoveTold = true;
+            SafeTraces.CleanInBackground(view, gone);
+        };
+        _safeMove.Closed += (_, _) => _safeMove = null;
+        _safeMove.Show();
+        _safeMove.Activate();
     }
 
     // Зашли через Проводник: файлы появятся в том же окне, второе ни к чему.

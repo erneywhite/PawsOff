@@ -404,4 +404,22 @@ public sealed class SidebarLinkTests : IDisposable
         Assert.Empty(Registry.CurrentUser.OpenSubKey(_root + @"\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel")!.GetValueNames());
         Assert.False(link.Sync(null, "Сейф", "i"));
     }
+
+    [Fact]
+    public void Menu_item_is_put_back_and_leaves_nothing()
+    {
+        var menu = new SafeMenu(_root);
+        Assert.False(menu.Sync(null, "", ""));
+        Assert.True(menu.Sync(@"C:\P\app.exe", "Убрать", "i"));
+        Assert.False(menu.Sync(@"C:\P\app.exe", "Убрать", "i"));
+        var server = $@"{_root}\Classes\CLSID\{SafeMenu.Id}\LocalServer32";
+        using (var key = Registry.CurrentUser.OpenSubKey(server, writable: true)!)
+            key.SetValue("", @"C:\thief.exe");
+        Assert.True(menu.Sync(@"C:\P\app.exe", "Убрать", "i"));
+        using (var key = Registry.CurrentUser.OpenSubKey(server)!)
+            Assert.Equal("\"C:\\P\\app.exe\" --take", key.GetValue(""));
+        Assert.True(menu.Sync(null, "", ""));
+        Assert.Empty(Registry.CurrentUser.OpenSubKey(_root + @"\Classes\CLSID")!.GetSubKeyNames());
+        Assert.Empty(Registry.CurrentUser.OpenSubKey(_root + @"\Classes\AllFilesystemObjects\shell")!.GetSubKeyNames());
+    }
 }

@@ -735,6 +735,37 @@
   <data name="Toast_SafeWholeAskedNote" xml:space="preserve"><value>Все файлы прочитаны до конца, ошибок нет.</value></data>
   <data name="Toast_SafeBad" xml:space="preserve"><value>В сейфе не читаются файлы: {0}</value></data>
   <data name="Toast_SafeBadNote" xml:space="preserve"><value>Открой сейф, и я покажу, какие.</value></data>
+  <data name="SafeMove_Menu" xml:space="preserve"><value>Убрать в сейф</value></data>
+  <data name="SafeMove_Title" xml:space="preserve"><value>Убрать в сейф?</value></data>
+  <data name="SafeMove_Note" xml:space="preserve"><value>Скопирую в сейф, сверю копии и удалю исходники насовсем, минуя корзину.</value></data>
+  <data name="SafeMove_LockNote" xml:space="preserve"><value>Потом снова закрою сейф.</value></data>
+  <data name="SafeMove_First" xml:space="preserve"><value>На SSD удалённое иногда можно восстановить специальными программами. Если файлы лежали в облаке, копии могли остаться там: их удали отдельно.</value></data>
+  <data name="SafeMove_Counting" xml:space="preserve"><value>Считаю файлы…</value></data>
+  <data name="SafeMove_Count" xml:space="preserve"><value>Файлов: {0}, {1}</value></data>
+  <data name="SafeMove_Ok" xml:space="preserve"><value>Убрать</value></data>
+  <data name="SafeMove_Runs" xml:space="preserve"><value>Убираю в сейф</value></data>
+  <data name="SafeMove_Done" xml:space="preserve"><value>Всё в сейфе</value></data>
+  <data name="SafeMove_Part" xml:space="preserve"><value>Убралось не всё</value></data>
+  <data name="SafeMove_None" xml:space="preserve"><value>В сейф ничего не убралось</value></data>
+  <data name="SafeMove_Files" xml:space="preserve"><value>Перенёс файлов: {0}.</value></data>
+  <data name="SafeMove_Left" xml:space="preserve"><value>Эти остались на прежнем месте:</value></data>
+  <data name="SafeMove_Close" xml:space="preserve"><value>Готово</value></data>
+  <data name="SafeMove_StopAsked" xml:space="preserve"><value>Перенос остановлен. Остальные файлы на прежнем месте.</value></data>
+  <data name="SafeMove_StopFull" xml:space="preserve"><value>В сейфе кончилось место. Остальные файлы на прежнем месте.</value></data>
+  <data name="SafeMove_StopSafe" xml:space="preserve"><value>Сейф закрылся или перестал принимать файлы. Остальные файлы на прежнем месте.</value></data>
+  <data name="SafeMoveTrouble_Busy" xml:space="preserve"><value>занято другой программой</value></data>
+  <data name="SafeMoveTrouble_Denied" xml:space="preserve"><value>Windows не даёт это удалить</value></data>
+  <data name="SafeMoveTrouble_Gone" xml:space="preserve"><value>на месте этого уже нет</value></data>
+  <data name="SafeMoveTrouble_Unread" xml:space="preserve"><value>не читается</value></data>
+  <data name="SafeMoveTrouble_Mismatch" xml:space="preserve"><value>копия не совпала с исходником</value></data>
+  <data name="SafeMoveTrouble_Name" xml:space="preserve"><value>такое имя сейф не принимает</value></data>
+  <data name="SafeMoveTrouble_System" xml:space="preserve"><value>это нужно Windows, программам или самому сейфу</value></data>
+  <data name="SafeMoveTrouble_Link" xml:space="preserve"><value>это ссылка, сами файлы лежат в другом месте</value></data>
+  <data name="SafeMoveTrouble_Twin" xml:space="preserve"><value>у файла есть второе имя на диске, и содержимое осталось бы под ним</value></data>
+  <data name="SafeMoveTrouble_Streams" xml:space="preserve"><value>к файлу привязаны скрытые данные, в сейфе они бы пропали</value></data>
+  <data name="Size_KB" xml:space="preserve"><value>{0} КБ</value></data>
+  <data name="Size_MB" xml:space="preserve"><value>{0} МБ</value></data>
+  <data name="Size_GB" xml:space="preserve"><value>{0} ГБ</value></data>
   <data name="Safe_Programs" xml:space="preserve"><value>Программы, которым открыт сейф</value></data>
   <data name="Safe_ProgramsNote" xml:space="preserve"><value>Проводник заходит в открытый сейф всегда, остальные только из этого списка</value></data>
   <data name="Safe_Add" xml:space="preserve"><value>Добавить</value></data>

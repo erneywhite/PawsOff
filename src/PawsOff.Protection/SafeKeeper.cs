@@ -742,7 +742,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             return;
         try
         {
-            _signs = SafeSigns.Create(Path.GetDirectoryName(_mount)!, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "PawsOff.App.exe")), view);
+            _signs = SafeSigns.Create(Path.GetDirectoryName(_mount)!, OwnWindow, view);
             _drawn = view;
         }
         catch (Exception ex)
@@ -1016,9 +1016,18 @@ public sealed class SafeKeeper : ISafe, IDisposable
 
     private static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 
+    private static readonly string OwnWindow = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "PawsOff.App.exe"));
+
     private static Dictionary<string, ProgramIdentity> Identities(Stored s)
     {
         var found = new Dictionary<string, ProgramIdentity>(StringComparer.OrdinalIgnoreCase);
+        // Наше окно носит файлы в сейф по просьбе человека. Проверяем его, как любую программу из списка.
+        if (File.Exists(OwnWindow))
+        {
+            found[OwnWindow] = new(OwnWindow, null) { User = s.UserSid };
+            found[OwnWindow].GuardedFrom(DateTimeOffset.FromFileTime(0));
+        }
+
         foreach (var p in s.Programs.Where(p => !IsRunner(p.Exe)))
         {
             found[p.Exe] = new(p.Exe, p.Publisher) { User = s.UserSid, Product = p.Product };

@@ -1,8 +1,9 @@
+using PawsOff.Core;
 using PawsOff.Ipc;
 
 namespace PawsOff.App;
 
-public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeName, bool RequireSystemServer, bool FromService = false, bool Open = false, bool Wizard = false, bool Moved = false, bool OpenSafe = false)
+public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeName, bool RequireSystemServer, bool FromService = false, bool Open = false, bool Wizard = false, bool Moved = false, bool OpenSafe = false, bool Take = false)
 {
     public static AppOptions Parse(string[] args)
     {
@@ -29,6 +30,10 @@ public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeNam
                 // Щёлкнули по ярлыку в закрытом сейфе.
                 case "--open-safe":
                     options = options with { OpenSafe = true };
+                    break;
+                // Проводник отдаёт файлы для сейфа.
+                case SafeMenu.Take:
+                    options = options with { Take = true };
                     break;
                 // Охрану включили снова, открыв программу: человек ждёт окно.
                 case "--open":

@@ -54,10 +54,12 @@ public sealed class SidebarLink(string root = "Software")
         }
     }
 
-    private bool Write(string folder, string name, string icon)
+    private bool Write(string folder, string name, string icon) => Write(Wanted(folder, name, icon));
+
+    internal static bool Write(IEnumerable<(string Key, string Name, object Value, RegistryValueKind Kind)> wanted)
     {
         var changed = false;
-        foreach (var (path, value, data, kind) in Wanted(folder, name, icon))
+        foreach (var (path, value, data, kind) in wanted)
         {
             using var key = Registry.CurrentUser.CreateSubKey(path);
             if (data.Equals(key.GetValue(value, null, RegistryValueOptions.DoNotExpandEnvironmentNames)))

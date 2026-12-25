@@ -406,6 +406,29 @@ public class WindowTests
             subject: @"C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2609.11.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe"), "pin-notepad");
         Check(new PinWindow(new PinClient(), PinWindow.Purpose.SafeForget, subject: place), "pin-forget");
 
+        var moving = new SafeViewModel(client);
+        SafeMoveWindow Mover(SafeStatus status, bool first, params string[] files)
+        {
+            moving.Set(new(status, @"C:\Users\demo\" + Loc.T("Safe_Folder"), place));
+            return new(moving, client, files, first);
+        }
+
+        var six = Enumerable.Range(1, 6).Select(i => $@"C:\x\{new string('w', i * 12)}.pdf").ToArray();
+        Check(Mover(SafeStatus.Closed, true, six), "move-ask-first");
+        Check(Mover(SafeStatus.Open, false, six[0]), "move-ask-open");
+        var run = Mover(SafeStatus.Open, false, six[0]);
+        run.ShowRunning(six[1][5..], 0.42);
+        Check(run, "move-run");
+        run.Over(new(1, [], [], SafeMoveStop.None));
+        Check(run, "move-done");
+        run = Mover(SafeStatus.Open, false, six);
+        run.Over(new(12, [], [.. Enum.GetValues<SafeMoveTrouble>().Take(4).Select((kind, i) => new SafeMoveProblem(six[i], kind))], SafeMoveStop.Safe));
+        Check(run, "move-part");
+        run = Mover(SafeStatus.Open, false, six);
+        run.Over(new(0, [], [.. Enum.GetValues<SafeMoveTrouble>().TakeLast(5).Select((kind, i) => new SafeMoveProblem(six[i], kind))], SafeMoveStop.None));
+        Check(run, "move-none");
+        Check(Mover(SafeStatus.Closed, true, @"C:\Windows"), "move-refused");
+
         var now = Samples.Start;
         var closed = new SafeInfo(SafeStatus.Closed, @"C:\Users\demo\" + Loc.T("Safe_Folder"), place)
         {

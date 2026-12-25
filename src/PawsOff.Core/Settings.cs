@@ -37,6 +37,9 @@ public sealed record AppSettings
 
     /// <summary>О какой проверке сейфа после аварии уже рассказали. Проходит она до входа в Windows, когда окна ещё нет.</summary>
     public DateTimeOffset? SafeCheckTold { get; init; }
+
+    /// <summary>Уже объяснили, что удалённое после «Убрать в сейф» иногда можно восстановить.</summary>
+    public bool SafeMoveTold { get; init; }
 }
 
 /// <summary>По имени нельзя: им назовётся кто угодно.</summary>

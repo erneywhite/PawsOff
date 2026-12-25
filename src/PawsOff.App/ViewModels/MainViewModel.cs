@@ -348,6 +348,12 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
+    public bool SafeMoveTold
+    {
+        get => _settings.SafeMoveTold;
+        set => Save(_settings with { SafeMoveTold = value });
+    }
+
     public DateTimeOffset? SafeCheckTold
     {
         get => _settings.SafeCheckTold;

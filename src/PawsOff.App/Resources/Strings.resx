@@ -735,6 +735,37 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Toast_SafeWholeAskedNote" xml:space="preserve"><value>I read every file, and all of them are readable.</value></data>
   <data name="Toast_SafeBad" xml:space="preserve"><value>Files in the safe that cannot be read: {0}</value></data>
   <data name="Toast_SafeBadNote" xml:space="preserve"><value>Open the safe and I will show which ones.</value></data>
+  <data name="SafeMove_Menu" xml:space="preserve"><value>Move to the safe</value></data>
+  <data name="SafeMove_Title" xml:space="preserve"><value>Move to the safe?</value></data>
+  <data name="SafeMove_Note" xml:space="preserve"><value>I will copy everything to the safe, compare the copies and then delete the originals for good, without the Recycle Bin.</value></data>
+  <data name="SafeMove_LockNote" xml:space="preserve"><value>Then I will lock the safe again.</value></data>
+  <data name="SafeMove_First" xml:space="preserve"><value>On an SSD, special tools can sometimes bring deleted files back. If these files were in cloud storage, copies may still be there: delete them separately.</value></data>
+  <data name="SafeMove_Counting" xml:space="preserve"><value>Counting files…</value></data>
+  <data name="SafeMove_Count" xml:space="preserve"><value>Files: {0}, {1}</value></data>
+  <data name="SafeMove_Ok" xml:space="preserve"><value>Move</value></data>
+  <data name="SafeMove_Runs" xml:space="preserve"><value>Moving to the safe</value></data>
+  <data name="SafeMove_Done" xml:space="preserve"><value>Everything is in the safe</value></data>
+  <data name="SafeMove_Part" xml:space="preserve"><value>Not everything was moved</value></data>
+  <data name="SafeMove_None" xml:space="preserve"><value>Nothing was moved</value></data>
+  <data name="SafeMove_Files" xml:space="preserve"><value>Files moved: {0}.</value></data>
+  <data name="SafeMove_Left" xml:space="preserve"><value>These stayed where they were:</value></data>
+  <data name="SafeMove_Close" xml:space="preserve"><value>Done</value></data>
+  <data name="SafeMove_StopAsked" xml:space="preserve"><value>You stopped the move. The other files stayed where they were.</value></data>
+  <data name="SafeMove_StopFull" xml:space="preserve"><value>The safe is out of space. The other files stayed where they were.</value></data>
+  <data name="SafeMove_StopSafe" xml:space="preserve"><value>The safe locked or stopped taking files. The other files stayed where they were.</value></data>
+  <data name="SafeMoveTrouble_Busy" xml:space="preserve"><value>another program is using it</value></data>
+  <data name="SafeMoveTrouble_Denied" xml:space="preserve"><value>Windows does not let me delete it</value></data>
+  <data name="SafeMoveTrouble_Gone" xml:space="preserve"><value>it is no longer there</value></data>
+  <data name="SafeMoveTrouble_Unread" xml:space="preserve"><value>it cannot be read</value></data>
+  <data name="SafeMoveTrouble_Mismatch" xml:space="preserve"><value>the copy did not match the original</value></data>
+  <data name="SafeMoveTrouble_Name" xml:space="preserve"><value>the safe does not accept this name</value></data>
+  <data name="SafeMoveTrouble_System" xml:space="preserve"><value>Windows, programs or the safe itself need it</value></data>
+  <data name="SafeMoveTrouble_Link" xml:space="preserve"><value>this is a link, the files are somewhere else</value></data>
+  <data name="SafeMoveTrouble_Twin" xml:space="preserve"><value>it has a second name on the disk, and the contents would stay there</value></data>
+  <data name="SafeMoveTrouble_Streams" xml:space="preserve"><value>it has hidden data attached, which the safe would lose</value></data>
+  <data name="Size_KB" xml:space="preserve"><value>{0} KB</value></data>
+  <data name="Size_MB" xml:space="preserve"><value>{0} MB</value></data>
+  <data name="Size_GB" xml:space="preserve"><value>{0} GB</value></data>
   <data name="Safe_Programs" xml:space="preserve"><value>Programs that can use the safe</value></data>
   <data name="Safe_ProgramsNote" xml:space="preserve"><value>File Explorer can always use an open safe, other programs only if they're on this list</value></data>
   <data name="Safe_Add" xml:space="preserve"><value>Add</value></data>

@@ -12,7 +12,7 @@ namespace PawsOff.App;
 /// shortcut: имена папок сейфа остаются в настройках вида Проводника (BagMRU), а имена файлов в свободном месте внутри
 /// списков; переделать, если найдётся способ убрать их, не сбивая человеку остальные настройки.
 /// </summary>
-public sealed class SafeTraces(IReadOnlyList<string> roots)
+public sealed class SafeTraces(IReadOnlyList<string> roots, IReadOnlyList<string>? exact = null)
 {
     private const string Explorer = @"Software\Microsoft\Windows\CurrentVersion\Explorer";
     private const string QuickAccess = "shell:::{679f85cb-0220-4080-b29b-5540cc05aab6}";
@@ -20,13 +20,14 @@ public sealed class SafeTraces(IReadOnlyList<string> roots)
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>В своём потоке: оболочке нужен STA, а перебор программ занимает до секунды.</summary>
-    public static void CleanInBackground(string view)
+    /// <param name="moved">Файлы, которые унесли в сейф: об их прежних местах Windows тоже помнит.</param>
+    public static void CleanInBackground(string view, IReadOnlyList<string>? moved = null)
     {
         var mount = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PawsOffMnt", "safe");
         var thread = new Thread(() =>
         {
             lock (Busy)
-                new SafeTraces([view, mount]).Clean();
+                new SafeTraces([view, mount, .. moved ?? []], moved).Clean();
         }) { IsBackground = true, Name = "SafeTraces" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
@@ -62,7 +63,7 @@ public sealed class SafeTraces(IReadOnlyList<string> roots)
 
     private bool Ours(string? path)
     {
-        if (!IsInside(path, roots))
+        if (!IsInside(path, roots) && exact?.Contains(path, StringComparer.OrdinalIgnoreCase) != true)
             return false;
         _names.Add(Path.GetFileName(path!.TrimEnd('\\')));
         return true;

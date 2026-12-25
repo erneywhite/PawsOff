@@ -188,6 +188,7 @@ public static class RecoveryCommand
                     case "OK":
                         // Обычно ссылку убирает окно, но оно могло и не работать.
                         new SidebarLink().Sync(null, "", "");
+                        new SafeMenu().Sync(null, "", "");
                         Console.WriteLine(T("Готово: охрана выключена, данные программ на прежних местах, сам я больше не запущусь.", "Done: protection is off, program data is back in place, I will not start by myself any more."));
                         return 0;
                     case "FAIL":
