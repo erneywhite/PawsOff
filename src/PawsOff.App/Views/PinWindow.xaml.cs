@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PawsOff.App.Backend;
 using PawsOff.App.ViewModels;
@@ -97,6 +98,14 @@ public partial class PinWindow : Window
             Time.ItemsSource = new LanguageOption[] { new("15", Loc.T("Safe_Time15")), new("60", Loc.T("Safe_Time60")), new("", Loc.T("Safe_TimeLock")) };
             Time.SelectedIndex = 0;
             TimePanel.Visibility = Visibility.Visible;
+        }
+
+        if (purpose is Purpose.Safe or Purpose.SafeProgram or Purpose.SafeForget)
+        {
+            using var icon = typeof(PinWindow).Assembly.GetManifestResourceStream("safe.ico")!;
+            // Рисунок с запасом под масштаб экрана.
+            SafeMark.Source = BitmapDecoder.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.First(f => f.PixelWidth == 64);
+            (SafeMark.Visibility, Mark.Visibility) = (Visibility.Visible, Visibility.Collapsed);
         }
 
         OldLabel.Text = Loc.T(purpose == Purpose.Change ? "Pin_Old" : "Pin_Pin");

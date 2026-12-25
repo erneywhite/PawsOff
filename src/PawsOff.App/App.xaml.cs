@@ -364,11 +364,13 @@ public partial class App : Application
     {
         var safe = _main!.Safe;
         var link = demo ? null : new SidebarLink();
+        var iconFile = Path.Combine(AppContext.BaseDirectory, "PawsOff.Safe.ico");
+        var safeIcon = (File.Exists(iconFile) ? iconFile : Environment.ProcessPath) + ",0";
         void CheckLink()
         {
             // Страж не отвечает: что с сейфом, не знаем, и ссылку не трогаем.
             if (safe.Info is { } info)
-                link?.Sync(info.View, Loc.T("Safe_Folder"), Environment.ProcessPath + ",0");
+                link?.Sync(info.View, Loc.T("Safe_Folder"), safeIcon);
         }
 
         var visits = new SafeVisits();
@@ -484,15 +486,27 @@ public partial class App : Application
     private void OpenSafe(Action? then = null) =>
         AskPin(PinWindow.Purpose.Safe, then, needsKey: () => CreateSafe(_main!.Safe.Info?.Place));
 
-    // Просьбу мог послать и вирус: чаще раза в несколько секунд окно не открываем.
+    // Просьбу мог послать и вирус: чаще раза в секунду окно не открываем.
     private void OpenSafeAsked()
     {
         var now = DateTimeOffset.Now;
-        if (_main!.Safe.CanOpen && now - _safeAsked > TimeSpan.FromSeconds(5))
-        {
-            _safeAsked = now;
-            OpenSafe();
-        }
+        var safe = _main!.Safe;
+        // Дольше нельзя: человек нажал «Отмена», передумал и щёлкнул по ярлыку снова.
+        if (now - _safeAsked < TimeSpan.FromSeconds(1))
+            return;
+        _safeAsked = now;
+        if (safe.CanOpen)
+            OpenSafe(ShowSafeOnce);
+        else if (safe.Info?.Status == SafeStatus.Open)
+            ShowSafe(safe);
+    }
+
+    // Зашли через Проводник: файлы появятся в том же окне, второе ни к чему.
+    private async void ShowSafeOnce()
+    {
+        var safe = _main!.Safe;
+        if (safe.Info?.View is { } view && await Explorer.CountAsync(view) == 0)
+            ShowSafe(safe);
     }
 
     // Ключом восстановления заворачивается сам сейф, поэтому сначала PIN и ключ, потом сейф.
@@ -588,7 +602,7 @@ public partial class App : Application
         switch (action)
         {
             case ToastAction.SafeOpen:
-                OpenSafe();
+                OpenSafe(ShowSafeOnce);
                 return;
             case ToastAction.SafeAllow when toast is SafeProgramToast wants:
                 AskPin(PinWindow.Purpose.SafeProgram, null, subject: wants.Exe, publisher: wants.Publisher);

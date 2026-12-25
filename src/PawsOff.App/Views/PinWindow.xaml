@@ -26,7 +26,8 @@
     <Border BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1" Padding="20" MouseLeftButtonDown="OnDrag">
         <StackPanel>
             <DockPanel>
-                <Border Width="28" Height="28" Margin="0,0,12,0" CornerRadius="4.5" Background="{StaticResource Look.Mark}" VerticalAlignment="Top">
+                <Image x:Name="SafeMark" Width="28" Height="28" Margin="0,0,12,0" VerticalAlignment="Top" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Border x:Name="Mark" Width="28" Height="28" Margin="0,0,12,0" CornerRadius="4.5" Background="{StaticResource Look.Mark}" VerticalAlignment="Top">
                     <v:PawScale HorizontalAlignment="Center" VerticalAlignment="Center" Size="24"
                                 Dim="{StaticResource Look.MarkText}" PalmFill="{StaticResource Look.MarkText}" />
                 </Border>

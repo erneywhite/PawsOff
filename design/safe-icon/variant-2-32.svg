@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<!-- Для 32 px: без петель -->
+<path fill="#FFC31A" d="M4 2H11L15 6H28A3 3 0 0 1 31 9V27A3 3 0 0 1 28 30H4A3 3 0 0 1 1 27V5A3 3 0 0 1 4 2Z"/>
+<rect x="3" y="8" width="26" height="20" rx="2" fill="#242326"/>
+<rect x="7.5" y="9.5" width="17" height="17" rx="8.5" fill="#FFC31A"/>
+<rect x="9.5" y="11.5" width="13" height="13" rx="6.5" fill="#242326"/>
+<path fill="#FFC31A" transform="translate(16 16.38) scale(0.12)" d="M-11 24 A27.5 27.5 0 1 1 11 24 L24.5 64 Q25.5 67 22 67 H-22 Q-25.5 67 -24.5 64 Z"/>
+</svg>

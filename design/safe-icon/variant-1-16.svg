@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<!-- Для 16 px: штурвал выложен по пикселям -->
+<rect x="3" y="14" width="3" height="2" fill="#FFC31A"/>
+<rect x="10" y="14" width="3" height="2" fill="#FFC31A"/>
+<rect x="1" y="0" width="14" height="14" rx="2" fill="#FFC31A"/>
+<rect x="2" y="1" width="12" height="12" rx="1" fill="#242326"/>
+<path fill="#FFC31A" d="M4 3H5V4H4ZM11 3H12V4H11ZM5 4H11V5H5ZM5 5H11V6H5ZM5 6H7V7H5ZM9 6H11V7H9ZM5 7H7V8H5ZM9 7H11V8H9ZM5 8H11V9H5ZM5 9H11V10H5ZM4 10H5V11H4ZM11 10H12V11H11Z"/>
+</svg>

@@ -5,7 +5,7 @@ namespace PawsOff.Protection;
 /// <summary>Наши файлы в корне сейфа: значок папки и, пока сейф закрыт, ярлык, по которому окно спросит PIN.</summary>
 internal sealed class SafeSigns
 {
-    public const string Icon = "desktop.ini";
+    public const string Icon = "desktop.ini", IconFile = "PawsOff.Safe.ico";
 
     public IReadOnlyDictionary<string, string> Closed { get; private init; } = new Dictionary<string, string>();
     public IReadOnlyDictionary<string, string> Open { get; private init; } = new Dictionary<string, string>();
@@ -45,7 +45,8 @@ internal sealed class SafeSigns
             link.TargetPath = app;
             link.Arguments = "--open-safe";
             link.WorkingDirectory = Path.GetDirectoryName(app);
-            link.IconLocation = app + ",0";
+            var icon = Path.Combine(Path.GetDirectoryName(app)!, IconFile);
+            link.IconLocation = (File.Exists(icon) ? icon : app) + ",0";
             link.Save();
         }
         finally

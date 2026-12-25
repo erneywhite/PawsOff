@@ -19,6 +19,9 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\assets\icon.ico" LogicalName="icon.ico" />
     <EmbeddedResource Include="..\..\assets\icon-alert.ico" LogicalName="icon-alert.ico" />
+    <!-- Рядом с программой: по этому пути значок берут ярлык и ссылка в Проводнике. -->
+    <Content Include="..\..\assets\PawsOff.Safe.ico" Link="PawsOff.Safe.ico" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\assets\PawsOff.Safe.ico" LogicalName="safe.ico" />
     <Resource Include="Fonts\*.ttf" />
     <Resource Include="Resources\kofi.png" />
   </ItemGroup>

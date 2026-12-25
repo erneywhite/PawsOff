@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<!-- Для 16 px: одна скважина -->
+<path fill="#FFC31A" d="M1.5 1H5L7 3H14.5A1.5 1.5 0 0 1 16 4.5V13.5A1.5 1.5 0 0 1 14.5 15H1.5A1.5 1.5 0 0 1 0 13.5V2.5A1.5 1.5 0 0 1 1.5 1Z"/>
+<rect x="1" y="5" width="14" height="9" rx="1" fill="#242326"/>
+<path fill="#FFC31A" d="M6 6H10V7H6ZM5 7H11V8H5ZM5 8H11V9H5ZM6 9H10V10H6ZM7 10H9V11H7ZM7 11H9V12H7ZM7 12H9V13H7Z"/>
+</svg>

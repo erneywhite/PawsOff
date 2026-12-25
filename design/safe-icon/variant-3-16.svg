@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<!-- Для 16 px: лапа выложена по пикселям -->
+<rect x="0" y="5" width="3" height="5" fill="#FFC31A"/>
+<rect x="1" y="0" width="15" height="15" rx="7.5" fill="#FFC31A"/>
+<rect x="2" y="1" width="13" height="13" rx="6.5" fill="#242326"/>
+<path fill="#FFC31A" d="M8 4H9V5H8ZM6 5H7V6H6ZM8 5H9V6H8ZM10 5H11V6H10ZM6 6H7V7H6ZM8 6H9V7H8ZM10 6H11V7H10ZM5 7H6V8H5ZM11 7H12V8H11ZM5 8H6V9H5ZM7 8H10V9H7ZM11 8H12V9H11ZM6 9H11V10H6ZM6 10H11V11H6Z"/>
+</svg>

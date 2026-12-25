@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<!-- Для 32 px: рама и ножки по пикселям, скважины нет -->
+<rect x="5" y="27" width="6" height="4" rx="1" fill="#FFC31A"/>
+<rect x="21" y="27" width="6" height="4" rx="1" fill="#FFC31A"/>
+<rect x="2" y="1" width="28" height="27" rx="4" fill="#FFC31A"/>
+<rect x="4" y="3" width="24" height="23" rx="2" fill="#242326"/>
+<rect x="4" y="7" width="2" height="4" fill="#FFC31A"/>
+<rect x="4" y="18" width="2" height="4" fill="#FFC31A"/>
+<path fill="none" stroke="#FFC31A" stroke-width="2" d="M17 14.5L24.5 22M17 14.5L9.5 22M17 14.5L9.5 7M17 14.5L24.5 7"/>
+<rect x="9.5" y="7" width="15" height="15" rx="7.5" fill="#FFC31A"/>
+<rect x="11.5" y="9" width="11" height="11" rx="5.5" fill="#242326"/>
+<rect x="14" y="11.5" width="6" height="6" rx="3" fill="#FFC31A"/>
+</svg>

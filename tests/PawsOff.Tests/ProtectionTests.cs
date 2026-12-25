@@ -367,6 +367,32 @@ public sealed class ProtectionTests : IDisposable
     }
 
     [Fact]
+    public void Safe_shortcut_is_held_and_a_foreign_file_is_moved_aside()
+    {
+        var path = SafeShortcut.PathFor(Path.Combine(_dir, "Сейф"));
+        var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+        void Log(string text) { }
+        using (SafeShortcut.Place(path, [1, 2, 3], me, Log, me))
+        {
+            Assert.Equal([1, 2, 3], File.ReadAllBytes(path));
+            Assert.ThrowsAny<Exception>(() => File.Delete(path));
+            Assert.ThrowsAny<Exception>(() => File.Move(path, path + "2"));
+            Assert.ThrowsAny<Exception>(() => File.WriteAllText(path, "x"));
+        }
+
+        // Тот же остаётся, устаревший переписываем.
+        SafeShortcut.Place(path, [1, 2, 3], me, Log, me).Dispose();
+        SafeShortcut.Place(path, [4], me, Log, me).Dispose();
+        Assert.Equal([4], File.ReadAllBytes(path));
+        Assert.Single(Directory.GetFiles(_dir, "Сейф.lnk*"));
+
+        // Файл не системный: отодвигаем. Свой с владельцем SYSTEM из теста не создать.
+        Assert.False(SafeShortcut.Remove(path));
+        Assert.ThrowsAny<Exception>(() => SafeShortcut.Place(path, [5], me, Log).Dispose());
+        Assert.Equal([4], File.ReadAllBytes(Assert.Single(Directory.GetFiles(_dir, "Сейф.lnk.foreign-*"))));
+    }
+
+    [Fact]
     public void Closed_safe_shows_a_link_that_asks_for_the_pin()
     {
         var directory = Directory.CreateTempSubdirectory("pawsoff-signs").FullName;

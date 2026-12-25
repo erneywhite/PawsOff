@@ -20,7 +20,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     /// <summary>На столько от последнего ввода PIN можно продлить без нового.</summary>
     public static readonly TimeSpan LongestExtended = TimeSpan.FromHours(4);
     private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(1);
-    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 500, StopMs = 4000, CheckAgainMs = 5000;
+    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 500, StopMs = 4000, CheckAgainMs = 5000, ShortcutAgainMs = 30_000;
     private const string Id = "safe", NewKey = SafeKey.FileName + ".new";
 
     /// <summary>Что помним о сейфе. Ключ завёрнут для SYSTEM этой Windows и в другой не откроется.</summary>
@@ -63,7 +63,9 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private Stored? _stored;
     private SafeVolume? _volume;
     private FileSystemHost? _host;
-    private SafeFileHandle? _link, _hold;
+    private SafeFileHandle? _link, _hold, _shortcut;
+    private long _shortcutAt;
+    private string? _shortcutError;
     // Куда ведёт ссылка в профиле. Номер у тома каждый раз новый.
     private string? _target;
     private volatile Door? _door;
@@ -552,7 +554,31 @@ public sealed class SafeKeeper : ISafe, IDisposable
         }
 
         _link = link;
-        SystemFolders.MarkLink(s.View, custom: true);
+        PutShortcut(s);
+    }
+
+    // Под _gate. Человек видит ярлык, а саму папку прячем: иначе в «Сейфе» лежал бы ещё один «Сейф».
+    // Ярлык не лёг, значит, папка остаётся на виду.
+    private void PutShortcut(Stored s)
+    {
+        _shortcutAt = Environment.TickCount64 + ShortcutAgainMs;
+        try
+        {
+            if (_shortcut is null && _signs.Closed.TryGetValue(SafeSigns.LinkName(s.View), out var link))
+            {
+                using var parent = SystemFolders.HoldParent(s.View);
+                _shortcut = SafeShortcut.Place(SafeShortcut.PathFor(s.View), File.ReadAllBytes(link), s.UserSid, _log);
+                _shortcutError = null;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (_shortcutError != ex.Message)
+                _log("сейф: ярлык не создался: " + ex.Message);
+            _shortcutError = ex.Message;
+        }
+
+        SystemFolders.MarkLink(s.View, custom: true, hidden: _shortcut is not null);
     }
 
     // Том сейчас под своей блокировкой и ждёт нас.
@@ -602,6 +628,9 @@ public sealed class SafeKeeper : ISafe, IDisposable
 
     private void Unlink(Stored s)
     {
+        _shortcut?.Dispose();
+        _shortcut = null;
+        SafeShortcut.Remove(SafeShortcut.PathFor(s.View));
         if (SystemFolders.LinkTarget(s.View) is not { } target || !Same(target, _mount) && !IsOurLink(s))
             return;
         // Папку с отметкой «только чтение» Windows не удаляет, а отметку ставили мы, ради значка.
@@ -615,11 +644,12 @@ public sealed class SafeKeeper : ISafe, IDisposable
     {
         _door = null;
         _link?.Dispose();
+        _shortcut?.Dispose();
         _host?.Unmount();
         _host?.Dispose();
         _volume?.Drop();
         _hold?.Dispose();
-        (_link, _host, _volume, _hold, _until) = (null, null, null, null, null);
+        (_link, _shortcut, _host, _volume, _hold, _until) = (null, null, null, null, null, null);
     }
 
     private volatile SafeSigns _signs = new();
@@ -817,6 +847,9 @@ public sealed class SafeKeeper : ISafe, IDisposable
                     _log("сейф: ссылка не возвращается: " + ex.Message);
                 }
             }
+
+            if (_shortcut is null && _link is not null && Environment.TickCount64 >= _shortcutAt)
+                PutShortcut(s);
 
             if (_volume.State == SafeState.Open && _time.GetElapsedTime(_pinAt) >= _limit)
                 Close("время вышло");
