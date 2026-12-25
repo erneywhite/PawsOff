@@ -386,7 +386,12 @@ public partial class App : Application
             UpdateTray();
             CheckLink();
             if ((info?.View ?? before?.View) is { } view && info is not null && info.Status != before?.Status)
+            {
                 NativeWindow.RefreshFolder(view);
+                // И при запуске окна: прошлый раз сейф мог закрыться без нас.
+                if (!demo && info.Status is not (SafeStatus.Open or SafeStatus.Closing))
+                    SafeTraces.CleanInBackground(view);
+            }
         });
         var looking = false;
         // Зашли в закрытый сейф: сразу спрашиваем PIN, и файлы появятся в том же окне.

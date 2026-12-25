@@ -861,7 +861,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                 foreach (var child in exact ? (_store.Find((live.Path + '\\' + pattern).Trim('\\')) is { } one ? [one] : []) : _store.List(live.Path[1..]))
                 {
                     if (exact || Fits(child.Name))
-                        entries.Add(new(child.Name, InfoOf(child, disk.GetValueOrDefault(child.Data))));
+                        entries.Add(new(child.Name, Sealed(child, InfoOf(child, disk.GetValueOrDefault(child.Data)))));
                 }
             }
         }
@@ -890,6 +890,15 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         }
 
         info.IndexNumber = Hash(node.Data);
+        return info;
+    }
+
+    // Для Проводника файл «зашифрован»: миниатюры таких он не складывает в свой кэш на диске C, а там лежали бы картинки
+    // почти в полный размер. Только в списке папки: узнай об этом копирование, Windows зашифровала бы копию снаружи своим EFS.
+    private static FspFileInfo Sealed(SafeNode node, FspFileInfo info)
+    {
+        if (!node.IsFolder)
+            info.FileAttributes = info.FileAttributes & ~(uint)FileAttributes.Normal | (uint)FileAttributes.Encrypted;
         return info;
     }
 
