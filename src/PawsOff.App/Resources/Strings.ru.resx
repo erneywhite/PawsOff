@@ -766,6 +766,32 @@
   <data name="Size_KB" xml:space="preserve"><value>{0} КБ</value></data>
   <data name="Size_MB" xml:space="preserve"><value>{0} МБ</value></data>
   <data name="Size_GB" xml:space="preserve"><value>{0} ГБ</value></data>
+  <data name="SafeDamage_What" xml:space="preserve"><value>Что делать</value></data>
+  <data name="SafeDamage_Title" xml:space="preserve"><value>Не читаются файлы: {0}</value></data>
+  <data name="SafeDamage_Note" xml:space="preserve"><value>Часть каждого файла испорчена. Обычно так бывает, если во время записи пропало питание или сбоит диск. Если есть целая копия, положи в сейф её. Если нет, соберу новый файл из того, что читается. Сам испорченный кусок не вернуть.</value></data>
+  <data name="SafeDamage_Rescue" xml:space="preserve"><value>Спасти, что читается</value></data>
+  <data name="SafeDamage_Remove" xml:space="preserve"><value>Удалить испорченное</value></data>
+  <data name="SafeDamage_Later" xml:space="preserve"><value>Не сейчас</value></data>
+  <data name="SafeDamage_Show" xml:space="preserve"><value>Показать</value></data>
+  <data name="SafeDamage_ShowName" xml:space="preserve"><value>Показать {0}</value></data>
+  <data name="SafeDamage_Word" xml:space="preserve"><value>спасённое</value></data>
+  <data name="SafeDamage_Runs" xml:space="preserve"><value>Читаю, {0}%</value></data>
+  <data name="SafeDamage_Nameless" xml:space="preserve"><value>Файлы, у которых не читается даже имя: {0}. В сейфе их не видно, и спасти их не получится.</value></data>
+  <data name="SafeDamage_Saved" xml:space="preserve"><value>Проверь, что спаслось</value></data>
+  <data name="SafeDamage_SavedNote" xml:space="preserve"><value>Новые файлы лежат рядом с испорченными. Видео и тексты обычно открываются. Архив или документ может не открыться, даже если потеряно немного. Испорченные потом можно удалить.</value></data>
+  <data name="SafeRescue_Saved" xml:space="preserve"><value>спасено {0}%: {1}</value></data>
+  <data name="SafeRescue_Nothing" xml:space="preserve"><value>не читается ничего</value></data>
+  <data name="SafeRescue_Full" xml:space="preserve"><value>в сейфе не хватило места для нового файла</value></data>
+  <data name="SafeRescue_Failed" xml:space="preserve"><value>не вышло: сейф закрылся или файл занят</value></data>
+  <data name="SafeDamage_Ask" xml:space="preserve"><value>Удалить испорченные файлы: {0}?</value></data>
+  <data name="SafeDamage_AskNote" xml:space="preserve"><value>Удалю насовсем, минуя корзину. Файлы со спасённым останутся.</value></data>
+  <data name="SafeDamage_AskYes" xml:space="preserve"><value>Удалить</value></data>
+  <data name="SafeDamage_Gone" xml:space="preserve"><value>Испорченное удалено</value></data>
+  <data name="SafeDamage_GoneNote" xml:space="preserve"><value>Остальное в сейфе я не трогал.</value></data>
+  <data name="SafeDamage_Left" xml:space="preserve"><value>Удалилось не всё</value></data>
+  <data name="SafeDamage_Kept" xml:space="preserve"><value>снова читается или занят, поэтому оставил</value></data>
+  <data name="SafeDamage_NotSaved" xml:space="preserve"><value>Спасти ничего не вышло</value></data>
+  <data name="SafeDamage_NotSavedNote" xml:space="preserve"><value>Причина рядом с каждым файлом. Если есть целые копии, положи в сейф их.</value></data>
   <data name="Safe_Programs" xml:space="preserve"><value>Программы, которым открыт сейф</value></data>
   <data name="Safe_ProgramsNote" xml:space="preserve"><value>Проводник заходит в открытый сейф всегда, остальные только из этого списка</value></data>
   <data name="Safe_Add" xml:space="preserve"><value>Добавить</value></data>
@@ -842,7 +868,7 @@
   <data name="Safe_PickFolder" xml:space="preserve"><value>Выбрать папку</value></data>
   <data name="Safe_Unreadable" xml:space="preserve"><value>Файлов и папок в сейфе, которые не читаются: {0}. В Проводнике их не видно. Они испорчены, или их положила туда другая программа.</value></data>
   <data name="Pin_Publisher" xml:space="preserve"><value>Подписал: {0}</value></data>
-  <data name="Safe_Damaged" xml:space="preserve"><value>Не читаются файлы: {0}. Открой сейф, покажу какие.</value></data>
+  <data name="Safe_Damaged" xml:space="preserve"><value>Битых файлов: {0}</value></data>
   <data name="Safe_DamagedFiles" xml:space="preserve"><value>Не читаются: {0}. Замени их целыми или удали.</value></data>
   <data name="Toast_SafeWhole" xml:space="preserve"><value>Сейф цел</value></data>
   <data name="Toast_SafeWholeNote" xml:space="preserve"><value>В прошлый раз он не успел закрыться: пропало питание или меня закрыли силой. Файлы, которые в нём менялись, я проверил, все читаются.</value></data>

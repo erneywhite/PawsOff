@@ -428,6 +428,21 @@ public class WindowTests
         run.Over(new(0, [], [.. Enum.GetValues<SafeMoveTrouble>().TakeLast(5).Select((kind, i) => new SafeMoveProblem(six[i], kind))], SafeMoveStop.None));
         Check(run, "move-none");
         Check(Mover(SafeStatus.Closed, true, @"C:\Windows"), "move-refused");
+        SafeDamageWindow Damage() => new(@"C:\x", [.. six.Take(3).Select(f => f[5..])], 5);
+        Check(Damage(), "damage");
+        var saving = Damage();
+        saving.Rescued([new("a", "видео.mp4", SafeDamageWindow.StateOf(new(SafeRescueState.Saved, @"C:\x\видео (спасённое).mp4", 9999, 10000))),
+            .. new[] { SafeRescueState.Nothing, SafeRescueState.Full, SafeRescueState.Failed }.Select(s => new SafeDamageRow("b", "файл.zip", SafeDamageWindow.StateOf(new(s))))], true);
+        Check(saving, "damage-saved");
+        saving = Damage();
+        saving.Rescued([new("b", "файл.zip", SafeDamageWindow.StateOf(new(SafeRescueState.Nothing)))], false);
+        Check(saving, "damage-not-saved");
+        saving = Damage();
+        saving.Deleted([]);
+        Check(saving, "damage-gone");
+        saving = Damage();
+        saving.Deleted([new("b", "файл.zip")]);
+        Check(saving, "damage-left");
 
         var now = Samples.Start;
         var closed = new SafeInfo(SafeStatus.Closed, @"C:\Users\demo\" + Loc.T("Safe_Folder"), place)
@@ -447,6 +462,13 @@ public class WindowTests
             main.Safe.Set(info);
             var window = new MainWindow(main) { Width = 900, Height = 560 };
             Check(window, "row-" + name);
+            if (name is "open" or "closed")
+            {
+                main.Safe.Set(info with { Damaged = 12 });
+                Check(window, "row-damage-" + name);
+                main.Safe.Set(info);
+            }
+
             if (name != "closed")
                 continue;
             ((System.Windows.Controls.TabControl)window.FindName("Tabs")).SelectedIndex = 3;

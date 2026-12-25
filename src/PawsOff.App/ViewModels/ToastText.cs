@@ -24,7 +24,7 @@ public sealed record ToastRow(string Head, string Tail, string Before, string Af
 }
 
 /// <summary>Нажатие на кнопку уведомления.</summary>
-public enum ToastAction { Journal, SelfJournal, Guard, Mute, Unmute, Trust, SafeOpen, SafeAllow, SafeMore, SafeClose }
+public enum ToastAction { Journal, SelfJournal, Guard, Mute, Unmute, Trust, SafeOpen, SafeAllow, SafeMore, SafeClose, SafeDamage }
 
 public sealed record ToastButton(ToastAction Action, string Text);
 
@@ -127,12 +127,13 @@ public sealed record ToastView
         SafeCheckedToast { Files.Count: 0 } t => new()
         {
             IsHot = true, Title = Loc.F(t.Asked ? "Toast_SafeBad" : "Toast_SafeDamaged", t.Damaged), Note = Loc.T(t.Asked ? "Toast_SafeBadNote" : "Toast_SafeDamagedNote"),
-            Buttons = [new(ToastAction.SafeOpen, Loc.T("Toast_SafeOpen"))],
+            Buttons = [new(ToastAction.SafeDamage, Loc.T("Toast_SafeOpen"))],
         },
         SafeCheckedToast t => new()
         {
             IsHot = true, Title = Loc.F(t.Asked ? "Toast_SafeBad" : "Toast_SafeDamaged", t.Damaged), Rows = [.. t.Files.Take(RowsShown).Select(f => ToastRow.For(f))],
             Extra = t.Files.Count > RowsShown ? Loc.F("Toast_More", t.Files.Count - RowsShown) : "", Note = Loc.T("Toast_SafeDamagedListNote"),
+            Buttons = [new(ToastAction.SafeDamage, Loc.T("SafeDamage_What"))],
         },
         SafeFailedToast t => new()
         {

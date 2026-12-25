@@ -937,6 +937,10 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 _recheck = true;
             }
 
+            // Испорченное удалили: не говорить о нём до самого закрытия сейфа.
+            if (!_checking && _stored is { Damaged.Count: > 0 } bad && bad.Damaged.Any(d => !File.Exists(d)) && Directory.Exists(bad.Place))
+                _recheck = true;
+
             if (!_checking && _stored is { } known
                 && (_wantAll || Environment.TickCount64 >= _checkAt && (known.CheckSince is not null || _recheck && known.Damaged.Count > 0)))
             {

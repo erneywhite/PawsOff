@@ -374,7 +374,10 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <TextBlock Grid.Column="1" Margin="16,0,8,0" Text="{Binding PathText, Mode=OneWay}">
+                                    <DockPanel Grid.Column="1" Margin="16,0,8,0">
+                                    <Button DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Look.Link}" Content="{app:T SafeDamage_What}"
+                                            Visibility="{Binding HasDamage, Mode=OneWay, Converter={StaticResource Visible}}" Click="OnSafeDamage" />
+                                    <TextBlock Text="{Binding PathText, Mode=OneWay}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
                                                 <Setter Property="FontFamily" Value="{StaticResource Look.CodeFont}" />
@@ -388,6 +391,7 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
+                                    </DockPanel>
                                 </Grid>
                             </DockPanel>
                         </Border>

@@ -4,7 +4,7 @@ using PawsOff.Core;
 namespace PawsOff.App.ViewModels;
 
 /// <summary>Чего человек хочет от сейфа и что нельзя сделать без отдельного окна.</summary>
-public enum SafeWish { Create, Open, Show, AddProgram, Forget }
+public enum SafeWish { Create, Open, Show, AddProgram, Forget, Damage }
 
 /// <summary>Программа, которой открыт сейф.</summary>
 public sealed record SafeProgramRow(string Exe, string Name)
@@ -85,6 +85,8 @@ public sealed class SafeViewModel(ISafeClient? client = null, Func<DateTimeOffse
     };
 
     public bool HasMessage => _message.Length > 0 || _info is { Status: SafeStatus.Error } or { Damaged: > 0 };
+    /// <summary>Рядом с этими словами нужна кнопка «Что делать».</summary>
+    public bool HasDamage => _message.Length == 0 && _info is { Status: not SafeStatus.Error, Damaged: > 0 };
     public string Tip => Exists ? $"{_info!.View}\n{StateText}{(HasMessage ? "\n" + PathText : "")}" : StateText;
 
     /// <summary>Для подсказки значка у часов; пусто, если говорить не о чем.</summary>
@@ -173,6 +175,7 @@ public sealed class SafeViewModel(ISafeClient? client = null, Func<DateTimeOffse
         _message = message;
         Raise(nameof(PathText));
         Raise(nameof(HasMessage));
+        Raise(nameof(HasDamage));
     }
 }
 

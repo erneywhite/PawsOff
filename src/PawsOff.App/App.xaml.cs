@@ -30,6 +30,8 @@ public partial class App : Application
     private readonly ToastQueue _toasts = new(NativeWindow.IsScreenBusy, () => TimeSpan.FromMilliseconds(Environment.TickCount64));
     private SafeWindow? _safeWindow;
     private SafeMoveWindow? _safeMove;
+    private SafeDamageWindow? _safeDamage;
+    private bool _damageAsked;
     private DateTimeOffset _safeAsked;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -398,6 +400,10 @@ public partial class App : Application
             _toastWindow!.Wake();
             UpdateTray();
             CheckLink();
+            if (info?.Status != SafeStatus.Open)
+                _safeDamage?.Locked();
+            else if (_damageAsked)
+                ShowDamage();
             if ((info?.View ?? before?.View) is { } view && info is not null && info.Status != before?.Status)
             {
                 NativeWindow.RefreshFolder(view);
@@ -476,6 +482,9 @@ public partial class App : Application
             case SafeWish.Open:
                 OpenSafe(() => ShowSafe(safe));
                 break;
+            case SafeWish.Damage:
+                AskDamage();
+                break;
             case SafeWish.Show:
                 ShowSafe(safe);
                 break;
@@ -492,6 +501,36 @@ public partial class App : Application
                 AskPin(PinWindow.Purpose.SafeForget, null, subject: safe.Info?.Place ?? "");
                 break;
         }
+    }
+
+    private void AskDamage()
+    {
+        if (_main!.Safe.IsOpen)
+            ShowDamage();
+        else
+            OpenSafe(ShowDamage);
+    }
+
+    // После перезапуска стража имена битых файлов известны не сразу: он сперва перечитает их. Тогда окно откроется следом.
+    private void ShowDamage()
+    {
+        if (_main!.Safe.Info is not { Status: SafeStatus.Open, View: { } view, DamagedFiles: var files, Damaged: var damaged })
+        {
+            _damageAsked = true;
+            return;
+        }
+
+        _damageAsked = damaged > 0 && files.Count == 0;
+        if (damaged == 0 || _damageAsked)
+            return;
+        if (_safeDamage is null)
+        {
+            _safeDamage = new SafeDamageWindow(view, files, damaged);
+            _safeDamage.Closed += (_, _) => _safeDamage = null;
+            _safeDamage.Show();
+        }
+
+        _safeDamage.Activate();
     }
 
     private void ShowSafe(SafeViewModel safe)
@@ -664,6 +703,9 @@ public partial class App : Application
         {
             case ToastAction.SafeOpen:
                 OpenSafe(ShowSafeOnce);
+                return;
+            case ToastAction.SafeDamage:
+                AskDamage();
                 return;
             case ToastAction.SafeAllow when toast is SafeProgramToast wants:
                 AskPin(PinWindow.Purpose.SafeProgram, null, subject: wants.Exe, publisher: wants.Publisher);

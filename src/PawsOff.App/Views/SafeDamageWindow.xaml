@@ -1,0 +1,50 @@
+<Window x:Class="PawsOff.App.Views.SafeDamageWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:PawsOff.App"
+        Style="{StaticResource Look.WindowStyle}"
+        Title="{app:T AppName}"
+        Width="480" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen">
+    <Border BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1" Padding="20" MouseLeftButtonDown="OnDrag">
+        <StackPanel>
+            <DockPanel>
+                <Image x:Name="SafeMark" Width="28" Height="28" Margin="0,0,12,0" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock x:Name="Heading" VerticalAlignment="Center" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="18"
+                           LineHeight="26" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+            <TextBlock x:Name="Note" Margin="0,12,0,0" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" />
+            <Border x:Name="ListPanel" Margin="0,12,0,0" Padding="12,8" CornerRadius="10" Background="{DynamicResource Look.Sheet}"
+                    BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1">
+                <ScrollViewer Template="{StaticResource Look.OverlayScroll}" MaxHeight="240" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <ItemsControl x:Name="List" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2" ToolTip="{Binding Path}">
+                                    <Button DockPanel.Dock="Right" Margin="12,-4,0,0" VerticalAlignment="Top" Style="{StaticResource Look.Link}" Content="{app:T SafeDamage_Show}"
+                                            Click="OnShow" AutomationProperties.Name="{Binding ShowName}" />
+                                    <StackPanel>
+                                        <TextBlock LineHeight="20" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                                        <TextBlock x:Name="State" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding State}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding State}" Value="">
+                                        <Setter TargetName="State" Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+            <TextBlock x:Name="Extra" Margin="0,8,0,0" MinHeight="18" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <UniformGrid x:Name="Buttons" Rows="1" Margin="-4,16,-4,0">
+                <Button x:Name="Rescue" Style="{StaticResource Look.PrimaryButton}" Margin="4,0" Height="44" FontSize="14" Click="OnRescue" />
+                <Button x:Name="Remove" Style="{StaticResource Look.Button}" Margin="4,0" Height="44" Click="OnRemove" />
+            </UniformGrid>
+            <Button x:Name="No" Style="{StaticResource Look.Button}" Margin="0,8,0,0" IsCancel="True" Click="OnNo" />
+        </StackPanel>
+    </Border>
+</Window>
