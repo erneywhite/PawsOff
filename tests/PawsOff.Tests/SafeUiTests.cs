@@ -406,6 +406,18 @@ public sealed class SidebarLinkTests : IDisposable
     }
 
     [Fact]
+    public void Menu_package_matches_its_manifest()
+    {
+        var folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "PawsOff.slnx")))
+            folder = Path.GetDirectoryName(folder)!;
+        var manifest = File.ReadAllText(Path.Combine(folder, "src", "PawsOff.Menu", "AppxManifest.xml"));
+        Assert.Contains($"<Identity Name=\"{MenuPackage.Name}\" ", manifest);
+        Assert.Contains($" Version=\"{MenuPackage.Version}\" ", manifest);
+        Assert.Contains(@"-Path 'C:\it''s\a’’b.msix' -ExternalLocation 'C:\it''s' ", MenuPackage.Arguments(@"C:\w", @"C:\it's\a’b.msix", @"C:\it's")[^1]);
+    }
+
+    [Fact]
     public void Menu_item_is_put_back_and_leaves_nothing()
     {
         var menu = new SafeMenu(_root);

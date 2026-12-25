@@ -92,6 +92,12 @@ dotnet build PawsOff.slnx
 dotnet test PawsOff.slnx
 ```
 
+The safe's item in the new Windows 11 menu is built separately, before the main build. It needs C++ Build Tools 2022 and the Windows SDK:
+
+```
+src\PawsOff.Menu\build.cmd dist\menu
+```
+
 The WinFsp volume, freezing and quarantine are checked separately in a virtual machine by `tests/PawsOff.VmProbe` (`run.ps1`). Do not run it on your own computer.
 
 ## Repository layout

@@ -1,0 +1,4 @@
+LIBRARY "PawsOff.Menu.dll"
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

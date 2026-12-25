@@ -381,6 +381,8 @@ public partial class App : Application
             {
                 link?.Sync(info.View, Loc.T("Safe_Folder"), safeIcon);
                 menu?.Sync(info.View is null ? null : Environment.ProcessPath, Loc.T("SafeMove_Menu"), safeIcon);
+                if (menu is not null && info.View is not null)
+                    MenuPackage.EnsureInBackground();
             }
         }
 

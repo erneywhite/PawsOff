@@ -92,6 +92,12 @@ dotnet build PawsOff.slnx
 dotnet test PawsOff.slnx
 ```
 
+Пункт «Убрать в сейф» для нового меню Windows 11 собирается отдельно, до основной сборки. Нужны C++ Build Tools 2022 и Windows SDK:
+
+```
+src\PawsOff.Menu\build.cmd dist\menu
+```
+
 Том WinFsp, заморозка и карантин проверяются отдельно в виртуальной машине: `tests/PawsOff.VmProbe` (`run.ps1`). На своём компьютере эту проверку не запускай.
 
 ## Что где лежит
