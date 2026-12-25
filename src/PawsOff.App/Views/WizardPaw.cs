@@ -46,6 +46,33 @@ public sealed class WizardPaw : Canvas
         RenderTransform = new TransformGroup { Children = { _angle, _scale, _place, _peek } };
     }
 
+    /// <summary>Налить часть до уровня от 0 до 1: снизу жёлтое, сверху ещё нет.</summary>
+    public void Pour(int part, double level)
+    {
+        var path = (System.Windows.Shapes.Path)Children[part];
+        path.StrokeThickness = 0;
+        var (full, empty) = (PawColor, ((SolidColorBrush)FindResource("Look.Unlit")).Color);
+        path.Fill = level <= 0 ? new SolidColorBrush(empty) : level >= 1 ? new SolidColorBrush(full) : new LinearGradientBrush(
+            [new(empty, 0), new(empty, 1 - level), new(full, 1 - level), new(full, 1)], new Point(0, 0), new Point(0, 1));
+    }
+
+    /// <summary>Часть долилась: коротко подпрыгивает.</summary>
+    public void Pop(int part)
+    {
+        foreach (var property in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty })
+            Motion.Run(_sizes[part], property, 0, (0, 1, null), (110, 1.06, Motion.Soft), (300, 1, Motion.Soft));
+    }
+
+    /// <summary>Шаг, на котором всё встало: вместо части один пунктир.</summary>
+    public void Miss(int part)
+    {
+        var path = (System.Windows.Shapes.Path)Children[part];
+        path.Fill = null;
+        path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Look.Text");
+        path.StrokeThickness = 3;
+        path.StrokeDashArray = [3, 2.5];
+    }
+
     public static Color PawColor => Color.FromRgb(0xFF, 0xC3, 0x1A);
 
     public PawPose Pose { get; private set; }

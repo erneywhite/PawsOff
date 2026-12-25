@@ -6,6 +6,7 @@ using PawsOff.App.ViewModels;
 using PawsOff.App.Views;
 using PawsOff.Core;
 using PawsOff.Core.Catalog;
+using PawsOff.Setup;
 
 namespace PawsOff.App;
 
@@ -42,6 +43,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var options = AppOptions.Parse(e.Args);
+
+        if (options.Setup)
+        {
+            SetUpProgram();
+            return;
+        }
 
         if (options.Take)
         {
@@ -246,6 +253,23 @@ public partial class App : Application
             };
             twin.Start();
         }
+    }
+
+    private void SetUpProgram()
+    {
+        // Только из папки, куда распаковал пускач: она под замком администратора. Из других мест ставить нечего.
+        var source = AppContext.BaseDirectory.TrimEnd('\\');
+        if (!Environment.IsPrivilegedProcess || !source.Equals(FreshInstall.Folder + ".Setup", StringComparison.OrdinalIgnoreCase))
+        {
+            Shutdown(1);
+            return;
+        }
+
+        UseTheme(new AppSettings().Theme);
+        var driver = WinFspDriver.Installed();
+        var window = new SetupWindow(new FreshInstall(source).Run, ProgramFolder.SizeOf(source), WinFspDriver.IsEnough(driver) ? driver : null, FreshInstall.IsInstalled);
+        window.Closed += (_, _) => Shutdown(window.End switch { SetupEnd.Done => 0, SetupEnd.Reboot => 3010, null or SetupEnd.Cancelled => 1602, _ => 1603 });
+        window.Show();
     }
 
     // Цвета лежат первым словарём, окна берут их через DynamicResource и перекрашиваются сразу.

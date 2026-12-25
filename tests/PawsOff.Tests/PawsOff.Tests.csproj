@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\src\PawsOff.Ipc\PawsOff.Ipc.csproj" />
     <ProjectReference Include="..\..\src\PawsOff.Protection\PawsOff.Protection.csproj" />
     <ProjectReference Include="..\..\src\PawsOff.Service\PawsOff.Service.csproj" />
+    <ProjectReference Include="..\..\src\PawsOff.Setup\PawsOff.Setup.csproj" />
     <ProjectReference Include="..\..\src\PawsOff.App\PawsOff.App.csproj" />
   </ItemGroup>
 </Project>

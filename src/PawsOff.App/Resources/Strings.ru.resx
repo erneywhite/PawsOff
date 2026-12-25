@@ -935,4 +935,61 @@
   <data name="Pin_Mark" xml:space="preserve"><value>Твоя метка: {0}. Если её нет или она другая, не вводи PIN.</value></data>
   <data name="Pin_MarkFirst" xml:space="preserve"><value>Запомни свою метку: {0}. Она есть в каждом моём окне, где нужен PIN. Если её нет или она другая, окно не моё.</value></data>
   <data name="Wiz_Safe" xml:space="preserve"><value>Свои файлы можно убрать в сейф: он на вкладке «Охрана».</value></data>
+  <data name="Setup_Title" xml:space="preserve"><value>Установка Pawsoff</value></data>
+  <data name="Setup_Hello" xml:space="preserve"><value>Посторожу входы в твои аккаунты</value></data>
+  <data name="Setup_HelloNote" xml:space="preserve"><value>Не дам посторонним программам читать файлы, по которым входят в Telegram, Discord, браузеры, OBS и Steam.</value></data>
+  <data name="Setup_Services" xml:space="preserve"><value>Две службы</value></data>
+  <data name="Setup_ServicesNote" xml:space="preserve"><value>Одна закрывает папки, другая ищет программы и ведёт журнал</value></data>
+  <data name="Setup_Driver" xml:space="preserve"><value>Открытый драйвер, без него папку не закрыть</value></data>
+  <data name="Setup_DriverHere" xml:space="preserve"><value>Уже стоит, версия {0}</value></data>
+  <data name="Setup_Place" xml:space="preserve"><value>Место</value></data>
+  <data name="Setup_PlaceSize" xml:space="preserve"><value>Около {0} МБ</value></data>
+  <data name="Setup_PlaceNote" xml:space="preserve"><value>Выбрать другую папку нельзя: сюда без прав администратора никто не подложит файл</value></data>
+  <data name="Setup_Go" xml:space="preserve"><value>Установить</value></data>
+  <data name="Setup_License" xml:space="preserve"><value>Лицензия GPLv3</value></data>
+  <data name="Setup_HowLong" xml:space="preserve"><value>Обычно меньше минуты</value></data>
+  <data name="Setup_Running" xml:space="preserve"><value>Устанавливаюсь</value></data>
+  <data name="Setup_Step_Files" xml:space="preserve"><value>Распаковать файлы</value></data>
+  <data name="Setup_Step_Driver" xml:space="preserve"><value>Поставить WinFsp</value></data>
+  <data name="Setup_Step_Services" xml:space="preserve"><value>Запустить службы</value></data>
+  <data name="Setup_Step_Open" xml:space="preserve"><value>Открыть Pawsoff</value></data>
+  <data name="Setup_StepDone" xml:space="preserve"><value>готово</value></data>
+  <data name="Setup_Now_Files" xml:space="preserve"><value>Копирую в {0}</value></data>
+  <data name="Setup_Now_CheckDriver" xml:space="preserve"><value>Проверяю файл драйвера</value></data>
+  <data name="Setup_Now_Driver" xml:space="preserve"><value>Ставлю драйвер</value></data>
+  <data name="Setup_Now_Guard" xml:space="preserve"><value>Запускаю ту, что закрывает папки</value></data>
+  <data name="Setup_Now_Service" xml:space="preserve"><value>Запускаю ту, что ведёт журнал</value></data>
+  <data name="Setup_Now_Open" xml:space="preserve"><value>Открываю окно настройки</value></data>
+  <data name="Setup_LeftMinute" xml:space="preserve"><value>Осталось меньше минуты</value></data>
+  <data name="Setup_LeftSeconds" xml:space="preserve"><value>Осталось несколько секунд</value></data>
+  <data name="Setup_Cancelling" xml:space="preserve"><value>Отменяю и убираю за собой</value></data>
+  <data name="Setup_Installed" xml:space="preserve"><value>Pawsoff уже стоит</value></data>
+  <data name="Setup_InstalledNote" xml:space="preserve"><value>Открой его из меню «Пуск» или по значку у часов.</value></data>
+  <data name="Setup_Late" xml:space="preserve"><value>Pawsoff установлен</value></data>
+  <data name="Setup_LateNote" xml:space="preserve"><value>Окно пока не открылось. Открой его из меню «Пуск» или по значку у часов.</value></data>
+  <data name="Setup_Reboot" xml:space="preserve"><value>Осталось перезагрузить компьютер</value></data>
+  <data name="Setup_RebootNote" xml:space="preserve"><value>Файл WinFsp был занят. Windows заменит его при перезагрузке. После входа открою настройку.</value></data>
+  <data name="Setup_RebootNow" xml:space="preserve"><value>До перезагрузки папки закрыть не смогу</value></data>
+  <data name="Setup_NoGuardYet" xml:space="preserve"><value>Охраны пока нет</value></data>
+  <data name="Setup_RebootGo" xml:space="preserve"><value>Перезагрузить</value></data>
+  <data name="Setup_Later" xml:space="preserve"><value>Позже</value></data>
+  <data name="Setup_Fail_Files" xml:space="preserve"><value>Не получилось распаковать файлы</value></data>
+  <data name="Setup_Fail_Driver" xml:space="preserve"><value>Не получилось поставить WinFsp</value></data>
+  <data name="Setup_Fail_Services" xml:space="preserve"><value>Не получилось запустить службы</value></data>
+  <data name="Setup_CancelFail" xml:space="preserve"><value>Отменил, но не всё убрал</value></data>
+  <data name="Setup_NoSpace" xml:space="preserve"><value>На диске с Windows не хватает места. Нужно {0} МБ.</value></data>
+  <data name="Setup_Busy" xml:space="preserve"><value>Windows занята другой установкой, код {0}. Дождись, пока она закончится, и нажми «Повторить».</value></data>
+  <data name="Setup_Damaged" xml:space="preserve"><value>Файл WinFsp внутри установщика повреждён. Скачай установщик заново.</value></data>
+  <data name="Setup_DriverCode" xml:space="preserve"><value>Установщик WinFsp остановился с кодом {0}.</value></data>
+  <data name="Setup_InUse" xml:space="preserve"><value>Файл держит другая программа. Обычно это антивирус. Подожди минуту и нажми «Повторить».</value></data>
+  <data name="Setup_ServiceCode" xml:space="preserve"><value>Служба не заработала, код {0}. Подробности в журнале.</value></data>
+  <data name="Setup_Undone" xml:space="preserve"><value>Уже отменено</value></data>
+  <data name="Setup_UndoneAll" xml:space="preserve"><value>Убрал всё, что успел поставить</value></data>
+  <data name="Setup_UndoneSome" xml:space="preserve"><value>Часть убрать не вышло, что именно, написано в журнале</value></data>
+  <data name="Setup_NowIs" xml:space="preserve"><value>Сейчас</value></data>
+  <data name="Setup_NoGuard" xml:space="preserve"><value>Охраны нет</value></data>
+  <data name="Setup_AsBefore" xml:space="preserve"><value>На компьютере всё как до установки</value></data>
+  <data name="Setup_Log" xml:space="preserve"><value>Журнал</value></data>
+  <data name="Setup_Again" xml:space="preserve"><value>Повторить</value></data>
+  <data name="Setup_ShowLog" xml:space="preserve"><value>Показать журнал в папке</value></data>
 </root>

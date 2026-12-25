@@ -935,4 +935,61 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Pin_Mark" xml:space="preserve"><value>Your mark: {0}. If it is missing or different, do not type your PIN.</value></data>
   <data name="Pin_MarkFirst" xml:space="preserve"><value>Remember your mark: {0}. I show it in every window that asks for the PIN. If it is missing or different, the window is not mine.</value></data>
   <data name="Wiz_Safe" xml:space="preserve"><value>Your own files can go in the safe, on the Guard tab.</value></data>
+  <data name="Setup_Title" xml:space="preserve"><value>Pawsoff Setup</value></data>
+  <data name="Setup_Hello" xml:space="preserve"><value>I'll guard the way into your accounts</value></data>
+  <data name="Setup_HelloNote" xml:space="preserve"><value>I'll keep other programs from reading the files that sign you in to Telegram, Discord, browsers, OBS and Steam.</value></data>
+  <data name="Setup_Services" xml:space="preserve"><value>Two services</value></data>
+  <data name="Setup_ServicesNote" xml:space="preserve"><value>One locks the folders, the other finds programs and keeps the journal</value></data>
+  <data name="Setup_Driver" xml:space="preserve"><value>An open-source driver, folders can't be locked without it</value></data>
+  <data name="Setup_DriverHere" xml:space="preserve"><value>Already installed, version {0}</value></data>
+  <data name="Setup_Place" xml:space="preserve"><value>Space</value></data>
+  <data name="Setup_PlaceSize" xml:space="preserve"><value>About {0} MB</value></data>
+  <data name="Setup_PlaceNote" xml:space="preserve"><value>You can't pick another folder: here nobody can plant a file without administrator rights</value></data>
+  <data name="Setup_Go" xml:space="preserve"><value>Install</value></data>
+  <data name="Setup_License" xml:space="preserve"><value>GPLv3 license</value></data>
+  <data name="Setup_HowLong" xml:space="preserve"><value>Usually under a minute</value></data>
+  <data name="Setup_Running" xml:space="preserve"><value>Installing</value></data>
+  <data name="Setup_Step_Files" xml:space="preserve"><value>Unpack the files</value></data>
+  <data name="Setup_Step_Driver" xml:space="preserve"><value>Install WinFsp</value></data>
+  <data name="Setup_Step_Services" xml:space="preserve"><value>Start the services</value></data>
+  <data name="Setup_Step_Open" xml:space="preserve"><value>Open Pawsoff</value></data>
+  <data name="Setup_StepDone" xml:space="preserve"><value>done</value></data>
+  <data name="Setup_Now_Files" xml:space="preserve"><value>Copying to {0}</value></data>
+  <data name="Setup_Now_CheckDriver" xml:space="preserve"><value>Checking the driver file</value></data>
+  <data name="Setup_Now_Driver" xml:space="preserve"><value>Installing the driver</value></data>
+  <data name="Setup_Now_Guard" xml:space="preserve"><value>Starting the one that locks folders</value></data>
+  <data name="Setup_Now_Service" xml:space="preserve"><value>Starting the one that keeps the journal</value></data>
+  <data name="Setup_Now_Open" xml:space="preserve"><value>Opening the setup window</value></data>
+  <data name="Setup_LeftMinute" xml:space="preserve"><value>Less than a minute left</value></data>
+  <data name="Setup_LeftSeconds" xml:space="preserve"><value>A few seconds left</value></data>
+  <data name="Setup_Cancelling" xml:space="preserve"><value>Cancelling and cleaning up</value></data>
+  <data name="Setup_Installed" xml:space="preserve"><value>Pawsoff is already installed</value></data>
+  <data name="Setup_InstalledNote" xml:space="preserve"><value>Open it from the Start menu or from the icon next to the clock.</value></data>
+  <data name="Setup_Late" xml:space="preserve"><value>Pawsoff is installed</value></data>
+  <data name="Setup_LateNote" xml:space="preserve"><value>Its window has not opened yet. Open it from the Start menu or from the icon next to the clock.</value></data>
+  <data name="Setup_Reboot" xml:space="preserve"><value>One restart left</value></data>
+  <data name="Setup_RebootNote" xml:space="preserve"><value>A WinFsp file was in use. Windows will replace it during the restart. After you sign in, I'll open the setup.</value></data>
+  <data name="Setup_RebootNow" xml:space="preserve"><value>I can't lock folders until the restart</value></data>
+  <data name="Setup_NoGuardYet" xml:space="preserve"><value>No guard yet</value></data>
+  <data name="Setup_RebootGo" xml:space="preserve"><value>Restart</value></data>
+  <data name="Setup_Later" xml:space="preserve"><value>Later</value></data>
+  <data name="Setup_Fail_Files" xml:space="preserve"><value>Could not unpack the files</value></data>
+  <data name="Setup_Fail_Driver" xml:space="preserve"><value>Could not install WinFsp</value></data>
+  <data name="Setup_Fail_Services" xml:space="preserve"><value>Could not start the services</value></data>
+  <data name="Setup_CancelFail" xml:space="preserve"><value>Cancelled, but some things remain</value></data>
+  <data name="Setup_NoSpace" xml:space="preserve"><value>There is not enough space on the Windows drive. I need {0} MB.</value></data>
+  <data name="Setup_Busy" xml:space="preserve"><value>Windows is busy with another installation, code {0}. Wait until it finishes and press Try again.</value></data>
+  <data name="Setup_Damaged" xml:space="preserve"><value>The WinFsp file inside the installer is damaged. Download the installer again.</value></data>
+  <data name="Setup_DriverCode" xml:space="preserve"><value>The WinFsp installer stopped with code {0}.</value></data>
+  <data name="Setup_InUse" xml:space="preserve"><value>Another program is holding a file, usually an antivirus. Wait a minute and press Try again.</value></data>
+  <data name="Setup_ServiceCode" xml:space="preserve"><value>A service did not start, code {0}. Details are in the log.</value></data>
+  <data name="Setup_Undone" xml:space="preserve"><value>Undone</value></data>
+  <data name="Setup_UndoneAll" xml:space="preserve"><value>I removed everything I had installed</value></data>
+  <data name="Setup_UndoneSome" xml:space="preserve"><value>Some things could not be removed, the log says which</value></data>
+  <data name="Setup_NowIs" xml:space="preserve"><value>Now</value></data>
+  <data name="Setup_NoGuard" xml:space="preserve"><value>No guard</value></data>
+  <data name="Setup_AsBefore" xml:space="preserve"><value>Your computer is as it was before</value></data>
+  <data name="Setup_Log" xml:space="preserve"><value>Log</value></data>
+  <data name="Setup_Again" xml:space="preserve"><value>Try again</value></data>
+  <data name="Setup_ShowLog" xml:space="preserve"><value>Show the log in its folder</value></data>
 </root>

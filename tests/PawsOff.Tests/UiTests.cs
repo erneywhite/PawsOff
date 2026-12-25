@@ -95,8 +95,10 @@ public class WindowTests
         if (part is null or ['w', ..])
             Wizard(application, part is null ? null : part[^1] - '0');
         // Без программы, которая объявила бы масштаб, WPF измеряет шрифт первым маленьким окном и падает. Большое его разогревает.
-        if (part is "moves" or "toasts")
+        if (part is "moves" or "toasts" or "setup")
             Render(new MainWindow(new MainViewModel(true, new AppSettings(), _ => { }, _ => { })), "warm-" + part);
+        if (part is null or "setup")
+            Setup(application);
         if (part is null or "moves")
             Moves(application);
         if (part is null or "toasts")
@@ -912,6 +914,40 @@ public class WindowTests
         var pixels = new byte[width * bitmap.PixelHeight];
         bitmap.CopyPixels(pixels, width, 0);
         return pixels.Skip(top * width).Any(b => b != 0);
+    }
+
+    // Окно установщика: все страницы, обе темы и английский, где строки длиннее.
+    private static void Setup(Application application)
+    {
+        SetupWindow Window(Version? driver = null, bool installed = false) => new((_, _) => throw new InvalidOperationException(), 187L << 20, driver, installed, still: true);
+        void Failed(string name, PawsOff.Setup.SetupResult result)
+        {
+            var window = Window();
+            window.Over(result);
+            Render(window, name);
+        }
+
+        foreach (var (theme, language) in new[] { ("Dark", "ru"), ("Light", "en") })
+        {
+            application.Resources.MergedDictionaries[0] = Dictionary("Look." + theme);
+            Loc.Use(language);
+            var tail = "-" + language;
+            Render(Window(), "setup-start" + tail);
+            Render(Window(new(2, 3, 1), installed: true), "setup-installed" + tail);
+            var run = Window();
+            run.BeginRun();
+            run.Pour.Report(PawsOff.Setup.SetupPart.Driver, 0);
+            for (var i = 0; i < 150; i++)
+                run.Advance(20);
+            Render(run, "setup-run" + tail);
+            Failed("setup-busy" + tail, new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.Driver, PawsOff.Setup.SetupProblem.Busy, "", 1618));
+            Failed("setup-service" + tail, new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.Guard, PawsOff.Setup.SetupProblem.Service, "", 1053, Clean: false));
+            Failed("setup-files" + tail, new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.Files, PawsOff.Setup.SetupProblem.NoSpace));
+            Failed("setup-reboot" + tail, new(PawsOff.Setup.SetupEnd.Reboot, PawsOff.Setup.SetupPart.Open));
+        }
+
+        application.Resources.MergedDictionaries[0] = Dictionary("Look.Dark");
+        Loc.Use("ru");
     }
 
     private static void Render(Window window, string name)
