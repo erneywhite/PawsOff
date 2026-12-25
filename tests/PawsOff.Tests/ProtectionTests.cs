@@ -375,12 +375,12 @@ public sealed class ProtectionTests : IDisposable
             var app = Path.Combine(Environment.SystemDirectory, "notepad.exe");
             var signs = SafeSigns.Create(directory, app, @"C:\Users\Вася\Safe");
             Assert.Equal(["desktop.ini"], signs.Open.Keys);
-            Assert.Equal(["desktop.ini", "Safe is locked, open it.lnk"], signs.Closed.Keys);
+            Assert.Equal(["desktop.ini", "Safe.lnk"], signs.Closed.Keys);
             Assert.NotEqual(File.ReadAllText(signs.Open["desktop.ini"]), File.ReadAllText(signs.Closed["desktop.ini"]));
-            var link = Core.Catalog.ShortcutFile.Parse(File.ReadAllBytes(signs.Closed["Safe is locked, open it.lnk"]));
+            var link = Core.Catalog.ShortcutFile.Parse(File.ReadAllBytes(signs.Closed["Safe.lnk"]));
             Assert.Equal((app, "--open-safe"), (link!.Value.Target, link.Value.Arguments), new IgnoreCase());
             Assert.Single(SafeSigns.Create(directory, Path.Combine(directory, "missing.exe"), "Сейф").Closed);
-            Assert.Equal("Сейф закрыт, открыть.lnk", SafeSigns.LinkName(@"C:\Users\Bob\Сейф 2"));
+            Assert.Equal("Сейф.lnk", SafeSigns.LinkName(@"C:\Users\Bob\Сейф 2"));
         }
         finally
         {

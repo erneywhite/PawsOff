@@ -12,7 +12,7 @@ internal sealed class SafeSigns
 
     /// <summary>Как называется ярлык. Языка окна страж не знает, но папку сейфа окно назвало на нём.</summary>
     public static string LinkName(string view) =>
-        (Path.GetFileName(view).Any(c => c is >= 'А' and <= 'я') ? "Сейф закрыт, открыть" : "Safe is locked, open it") + ".lnk";
+        (Path.GetFileName(view).Any(c => c is >= 'А' and <= 'я') ? "Сейф" : "Safe") + ".lnk";
 
     /// <summary>Файлы свои, а не общие с охраной: она рисует такие же в это самое время.</summary>
     /// <param name="directory">Папка, которую читают все, а меняет SYSTEM.</param>
