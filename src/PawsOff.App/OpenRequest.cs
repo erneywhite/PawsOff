@@ -5,23 +5,24 @@ namespace PawsOff.App;
 
 /// <summary>
 /// Запуск с ярлыка, когда окно уже держит служба: вторая копия просит его открыться и закрывается.
-/// Просьбу может послать любая программа, поэтому она умеет только показать главное окно.
+/// Просьбу может послать любая программа, поэтому она умеет только показать главное окно или вопрос о PIN сейфа.
 /// </summary>
 public static class OpenRequest
 {
     private const string WindowName = "PawsOff.OpenRequest";
+    private static readonly IntPtr Safe = 1;
     private static readonly uint Message = RegisterWindowMessage(WindowName);
 
-    public static HwndSource Listen(Action open)
+    public static HwndSource Listen(Action open, Action openSafe)
     {
         // Обычное скрытое окно: чисто служебные (HWND_MESSAGE) FindWindow без родителя не видит.
         var source = new HwndSource(new HwndSourceParameters(WindowName) { WindowStyle = 0, Width = 0, Height = 0 });
-        source.AddHook((IntPtr _, int message, IntPtr _, IntPtr _, ref bool handled) =>
+        source.AddHook((IntPtr _, int message, IntPtr wParam, IntPtr _, ref bool handled) =>
         {
             if ((uint)message == Message)
             {
                 handled = true;
-                open();
+                (wParam == Safe ? openSafe : open)();
             }
 
             return IntPtr.Zero;
@@ -31,14 +32,14 @@ public static class OpenRequest
         return source;
     }
 
-    public static bool Send()
+    public static bool Send(bool safe = false)
     {
         var window = FindWindow(null, WindowName);
         if (window == IntPtr.Zero)
             return false;
         _ = GetWindowThreadProcessId(window, out var pid);
         AllowSetForegroundWindow(pid);
-        return PostMessage(window, Message, IntPtr.Zero, IntPtr.Zero);
+        return PostMessage(window, Message, safe ? Safe : IntPtr.Zero, IntPtr.Zero);
     }
 
     [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]

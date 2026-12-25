@@ -27,7 +27,9 @@ public partial class App : Application
     private bool _wizardShown;
     private ToastWindow? _toastWindow;
     private PhoenixKeeper? _phoenix;
-    private readonly ToastQueue _toasts = new(NativeWindow.IsScreenBusy);
+    private readonly ToastQueue _toasts = new(NativeWindow.IsScreenBusy, () => TimeSpan.FromMilliseconds(Environment.TickCount64));
+    private SafeWindow? _safeWindow;
+    private DateTimeOffset _safeAsked;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -38,7 +40,7 @@ public partial class App : Application
         if (!options.FromService)
         {
             _instance = new Mutex(true, options.Demo ? @"Local\PawsOff.App.Demo" : @"Local\PawsOff.App", out var first);
-            if (!first || (!options.Demo && OpenRequest.Send()))
+            if (!first || (!options.Demo && OpenRequest.Send(options.OpenSafe)))
             {
                 Shutdown();
                 return;
@@ -66,6 +68,7 @@ public partial class App : Application
             Environment.UserName, Environment.MachineName)
         {
             Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust),
+            Safe = new SafeViewModel(_client.Safe),
         };
         // В демонстрации настоящие ярлыки и реестр не трогаем.
         if (!options.Demo)
@@ -97,7 +100,11 @@ public partial class App : Application
         _tray = new TrayIcon(
             ShowMainWindow,
             _client is LocalGuardClient demo ? () => Task.Run(demo.Emit) : null,
-            AskToQuit);
+            AskToQuit,
+            // Пока настройка не пройдена, PIN ещё нет и открывать нечем.
+            () => _main.NeedsSetup ? null : _main.Safe.MenuText,
+            _main.Safe.Menu);
+        FollowSafe(options.Demo);
 
         _client.ConnectionChanged += connected => Post(() =>
         {
@@ -202,7 +209,7 @@ public partial class App : Application
         }
 
         if (options.FromService)
-            _openRequests = OpenRequest.Listen(ShowMainWindow);
+            _openRequests = OpenRequest.Listen(ShowMainWindow, OpenSafeByShortcut);
         if (options.Open || !options.FromService && !waitsForService)
             ShowMainWindow();
 
@@ -212,7 +219,7 @@ public partial class App : Application
             var twin = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             twin.Tick += (_, _) =>
             {
-                if (_main is { HasLink: false } && OpenRequest.Send())
+                if (_main is { HasLink: false } && OpenRequest.Send(options.OpenSafe))
                     Shutdown();
             };
             twin.Start();
@@ -323,7 +330,7 @@ public partial class App : Application
             AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Trust, null, plugins: plugins));
     }
 
-    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null)
+    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", Action? needsKey = null)
     {
         if (_pinWindow is not null)
         {
@@ -332,18 +339,151 @@ public partial class App : Application
         }
 
         // Алерт о переезде поверх всех окон, иначе он закрыл бы собой вопрос о PIN.
-        _pinWindow = new PinWindow(_client!, purpose, skip, plugins) { Topmost = _moveWindow is not null };
+        _pinWindow = new PinWindow(_client!, purpose, skip, plugins, subject) { Topmost = _moveWindow is not null };
         _pinWindow.Closed += (_, _) =>
         {
-            var done = _pinWindow.Done;
+            var (done, key) = (_pinWindow.Done, _pinWindow.NeedsKey);
             _pinWindow = null;
             if (purpose == PinWindow.Purpose.Exit && done)
                 Quit();
             else if (done)
                 then?.Invoke();
+            else if (key)
+                needsKey?.Invoke();
         };
         _pinWindow.Show();
         _pinWindow.Activate();
+    }
+
+    private void FollowSafe(bool demo)
+    {
+        var safe = _main!.Safe;
+        var link = demo ? null : new SidebarLink();
+        void CheckLink()
+        {
+            // Страж не отвечает: что с сейфом, не знаем, и ссылку не трогаем.
+            if (safe.Info is { } info)
+                link?.Sync(info.View, Loc.T("Safe_Folder"), Environment.ProcessPath + ",0");
+        }
+
+        _client!.Safe.Changed += info => Post(() =>
+        {
+            var before = safe.Info;
+            safe.Set(info);
+            _main.SafeChanged();
+            _toasts.Safe(info, DateTimeOffset.Now);
+            _toastWindow!.Wake();
+            UpdateTray();
+            CheckLink();
+            if (info?.View is { } view && info.Status != before?.Status)
+                NativeWindow.RefreshFolder(view);
+        });
+        _client.Safe.Knocked += knock => Post(() =>
+        {
+            // Вопрос о PIN уже на экране.
+            if (knock.Exe is null && (_pinWindow is not null || _safeWindow is not null))
+                return;
+            _toasts.SafeKnocked(knock);
+            _toastWindow!.Wake();
+        });
+        safe.Closing += _toasts.SafeClosing;
+        safe.Asked += AskSafe;
+        var second = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        second.Tick += (_, _) =>
+        {
+            if (safe.Info is not { Status: SafeStatus.Open or SafeStatus.Error } info)
+                return;
+            safe.Tick();
+            _toasts.Safe(info, DateTimeOffset.Now);
+            _toastWindow!.Wake();
+        };
+        second.Start();
+        var check = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        check.Tick += (_, _) => CheckLink();
+        check.Start();
+    }
+
+    private void AskSafe(SafeWish wish)
+    {
+        var safe = _main!.Safe;
+        switch (wish)
+        {
+            case SafeWish.Create:
+                CreateSafe(null);
+                break;
+            case SafeWish.Open:
+                OpenSafe(() => ShowSafe(safe));
+                break;
+            case SafeWish.Show:
+                ShowSafe(safe);
+                break;
+            case SafeWish.AddProgram:
+                var dialog = new OpenFileDialog
+                {
+                    Filter = Loc.T("Safe_ProgramFilter") + "|*.exe", AddToRecent = false,
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                };
+                if (dialog.ShowDialog() == true)
+                    AskPin(PinWindow.Purpose.SafeProgram, null, subject: dialog.FileName);
+                break;
+            case SafeWish.Forget:
+                AskPin(PinWindow.Purpose.SafeForget, null, subject: safe.Info?.Place ?? "");
+                break;
+        }
+    }
+
+    private void ShowSafe(SafeViewModel safe)
+    {
+        // В демонстрации такой папки нет, и Проводник открыл бы другую.
+        if (_client is not LocalGuardClient && safe.Info?.View is { } view)
+            Explorer.OpenFolder(view);
+    }
+
+    private void OpenSafe(Action? then = null) =>
+        AskPin(PinWindow.Purpose.Safe, then, needsKey: () => CreateSafe(_main!.Safe.Info?.Place));
+
+    // Просьбу мог послать и вирус: чаще раза в несколько секунд окно не открываем.
+    private void OpenSafeByShortcut()
+    {
+        var now = DateTimeOffset.Now;
+        if (_main!.Safe.CanOpen && now - _safeAsked > TimeSpan.FromSeconds(5))
+        {
+            _safeAsked = now;
+            OpenSafe();
+        }
+    }
+
+    // Ключом восстановления заворачивается сам сейф, поэтому сначала PIN и ключ, потом сейф.
+    private void CreateSafe(string? known)
+    {
+        if (!_main!.HasPin)
+            AskPin(PinWindow.Purpose.Create, Create);
+        else if (!_main.HasKey)
+            AskPin(PinWindow.Purpose.NewKey, Create);
+        else
+            Create();
+
+        void Create()
+        {
+            if (_safeWindow is not null)
+            {
+                _safeWindow.Activate();
+                return;
+            }
+
+            var demo = _client is LocalGuardClient;
+            var profile = demo ? @"C:\Users\demo" : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            _safeWindow = new SafeWindow(_client!.Safe, profile, known, demo ? null : () => SafeFolders.FindOld(SafeFolders.UsualRoots(profile)));
+            _safeWindow.Closed += (_, _) =>
+            {
+                var done = _safeWindow.Done;
+                _safeWindow = null;
+                if (done)
+                    ShowSafe(_main!.Safe);
+            };
+            _safeWindow.Show();
+            _safeWindow.Activate();
+        }
     }
 
     // Без связи со службой выключать нечего, а окно она всё равно откроет снова, когда поднимется.
@@ -403,8 +543,26 @@ public partial class App : Application
             return;
         }
 
+        switch (action)
+        {
+            case ToastAction.SafeOpen:
+                OpenSafe();
+                return;
+            case ToastAction.SafeAllow when toast is SafeProgramToast wants:
+                AskPin(PinWindow.Purpose.SafeProgram, null, subject: wants.Exe);
+                return;
+            case ToastAction.SafeMore:
+                _main!.Safe.Extend();
+                return;
+            case ToastAction.SafeClose:
+                _main!.Safe.Close();
+                return;
+        }
+
         ShowMainWindow();
-        if (toast is DeniedToast denied)
+        if (toast is SafeFailedToast)
+            _mainWindow!.ShowGuard();
+        else if (toast is DeniedToast denied)
             _mainWindow!.ShowEvent(denied.Items[^1].Event);
         else if (action == ToastAction.SelfJournal)
             _mainWindow!.ShowSelf();

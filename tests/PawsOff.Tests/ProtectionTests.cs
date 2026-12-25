@@ -367,6 +367,33 @@ public sealed class ProtectionTests : IDisposable
     }
 
     [Fact]
+    public void Closed_safe_shows_a_link_that_asks_for_the_pin()
+    {
+        var directory = Directory.CreateTempSubdirectory("pawsoff-signs").FullName;
+        try
+        {
+            var app = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+            var signs = SafeSigns.Create(directory, app);
+            Assert.Equal(["desktop.ini"], signs.Open.Keys);
+            Assert.Equal(["desktop.ini", SafeSigns.LinkName], signs.Closed.Keys);
+            Assert.NotEqual(File.ReadAllText(signs.Open["desktop.ini"]), File.ReadAllText(signs.Closed["desktop.ini"]));
+            var link = Core.Catalog.ShortcutFile.Parse(File.ReadAllBytes(signs.Closed[SafeSigns.LinkName]));
+            Assert.Equal((app, "--open-safe"), (link!.Value.Target, link.Value.Arguments), new IgnoreCase());
+            Assert.Single(SafeSigns.Create(directory, Path.Combine(directory, "missing.exe")).Closed);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    private sealed class IgnoreCase : IEqualityComparer<(string, string)>
+    {
+        public bool Equals((string, string) x, (string, string) y) => string.Equals(x.Item1, y.Item1, StringComparison.OrdinalIgnoreCase) && x.Item2 == y.Item2;
+        public int GetHashCode((string, string) x) => 0;
+    }
+
+    [Fact]
     public void FolderIconIsSystemFolderWithPawInCorner()
     {
         var directory = Directory.CreateTempSubdirectory("pawsoff-badge").FullName;

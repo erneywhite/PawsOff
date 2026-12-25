@@ -23,6 +23,8 @@ public interface IGuardClient : IDisposable
     /// <summary>Поиск программ закончился или изменился выбор.</summary>
     event Action<ProgramList>? ProgramsFound;
 
+    ISafeClient Safe { get; }
+
     void Start();
 
     Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision);

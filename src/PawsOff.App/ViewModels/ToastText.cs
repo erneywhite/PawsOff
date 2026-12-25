@@ -24,7 +24,7 @@ public sealed record ToastRow(string Head, string Tail, string Before, string Af
 }
 
 /// <summary>Нажатие на кнопку уведомления.</summary>
-public enum ToastAction { Journal, SelfJournal, Guard, Mute, Unmute, Trust }
+public enum ToastAction { Journal, SelfJournal, Guard, Mute, Unmute, Trust, SafeOpen, SafeAllow, SafeMore, SafeClose }
 
 public sealed record ToastButton(ToastAction Action, string Text);
 
@@ -113,8 +113,40 @@ public sealed record ToastView
             IsHot = true, Title = Loc.T("Toast_Plain"), Note = Loc.T("Toast_PlainNote"),
             Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
         },
+        SafeKnockToast => new() { Title = Loc.T("Toast_SafeKnock"), Note = Loc.T("Toast_SafeKnockNote"), Buttons = [new(ToastAction.SafeOpen, Loc.T("Toast_SafeOpen"))] },
+        SafeSoonToast t => new()
+        {
+            IsHot = true, Title = Loc.F("Toast_SafeSoon", SafeViewModel.Clock(t.Until)), Rows = BusyRows(t.Busy), Extra = MoreBusy(t.Busy), Note = Loc.T("Toast_SafeSoonNote"),
+            Buttons = [new(ToastAction.SafeMore, Loc.T("Toast_SafeMore")), new(ToastAction.SafeClose, Loc.T("Toast_SafeNow"))],
+        },
+        SafeLeftToast t => new()
+        {
+            IsHot = true, Title = Loc.T("Toast_SafeLeft"), Rows = BusyRows(t.Busy), Extra = MoreBusy(t.Busy), Note = Loc.T("Toast_SafeLeftNote"),
+            Buttons = [new(ToastAction.SafeOpen, Loc.T("Toast_SafeOpen"))],
+        },
+        SafeFailedToast t => new()
+        {
+            IsHot = true, Title = Loc.T("Toast_SafeFailed"), Note = SafeText.Problem(t.Problem) + " " + Loc.T("Toast_SafeFailedNote"),
+            Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
+        },
+        SafeProgramToast t => WantsSafe(t),
         _ => throw new ArgumentOutOfRangeException(nameof(toast)),
     };
+
+    private static ToastRow[] BusyRows(IReadOnlyList<SafeBusy> busy) => [.. busy.Take(RowsShown).Select(b => ToastRow.For(b.File, after: EventText.Visible(EventText.FileName(b.Program))))];
+    private static string MoreBusy(IReadOnlyList<SafeBusy> busy) => busy.Count > RowsShown ? Loc.F("Toast_More", busy.Count - RowsShown) : "";
+
+    private static ToastView WantsSafe(SafeProgramToast t)
+    {
+        // Такую не добавить, и кнопка только обманула бы.
+        var runner = TheftSignsReader.IsRunner(t.Exe);
+        return new()
+        {
+            Title = Loc.T("Toast_SafeProgram"), Rows = [ToastRow.For(t.Exe)],
+            Note = Loc.T(runner ? "Toast_SafeRunnerNote" : "Toast_SafeProgramNote") + (t.Publisher is null ? " " + Loc.T("Toast_SafeUnsigned") : ""),
+            Buttons = runner ? [] : [new(ToastAction.SafeAllow, Loc.T("Toast_SafeAllow"))],
+        };
+    }
 
     private static ToastView Denied(DeniedToast t)
     {

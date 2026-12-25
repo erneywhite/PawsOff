@@ -64,9 +64,12 @@ public enum ToastChange { Shown, Bumped, Refreshed, Returned, Hidden }
 /// Что, когда и сколько показывать. Карточка всегда одна: повтор прибавляет счётчик, похожее добавляет строку,
 /// а кому уступить, решает <see cref="Level"/>. Время идёт только в <see cref="Tick"/>, поэтому всё проверяется без окна.
 /// </summary>
+/// <param name="clock">Идёт и тогда, когда показывать нечего и <see cref="Tick"/> не зовут. По умолчанию то же время, что в нём.</param>
 /// <param name="isBusy">Экран занят игрой или показом: об отказах молчим и потом рассказываем одним уведомлением, а важное показываем сразу и повторяем после.</param>
-public sealed class ToastQueue(Func<bool> isBusy)
+public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock = null)
 {
+    private TimeSpan Now => clock?.Invoke() ?? _now;
+
     public static readonly TimeSpan RepairTime = TimeSpan.FromSeconds(15), OverGame = TimeSpan.FromSeconds(15), LongestDenied = TimeSpan.FromSeconds(24);
     /// <summary>Столько висит уведомление без таймера, пока под ним кто-то ждёт. Обычный отказ ждёт дольше: решать в нём нечего.</summary>
     public static readonly TimeSpan Turn = TimeSpan.FromSeconds(15), DeniedTurn = TimeSpan.FromSeconds(60);
@@ -93,10 +96,10 @@ public sealed class ToastQueue(Func<bool> isBusy)
         FailedToast => 1,
         SelfToast => 2,
         // Нужно, только пока на экране ошибка установщика.
-        DecoyToast => 3,
+        DecoyToast or SafeSoonToast => 3,
         // Программа не работает, пока человек не ответит.
-        PluginToast or PlainStartToast => 4,
-        StaleToast or LosesToast => 5,
+        PluginToast or PlainStartToast or SafeKnockToast or SafeFailedToast => 4,
+        StaleToast or LosesToast or SafeLeftToast or SafeProgramToast => 5,
         DeniedToast => 6,
         GuardOnToast or MutedToast or StillFailedToast => 7,
         _ => throw new ArgumentOutOfRangeException(nameof(toast)),
@@ -105,9 +108,9 @@ public sealed class ToastQueue(Func<bool> isBusy)
     /// <summary>Сколько висит уведомление; 0, если само не уходит.</summary>
     public static int Seconds(Toast toast) => toast switch
     {
-        DecoyToast => 20,
+        DecoyToast or SafeProgramToast => 20,
         SelfToast => 15,
-        DeniedToast => 10,
+        DeniedToast or SafeKnockToast => 10,
         MutedToast or StillFailedToast => 8,
         GuardOnToast => 6,
         _ => 0,
@@ -161,7 +164,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     /// <summary>Охраны нет дольше, чем нужно на починку: значок у часов красный.</summary>
     public bool IsDown => _failures.Values.Any(IsDue);
 
-    public bool NeedsTick => Current is not null || _again.Count > 0 || _failures.Values.Any(f => !f.Told || f.Again) || Waiting(busy: false).Any();
+    public bool NeedsTick => Current is not null || _again.Count > 0 || _failures.Values.Any(f => !f.Told || f.Again) || IsSafeWaiting || Waiting(busy: false).Any();
 
     /// <summary>Сообщать об обычных отказах.</summary>
     public bool TellDenied { get; set; } = true;
@@ -328,9 +331,9 @@ public sealed class ToastQueue(Func<bool> isBusy)
         // Одинаковыми просьбами нельзя закрыть от человека всё остальное: о них говорим не чаще раза в минуту.
         if (e.Kind == SelfEventKind.Forged && !_attacks.Concat(shown ?? []).Any(attack.Same))
         {
-            if (_now - _forgedAt < ForgedAgain)
+            if (Now - _forgedAt < ForgedAgain)
                 return;
-            _forgedAt = _now;
+            _forgedAt = Now;
         }
 
         if (shown is null)
@@ -465,8 +468,13 @@ public sealed class ToastQueue(Func<bool> isBusy)
             yield return MakeFailed([.. due.Select(f => f.Key)], [.. _attacks]);
         else if (_attacks.Count > 0)
             yield return new SelfToast([.. _attacks], _failures.Count > 0, _attacks.All(a => _repeats.Contains(a.Event.Id)));
+        // До закрытия сейфа остались минуты, конца игры оно не ждёт.
+        if (_soon is { } soon)
+            yield return soon;
         if (busy)
             yield break;
+        foreach (var safe in SafeWaiting())
+            yield return safe;
         foreach (var decoy in _decoys)
             yield return new DecoyToast(decoy.Name, decoy.By);
         foreach (var plugin in _plugins)
@@ -526,6 +534,9 @@ public sealed class ToastQueue(Func<bool> isBusy)
             case GuardOnToast:
                 _on = null;
                 break;
+            default:
+                TakeSafe(toast);
+                break;
         }
     }
 
@@ -569,6 +580,9 @@ public sealed class ToastQueue(Func<bool> isBusy)
             case DeniedToast d:
                 _denied.InsertRange(0, d.Items);
                 break;
+            default:
+                PutBackSafe();
+                break;
         }
     }
 
@@ -577,7 +591,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     {
         PluginToast p => nameof(PluginToast) + p.Id,
         LosesToast l => nameof(LosesToast) + l.Id,
-        FailedToast or PlainStartToast or StaleToast => toast.GetType().Name,
+        FailedToast or PlainStartToast or StaleToast or SafeSoonToast or SafeLeftToast or SafeFailedToast => toast.GetType().Name,
         _ => null,
     };
 
@@ -634,7 +648,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
     // Пока красное на экране, новый сбой и отложенные атаки дописываются в него.
     private void Absorb()
     {
-        if (Current is not FailedToast shown || Waiting(busy: true).FirstOrDefault() is not { } more)
+        if (Current is not FailedToast shown || Waiting(busy: true).FirstOrDefault(t => t is FailedToast or SelfToast) is not { } more)
             return;
         var attacks = shown.Attacks.ToList();
         foreach (var attack in _attacks)
@@ -655,6 +669,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         foreach (var decoy in _decoys)
             decoy.Age += step;
         _decoys.RemoveAll(d => d.Age > DecoyLives);
+        SafeTick();
         _held = held && Current is not null;
         _heldFor = _held ? _heldFor + step : TimeSpan.Zero;
 
@@ -663,7 +678,7 @@ public sealed class ToastQueue(Func<bool> isBusy)
         {
             AfterGame();
         }
-        else if (Current is not (null or SelfToast or FailedToast))
+        else if (Current is not (null or SelfToast or FailedToast or SafeSoonToast))
         {
             // Началась игра: недочитанное расскажем после неё.
             _away |= Current is DeniedToast;

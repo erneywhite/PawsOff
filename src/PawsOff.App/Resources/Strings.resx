@@ -705,4 +705,98 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Toast_RowPinLocked" xml:space="preserve"><value>Three wrong PINs in a row</value></data>
   <data name="Toast_RowWrongKey" xml:space="preserve"><value>Wrong key in the emergency command</value></data>
   <data name="Settings_DecoysTaken" xml:space="preserve"><value>None in place now: their places are taken. I'll check again after a restart.</value></data>
+  <data name="Safe_Name" xml:space="preserve"><value>Safe</value></data>
+  <data name="Safe_Folder" xml:space="preserve"><value>Safe</value></data>
+  <data name="Safe_PlaceName" xml:space="preserve"><value>Pawsoff safe files</value></data>
+  <data name="Safe_None" xml:space="preserve"><value>An encrypted folder that only you can open</value></data>
+  <data name="Safe_Create" xml:space="preserve"><value>Create</value></data>
+  <data name="Safe_Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Safe_Close" xml:space="preserve"><value>Lock</value></data>
+  <data name="Safe_Show" xml:space="preserve"><value>Show folder</value></data>
+  <data name="Safe_More" xml:space="preserve"><value>15 more min</value></data>
+  <data name="Safe_Closed" xml:space="preserve"><value>locked</value></data>
+  <data name="Safe_Closing" xml:space="preserve"><value>locking</value></data>
+  <data name="Safe_ClosingBusy" xml:space="preserve"><value>locking, waiting for {0} to finish writing</value></data>
+  <data name="Safe_Until" xml:space="preserve"><value>open until {0}, {1} min left</value></data>
+  <data name="Safe_UntilLock" xml:space="preserve"><value>open until the screen locks</value></data>
+  <data name="Safe_Error" xml:space="preserve"><value>isn't working</value></data>
+  <data name="Safe_PlaceNote" xml:space="preserve"><value>The encrypted files are in {0}</value></data>
+  <data name="Safe_OtherKey" xml:space="preserve"><value>This safe still opens with your old recovery key. Create a new one in the Recovery key row, and the safe will use it from then on.</value></data>
+  <data name="Safe_Forget" xml:space="preserve"><value>Remove</value></data>
+  <data name="Safe_Programs" xml:space="preserve"><value>Programs that can use the safe</value></data>
+  <data name="Safe_ProgramsNote" xml:space="preserve"><value>File Explorer can always use an open safe, other programs only if they're on this list</value></data>
+  <data name="Safe_Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Safe_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Safe_ProgramRemove" xml:space="preserve"><value>Remove {0} from the safe's list</value></data>
+  <data name="Safe_ProgramFilter" xml:space="preserve"><value>Programs</value></data>
+  <data name="Safe_OtherFolder" xml:space="preserve"><value>Another folder</value></data>
+  <data name="Safe_Working" xml:space="preserve"><value>One moment…</value></data>
+  <data name="Safe_Time15" xml:space="preserve"><value>15 min</value></data>
+  <data name="Safe_Time60" xml:space="preserve"><value>1 hour</value></data>
+  <data name="Safe_TimeLock" xml:space="preserve"><value>Until screen lock</value></data>
+  <data name="SafeNew_Title" xml:space="preserve"><value>Create a safe</value></data>
+  <data name="SafeNew_Note" xml:space="preserve"><value>I encrypt everything you put in the safe. It opens with your PIN, and only File Explorer and the programs you allow can see it.</value></data>
+  <data name="SafeNew_Where" xml:space="preserve"><value>Where to keep the encrypted files</value></data>
+  <data name="SafeNew_WhereNote" xml:space="preserve"><value>The safe itself will appear in {0}. It needs an internal NTFS drive. A cloud folder such as OneDrive won't work.</value></data>
+  <data name="SafeNew_KeyNote" xml:space="preserve"><value>If Windows breaks and this key is lost, nobody can get the files back, me included. Don't keep the key on this computer.</value></data>
+  <data name="SafeNew_Turn" xml:space="preserve"><value>I already have a safe</value></data>
+  <data name="SafeOld_Title" xml:space="preserve"><value>Bring a safe back</value></data>
+  <data name="SafeOld_Note" xml:space="preserve"><value>Point me to the folder with the safe's encrypted files and enter the recovery key it was used with.</value></data>
+  <data name="SafeOld_NoteFound" xml:space="preserve"><value>I found a safe on this computer. Enter the recovery key it was used with and I'll open it.</value></data>
+  <data name="SafeOld_NoteFixed" xml:space="preserve"><value>Windows didn't give me the key to the safe. This happens after a reset or a restore. Enter the recovery key and I'll open the safe with it.</value></data>
+  <data name="SafeOld_Where" xml:space="preserve"><value>Where the encrypted files are</value></data>
+  <data name="SafeOld_NoFolder" xml:space="preserve"><value>no folder chosen</value></data>
+  <data name="SafeOld_KeyNote" xml:space="preserve"><value>If you got a new key after reinstalling, use the old one here.</value></data>
+  <data name="SafeOld_Button" xml:space="preserve"><value>Bring back</value></data>
+  <data name="SafeOld_Turn" xml:space="preserve"><value>Create a new one</value></data>
+  <data name="Pin_SafeTitle" xml:space="preserve"><value>Open the safe</value></data>
+  <data name="Pin_SafeNote" xml:space="preserve"><value>I'll lock it sooner if the screen locks or the computer goes to sleep.</value></data>
+  <data name="Pin_SafeButton" xml:space="preserve"><value>Open</value></data>
+  <data name="Pin_SafeTime" xml:space="preserve"><value>For how long</value></data>
+  <data name="Pin_SafeProgramTitle" xml:space="preserve"><value>Let {0} into the safe?</value></data>
+  <data name="Pin_SafeProgramNote" xml:space="preserve"><value>While the safe is open, this program can read and change everything in it.</value></data>
+  <data name="Pin_SafeProgramButton" xml:space="preserve"><value>Allow</value></data>
+  <data name="Pin_SafeForgetTitle" xml:space="preserve"><value>Remove the safe?</value></data>
+  <data name="Pin_SafeForgetNote" xml:space="preserve"><value>The files stay encrypted in {0}. If you need them as ordinary files, copy them out of the open safe first. You can bring the safe back later with this same key. Without it, nobody can open the files.</value></data>
+  <data name="Pin_SafeForgetButton" xml:space="preserve"><value>Remove</value></data>
+  <data name="Tray_SafeCreate" xml:space="preserve"><value>Create a safe…</value></data>
+  <data name="Tray_SafeOpen" xml:space="preserve"><value>Open the safe…</value></data>
+  <data name="Tray_SafeClose" xml:space="preserve"><value>Lock the safe, open until {0}</value></data>
+  <data name="Tray_SafeCloseNow" xml:space="preserve"><value>Lock the safe</value></data>
+  <data name="Tray_SafeUntil" xml:space="preserve"><value>The safe is open until {0}</value></data>
+  <data name="Tray_SafeIsOpen" xml:space="preserve"><value>The safe is open</value></data>
+  <data name="Toast_SafeKnock" xml:space="preserve"><value>The safe is locked</value></data>
+  <data name="Toast_SafeKnockNote" xml:space="preserve"><value>Enter your PIN to open it. The safe is also in the menu of my icon by the clock.</value></data>
+  <data name="Toast_SafeOpen" xml:space="preserve"><value>Open the safe</value></data>
+  <data name="Toast_SafeSoon" xml:space="preserve"><value>The safe locks at {0}</value></data>
+  <data name="Toast_SafeSoonNote" xml:space="preserve"><value>Save your files now: after that nothing can be written to the safe.</value></data>
+  <data name="Toast_SafeMore" xml:space="preserve"><value>15 more minutes</value></data>
+  <data name="Toast_SafeNow" xml:space="preserve"><value>Lock now</value></data>
+  <data name="Toast_SafeLeft" xml:space="preserve"><value>The safe locked while files were being edited</value></data>
+  <data name="Toast_SafeLeftNote" xml:space="preserve"><value>Check that everything was saved: open the safe and save them again.</value></data>
+  <data name="Toast_SafeFailed" xml:space="preserve"><value>The safe isn't working</value></data>
+  <data name="Toast_SafeFailedNote" xml:space="preserve"><value>The safe's files stay encrypted.</value></data>
+  <data name="Toast_SafeProgram" xml:space="preserve"><value>A program wants into the safe</value></data>
+  <data name="Toast_SafeProgramNote" xml:space="preserve"><value>It isn't on the safe's list, so I didn't let it in. If you're opening a file with it, allow it.</value></data>
+  <data name="Toast_SafeRunnerNote" xml:space="preserve"><value>Programs like this run other people's commands, so I never let them into the safe.</value></data>
+  <data name="Toast_SafeUnsigned" xml:space="preserve"><value>It isn't signed.</value></data>
+  <data name="Toast_SafeAllow" xml:space="preserve"><value>Let it in</value></data>
+  <data name="SafeProblem_NoSafe" xml:space="preserve"><value>There's no safe anymore.</value></data>
+  <data name="SafeProblem_SafeAlready" xml:space="preserve"><value>You already have a safe, and I keep only one.</value></data>
+  <data name="SafeProblem_SafeNotYours" xml:space="preserve"><value>This safe belongs to another Windows account.</value></data>
+  <data name="SafeProblem_SafeWrongPhrase" xml:space="preserve"><value>The recovery key doesn't match. I need all 7 groups.</value></data>
+  <data name="SafeProblem_SafeBadPlace" xml:space="preserve"><value>The safe can't live here: the folder is taken, belongs to the system or is already guarded. Choose another one.</value></data>
+  <data name="SafeProblem_SafeCloud" xml:space="preserve"><value>A cloud service syncs this folder and would damage the safe. Choose another one.</value></data>
+  <data name="SafeProblem_SafeNotEmpty" xml:space="preserve"><value>There are files here already. Choose another folder.</value></data>
+  <data name="SafeProblem_SafeNotSafe" xml:space="preserve"><value>There's no safe in this folder.</value></data>
+  <data name="SafeProblem_SafeDamaged" xml:space="preserve"><value>The safe's own files are damaged, and I can't open it.</value></data>
+  <data name="SafeProblem_SafeNeedPhrase" xml:space="preserve"><value>I need the recovery key.</value></data>
+  <data name="SafeProblem_SafeBusy" xml:space="preserve"><value>Files in the safe are still open. Close them and try again.</value></data>
+  <data name="SafeProblem_SafeLimit" xml:space="preserve"><value>I can't extend it further without the PIN.</value></data>
+  <data name="SafeProblem_SafeRunner" xml:space="preserve"><value>This program runs other people's commands. Letting it in would let anyone in.</value></data>
+  <data name="SafeProblem_SafeUnsigned" xml:space="preserve"><value>This program isn't signed, and any other program could replace its file. Install it to Program Files and I'll let it in.</value></data>
+  <data name="SafeProblem_BadDisk" xml:space="preserve"><value>The drive is removable or not NTFS, so the safe can't live there.</value></data>
+  <data name="SafeProblem_NoData" xml:space="preserve"><value>I can't find the safe's files. If they're on a disconnected drive, connect it and I'll carry on by myself.</value></data>
+  <data name="SafeProblem_Unknown" xml:space="preserve"><value>That didn't work. Try again.</value></data>
+  <data name="Safe_PickFolder" xml:space="preserve"><value>Choose folder</value></data>
 </root>

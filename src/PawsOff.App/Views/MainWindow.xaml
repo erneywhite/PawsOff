@@ -272,6 +272,7 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="60" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="28" />
                             <RowDefinition>
                                 <RowDefinition.Style>
@@ -307,7 +308,91 @@
                                        Text="{Binding GuardNote, Mode=OneWay}" ToolTip="{Binding GuardNote, Mode=OneWay}" />
                         </DockPanel>
 
-                        <Border Grid.Row="1" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                        <Border x:Name="SafeStrip" Grid.Row="1" Height="48" Padding="16,0" DataContext="{Binding Safe}" Background="{DynamicResource Look.Sheet}"
+                                BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1,0,0" ToolTip="{Binding Tip, Mode=OneWay}"
+                                Visibility="{Binding IsVisible, Mode=OneWay, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <StackPanel.Resources>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Look.Button}">
+                                            <Setter Property="Height" Value="32" />
+                                            <Setter Property="Margin" Value="8,0,0,0" />
+                                        </Style>
+                                    </StackPanel.Resources>
+                                    <Button Content="{app:T Safe_Create}" Click="OnSafeCreate" Visibility="{Binding CanCreate, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                    <Button Content="{app:T Safe_Open}" Click="OnSafeOpen" Visibility="{Binding CanOpen, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                    <Button Content="{app:T Safe_Show}" Click="OnSafeShow" Visibility="{Binding IsOpen, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                    <Button Content="{app:T Safe_More}" Click="OnSafeMore" Visibility="{Binding CanExtend, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                    <Button Content="{app:T Safe_Close}" Click="OnSafeClose" Visibility="{Binding IsOpen, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                </StackPanel>
+                                <Border x:Name="SafeTile" Width="20" Height="20" CornerRadius="5" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="BorderThickness" Value="1.5" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Look.Text2}" />
+                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource Look.Text2}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Closed">
+                                                    <Setter Property="Background" Value="{StaticResource Look.Mark}" />
+                                                    <Setter Property="BorderThickness" Value="0" />
+                                                    <Setter Property="TextElement.Foreground" Value="{StaticResource Look.MarkText}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Open">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Look.Text}" />
+                                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource Look.Text}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Error">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Look.Refused}" />
+                                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource Look.Refused}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Path Width="7" Height="12" Stretch="Uniform" Fill="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource Self}}"
+                                          Data="M-11 24 A27.5 27.5 0 1 1 11 24 L24.5 64 Q25.5 67 22 67 H-22 Q-25.5 67 -24.5 64 Z" />
+                                </Border>
+                                <TextBlock Style="{StaticResource Cell}" Margin="0,0,12,0" FontWeight="Medium" Text="{app:T Safe_Name}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="SafeState" Text="{Binding StateText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                                <Setter Property="Foreground" Value="{DynamicResource Look.Text2}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLastMinutes, Mode=OneWay}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Look.Text}" />
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding State, Mode=OneWay}" Value="Error">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="1" Margin="16,0,8,0" Text="{Binding PathText, Mode=OneWay}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                                <Setter Property="FontFamily" Value="{StaticResource Look.CodeFont}" />
+                                                <Setter Property="FontSize" Value="12.5" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasMessage, Mode=OneWay}" Value="True">
+                                                        <Setter Property="FontFamily" Value="{StaticResource Look.Font}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource Look.Refused}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Grid.Row="2" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
                             <Grid Margin="16,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="176*" />
@@ -323,11 +408,11 @@
                                 <TextBlock Grid.Column="4" Style="{StaticResource Head}" TextAlignment="Right" Text="{app:T Col_LastDenial}" />
                             </Grid>
                         </Border>
-                        <ListBox Grid.Row="2" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource GuardCells}"
+                        <ListBox Grid.Row="3" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource GuardCells}"
                                  ItemsSource="{Binding Programs, Mode=OneWay}" SelectedItem="{Binding SelectedProgram}" />
 
                         <!-- Подробности выбранной программы и лапа. -->
-                        <Grid x:Name="PawField" Grid.Row="3" Background="{DynamicResource Look.Sheet}" ClipToBounds="True">
+                        <Grid x:Name="PawField" Grid.Row="4" Background="{DynamicResource Look.Sheet}" ClipToBounds="True">
                             <DockPanel Visibility="{Binding HasFewPrograms, Mode=OneWay, Converter={StaticResource Visible}}">
                                 <Border DockPanel.Dock="Top" Height="36" Padding="16,0" Background="{DynamicResource Look.Window}"
                                         BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
@@ -353,7 +438,7 @@
                             </Canvas>
                         </Grid>
 
-                        <StackPanel Grid.Row="4">
+                        <StackPanel Grid.Row="5">
                             <DockPanel Height="36" Margin="16,0">
                                 <Button DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Look.Link}"
                                         Content="{app:T Guard_AllJournal}" Click="OnAllJournal" />
@@ -366,7 +451,7 @@
                                        Visibility="{Binding IsJournalEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
                         </StackPanel>
 
-                        <DockPanel Grid.RowSpan="5" Background="{DynamicResource Look.Window}" Visibility="{Binding IsSetupPage, Mode=OneWay, Converter={StaticResource Visible}}">
+                        <DockPanel Grid.RowSpan="6" Background="{DynamicResource Look.Window}" Visibility="{Binding IsSetupPage, Mode=OneWay, Converter={StaticResource Visible}}">
                             <TextBlock DockPanel.Dock="Top" Margin="16,8,16,16" Height="36" LineHeight="36" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium" FontSize="22"
                                        Text="{app:T Wiz_NotOn}" AutomationProperties.HeadingLevel="Level1" />
                             <Border Padding="16" Background="{DynamicResource Look.Sheet}" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1,0,0">
@@ -600,6 +685,27 @@
                                         <Button Style="{StaticResource Look.CommandField}" Content="{x:Static app:EmergencyCommand.Text}" ToolTip="{app:T Key_CommandCopy}"
                                                 AutomationProperties.HelpText="{app:T Key_CommandCopy}" Width="360" Click="OnCopyCommand" />
                                     </HeaderedContentControl>
+                                    <StackPanel DataContext="{Binding Safe}" Visibility="{Binding Exists, Mode=OneWay, Converter={StaticResource Visible}}">
+                                        <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Safe_Name}" Tag="{Binding PlaceNote, Mode=OneWay}">
+                                            <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Safe_Forget}" Click="OnSafeForget" />
+                                        </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Safe_Programs}" Tag="{app:T Safe_ProgramsNote}">
+                                            <StackPanel>
+                                                <ItemsControl ItemsSource="{Binding Programs, Mode=OneWay}" IsTabStop="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="0,0,0,6" Width="280" ToolTip="{Binding Exe}">
+                                                                <Button DockPanel.Dock="Right" Margin="12,0,0,0" Style="{StaticResource Look.Link}" Content="{app:T Safe_Remove}" Click="OnSafeForbid"
+                                                                        AutomationProperties.Name="{Binding RemoveName}" />
+                                                                <TextBlock Style="{StaticResource Cell}" Text="{Binding Name}" />
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <Button HorizontalAlignment="Right" Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Safe_Add}" Click="OnSafeAdd" />
+                                            </StackPanel>
+                                        </HeaderedContentControl>
+                                    </StackPanel>
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_About}" Tag="{Binding AboutNote, Mode=OneWay}">
                                         <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Settings_AboutOpen}" Click="OnAbout" />
                                     </HeaderedContentControl>

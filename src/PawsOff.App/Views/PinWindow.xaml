@@ -69,6 +69,11 @@
                          AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
             </StackPanel>
 
+            <StackPanel x:Name="TimePanel" Visibility="Collapsed">
+                <TextBlock x:Name="TimeLabel" Style="{StaticResource Label}" Text="{app:T Pin_SafeTime}" />
+                <ListBox x:Name="Time" HorizontalAlignment="Left" Style="{StaticResource Look.Segments}" AutomationProperties.LabeledBy="{Binding ElementName=TimeLabel}" />
+            </StackPanel>
+
             <TextBlock x:Name="Told" Margin="0,8,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}"
                        AutomationProperties.LiveSetting="Polite" />
             <TextBlock x:Name="Problem" Margin="0,8,0,0" MinHeight="20" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Look.Refused}"

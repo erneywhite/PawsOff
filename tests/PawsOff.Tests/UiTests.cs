@@ -91,7 +91,14 @@ public class WindowTests
         var part = Environment.GetEnvironmentVariable("PAWSOFF_PART");
         if (part is null or ['w', ..])
             Wizard(application, part is null ? null : part[^1] - '0');
-        if (part is ['w', ..])
+        // Без программы, которая объявила бы масштаб, WPF измеряет шрифт первым маленьким окном и падает. Большое его разогревает.
+        if (part is "moves" or "toasts")
+            Render(new MainWindow(new MainViewModel(true, new AppSettings(), _ => { }, _ => { })), "warm-" + part);
+        if (part is null or "moves")
+            Moves(application);
+        if (part is null or "toasts")
+            Toasts(application);
+        if (part is not (null or "main"))
             return;
 
         application.Resources.MergedDictionaries[0] = Dictionary("Look.Dark");
@@ -310,8 +317,6 @@ public class WindowTests
 
         Loc.Use("ru");
         StretchWindow(guard, full);
-        Toasts(application);
-        Moves(application);
     });
 
     /// <summary>Алерт о переезде на всех шагах и страница той же программы на вкладке.</summary>
@@ -345,6 +350,9 @@ public class WindowTests
                 problems.AddRange(Cut((FrameworkElement)trust.Content).Select(text => $"{suffix} trust {i}: {text}"));
             }
 
+            if (name == "Telegram Desktop")
+                problems.AddRange(Safes(language));
+
             foreach (var open in new[] { false, true })
             {
                 var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { });
@@ -365,6 +373,65 @@ public class WindowTests
     }
 
     /// <summary>Все виды уведомлений в обеих темах и на обоих языках, в том числе с длинными именами.</summary>
+    private static IEnumerable<string> Safes(string language)
+    {
+        var problems = new List<string>();
+        void Check(Window window, string name)
+        {
+            Render(window, $"safe-{language}-{name}");
+            problems.AddRange(Cut((FrameworkElement)window.Content).Select(text => $"{language} {name}: {text}"));
+        }
+
+        var client = new SafeClient();
+        var place = @"D:\" + Loc.T("Safe_PlaceName");
+        var fresh = new SafeWindow(client, @"C:\Users\demo");
+        Check(fresh, "new");
+        var ok = (System.Windows.Controls.Button)fresh.FindName("Ok");
+        Assert.False(ok.IsEnabled);
+        ((System.Windows.Controls.PasswordBox)fresh.FindName("Pin")).Password = "4071";
+        ((System.Windows.Controls.TextBox)fresh.FindName("Key")).Text = "7K2M-9XQ4-C0TW-H8VN-3JRA-E5ZD-1BGS";
+        Assert.False(ok.IsEnabled);
+        ((System.Windows.Controls.TextBox)fresh.FindName("Key")).Text = RecoveryKey.Create();
+        Assert.True(ok.IsEnabled);
+        client.Answer = new(new(PinOutcome.Ok), SafeProblem.BadPlace);
+        ok.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Check(fresh, "new-refused");
+        Assert.False(fresh.Done);
+        Check(new SafeWindow(client, @"C:\Users\demo", place), "old-fixed");
+        ((System.Windows.Controls.Button)fresh.FindName("Turn")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Check(fresh, "old");
+        Check(new PinWindow(new PinClient(), PinWindow.Purpose.Safe), "pin");
+        Check(new PinWindow(new PinClient(), PinWindow.Purpose.SafeProgram, subject: @"C:\Program Files\LibreOffice\program\soffice.bin"), "pin-program");
+        Check(new PinWindow(new PinClient(), PinWindow.Purpose.SafeForget, subject: place), "pin-forget");
+
+        var now = Samples.Start;
+        var closed = new SafeInfo(SafeStatus.Closed, @"C:\Users\demo\" + Loc.T("Safe_Folder"), place)
+        {
+            Programs = [new(@"C:\Program Files\IrfanView\i_view64.exe", "Irfan Skiljan", "IrfanView"), new(@"C:\p\" + new string('w', 60) + ".exe", null, null)],
+        };
+        foreach (var (name, info) in new (string, SafeInfo)[]
+        {
+            ("none", SafeInfo.None), ("closed", closed), ("open", closed with { Status = SafeStatus.Open, Until = now.AddMinutes(12) }),
+            ("last", closed with { Status = SafeStatus.Open, Until = now.AddMinutes(1) }), ("lock", closed with { Status = SafeStatus.Open }),
+            ("closing", closed with { Status = SafeStatus.Closing, Busy = [new(@"C:\Office\WINWORD.EXE", "report.docx")] }),
+            ("error", closed with { Status = SafeStatus.Error, Problem = GuardProblem.NoDriver }),
+        })
+        {
+            var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { }) { Safe = new(client, () => now) };
+            main.Reset(new DemoGuard().Programs, new GuardSettings());
+            main.Safe.Set(info);
+            var window = new MainWindow(main) { Width = 900, Height = 560 };
+            Check(window, "row-" + name);
+            if (name != "closed")
+                continue;
+            ((System.Windows.Controls.TabControl)window.FindName("Tabs")).SelectedIndex = 3;
+            window.Height = 1000;
+            Check(window, "settings");
+        }
+
+        return problems;
+    }
+
     private static void Toasts(Application application)
     {
         static DeniedItem Item(string path, string target, int count) => new(new(path, "Someone"), target, count, Guid.NewGuid());
@@ -394,6 +461,12 @@ public class WindowTests
             ("on", new GuardOnToast("Telegram")),
             ("plain", new PlainStartToast(PhoenixStart.Id)),
             ("decoy", new DecoyToast("Exodus")),
+            ("safe-knock", new SafeKnockToast()),
+            ("safe-soon", new SafeSoonToast(Samples.Start, [new(@"C:\Office\WINWORD.EXE", "report.docx"), new(strange.Program.Path, new string('d', 80) + ".docx")])),
+            ("safe-left", new SafeLeftToast([new(@"C:\Office\WINWORD.EXE", @"work\report.docx")])),
+            ("safe-failed", new SafeFailedToast(GuardProblem.NoData)),
+            ("safe-program", new SafeProgramToast(@"C:\Office\WINWORD.EXE", null)),
+            ("safe-runner", new SafeProgramToast(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", "Microsoft Windows")),
             ("stale", new StaleToast(["firefox"], ["Mozilla Firefox"])),
             ("stale-many", new StaleToast(["firefox", "vivaldi"], ["Mozilla Firefox", "Vivaldi"])),
             ("plugin", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll")])),
@@ -710,6 +783,7 @@ public class WindowTests
         public Task<GuardActionResult> PlaceDecoysAsync() => Task.FromResult(GuardActionResult.Ok);
         public Task<PinResult> RemoveDecoysAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public event Action<ProgramList>? ProgramsFound { add { } remove { } }
+        public PawsOff.App.Backend.ISafeClient Safe { get; } = new SafeClient();
         public void Start() { }
         public void FindPrograms() { }
         public Task<GuardActionResult> GuardProgramAsync(string id) => Task.FromResult(GuardActionResult.Ok);

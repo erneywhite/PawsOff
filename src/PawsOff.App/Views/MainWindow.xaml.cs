@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -227,6 +226,22 @@ public partial class MainWindow : Window
         Tabs.SelectedIndex = GuardTab;
     }
 
+    private void OnSafeCreate(object sender, RoutedEventArgs e) => _model.Safe.Ask(SafeWish.Create);
+    private void OnSafeOpen(object sender, RoutedEventArgs e) => _model.Safe.Ask(SafeWish.Open);
+    private void OnSafeShow(object sender, RoutedEventArgs e) => _model.Safe.Ask(SafeWish.Show);
+    private void OnSafeAdd(object sender, RoutedEventArgs e) => _model.Safe.Ask(SafeWish.AddProgram);
+    private void OnSafeForget(object sender, RoutedEventArgs e) => _model.Safe.Ask(SafeWish.Forget);
+    private void OnSafeMore(object sender, RoutedEventArgs e) => _model.Safe.Extend();
+    private void OnSafeClose(object sender, RoutedEventArgs e) => _model.Safe.Close();
+
+    private void OnSafeForbid(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is SafeProgramRow row)
+            _model.Safe.Forbid(row.Exe);
+    }
+
+    public void ShowGuard() => Tabs.SelectedIndex = GuardTab;
+
     private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -283,16 +298,7 @@ public partial class MainWindow : Window
     {
         if (_model.Selected is not { } row)
             return;
-        try
-        {
-            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-            Process.Start(new ProcessStartInfo(explorer, $"/select,\"{row.Event.Process.ImagePath.Replace("\"", "")}\"") { UseShellExecute = false })?.Dispose();
-            _model.Message = "";
-        }
-        catch (Win32Exception)
-        {
-            _model.Message = Loc.T("Journal_FolderFailed");
-        }
+        _model.Message = Explorer.Select(row.Event.Process.ImagePath) ? "" : Loc.T("Journal_FolderFailed");
     }
 
     private void OnCopy(object sender, RoutedEventArgs e)

@@ -59,6 +59,16 @@ public sealed class MainViewModel : ViewModelBase
     /// <summary>Вкладка «Программы».</summary>
     public ProgramsViewModel Catalog { get; init; } = new();
 
+    public SafeViewModel Safe { get; init; } = new();
+
+    /// <summary>Сейф появился или пропал: полоса занимает место в таблице.</summary>
+    public void SafeChanged()
+    {
+        Raise(nameof(HasFewPrograms));
+        Raise(nameof(HasManyPrograms));
+        Raise(nameof(TrayText));
+    }
+
     public ObservableCollection<JournalRow> Journal { get; } = [];
     public ObservableCollection<SelfRow> Self { get; } = [];
     public bool IsSelfEmpty => Self.Count == 0;
@@ -91,7 +101,7 @@ public sealed class MainViewModel : ViewModelBase
 
     /// <summary>Больше стольких программ под таблицей ничего не показываем, даже если место есть.</summary>
     private const int FewPrograms = 5;
-    private const double RowHeight = 40, AroundRows = 366, LeastDetails = 100;
+    private const double RowHeight = 40, AroundRows = 366, SafeRow = 48, LeastDetails = 100;
     private double _height = 640;
 
     /// <summary>Высота окна: от неё зависит, хватит ли места подробностям программы.</summary>
@@ -153,7 +163,7 @@ public sealed class MainViewModel : ViewModelBase
     public bool HasLink => _demo || _connected;
     public bool HasFewPrograms => Programs.Count > 0 && !HasManyPrograms;
     public bool HasManyPrograms => Programs.Count > FewPrograms
-        || Programs.Count > 0 && _height - AroundRows - Programs.Count * RowHeight < LeastDetails;
+        || Programs.Count > 0 && _height - AroundRows - (Safe.IsVisible ? SafeRow : 0) - Programs.Count * RowHeight < LeastDetails;
 
     /// <summary>Имя программы кончается на «off», поэтому рядом с ним всегда написано, работает ли охрана.</summary>
     public string State
@@ -198,7 +208,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public string HeadName => $"{Loc.T("AppName")}, {StateText}. {HeadTip}";
 
-    public string TrayText => $"{Loc.T("AppName")}: {(HasPending && State != "Pending" ? Loc.T("State_Pending") + ", " + StateText : StateText)}";
+    public string TrayText => $"{Loc.T("AppName")}: {(HasPending && State != "Pending" ? Loc.T("State_Pending") + ", " + StateText : StateText)}" + (Safe.TrayText is { Length: > 0 } safe ? ". " + safe : "");
 
     public string GuardTitle => !HasLink ? Loc.T("Guard_NoLink")
         : Programs.Count == 0 ? Loc.T("Guard_Empty")
@@ -384,6 +394,7 @@ public sealed class MainViewModel : ViewModelBase
     public bool CanSetPin => HasLink;
     public bool CanMakeKey => HasLink && _access.HasPin;
     public bool HasPin => _access.HasPin;
+    public bool HasKey => _access.HasRecoveryKey;
     public string PinButton => Loc.T(_access.HasPin ? "Settings_PinChange" : "Settings_PinCreate");
     public string KeyNote => Loc.T(_access.HasRecoveryKey ? "Settings_KeyYes" : "Settings_KeyNo");
     public string KeyButton => Loc.T(_access.HasRecoveryKey ? "Settings_KeyNew" : "Settings_KeyCreate");

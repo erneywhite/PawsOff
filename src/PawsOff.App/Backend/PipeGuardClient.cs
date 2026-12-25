@@ -16,6 +16,9 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     private readonly ConcurrentDictionary<int, TaskCompletionSource<GuardActionResult>> _pending = new();
     private readonly PinClient _pin = new(PinServer.NameFor(pipeName), requireSystemServer);
     private volatile PipeClient? _client;
+
+    public ISafeClient Safe => _pin;
+
     private int _requestId;
 
     public event Action<bool>? ConnectionChanged;

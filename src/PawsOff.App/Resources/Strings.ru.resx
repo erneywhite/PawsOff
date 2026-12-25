@@ -705,4 +705,98 @@
   <data name="Toast_RowPinLocked" xml:space="preserve"><value>Три неверных PIN подряд</value></data>
   <data name="Toast_RowWrongKey" xml:space="preserve"><value>Неверный ключ в аварийной команде</value></data>
   <data name="Settings_DecoysTaken" xml:space="preserve"><value>Сейчас ни одна не стоит: их места заняты. Проверю снова после перезагрузки.</value></data>
+  <data name="Safe_Name" xml:space="preserve"><value>Сейф</value></data>
+  <data name="Safe_Folder" xml:space="preserve"><value>Сейф</value></data>
+  <data name="Safe_PlaceName" xml:space="preserve"><value>Файлы сейфа Pawsoff</value></data>
+  <data name="Safe_None" xml:space="preserve"><value>Зашифрованная папка, которую открываешь только ты</value></data>
+  <data name="Safe_Create" xml:space="preserve"><value>Создать</value></data>
+  <data name="Safe_Open" xml:space="preserve"><value>Открыть</value></data>
+  <data name="Safe_Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Safe_Show" xml:space="preserve"><value>Показать папку</value></data>
+  <data name="Safe_More" xml:space="preserve"><value>Ещё 15 мин</value></data>
+  <data name="Safe_Closed" xml:space="preserve"><value>закрыт</value></data>
+  <data name="Safe_Closing" xml:space="preserve"><value>закрывается</value></data>
+  <data name="Safe_ClosingBusy" xml:space="preserve"><value>закрывается, жду, пока допишет {0}</value></data>
+  <data name="Safe_Until" xml:space="preserve"><value>открыт до {0}, ещё {1} мин</value></data>
+  <data name="Safe_UntilLock" xml:space="preserve"><value>открыт до блокировки экрана</value></data>
+  <data name="Safe_Error" xml:space="preserve"><value>не работает</value></data>
+  <data name="Safe_PlaceNote" xml:space="preserve"><value>Зашифрованные файлы лежат в {0}</value></data>
+  <data name="Safe_OtherKey" xml:space="preserve"><value>К сейфу подходит прежний ключ восстановления. Создай новый в строке «Ключ восстановления», и дальше сейф будет открываться им.</value></data>
+  <data name="Safe_Forget" xml:space="preserve"><value>Убрать</value></data>
+  <data name="Safe_Programs" xml:space="preserve"><value>Программы, которым открыт сейф</value></data>
+  <data name="Safe_ProgramsNote" xml:space="preserve"><value>Проводник заходит в открытый сейф всегда, остальные только из этого списка</value></data>
+  <data name="Safe_Add" xml:space="preserve"><value>Добавить</value></data>
+  <data name="Safe_Remove" xml:space="preserve"><value>Убрать</value></data>
+  <data name="Safe_ProgramRemove" xml:space="preserve"><value>Убрать {0} из списка сейфа</value></data>
+  <data name="Safe_ProgramFilter" xml:space="preserve"><value>Программы</value></data>
+  <data name="Safe_OtherFolder" xml:space="preserve"><value>Другая папка</value></data>
+  <data name="Safe_Working" xml:space="preserve"><value>Минуту…</value></data>
+  <data name="Safe_Time15" xml:space="preserve"><value>15 мин</value></data>
+  <data name="Safe_Time60" xml:space="preserve"><value>1 час</value></data>
+  <data name="Safe_TimeLock" xml:space="preserve"><value>До блокировки</value></data>
+  <data name="SafeNew_Title" xml:space="preserve"><value>Создать сейф</value></data>
+  <data name="SafeNew_Note" xml:space="preserve"><value>Всё, что ты положишь в сейф, я зашифрую. Открывается он по PIN, и видят его только Проводник и программы, которым разрешишь ты.</value></data>
+  <data name="SafeNew_Where" xml:space="preserve"><value>Где хранить зашифрованные файлы</value></data>
+  <data name="SafeNew_WhereNote" xml:space="preserve"><value>Сам сейф появится в {0}. Диск нужен внутренний, с NTFS, а папка облака вроде OneDrive не подойдёт.</value></data>
+  <data name="SafeNew_KeyNote" xml:space="preserve"><value>Если сломается Windows и потеряется этот ключ, файлы не вернёт никто, я тоже. Храни ключ не на этом компьютере.</value></data>
+  <data name="SafeNew_Turn" xml:space="preserve"><value>У меня уже есть сейф</value></data>
+  <data name="SafeOld_Title" xml:space="preserve"><value>Вернуть сейф</value></data>
+  <data name="SafeOld_Note" xml:space="preserve"><value>Покажи папку с зашифрованными файлами сейфа и введи ключ восстановления, с которым он работал.</value></data>
+  <data name="SafeOld_NoteFound" xml:space="preserve"><value>Нашёл на этом компьютере сейф. Введи ключ восстановления, с которым он работал, и я его открою.</value></data>
+  <data name="SafeOld_NoteFixed" xml:space="preserve"><value>Windows не отдала мне ключ от сейфа: такое бывает после её сброса или восстановления. Введи ключ восстановления, и я открою сейф им.</value></data>
+  <data name="SafeOld_Where" xml:space="preserve"><value>Где лежат зашифрованные файлы</value></data>
+  <data name="SafeOld_NoFolder" xml:space="preserve"><value>папка не выбрана</value></data>
+  <data name="SafeOld_KeyNote" xml:space="preserve"><value>Если после переустановки ключ у тебя новый, здесь нужен прежний.</value></data>
+  <data name="SafeOld_Button" xml:space="preserve"><value>Вернуть</value></data>
+  <data name="SafeOld_Turn" xml:space="preserve"><value>Создать новый</value></data>
+  <data name="Pin_SafeTitle" xml:space="preserve"><value>Открыть сейф</value></data>
+  <data name="Pin_SafeNote" xml:space="preserve"><value>Закрою раньше, если экран заблокируется или компьютер уснёт.</value></data>
+  <data name="Pin_SafeButton" xml:space="preserve"><value>Открыть</value></data>
+  <data name="Pin_SafeTime" xml:space="preserve"><value>На сколько</value></data>
+  <data name="Pin_SafeProgramTitle" xml:space="preserve"><value>Пускать {0} в сейф?</value></data>
+  <data name="Pin_SafeProgramNote" xml:space="preserve"><value>Пока сейф открыт, эта программа сможет читать и менять в нём всё.</value></data>
+  <data name="Pin_SafeProgramButton" xml:space="preserve"><value>Пускать</value></data>
+  <data name="Pin_SafeForgetTitle" xml:space="preserve"><value>Убрать сейф?</value></data>
+  <data name="Pin_SafeForgetNote" xml:space="preserve"><value>Файлы останутся зашифрованными в {0}. Если они нужны в обычном виде, сначала скопируй их из открытого сейфа. Вернуть сейф потом можно этим же ключом, без него файлы не откроет никто.</value></data>
+  <data name="Pin_SafeForgetButton" xml:space="preserve"><value>Убрать</value></data>
+  <data name="Tray_SafeCreate" xml:space="preserve"><value>Создать сейф…</value></data>
+  <data name="Tray_SafeOpen" xml:space="preserve"><value>Открыть сейф…</value></data>
+  <data name="Tray_SafeClose" xml:space="preserve"><value>Закрыть сейф, открыт до {0}</value></data>
+  <data name="Tray_SafeCloseNow" xml:space="preserve"><value>Закрыть сейф</value></data>
+  <data name="Tray_SafeUntil" xml:space="preserve"><value>Сейф открыт до {0}</value></data>
+  <data name="Tray_SafeIsOpen" xml:space="preserve"><value>Сейф открыт</value></data>
+  <data name="Toast_SafeKnock" xml:space="preserve"><value>Сейф закрыт</value></data>
+  <data name="Toast_SafeKnockNote" xml:space="preserve"><value>Чтобы открыть, введи PIN. Сейф есть и в меню моего значка у часов.</value></data>
+  <data name="Toast_SafeOpen" xml:space="preserve"><value>Открыть сейф</value></data>
+  <data name="Toast_SafeSoon" xml:space="preserve"><value>Сейф закроется в {0}</value></data>
+  <data name="Toast_SafeSoonNote" xml:space="preserve"><value>Сохрани файлы сейчас: потом записать в сейф не получится.</value></data>
+  <data name="Toast_SafeMore" xml:space="preserve"><value>Ещё 15 минут</value></data>
+  <data name="Toast_SafeNow" xml:space="preserve"><value>Закрыть сейчас</value></data>
+  <data name="Toast_SafeLeft" xml:space="preserve"><value>Сейф закрылся, а в нём правили файлы</value></data>
+  <data name="Toast_SafeLeftNote" xml:space="preserve"><value>Проверь, всё ли сохранилось: открой сейф и сохрани их ещё раз.</value></data>
+  <data name="Toast_SafeFailed" xml:space="preserve"><value>Сейф не работает</value></data>
+  <data name="Toast_SafeFailedNote" xml:space="preserve"><value>Файлы сейфа остаются зашифрованными.</value></data>
+  <data name="Toast_SafeProgram" xml:space="preserve"><value>Программа просится в сейф</value></data>
+  <data name="Toast_SafeProgramNote" xml:space="preserve"><value>Её нет в списке сейфа, поэтому я не пустил. Если это ты открываешь ею файл, разреши.</value></data>
+  <data name="Toast_SafeRunnerNote" xml:space="preserve"><value>Такие программы выполняют чужие команды, поэтому в сейф я их не пускаю никогда.</value></data>
+  <data name="Toast_SafeUnsigned" xml:space="preserve"><value>Подписи у неё нет.</value></data>
+  <data name="Toast_SafeAllow" xml:space="preserve"><value>Пускать в сейф</value></data>
+  <data name="SafeProblem_NoSafe" xml:space="preserve"><value>Сейфа уже нет.</value></data>
+  <data name="SafeProblem_SafeAlready" xml:space="preserve"><value>Сейф уже есть, а держу я только один.</value></data>
+  <data name="SafeProblem_SafeNotYours" xml:space="preserve"><value>Этот сейф создан в другой учётной записи Windows.</value></data>
+  <data name="SafeProblem_SafeWrongPhrase" xml:space="preserve"><value>Ключ восстановления не подошёл. Нужны все 7 групп.</value></data>
+  <data name="SafeProblem_SafeBadPlace" xml:space="preserve"><value>Здесь сейф держать нельзя: место занято, системное или уже под охраной. Выбери другую папку.</value></data>
+  <data name="SafeProblem_SafeCloud" xml:space="preserve"><value>Эту папку синхронизирует облако, и оно испортит сейф. Выбери другую.</value></data>
+  <data name="SafeProblem_SafeNotEmpty" xml:space="preserve"><value>Здесь уже есть файлы. Выбери другую папку.</value></data>
+  <data name="SafeProblem_SafeNotSafe" xml:space="preserve"><value>В этой папке сейфа нет.</value></data>
+  <data name="SafeProblem_SafeDamaged" xml:space="preserve"><value>Служебные файлы сейфа повреждены, и я не могу его открыть.</value></data>
+  <data name="SafeProblem_SafeNeedPhrase" xml:space="preserve"><value>Нужен ключ восстановления.</value></data>
+  <data name="SafeProblem_SafeBusy" xml:space="preserve"><value>Файлы сейфа ещё открыты. Закрой их и попробуй снова.</value></data>
+  <data name="SafeProblem_SafeLimit" xml:space="preserve"><value>Без PIN дольше не продлеваю.</value></data>
+  <data name="SafeProblem_SafeRunner" xml:space="preserve"><value>Эта программа выполняет чужие команды. Пустить её в сейф значит пустить кого угодно.</value></data>
+  <data name="SafeProblem_SafeUnsigned" xml:space="preserve"><value>У программы нет подписи, и её файл может подменить любая другая. Поставь её в Program Files, тогда пущу.</value></data>
+  <data name="SafeProblem_BadDisk" xml:space="preserve"><value>Диск съёмный или не NTFS, сейф на нём держать нельзя.</value></data>
+  <data name="SafeProblem_NoData" xml:space="preserve"><value>Не вижу папку с файлами сейфа. Если она на отключённом диске, подключи его, и я продолжу сам.</value></data>
+  <data name="SafeProblem_Unknown" xml:space="preserve"><value>Не получилось. Попробуй ещё раз.</value></data>
+  <data name="Safe_PickFolder" xml:space="preserve"><value>Выбрать папку</value></data>
 </root>

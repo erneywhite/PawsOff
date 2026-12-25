@@ -41,7 +41,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     /// <summary>Кого пускать. Том читает это без блокировок: под ними мы сами ждём том.</summary>
     private sealed record Door(string Sid, int Session, IReadOnlyDictionary<string, ProgramIdentity> Programs);
 
-    private readonly string _file, _copies, _mount, _badge;
+    private readonly string _file, _copies, _mount;
     private readonly Func<byte[], bool> _isCurrentPhrase;
     private readonly Func<IEnumerable<string>> _taken;
     private readonly Action<string> _log;
@@ -75,7 +75,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     public SafeKeeper(string data, string mounts, Func<byte[], bool> isCurrentPhrase, Func<IEnumerable<string>> taken, Action<string> log, TimeProvider? time = null)
     {
         (_file, _copies) = (Path.Combine(data, "safe.json"), Path.Combine(data, "safe"));
-        (_mount, _badge) = (Path.Combine(mounts, Id), Path.Combine(mounts, "folder.ini"));
+        _mount = Path.Combine(mounts, Id);
         (_isCurrentPhrase, _taken, _log, _time) = (isCurrentPhrase, taken, log, time ?? TimeProvider.System);
     }
 
@@ -309,6 +309,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 throw new DirectoryNotFoundException(s.Place);
             WinFspGuard.EnsureDriver();
             SystemFolders.EnsureReadable(Path.GetDirectoryName(_mount)!);
+            Draw();
             _hold = SystemFolders.HoldLink(s.Place);
             if (s.Released)
             {
@@ -364,16 +365,27 @@ public sealed class SafeKeeper : ISafe, IDisposable
     {
         lock (_gate)
         {
-            if (_host is not { } host || names.Count == 0 || host.NotifyBegin(1000) < 0)
+            if (_host is not { } host || host.NotifyBegin(1000) < 0)
                 return;
             try
             {
-                host.Notify([.. names.Select(n => new Fsp.Interop.NotifyInfo
+                Fsp.Interop.NotifyInfo Tell(string name, bool folder, bool added) => new()
                 {
-                    FileName = "\\" + n.Name,
-                    Action = appeared ? Fsp.Interop.NotifyAction.Added : Fsp.Interop.NotifyAction.Removed,
-                    Filter = n.Folder ? Fsp.Interop.NotifyFilter.ChangeDirName : Fsp.Interop.NotifyFilter.ChangeFileName,
-                })]);
+                    FileName = "\\" + name,
+                    Action = added ? Fsp.Interop.NotifyAction.Added : Fsp.Interop.NotifyAction.Removed,
+                    Filter = folder ? Fsp.Interop.NotifyFilter.ChangeDirName : Fsp.Interop.NotifyFilter.ChangeFileName,
+                };
+                host.Notify(
+                [
+                    .. names.Select(n => Tell(n.Name, n.Folder, appeared)),
+                    .. _signs.Closed.Keys.Except(_signs.Open.Keys).Select(n => Tell(n, false, !appeared)),
+                    // Имя прежнее, а содержимое другое: без этого Windows отдавала бы старое из своего кэша.
+                    new()
+                    {
+                        FileName = "\\" + SafeSigns.Icon, Action = Fsp.Interop.NotifyAction.Modified,
+                        Filter = Fsp.Interop.NotifyFilter.ChangeLastWrite | Fsp.Interop.NotifyFilter.ChangeSize,
+                    },
+                ]);
             }
             finally
             {
@@ -405,12 +417,26 @@ public sealed class SafeKeeper : ISafe, IDisposable
         (_link, _host, _volume, _hold, _until) = (null, null, null, null, null);
     }
 
-    private static readonly IReadOnlyDictionary<string, string> NoSigns = new Dictionary<string, string>();
-    private volatile IReadOnlyDictionary<string, string>? _signs;
+    private volatile SafeSigns _signs = new();
+    private bool _drawn;
 
-    // Значок рисует охрана, и готов он чуть позже нас.
-    private IReadOnlyDictionary<string, string> Signs(SafeState state) =>
-        _signs ?? (File.Exists(_badge) ? _signs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["desktop.ini"] = _badge } : NoSigns);
+    private IReadOnlyDictionary<string, string> Signs(SafeState state) => state == SafeState.Open ? _signs.Open : _signs.Closed;
+
+    // Под _gate. Без значка и ярлыка сейф обойдётся: его открывают и из меню у часов.
+    private void Draw()
+    {
+        if (_drawn)
+            return;
+        try
+        {
+            _signs = SafeSigns.Create(Path.GetDirectoryName(_mount)!, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "PawsOff.App.exe")));
+            _drawn = true;
+        }
+        catch (Exception ex)
+        {
+            _log("значок сейфа не нарисован: " + ex.Message);
+        }
+    }
 
     public string? Open(SafeOwner owner, TimeSpan? time)
     {

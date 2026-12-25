@@ -10,15 +10,17 @@ internal static class FolderBadge
 {
     private static readonly int[] Sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 
+    /// <param name="mark">Что рисовать в углу.</param>
+    /// <param name="name">Имя файлов в папке.</param>
     /// <returns>Путь к desktop.ini, который том отдаёт как свой.</returns>
-    public static string Create(string directory)
+    public static string Create(string directory, string mark = "PawsOff.Badge.ico", string name = "folder")
     {
-        var icon = Path.Combine(directory, "folder.ico");
+        var icon = Path.Combine(directory, name + ".ico");
         var folder = Path.Combine(Environment.SystemDirectory, "imageres.dll");
-        var badge = Path.Combine(AppContext.BaseDirectory, "PawsOff.Badge.ico");
+        var badge = Path.Combine(AppContext.BaseDirectory, mark);
         // Номер -3 в imageres.dll это обычная закрытая папка.
         Replace(icon, Ico([.. Sizes.Select(s => Blend(Pixels(folder, -3, s), Pixels(badge, 0, s)))]));
-        var ini = Path.Combine(directory, "folder.ini");
+        var ini = Path.Combine(directory, name + ".ini");
         Replace(ini, [0xFF, 0xFE, .. System.Text.Encoding.Unicode.GetBytes($"[.ShellClassInfo]\r\nIconResource={icon},0\r\n")]);
         return ini;
     }

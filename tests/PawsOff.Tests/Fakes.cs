@@ -23,7 +23,22 @@ internal sealed class TempFolder : IDisposable
 
     public string File(string name) => System.IO.Path.Combine(Path, name);
 
-    public void Dispose() => Directory.Delete(Path, recursive: true);
+    // Антивирус дочитывает только что запущенный exe и мешает его удалить.
+    public void Dispose()
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                Directory.Delete(Path, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (i < 20 && ex is (IOException or UnauthorizedAccessException))
+            {
+                Thread.Sleep(100);
+            }
+        }
+    }
 }
 
 internal static class Samples

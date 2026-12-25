@@ -19,7 +19,7 @@ public sealed record PinRequest(string Id, string Name, IReadOnlyList<KnownModul
 /// <summary>PIN: придумать, сменить, выйти из программы, перестать сторожить; и показ ключа восстановления. Проверяет всё служба.</summary>
 public partial class PinWindow : Window
 {
-    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys }
+    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys, Safe, SafeProgram, SafeForget }
 
     private const int MaxNames = 4;
 
@@ -29,6 +29,7 @@ public partial class PinWindow : Window
     private readonly Purpose _purpose;
     private readonly IReadOnlyList<SkipItem> _skip;
     private readonly PinRequest? _plugins;
+    private readonly string _program;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private Page _page;
     private DateTime _lockedUntil;
@@ -38,10 +39,15 @@ public partial class PinWindow : Window
     /// <summary>Служба выполнила то, ради чего окно открывали.</summary>
     public bool Done { get; private set; }
 
+    /// <summary>Ключ этой Windows к сейфу не подошёл, нужен ключ восстановления.</summary>
+    public bool NeedsKey { get; private set; }
+
     /// <param name="skip">С каких программ снять охрану, для <see cref="Purpose.Skip"/>.</param>
     /// <param name="plugins">Для <see cref="Purpose.Trust"/>.</param>
-    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null)
+    /// <param name="subject">Путь к программе для <see cref="Purpose.SafeProgram"/>, к файлам сейфа для <see cref="Purpose.SafeForget"/>.</param>
+    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "")
     {
+        _program = subject;
         _plugins = plugins;
         _skip = skip ?? [];
         _client = client;
@@ -75,12 +81,29 @@ public partial class PinWindow : Window
             Note.Text = string.Join('\n', files) + "\n\n" + Loc.F(plugins.Plugins.Count == 1 ? "Pin_TrustNote" : "Pin_TrustNoteMany", plugins.Name);
         }
 
+        if (purpose == Purpose.SafeProgram)
+        {
+            Heading.Text = Loc.F("Pin_SafeProgramTitle", EventText.Visible(EventText.FileName(subject)));
+            Note.Text = EventText.Visible(subject) + "\n\n" + Loc.T("Pin_SafeProgramNote");
+        }
+        else if (purpose == Purpose.SafeForget)
+        {
+            Note.Text = Loc.F("Pin_SafeForgetNote", subject);
+        }
+        else if (purpose == Purpose.Safe)
+        {
+            Time.ItemsSource = new LanguageOption[] { new("15", Loc.T("Safe_Time15")), new("60", Loc.T("Safe_Time60")), new("", Loc.T("Safe_TimeLock")) };
+            Time.SelectedIndex = 0;
+            TimePanel.Visibility = Visibility.Visible;
+        }
+
         OldLabel.Text = Loc.T(purpose == Purpose.Change ? "Pin_Old" : "Pin_Pin");
         Ok.Content = Loc.T(text + "Button");
         No.Content = Loc.T("Pin_Cancel");
         OldPanel.Visibility = Show(purpose != Purpose.Create);
         NewPanel.Visibility = Show(purpose is Purpose.Create or Purpose.Change);
-        KeyPanel.Visibility = CommandPanel.Visibility = GroupPanel.Visibility = Told.Visibility = Visibility.Collapsed;
+        KeyPanel.Visibility = CommandPanel.Visibility = Told.Visibility = Visibility.Collapsed;
+        GroupPanel.Visibility = Show(purpose == Purpose.SafeForget);
         Loaded += (_, _) => (purpose == Purpose.Create ? New : Old).Focus();
         Closed += (_, _) => _timer.Stop();
     }
@@ -209,6 +232,12 @@ public partial class PinWindow : Window
             return;
         }
 
+        if (_purpose is Purpose.Safe or Purpose.SafeProgram or Purpose.SafeForget)
+        {
+            await SafeAsync();
+            return;
+        }
+
         if (_purpose is Purpose.Create or Purpose.Change)
         {
             if (!AccessGate.IsValidPin(New.Password))
@@ -252,6 +281,38 @@ public partial class PinWindow : Window
         {
             _key = key;
             ShowKey();
+            return;
+        }
+
+        Done = true;
+        Close();
+    }
+
+    private async Task SafeAsync()
+    {
+        var pin = Old.Password;
+        var result = _purpose switch
+        {
+            Purpose.Safe => await _client.Safe.OpenAsync(pin, int.TryParse(Time.SelectedValue as string, out var minutes) ? minutes : null),
+            Purpose.SafeProgram => await _client.Safe.AllowAsync(pin, _program),
+            _ => await _client.Safe.ForgetAsync(pin, Group.Text),
+        };
+        if (result.Pin.Outcome != PinOutcome.Ok)
+        {
+            Refuse(result.Pin);
+            return;
+        }
+
+        if (result.Problem is { } problem)
+        {
+            if (problem == SafeProblem.NeedPhrase)
+            {
+                NeedsKey = true;
+                Close();
+                return;
+            }
+
+            Fail(SafeText.Problem(problem), problem == SafeProblem.WrongPhrase ? Group : Old);
             return;
         }
 
@@ -314,7 +375,7 @@ public partial class PinWindow : Window
         var locked = left > TimeSpan.Zero;
         Old.IsEnabled = !locked;
         Ok.IsEnabled = !locked && !_busy;
-        Problem.Text = locked ? Loc.F("Pin_Locked", left.ToString(left.TotalHours >= 1 ? @"h\:mm\:ss" : @"mm\:ss")) : "";
+        Problem.Text = locked ? Loc.F("Pin_Locked", PinText.Time(left)) : "";
         if (!locked)
         {
             _timer.Stop();

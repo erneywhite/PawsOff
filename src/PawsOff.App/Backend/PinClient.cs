@@ -5,14 +5,16 @@ using PawsOff.Ipc;
 
 namespace PawsOff.App.Backend;
 
-/// <summary>Прямая связь со стражем: PIN и ключ идут только сюда, мимо службы.</summary>
-public sealed class PinClient(string pipeName, bool requireSystemServer) : IDisposable
+/// <summary>Прямая связь со стражем: PIN, ключ и всё о сейфе идут только сюда, мимо службы.</summary>
+public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafeClient, IDisposable
 {
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1), AnswerTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1), AnswerTimeout = TimeSpan.FromSeconds(15),
+        // Права на папку старого сейфа расставляются по одному файлу.
+        LongTimeout = TimeSpan.FromMinutes(10);
     private static readonly string GuardPath = Path.Combine(AppContext.BaseDirectory, "Guard", "PawsOff.Guard.exe");
 
     private readonly CancellationTokenSource _stop = new();
-    private readonly ConcurrentDictionary<int, TaskCompletionSource<PinResult>> _asked = new();
+    private readonly ConcurrentDictionary<int, TaskCompletionSource<IpcMessage?>> _asked = new();
     private volatile PipeClient? _client;
     private int _lastId;
 
@@ -20,6 +22,9 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : IDisp
 
     /// <summary>Служба просила снять охрану без PIN.</summary>
     public event Action? Alarmed;
+
+    public event Action<SafeInfo?>? Changed;
+    public event Action<SafeKnock>? Knocked;
 
     public void Start() => _ = Task.Run(RunAsync);
 
@@ -40,15 +45,24 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : IDisp
                 _client = client;
                 while (await client.ReadAsync(ct) is { } message)
                 {
-                    if (message is GuardAlarm)
+                    switch (message)
                     {
-                        Alarmed?.Invoke();
-                    }
-                    else if (message is PinAnswer answer)
-                    {
-                        AccessChanged?.Invoke(answer.Access);
-                        if (_asked.TryRemove(answer.RequestId, out var waiting))
-                            waiting.TrySetResult(answer.Result);
+                        case GuardAlarm:
+                            Alarmed?.Invoke();
+                            break;
+                        case PinAnswer answer:
+                            AccessChanged?.Invoke(answer.Access);
+                            Answer(answer.RequestId, answer);
+                            break;
+                        case SafeAnswer answer:
+                            Answer(answer.RequestId, answer);
+                            break;
+                        case SafeNow now:
+                            Changed?.Invoke(now.Safe);
+                            break;
+                        case SafeKnocked knocked:
+                            Knocked?.Invoke(knocked.Knock);
+                            break;
                     }
                 }
             }
@@ -57,12 +71,11 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : IDisp
                 // Стража нет или он перезапускается: пробуем снова.
             }
 
+            if (_client is not null)
+                Changed?.Invoke(null);
             _client = null;
             foreach (var id in _asked.Keys)
-            {
-                if (_asked.TryRemove(id, out var waiting))
-                    waiting.TrySetResult(new(PinOutcome.Unavailable));
-            }
+                Answer(id, null);
 
             try
             {
@@ -75,21 +88,43 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : IDisp
         }
     }
 
-    public async Task<PinResult> AskAsync(Func<int, IpcMessage> message)
+    private void Answer(int id, IpcMessage? message)
+    {
+        if (_asked.TryRemove(id, out var waiting))
+            waiting.TrySetResult(message);
+    }
+
+    public async Task<PinResult> AskAsync(Func<int, IpcMessage> message) =>
+        await SendAsync(message, AnswerTimeout) is PinAnswer answer ? answer.Result : new(PinOutcome.Unavailable);
+
+    private async Task<SafeResult> AskSafeAsync(Func<int, IpcMessage> message, TimeSpan? limit = null) =>
+        await SendAsync(message, limit ?? AnswerTimeout) is SafeAnswer answer ? new(answer.Pin, answer.Problem) : SafeResult.Unavailable;
+
+    public Task<SafeResult> CreateAsync(string pin, string key, string place, string view, bool old) =>
+        AskSafeAsync(id => new CreateSafe(id, pin, key, place, view, old), LongTimeout);
+    public Task<SafeResult> OpenAsync(string pin, int? minutes) => AskSafeAsync(id => new OpenSafe(id, pin, minutes));
+    public Task<SafeResult> ExtendAsync(int minutes) => AskSafeAsync(id => new ExtendSafe(id, minutes));
+    public Task<SafeResult> CloseAsync() => AskSafeAsync(id => new CloseSafe(id));
+    public Task<SafeResult> AllowAsync(string pin, string exe) => AskSafeAsync(id => new AllowInSafe(id, pin, exe));
+    public Task<SafeResult> ForbidAsync(string exe) => AskSafeAsync(id => new ForbidInSafe(id, exe));
+    public Task<SafeResult> ForgetAsync(string pin, string key) => AskSafeAsync(id => new ForgetSafe(id, pin, key), LongTimeout);
+
+    /// <returns>null, если ответа нет.</returns>
+    private async Task<IpcMessage?> SendAsync(Func<int, IpcMessage> message, TimeSpan limit)
     {
         if (_client is not { } client)
-            return new(PinOutcome.Unavailable);
+            return null;
         var id = Interlocked.Increment(ref _lastId);
-        var waiting = new TaskCompletionSource<PinResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiting = new TaskCompletionSource<IpcMessage?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _asked[id] = waiting;
         try
         {
             await client.SendAsync(message(id), _stop.Token);
-            return await waiting.Task.WaitAsync(AnswerTimeout, _stop.Token);
+            return await waiting.Task.WaitAsync(limit, _stop.Token);
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or OperationCanceledException or ObjectDisposedException)
         {
-            return new(PinOutcome.Unavailable);
+            return null;
         }
         finally
         {

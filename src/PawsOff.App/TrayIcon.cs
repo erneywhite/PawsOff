@@ -12,12 +12,21 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ContextMenuStrip _menu = new();
 
-    public TrayIcon(Action open, Action? demoEvent, Action exit)
+    /// <param name="safeText">Что предложить о сейфе; null, если нечего.</param>
+    public TrayIcon(Action open, Action? demoEvent, Action exit, Func<string?> safeText, Action safe)
     {
         // Когда Проводник перезапускается, он просит вернуть значки. Окну с полными правами Windows это
         // сообщение не отдаёт, если его не разрешить.
         ChangeWindowMessageFilter(RegisterWindowMessage("TaskbarCreated"), 1);
         _menu.Items.Add(Loc.T("Tray_Open"), null, (_, _) => open());
+        var safeItem = _menu.Items.Add("", null, (_, _) => safe());
+        // Надпись зависит от времени закрытия, поэтому пишем её, когда меню открывают.
+        _menu.Opening += (_, _) =>
+        {
+            var text = safeText();
+            safeItem.Text = text;
+            safeItem.Available = text is not null;
+        };
         if (demoEvent is not null)
             _menu.Items.Add(Loc.T("Tray_DemoEvent"), null, (_, _) => demoEvent());
         _menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => exit());
@@ -36,7 +45,8 @@ public sealed class TrayIcon : IDisposable
     public void SetState(bool alert, bool down, string text)
     {
         _icon.Icon = alert ? _alert : down ? _down : _calm;
-        _icon.Text = text;
+        // Длиннее Windows не покажет, а .NET на этом падает.
+        _icon.Text = text.Length > 127 ? text[..127] : text;
     }
 
     private static Icon Load(string name)
