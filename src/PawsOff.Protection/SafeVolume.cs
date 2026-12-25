@@ -47,6 +47,12 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     /// </summary>
     public static readonly TimeSpan IdleRead = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Документ открыт в программе, но в него давно ничего не пишут: экран заблокировали и ушли. Дольше ключ в памяти не
+    /// держим. Программа файла не теряет: откроют сейф снова, и она сможет сохранить.
+    /// </summary>
+    public TimeSpan IdleWrite { get; init; } = TimeSpan.FromMinutes(10);
+
     // Копирование многих мелких файлов: между двумя файлами у программы ничего не открыто.
     private static readonly TimeSpan JustWrote = TimeSpan.FromSeconds(3);
 
@@ -71,6 +77,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     // Кто и когда закрыл файл, в который писал.
     private readonly Dictionary<int, long> _writers = [];
     private bool _hadTenants;
+    private long _lockedAt;
     private long _lateAt;
     private SafeStore? _store;
     // Когда в последний раз трогали файл, который программа уже закрыла.
@@ -88,6 +95,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         public SafeFileHandle? Handle;
         // Записано, но, возможно, ещё не на диске.
         public volatile bool Dirty;
+        // Когда в последний раз писали. На файл, а не на открывшего: кэш Windows пишет от имени любого из них.
+        public long WroteAt;
         // Создан только что: время изменения у него на диске и так свежее.
         public bool Fresh;
         // Дату назначили явно: Windows перестаёт обновлять её при записи через этот описатель.
@@ -219,7 +228,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             if (_state != SafeState.Open)
                 return;
             _state = SafeState.Closing;
-            var now = Environment.TickCount64;
+            var now = _lockedAt = Environment.TickCount64;
             // Не откроет в эти секунды ничего нового, значит, закончил.
             foreach (var (pid, at) in _writers.Where(w => now - w.Value < JustWrote.TotalMilliseconds))
                 _tenants[pid] = at + (long)(JustWrote - TenantGrace).TotalMilliseconds;
@@ -243,14 +252,14 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             var now = Environment.TickCount64;
             foreach (var pid in _tenants.Keys.ToArray())
             {
-                if (_opened.Any(o => o.Pid == pid && o is { Released: false, Write: true, IsFolder: false }))
+                if (_opened.Any(o => o.Pid == pid && Writes(o, now)))
                     _tenants[pid] = now;
                 else if (now - _tenants[pid] >= (grace ?? TenantGrace).TotalMilliseconds)
                     _tenants.Remove(pid);
             }
 
             // Кто читает, тот дочитывает.
-            if (_tenants.Count > 0 || _opened.Any(o => o is { Released: false, IsFolder: false } && (o.Write || now - Interlocked.Read(ref o.ReadAt) < IdleRead.TotalMilliseconds)))
+            if (_tenants.Count > 0 || _opened.Any(o => o is { Released: false, IsFolder: false } && (Writes(o, now) || now - Interlocked.Read(ref o.ReadAt) < IdleRead.TotalMilliseconds)))
                 return _state;
             if (_opened.Any(o => !o.IsFolder) && now - Interlocked.Read(ref _cacheAt) < CacheGrace.TotalMilliseconds)
                 return _state;
@@ -264,12 +273,17 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         }
     }
 
+    private bool Writes(Opened o, long now) => o is { Released: false, Write: true, IsFolder: false }
+        && now - Math.Max(_lockedAt, Interlocked.Read(ref o.Live!.WroteAt)) < IdleWrite.TotalMilliseconds;
+
     // Под _gate. Сначала состояние: иначе чтение из кэша успело бы открыть файл, который мы уже закрыли.
     private void Shut()
     {
         _state = SafeState.Closed;
         // Кого оборвали на записи, тому конец нулями не дописываем: файл выглядел бы целым.
         var cut = _opened.Where(o => o is { Released: false, Write: true, IsFolder: false }).Select(o => o.Live).ToHashSet();
+        // Обещанный размер могли и не дописать: пусть проверка посмотрит.
+        _lost |= cut.Any(l => l!.Dirty);
         foreach (var live in _lives.Values)
             Release(live, whole: !cut.Contains(live));
         _store?.Dispose();
@@ -738,6 +752,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     // осталась бы незамеченной. Поэтому ставим его сами, до первой записи.
     private static void Soil(Live live)
     {
+        Interlocked.Exchange(ref live.WroteAt, Environment.TickCount64);
         if (live.Dirty)
             return;
         if (!live.Fresh && live.Handle is { IsClosed: false } handle)
