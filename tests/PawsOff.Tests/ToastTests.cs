@@ -4,6 +4,7 @@ using PawsOff.Core;
 
 namespace PawsOff.Tests;
 
+[Collection("Loc")]
 public class ToastTests
 {
     private const string Chrome = @"C:\Program Files\Chrome\chrome.exe", Steam = @"C:\Steam\steam.exe";

@@ -7,6 +7,7 @@ using PawsOff.Protection;
 namespace PawsOff.Tests;
 
 /// <summary>Браузеры, которых нет в каталоге, узнаём по движку.</summary>
+[Collection("Loc")]
 public sealed class BrowserForkTests
 {
     private const string Local = FakeProfile.Local, Roaming = FakeProfile.Roaming, Programs = @"C:\Program Files";

@@ -32,6 +32,7 @@ internal sealed class SafeClient : ISafeClient
     public Task<SafeResult> ForgetAsync(string pin, string key) => Do("forget");
 }
 
+[Collection("Loc")]
 public class SafeToastTests
 {
     private static readonly DateTimeOffset Start = Samples.Start;
@@ -258,6 +259,7 @@ public class SafeToastTests
     }
 }
 
+[Collection("Loc")]
 public class SafeViewTests
 {
     private DateTimeOffset _now = Samples.Start;

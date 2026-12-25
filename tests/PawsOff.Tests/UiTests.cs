@@ -16,6 +16,7 @@ using PawsOff.Service;
 
 namespace PawsOff.Tests;
 
+[Collection("Loc")]
 public class ResourceTests
 {
     private static Dictionary<string, string> Strings(CultureInfo culture) =>
@@ -76,6 +77,7 @@ public class ServiceOptionsTests
 /// Окна создаются и раскладываются без показа на экране: так ловятся ошибки разметки и ресурсов.
 /// С переменной PAWSOFF_RENDER=папка тест сохраняет их картинки.
 /// </summary>
+[Collection("Loc")]
 public class WindowTests
 {
     [Fact]
@@ -1010,6 +1012,7 @@ public class AlertRowsTests
     }
 }
 
+[Collection("Loc")]
 public class JournalTextTests
 {
     private static readonly PawsOff.App.ViewModels.EventText Text = new(_ => null);

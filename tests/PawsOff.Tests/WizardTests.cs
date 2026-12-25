@@ -5,6 +5,7 @@ using PawsOff.Core.Catalog;
 
 namespace PawsOff.Tests;
 
+[Collection("Loc")]
 public sealed class WizardTests
 {
     private const string Usual = @"C:\Users\demo\AppData\Roaming\Telegram Desktop\tdata";

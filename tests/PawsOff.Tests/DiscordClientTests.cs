@@ -5,6 +5,7 @@ using PawsOff.Core.Catalog;
 
 namespace PawsOff.Tests;
 
+[Collection("Loc")]
 public sealed class DiscordClientTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("pawsoff-").FullName;
