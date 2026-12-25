@@ -90,6 +90,8 @@ public interface ISafe
     string? Open(SafeOwner owner, TimeSpan? time);
     string? Extend(TimeSpan more);
     void Close(string why);
+    /// <summary>На каком языке подписать сейф этого человека в Проводнике.</summary>
+    void Speak(string sid, bool russian);
     /// <summary>Перечитать все файлы. Ответ сразу, ход и итог в <see cref="Info"/>.</summary>
     string? CheckAll();
     void StopCheck();

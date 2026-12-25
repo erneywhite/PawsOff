@@ -11,9 +11,17 @@ public static class Loc
 
     public static CultureInfo Culture { get; private set; } = CultureInfo.CurrentUICulture;
 
+    /// <summary>Язык, на котором человек видит Windows. Сменить его можно только новым входом, и окно тогда запускается заново.</summary>
+    public static CultureInfo Windows { get; } = CultureInfo.CurrentUICulture;
+
+    public static bool IsWindowsRussian => Windows.TwoLetterISOLanguageName == "ru";
+
+    /// <summary>То, что видно в Проводнике, а не в наших окнах: на языке Windows, что бы ни стояло в настройках.</summary>
+    public static string Shell(string key) => Resources.GetString(key, Windows) ?? key;
+
     /// <param name="language">"ru", "en" или "auto" — как в Windows.</param>
     public static void Use(string language) =>
-        Culture = language is "ru" or "en" ? CultureInfo.GetCultureInfo(language) : CultureInfo.InstalledUICulture;
+        Culture = language is "ru" or "en" ? CultureInfo.GetCultureInfo(language) : Windows;
 
     public static string T(string key) => Resources.GetString(key, Culture) ?? key;
 

@@ -142,6 +142,7 @@ public sealed class SafeKeeperTests : IDisposable
             Did("close");
         }
 
+        public void Speak(string sid, bool russian) => Did("speak " + russian);
         public string? CheckAll() => Did("check");
         public void StopCheck() => Did("stop");
         public string? Allow(SafeOwner owner, string exe) => Did("allow " + exe);

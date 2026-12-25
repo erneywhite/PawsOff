@@ -9,6 +9,9 @@ public static class Explorer
 {
     public static bool OpenFolder(string path) => Run($"\"{Clean(path)}\"");
 
+    /// <summary>Открыть сейф по его пункту в левой панели: окно подписано так же, как пункт.</summary>
+    public static bool OpenSafe() => Run($"shell:::{SidebarLink.Id}");
+
     /// <summary>Только показать файл: сам он не запускается.</summary>
     public static bool Select(string path) => Run($"/select,\"{Clean(path)}\"");
 

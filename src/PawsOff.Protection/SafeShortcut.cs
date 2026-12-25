@@ -13,7 +13,35 @@ internal static class SafeShortcut
 {
     private const uint ReadData = 1, WriteData = 2;
 
-    public static string PathFor(string view) => view + ".lnk";
+    private const string Ru = "Сейф", En = "Safe";
+
+    /// <summary>
+    /// Как сейф подписан: на языке Windows, а сама папка остаётся с тем именем, с которым её создали, иначе у программ
+    /// перестали бы открываться недавние файлы. Имя с номером («Сейф 2») сохраняет номер.
+    /// </summary>
+    /// <param name="russian">null: язык ещё не знаем, как назвали папку.</param>
+    public static string NameFor(string view, bool? russian)
+    {
+        var name = Path.GetFileName(view);
+        var known = name.StartsWith(Ru, StringComparison.OrdinalIgnoreCase) || name.StartsWith(En, StringComparison.OrdinalIgnoreCase);
+        return russian is { } ru && known ? (ru ? Ru : En) + name[Ru.Length..] : name;
+    }
+
+    public static string PathFor(string view, bool? russian = null) => Path.Combine(Path.GetDirectoryName(view)!, NameFor(view, russian) + ".lnk");
+
+    /// <summary>Куда положить. На нужном имени лежит что-то своё у человека, тогда подписываем, как папку.</summary>
+    public static string Choose(string view, bool? russian, string owner = "SY") =>
+        PathFor(view, russian) is var path && (Native.GetFileAttributes(path) == Native.InvalidAttributes || IsOurs(path, owner)) ? path : PathFor(view);
+
+    /// <summary>Убрать наши ярлыки на всех языках, кроме этого.</summary>
+    public static void RemoveOthers(string view, string? except = null, string owner = "SY")
+    {
+        foreach (var path in new[] { PathFor(view), PathFor(view, true), PathFor(view, false) }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!string.Equals(path, except, StringComparison.OrdinalIgnoreCase))
+                Remove(path, owner);
+        }
+    }
 
     /// <summary>Папку выше должен держать вызывающий.</summary>
     /// <param name="owner">Чей файл считаем своим. Не система бывает только в тестах.</param>

@@ -371,6 +371,8 @@ public partial class App : Application
         _pinWindow.Activate();
     }
 
+    private Action _checkLink = () => { };
+
     private void FollowSafe(bool demo)
     {
         var safe = _main!.Safe;
@@ -385,11 +387,12 @@ public partial class App : Application
             // Страж не отвечает: что с сейфом, не знаем, и ссылку не трогаем.
             if (safe.Info is { } info)
             {
-                link?.Sync(info.View, Loc.T("Safe_Folder"), safeIcon);
-                menu?.Sync(info.View is null ? null : Environment.ProcessPath, Loc.T("SafeMove_Menu"), safeIcon);
+                link?.Sync(info.View, Loc.Shell("Safe_Folder"), safeIcon);
+                menu?.Sync(info.View is null ? null : Environment.ProcessPath, Loc.Shell("SafeMove_Menu"), safeIcon);
             }
         }
 
+        _checkLink = CheckLink;
         var visits = new SafeVisits();
         _client!.Safe.Changed += info => Post(() =>
         {
@@ -559,8 +562,19 @@ public partial class App : Application
     private void ShowSafe(SafeViewModel safe)
     {
         // В демонстрации такой папки нет, и Проводник открыл бы другую.
-        if (_client is not LocalGuardClient && safe.Info?.View is { } view)
+        if (_client is LocalGuardClient || safe.Info?.View is not { } view)
+            return;
+        // Папку назвали при создании, а Windows с тех пор могла сменить язык. Пункт в панели подписан верно, но живёт в
+        // реестре пользователя, поэтому сперва сверяем, куда он ведёт.
+        if (Path.GetFileName(view).StartsWith(Loc.Shell("Safe_Folder"), StringComparison.OrdinalIgnoreCase))
+        {
             Explorer.OpenFolder(view);
+        }
+        else
+        {
+            _checkLink();
+            Explorer.OpenSafe();
+        }
     }
 
     private void OpenSafe(Action? then = null) =>

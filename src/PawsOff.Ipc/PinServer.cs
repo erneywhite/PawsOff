@@ -129,6 +129,13 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 queue.Writer.TryWrite(new MarkNow(mark));
             while (await Protocol.ReadAsync(pipe, Protocol.MaxRequestBytes, stop.Token).ConfigureAwait(false) is { } message)
             {
+                if (message is SafeLanguage language)
+                {
+                    if (ClientUser.Sid(pipe) is { } sid)
+                        safe?.Speak(sid, language.Russian);
+                    continue;
+                }
+
                 if (safe is not null && Safe(pipe, message) is { } answer)
                 {
                     log?.Invoke($"сейф, {message.GetType().Name}: {answer.Pin.Outcome} {answer.Problem}");

@@ -44,6 +44,7 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
                     && !GuardPath.Equals(server, StringComparison.OrdinalIgnoreCase))
                     throw new UnauthorizedAccessException("канал PIN открыл не страж");
                 _client = client;
+                await client.SendAsync(new SafeLanguage(Loc.IsWindowsRussian), ct);
                 while (await client.ReadAsync(ct) is { } message)
                 {
                     switch (message)

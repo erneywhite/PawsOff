@@ -393,6 +393,27 @@ public sealed class ProtectionTests : IDisposable
     }
 
     [Fact]
+    public void Shortcut_is_named_in_the_language_of_windows()
+    {
+        var view = Path.Combine(_dir, "Сейф 2");
+        Assert.Equal("Safe 2", SafeShortcut.NameFor(view, russian: false));
+        Assert.Equal("Сейф 2", SafeShortcut.NameFor(view, russian: true));
+        Assert.Equal("Сейф 2", SafeShortcut.NameFor(view, russian: null));
+        Assert.Equal("Сейф", SafeShortcut.NameFor(@"C:\Users\Bob\Safe", russian: true));
+        Assert.Equal("Bank", SafeShortcut.NameFor(@"C:\Users\Bob\Bank", russian: true));
+
+        var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+        SafeShortcut.Place(SafeShortcut.Choose(view, true, me), [1], me, _ => { }, me).Dispose();
+        var english = SafeShortcut.Choose(view, false, me);
+        SafeShortcut.Place(english, [1], me, _ => { }, me).Dispose();
+        SafeShortcut.RemoveOthers(view, english, me);
+        Assert.Equal(["Safe 2.lnk"], Directory.GetFiles(_dir, "*.lnk").Select(Path.GetFileName));
+
+        // На английском имени лежит чужое: не трогаем его, подписываем по-русски.
+        Assert.Equal(SafeShortcut.PathFor(view), SafeShortcut.Choose(view, false));
+    }
+
+    [Fact]
     public void Closed_safe_shows_a_link_that_asks_for_the_pin()
     {
         var directory = Directory.CreateTempSubdirectory("pawsoff-signs").FullName;
@@ -407,6 +428,10 @@ public sealed class ProtectionTests : IDisposable
             Assert.Equal((app, "--open-safe"), (link!.Value.Target, link.Value.Arguments), new IgnoreCase());
             Assert.Single(SafeSigns.Create(directory, Path.Combine(directory, "missing.exe"), "Сейф").Closed);
             Assert.Equal("Сейф.lnk", SafeSigns.LinkName(@"C:\Users\Bob\Сейф 2"));
+
+            // Папку создали по-русски, а Windows английская.
+            var english = SafeSigns.Create(directory, app, @"C:\Users\Bob\Сейф 2", russian: false);
+            Assert.Contains("Safe.lnk", english.Closed.Keys);
         }
         finally
         {

@@ -29,6 +29,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
         public required string Place { get; init; }
         public required string View { get; init; }
         public required string UserSid { get; init; }
+        /// <summary>На каком языке у человека Windows; null, если окно ещё не говорило.</summary>
+        public bool? Russian { get; init; }
         public required byte[] Key { get; init; }
         /// <summary>Хеши фраз: которой завёрнут и которой завернём, если смена не дошла до конца.</summary>
         public required byte[] Phrase { get; init; }
@@ -52,6 +54,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
     /// <summary>По пути к файлам сейфа лежит не та папка, которую мы закрывали. Своей она станет после ключа восстановления.</summary>
     private sealed class StrangerException(string message) : IOException(message);
 
+    private sealed record Spoken(string Sid, bool Russian);
+
     /// <summary>Кого пускать. Том читает это без блокировок: под ними мы сами ждём том.</summary>
     private sealed record Door(string Sid, int Session, IReadOnlyDictionary<string, ProgramIdentity> Programs);
 
@@ -72,6 +76,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private string? _target;
     private volatile Door? _door;
     private volatile bool _otherPhrase;
+    private volatile Spoken? _spoken;
     private string? _problem;
     private long _retryAt, _knockedAt = long.MinValue / 2;
     // По часам, которые нельзя перевести.
@@ -530,7 +535,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 throw new DirectoryNotFoundException(s.Place);
             WinFspGuard.EnsureDriver();
             SystemFolders.EnsureReadable(Path.GetDirectoryName(_mount)!);
-            Draw(s.View);
+            Draw(s);
             _hold = HoldPlace(s);
             if (s.Released)
             {
@@ -648,10 +653,12 @@ public sealed class SafeKeeper : ISafe, IDisposable
         _shortcutAt = Environment.TickCount64 + ShortcutAgainMs;
         try
         {
-            if (_shortcut is null && _signs.Closed.TryGetValue(SafeSigns.LinkName(s.View), out var link))
+            if (_shortcut is null && _signs.Closed.TryGetValue(SafeSigns.LinkName(s.View, s.Russian), out var link))
             {
                 using var parent = SystemFolders.HoldParent(s.View);
-                _shortcut = SafeShortcut.Place(SafeShortcut.PathFor(s.View), File.ReadAllBytes(link), s.UserSid, _log);
+                var path = SafeShortcut.Choose(s.View, s.Russian);
+                _shortcut = SafeShortcut.Place(path, File.ReadAllBytes(link), s.UserSid, _log);
+                SafeShortcut.RemoveOthers(s.View, path);
                 _shortcutError = null;
             }
         }
@@ -663,6 +670,47 @@ public sealed class SafeKeeper : ISafe, IDisposable
         }
 
         SystemFolders.MarkLink(s.View, custom: true, hidden: _shortcut is not null);
+    }
+
+    public void Speak(string sid, bool russian) => _spoken = new(sid, russian);
+
+    // Под _gate. Язык Windows сменился: подписываем сейф заново, сама папка остаётся с прежним именем.
+    private void Rename(Stored s)
+    {
+        if (_spoken is not { } now || now.Sid != s.UserSid || now.Russian == s.Russian || _link is null)
+            return;
+        SaveQuietly(s with { Russian = now.Russian });
+        if (_stored is not { } saved || saved.Russian != now.Russian)
+            return;
+        var before = _signs.Closed.Keys.ToArray();
+        Draw(saved);
+        _shortcut?.Dispose();
+        _shortcut = null;
+        PutShortcut(saved);
+        if (_volume?.State == SafeState.Closed && _signs.Closed.Keys.Except(before).Any())
+            Swap(before);
+        _log($"сейф подписан {(now.Russian ? "по-русски" : "по-английски")}");
+    }
+
+    // Под _gate.
+    private void Swap(IReadOnlyList<string> before)
+    {
+        if (_host is not { } host || host.NotifyBegin(1000) < 0)
+            return;
+        try
+        {
+            Fsp.Interop.NotifyInfo Tell(string name, Fsp.Interop.NotifyAction action, Fsp.Interop.NotifyFilter filter) => new() { FileName = "\\" + name, Action = action, Filter = filter };
+            host.Notify(
+            [
+                .. before.Except(_signs.Closed.Keys).Select(n => Tell(n, Fsp.Interop.NotifyAction.Removed, Fsp.Interop.NotifyFilter.ChangeFileName)),
+                .. _signs.Closed.Keys.Except(before).Select(n => Tell(n, Fsp.Interop.NotifyAction.Added, Fsp.Interop.NotifyFilter.ChangeFileName)),
+                Tell(SafeSigns.Icon, Fsp.Interop.NotifyAction.Modified, Fsp.Interop.NotifyFilter.ChangeLastWrite | Fsp.Interop.NotifyFilter.ChangeSize),
+            ]);
+        }
+        finally
+        {
+            host.NotifyEnd();
+        }
     }
 
     // Том сейчас под своей блокировкой и ждёт нас.
@@ -714,7 +762,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
     {
         _shortcut?.Dispose();
         _shortcut = null;
-        SafeShortcut.Remove(SafeShortcut.PathFor(s.View));
+        SafeShortcut.RemoveOthers(s.View);
         if (SystemFolders.LinkTarget(s.View) is not { } target || !Same(target, _mount) && !IsOurLink(s))
             return;
         // Папку с отметкой «только чтение» Windows не удаляет, а отметку ставили мы, ради значка.
@@ -737,19 +785,19 @@ public sealed class SafeKeeper : ISafe, IDisposable
     }
 
     private volatile SafeSigns _signs = new();
-    private string? _drawn;
+    private (string View, bool? Russian)? _drawn;
 
     private IReadOnlyDictionary<string, string> Signs(SafeState state) => state == SafeState.Open ? _signs.Open : _signs.Closed;
 
     // Под _gate. Без значка и ярлыка сейф обойдётся: его открывают и из меню у часов.
-    private void Draw(string view)
+    private void Draw(Stored s)
     {
-        if (_drawn == view)
+        if (_drawn == (s.View, s.Russian))
             return;
         try
         {
-            _signs = SafeSigns.Create(Path.GetDirectoryName(_mount)!, OwnWindow, view);
-            _drawn = view;
+            _signs = SafeSigns.Create(Path.GetDirectoryName(_mount)!, OwnWindow, s.View, s.Russian);
+            _drawn = (s.View, s.Russian);
         }
         catch (Exception ex)
         {
@@ -936,6 +984,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 }
             }
 
+            Rename(s);
+            s = _stored ?? s;
             if (_shortcut is null && _link is not null && Environment.TickCount64 >= _shortcutAt)
                 PutShortcut(s);
 

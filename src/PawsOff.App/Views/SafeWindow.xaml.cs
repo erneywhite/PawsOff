@@ -34,7 +34,7 @@ public partial class SafeWindow : Window
         if (known is not null)
             Fill(old: true, known);
         else
-            Fill(old: false, SafeFolders.Free(Path.Combine(profile, Loc.T("Safe_PlaceName"))));
+            Fill(old: false, SafeFolders.Free(Path.Combine(profile, Loc.Shell("Safe_PlaceName"))));
         Loaded += async (_, _) =>
         {
             Key.Focus();
@@ -66,7 +66,7 @@ public partial class SafeWindow : Window
     }
 
     // Папка, которую человек увидит в Проводнике.
-    private string View => SafeFolders.Free(Path.Combine(_profile, Loc.T("Safe_Folder")));
+    private string View => SafeFolders.Free(Path.Combine(_profile, Loc.Shell("Safe_Folder")));
 
     // Без ключа под рукой сейф не создать: иначе о том, что ключ потерян, узнали бы после поломки Windows.
     private void Allow() => Ok.IsEnabled = !_busy && _place.Length > 0 && AccessGate.IsValidPin(Pin.Password)
@@ -93,7 +93,7 @@ public partial class SafeWindow : Window
     private void OnTurn(object sender, RoutedEventArgs e)
     {
         _touched = true;
-        Fill(!_old, _old ? SafeFolders.Free(Path.Combine(_profile, Loc.T("Safe_PlaceName"))) : "");
+        Fill(!_old, _old ? SafeFolders.Free(Path.Combine(_profile, Loc.Shell("Safe_PlaceName"))) : "");
     }
 
     private void OnOther(object sender, RoutedEventArgs e)
@@ -108,7 +108,7 @@ public partial class SafeWindow : Window
     internal void Choose(string folder)
     {
         if (!_old)
-            Fill(old: false, SafeFolders.PlaceIn(folder, Loc.T("Safe_PlaceName")));
+            Fill(old: false, SafeFolders.PlaceIn(folder, Loc.Shell("Safe_PlaceName")));
         else if (SafeFolders.SafeIn(folder) is { } place)
             Fill(old: true, place);
         else
