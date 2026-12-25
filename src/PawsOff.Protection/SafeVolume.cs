@@ -35,6 +35,15 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     /// </summary>
     public static readonly TimeSpan CacheGrace = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// Программа закрыла файл, но пишет в него через отображение в память. Ждём, пока Windows отпустит файл.
+    /// shortcut: дольше не ждём, иначе ключ остался бы в памяти на часы. Переделать, если найдётся программа, которой мало.
+    /// </summary>
+    public static readonly TimeSpan LateGrace = TimeSpan.FromSeconds(30);
+
+    // Копирование многих мелких файлов: между двумя файлами у программы ничего не открыто.
+    private static readonly TimeSpan JustWrote = TimeSpan.FromSeconds(3);
+
     private const uint DirectoryFile = 0x1, WriteData = 0x2, AppendData = 0x4;
     private const ulong AllocationUnit = 4096;
     private const int NameInvalid = unchecked((int)0xC0000033), DataError = unchecked((int)0xC000003E), Collision = unchecked((int)0xC0000035),
@@ -53,6 +62,10 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     private readonly HashSet<Opened> _opened = [];
     // Номер процесса и когда у него в последний раз видели файл, открытый на запись.
     private readonly Dictionary<int, long> _tenants = [];
+    // Кто и когда закрыл файл, в который писал.
+    private readonly Dictionary<int, long> _writers = [];
+    private bool _hadTenants;
+    private long _lateAt;
     private SafeStore? _store;
     // Когда в последний раз трогали файл, который программа уже закрыла.
     private long _cacheAt;
@@ -83,6 +96,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         public readonly SafeFileHandle? Sign = sign;
         // Программа его закрыла. Close придёт позже, когда файл отпустит и кэш Windows.
         public bool Released;
+        // И писала в него уже после этого.
+        public volatile bool Late;
         public List<Entry>? Entries;
         public bool IsFolder => Sign is null && Live?.Node.IsFolder != false;
     }
@@ -116,6 +131,25 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         }
     }
 
+    /// <summary>Кто-то ещё дописывает.</summary>
+    public bool HasTenants
+    {
+        get
+        {
+            lock (_gate)
+                return _tenants.Count > 0;
+        }
+    }
+
+    public int Unreadable
+    {
+        get
+        {
+            lock (_gate)
+                return _store?.Unreadable.Count ?? 0;
+        }
+    }
+
     /// <param name="store">Переходит к тому. Если прошлый ещё не закрыт до конца, остаётся он.</param>
     public void Unlock(SafeStore store)
     {
@@ -126,6 +160,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             else
                 store.Dispose();
             _tenants.Clear();
+            _writers.Clear();
             _state = SafeState.Open;
             Show(true);
         }
@@ -138,8 +173,13 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             if (_state != SafeState.Open)
                 return;
             _state = SafeState.Closing;
+            var now = Environment.TickCount64;
+            // Не откроет в эти секунды ничего нового, значит, закончил.
+            foreach (var (pid, at) in _writers.Where(w => now - w.Value < JustWrote.TotalMilliseconds))
+                _tenants[pid] = at + (long)(JustWrote - TenantGrace).TotalMilliseconds;
             foreach (var opened in _opened.Where(o => o is { Released: false, Write: true, IsFolder: false }))
-                _tenants[opened.Pid] = Environment.TickCount64;
+                _tenants[opened.Pid] = now;
+            _hadTenants = _tenants.Count > 0;
             Show(false);
         }
 
@@ -168,12 +208,24 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                 return _state;
             if (_opened.Any(o => !o.IsFolder) && now - Interlocked.Read(ref _cacheAt) < CacheGrace.TotalMilliseconds)
                 return _state;
-            foreach (var live in _lives.Values)
-                Release(live);
-            _store?.Dispose();
-            _store = null;
-            return _state = SafeState.Closed;
+            if (_opened.Any(o => o.Late) && now - Interlocked.Read(ref _lateAt) < LateGrace.TotalMilliseconds)
+                return _state;
+            // Дописывавшие до последнего видели список файлов, и окно Проводника могло его перечитать.
+            if (_hadTenants)
+                Show(false);
+            Shut();
+            return _state;
         }
+    }
+
+    // Под _gate. Сначала состояние: иначе чтение из кэша успело бы открыть файл, который мы уже закрыли.
+    private void Shut()
+    {
+        _state = SafeState.Closed;
+        foreach (var live in _lives.Values)
+            Release(live);
+        _store?.Dispose();
+        _store = null;
     }
 
     // Файл с ключом внутри закрываем, запись о нём остаётся: через неё Windows дочитает его, когда сейф откроют снова.
@@ -183,7 +235,13 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         {
             if (live.File is { } file)
             {
-                Quietly(file.Complete);
+                Quietly(() =>
+                {
+                    file.Complete();
+                    if (live.Dirty)
+                        file.Flush();
+                });
+                live.Dirty = false;
                 file.Dispose();
             }
 
@@ -202,13 +260,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     public void Drop()
     {
         lock (_gate)
-        {
-            _state = SafeState.Closed;
-            foreach (var live in _lives.Values)
-                Release(live);
-            _store?.Dispose();
-            _store = null;
-        }
+            Shut();
     }
 
     // Проверка программы читает её файл с диска, поэтому не под _gate.
@@ -425,7 +477,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         {
             if (live.File is { } file)
                 return file;
-            ObjectDisposedException.ThrowIf(live.Deleted || _store is null, this);
+            ObjectDisposedException.ThrowIf(live.Deleted || _store is null || _state == SafeState.Closed, this);
             var readOnly = File.GetAttributes(live.Node.Data).HasFlag(FileAttributes.ReadOnly);
             return live.File = _store!.OpenFile(live.Node, write: !readOnly, out live.Handle);
         }
@@ -461,7 +513,12 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     {
         var opened = (Opened)desc;
         lock (_gate)
+        {
             opened.Released = true;
+            if (opened is { Write: true, IsFolder: false })
+                _writers[opened.Pid] = Environment.TickCount64;
+        }
+
         Interlocked.Exchange(ref _cacheAt, Environment.TickCount64);
         if (opened.Live is not { Deleted: false } live)
             return;
@@ -567,8 +624,13 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             length = (uint)Math.Min(length, size - offset);
         }
 
-        if (((Opened)desc).Released)
+        if (desc is Opened { Released: true } late)
+        {
+            late.Late = true;
             Interlocked.Exchange(ref _cacheAt, Environment.TickCount64);
+            Interlocked.Exchange(ref _lateAt, Environment.TickCount64);
+        }
+
         live.Dirty = true;
         file.Write((long)(toEnd ? size : offset), new ReadOnlySpan<byte>((void*)buffer, (int)length));
         if (live.TimeSet && live.Handle is { } handle)
@@ -678,7 +740,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         if (((Opened)desc).Live is not { Deleted: false } live || IsRoot(live.Path))
             return STATUS_ACCESS_DENIED;
         lock (_gate)
-            return delete && live.Node.IsFolder && _store?.List(live.Path[1..]).Count > 0 ? STATUS_DIRECTORY_NOT_EMPTY : STATUS_SUCCESS;
+            return delete && live.Node.IsFolder && _store is { } store && (store.List(live.Path[1..]).Count > 0 || store.HasUnreadable(live.Path[1..])) ? STATUS_DIRECTORY_NOT_EMPTY : STATUS_SUCCESS;
     }
 
     public override int Rename(object node, object desc, string from, string to, bool replace)

@@ -88,6 +88,10 @@ internal static class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetKernelObjectSecurity(SafeFileHandle file, uint what, byte[] descriptor);
 
+    [DllImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetKernelObjectSecurity(SafeFileHandle file, uint what, byte[] descriptor, int length, out int needed);
+
     [DllImport("ntdll")]
     public static extern int RtlAdjustPrivilege(int privilege, [MarshalAs(UnmanagedType.U1)] bool enable, [MarshalAs(UnmanagedType.U1)] bool thread, [MarshalAs(UnmanagedType.U1)] out bool before);
 

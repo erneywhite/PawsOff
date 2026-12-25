@@ -6,7 +6,7 @@ namespace PawsOff.App.ViewModels;
 public sealed record SafeKnockToast : Toast;
 
 /// <summary>В открытый сейф просится программа, которой человек его не разрешал.</summary>
-public sealed record SafeProgramToast(string Exe, string? Publisher) : Toast;
+public sealed record SafeProgramToast(string Exe, string? Publisher, string? Problem = null) : Toast;
 
 /// <summary>Сейф вот-вот закроется, а в нём ещё пишут файлы.</summary>
 public sealed record SafeSoonToast(DateTimeOffset Until, IReadOnlyList<SafeBusy> Busy) : Toast;
@@ -62,7 +62,7 @@ public sealed partial class ToastQueue
                 _safeLeft = new(_written);
         }
 
-        if (info.Status == SafeStatus.Closed && before?.Status is not (null or SafeStatus.Closed))
+        if (IsShut(info) && before is not null && !IsShut(before))
             _safeClosedAt = Now;
         Warn(info, now);
 
@@ -71,11 +71,11 @@ public sealed partial class ToastQueue
         else if (!_toldBroken && Now - (_safeBrokenAt ??= Now) >= RepairTime)
             (_toldBroken, _safeFailed) = (true, new(info.Problem));
 
-        if (info.Status != SafeStatus.Closed)
+        if (!IsShut(info))
             _knock = null;
         if (Current switch
         {
-            SafeKnockToast => info.Status != SafeStatus.Closed,
+            SafeKnockToast => !IsShut(info),
             SafeProgramToast p => info.Status != SafeStatus.Open || info.Programs.Any(x => x.Exe.Equals(p.Exe, StringComparison.OrdinalIgnoreCase)),
             SafeFailedToast => info.Status != SafeStatus.Error,
             SafeLeftToast => info.Status == SafeStatus.Open,
@@ -114,11 +114,11 @@ public sealed partial class ToastQueue
             // Одна и та же программа за одно открытие сейфа спрашивает один раз.
             if (_safe?.Status != SafeStatus.Open || !_wanted.Add(exe))
                 return;
-            _wanting.Add(new(exe, knock.Publisher));
+            _wanting.Add(new(exe, knock.Publisher, knock.Problem));
         }
         else
         {
-            if (_safe?.Status != SafeStatus.Closed || Now - _safeClosedAt < KnockQuiet || Now - _knockedAt < KnockAgain)
+            if (_safe is null || !IsShut(_safe) || Now - _safeClosedAt < KnockQuiet || Now - _knockedAt < KnockAgain)
                 return;
             _knockedAt = Now;
             _knock = new();
@@ -126,6 +126,9 @@ public sealed partial class ToastQueue
 
         Decide();
     }
+
+    // Закрывается: внутрь уже не пускает, и для человека это тот же закрытый сейф.
+    private static bool IsShut(SafeInfo info) => info.Status is SafeStatus.Closed or SafeStatus.Closing;
 
     private void SafeTick()
     {

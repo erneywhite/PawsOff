@@ -69,6 +69,18 @@ public static class SystemFolders
         SetLink(path, target);
     }
 
+    /// <summary>
+    /// Ссылка, которую человек видит, а перенаправить не может. Иначе это сделала бы любая его программа, и он вводил бы PIN
+    /// и сохранял файлы в чужой папке. Права ставим сразу при создании: открытое до них осталось бы открытым.
+    /// </summary>
+    internal static void CreateOwnLink(string path, string target, string userSid)
+    {
+        var security = new DirectorySecurity();
+        security.SetSecurityDescriptorSddlForm($"O:SYG:SYD:P(A;;FA;;;SY)(A;;0x1200a9;;;{userSid})");
+        FileSystemAclExtensions.CreateDirectory(security, path);
+        SetLink(path, target);
+    }
+
     /// <summary>Ссылка только на пустом месте: занять чужую папку, даже пустую, нельзя.</summary>
     /// <param name="born">Дата, с которой её увидят.</param>
     internal static void CreateNewLink(string path, string target, DateTimeOffset born)
@@ -143,9 +155,9 @@ public static class SystemFolders
         return !handle.IsInvalid && Native.GetFinalPathNameByHandle(handle, buffer, buffer.Capacity, deviceName) > 0 ? buffer.ToString().TrimEnd('\\') : null;
     }
 
-    internal static SafeFileHandle HoldLink(string path)
+    internal static SafeFileHandle HoldLink(string path, uint more = 0)
     {
-        var handle = OpenLink(path, 1, Native.ShareRead | Native.ShareWrite);
+        var handle = OpenLink(path, 1 | more, Native.ShareRead | Native.ShareWrite);
         return handle.IsInvalid ? throw new IOException($"Ссылка не удержана: {path}", Native.LastError()) : handle;
     }
 

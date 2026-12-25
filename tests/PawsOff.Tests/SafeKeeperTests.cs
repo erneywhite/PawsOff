@@ -43,6 +43,16 @@ public sealed class SafeKeeperTests : IDisposable
     public void View_is_one_name_in_the_profile(string name, string? path) => Assert.Equal(path, SafePlace.View(@"C:\Users\Me", name));
 
     [Fact]
+    public void Renamed_interpreter_is_still_an_interpreter()
+    {
+        var exe = Path.Combine(_folder, "Notes.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), exe);
+        Assert.Equal(SafeProblem.Runner, SafeKeeper.Judge(exe, out _));
+        Assert.Null(SafeKeeper.Judge(Path.Combine(Environment.SystemDirectory, "notepad.exe"), out var program));
+        Assert.NotNull(program);
+    }
+
+    [Fact]
     public void Phrase_is_the_same_password_however_it_was_typed()
     {
         var key = RecoveryKey.Create();
@@ -108,7 +118,7 @@ public sealed class SafeKeeperTests : IDisposable
 
         public string? Allow(SafeOwner owner, string exe) => Did("allow " + exe);
         public string? Forbid(string exe) => Did("forbid " + exe);
-        public string? Forget(string phrase) => Did("forget");
+        public string? Forget(SafeOwner owner, string phrase) => Did("forget");
     }
 
     private sealed class Anyone : IClientVerifier

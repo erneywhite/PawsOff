@@ -393,6 +393,7 @@ public sealed class SafeTests
             using var opened = SafeStore.Open(root, phrase)!;
             Assert.Empty(opened.List(""));
             Assert.Equal(2, opened.Unreadable.Count);
+            Assert.True(opened.HasUnreadable(""));
         }
         finally
         {

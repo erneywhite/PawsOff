@@ -166,6 +166,8 @@ public class SafeToastTests
     {
         Assert.Empty(ToastView.For(new SafeProgramToast(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", "Microsoft Windows")).Buttons);
         Assert.Single(ToastView.For(new SafeProgramToast(Word.Program, null)).Buttons);
+        Assert.Empty(ToastView.For(new SafeProgramToast(Word.Program, null, SafeProblem.Unsigned)).Buttons);
+        Assert.Empty(ToastView.For(new SafeProgramToast(@"C:\Tools\Notes.exe", "Python", SafeProblem.Runner)).Buttons);
     }
 
     [Fact]
@@ -315,7 +317,10 @@ public sealed class SafeFolderTests : IDisposable
     {
         Make("half", SafeKey.FileName);
         Assert.Null(SafeFolders.FindOld([_root, Path.Combine(_root, "missing")]));
-        var safe = Make("old", SafeKey.FileName, SafeKey.ConfigName);
+        var other = Make("cryptomator", SafeKey.FileName, SafeKey.ConfigName);
+        Assert.Null(SafeFolders.FindOld([_root]));
+        Assert.Equal(other, SafeFolders.SafeIn(other));
+        var safe = Make("old", SafeKey.FileName, SafeKey.ConfigName, SafeInfo.ReadMe);
         Assert.Equal(safe, SafeFolders.FindOld([Path.Combine(_root, "missing"), _root]));
         Assert.Equal(safe, SafeFolders.SafeIn(safe));
     }

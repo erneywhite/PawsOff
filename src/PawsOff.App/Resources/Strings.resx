@@ -799,4 +799,6 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="SafeProblem_NoData" xml:space="preserve"><value>I can't find the safe's files. If they're on a disconnected drive, connect it and I'll carry on by myself.</value></data>
   <data name="SafeProblem_Unknown" xml:space="preserve"><value>That didn't work. Try again.</value></data>
   <data name="Safe_PickFolder" xml:space="preserve"><value>Choose folder</value></data>
+  <data name="Safe_Unreadable" xml:space="preserve"><value>Files and folders in the safe that cannot be read: {0}. File Explorer does not show them. They are damaged or were put there by another program.</value></data>
+  <data name="Pin_Publisher" xml:space="preserve"><value>Signed by {0}</value></data>
 </root>

@@ -139,12 +139,12 @@ public sealed record ToastView
     private static ToastView WantsSafe(SafeProgramToast t)
     {
         // Такую не добавить, и кнопка только обманула бы.
-        var runner = TheftSignsReader.IsRunner(t.Exe);
+        var runner = t.Problem == SafeProblem.Runner || TheftSignsReader.IsRunner(t.Exe);
         return new()
         {
             Title = Loc.T("Toast_SafeProgram"), Rows = [ToastRow.For(t.Exe)],
-            Note = Loc.T(runner ? "Toast_SafeRunnerNote" : "Toast_SafeProgramNote") + (t.Publisher is null ? " " + Loc.T("Toast_SafeUnsigned") : ""),
-            Buttons = runner ? [] : [new(ToastAction.SafeAllow, Loc.T("Toast_SafeAllow"))],
+            Note = t.Problem is { } problem && !runner ? SafeText.Problem(problem) : Loc.T(runner ? "Toast_SafeRunnerNote" : "Toast_SafeProgramNote") + (t.Publisher is null ? " " + Loc.T("Toast_SafeUnsigned") : ""),
+            Buttons = runner || t.Problem is not null ? [] : [new(ToastAction.SafeAllow, Loc.T("Toast_SafeAllow"))],
         };
     }
 

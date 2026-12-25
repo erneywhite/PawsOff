@@ -40,6 +40,13 @@ public sealed class SafeStore : IDisposable
         }
     }
 
+    /// <summary>В папке есть то, чего не видно в списке. Удалить её значит удалить и это.</summary>
+    public bool HasUnreadable(string path)
+    {
+        lock (_gate)
+            return Locate(path) is { FolderId: { } id } && Children(id) is not null && Broken(id);
+    }
+
     /// <param name="root">Новая или пустая папка.</param>
     /// <exception cref="IOException">В папке уже что-то есть.</exception>
     public static SafeStore Create(string root, string phrase)

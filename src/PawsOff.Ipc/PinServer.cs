@@ -199,7 +199,7 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             case ForbidInSafe forbid:
                 return new(forbid.RequestId, Fine, safe!.Forbid(forbid.Exe));
             case ForgetSafe forget:
-                return WithPin(forget.RequestId, forget.Pin, _ => safe!.Forget(forget.Phrase));
+                return WithPin(forget.RequestId, forget.Pin, owner => safe!.Forget(owner, forget.Phrase));
             default:
                 return null;
         }

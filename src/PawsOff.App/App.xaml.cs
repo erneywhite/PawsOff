@@ -330,8 +330,11 @@ public partial class App : Application
             AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Trust, null, plugins: plugins));
     }
 
-    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", Action? needsKey = null)
+    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", Action? needsKey = null, string? publisher = null)
     {
+        // Окно «Открыть сейф» вызывает ярлыком любая программа. Человек просит о другом, и PIN должен уйти туда же.
+        if (_pinWindow is { Asks: PinWindow.Purpose.Safe } && purpose != PinWindow.Purpose.Safe)
+            _pinWindow.Close();
         if (_pinWindow is not null)
         {
             _pinWindow.Activate();
@@ -339,7 +342,7 @@ public partial class App : Application
         }
 
         // Алерт о переезде поверх всех окон, иначе он закрыл бы собой вопрос о PIN.
-        _pinWindow = new PinWindow(_client!, purpose, skip, plugins, subject) { Topmost = _moveWindow is not null };
+        _pinWindow = new PinWindow(_client!, purpose, skip, plugins, subject, publisher) { Topmost = _moveWindow is not null };
         _pinWindow.Closed += (_, _) =>
         {
             var (done, key) = (_pinWindow.Done, _pinWindow.NeedsKey);
@@ -550,7 +553,7 @@ public partial class App : Application
                 OpenSafe();
                 return;
             case ToastAction.SafeAllow when toast is SafeProgramToast wants:
-                AskPin(PinWindow.Purpose.SafeProgram, null, subject: wants.Exe);
+                AskPin(PinWindow.Purpose.SafeProgram, null, subject: wants.Exe, publisher: wants.Publisher);
                 return;
             case ToastAction.SafeMore:
                 _main!.Safe.Extend();

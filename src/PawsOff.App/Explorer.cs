@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace PawsOff.App;
 
@@ -46,15 +45,15 @@ public static class Explorer
                 {
                     found.Add((string)windows.Item(i).Document.Folder.Self.Path);
                 }
-                catch (Exception ex) when (ex is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or InvalidCastException)
+                catch (Exception)
                 {
                     // Окно без папки или его как раз закрывают.
                 }
             }
         }
-        catch (Exception ex) when (ex is COMException or InvalidCastException or InvalidOperationException)
+        catch (Exception)
         {
-            // Проводник не запущен или перезапускается.
+            // COM отдаёт ошибки какими угодно типами, а нам важен только ответ. Проводник не запущен или перезапускается.
         }
 
         return found;

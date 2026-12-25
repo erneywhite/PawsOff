@@ -799,4 +799,6 @@
   <data name="SafeProblem_NoData" xml:space="preserve"><value>Не вижу папку с файлами сейфа. Если она на отключённом диске, подключи его, и я продолжу сам.</value></data>
   <data name="SafeProblem_Unknown" xml:space="preserve"><value>Не получилось. Попробуй ещё раз.</value></data>
   <data name="Safe_PickFolder" xml:space="preserve"><value>Выбрать папку</value></data>
+  <data name="Safe_Unreadable" xml:space="preserve"><value>Файлов и папок в сейфе, которые не читаются: {0}. В Проводнике их не видно. Они испорчены, или их положила туда другая программа.</value></data>
+  <data name="Pin_Publisher" xml:space="preserve"><value>Подписал: {0}</value></data>
 </root>

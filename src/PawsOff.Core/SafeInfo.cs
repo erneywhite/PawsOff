@@ -20,12 +20,18 @@ public sealed record SafeInfo(SafeStatus Status, string? View = null, string? Pl
 {
     public IReadOnlyList<SafeProgram> Programs { get; init; } = [];
     public IReadOnlyList<SafeBusy> Busy { get; init; } = [];
+    /// <summary>Сколько файлов и папок открытого сейфа не прочиталось: в Проводнике их не видно.</summary>
+    public int Unreadable { get; init; }
+
+    /// <summary>Записка, которую мы кладём к зашифрованным файлам. По ней свой сейф отличается от чужого хранилища Cryptomator.</summary>
+    public const string ReadMe = "README Pawsoff.txt";
 
     public static SafeInfo None { get; } = new(SafeStatus.None);
 }
 
 /// <summary>Кто-то стучится. Exe null: человек зашёл в закрытый сейф. Иначе в открытый просится программа не из списка.</summary>
-public sealed record SafeKnock(string? Exe = null, string? Publisher = null);
+/// <param name="Problem">Почему добавить её нельзя; null, если можно.</param>
+public sealed record SafeKnock(string? Exe = null, string? Publisher = null, string? Problem = null);
 
 /// <summary>Почему не вышло. Окно переводит это в слова.</summary>
 public static class SafeProblem
@@ -73,5 +79,5 @@ public interface ISafe
     string? Allow(SafeOwner owner, string exe);
     string? Forbid(string exe);
     /// <summary>Перестать держать сейф. Файлы остаются зашифрованными на месте, поэтому сначала проверяем фразу.</summary>
-    string? Forget(string phrase);
+    string? Forget(SafeOwner owner, string phrase);
 }

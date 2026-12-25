@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -156,6 +157,20 @@ internal static class VaultTake
         var attributes = (FileAttributes)info.Attributes;
         return attributes.HasFlag(FileAttributes.Directory) && !attributes.HasFlag(FileAttributes.ReparsePoint);
     }
+
+    /// <summary>Владелец SYSTEM: назначить его папке обычная программа не может.</summary>
+    /// <param name="handle">С правом ReadControl.</param>
+    internal static bool IsOurs(SafeFileHandle handle)
+    {
+        var bytes = new byte[1024];
+        if (!Native.GetKernelObjectSecurity(handle, Owner, bytes, bytes.Length, out _))
+            throw new IOException("Не вижу владельца", Native.LastError());
+        return new RawSecurityDescriptor(bytes, 0).Owner?.IsWellKnown(WellKnownSidType.LocalSystemSid) == true;
+    }
+
+    /// <summary>Номер папки на диске: у копии, даже точной, он другой.</summary>
+    internal static string Identity(SafeFileHandle handle) => Native.GetFileInformationByHandle(handle, out var info)
+        ? $"{info.VolumeSerial:X8}-{info.IndexHigh:X8}{info.IndexLow:X8}" : throw new IOException("Не вижу, что это за папка", Native.LastError());
 
     internal static string FinalPath(SafeFileHandle handle)
     {

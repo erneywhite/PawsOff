@@ -1,3 +1,4 @@
+using PawsOff.Core;
 using PawsOff.Core.Safe;
 
 namespace PawsOff.App;
@@ -24,10 +25,13 @@ public static class SafeFolders
     }
 
     /// <summary>Человек мог показать и сам сейф, и папку, в которой он лежит. null, если сейфа тут нет.</summary>
-    public static string? SafeIn(string folder) => IsSafe(folder) ? folder : Children(folder).FirstOrDefault(IsSafe);
+    public static string? SafeIn(string folder) => Look(folder, IsSafe);
+    private static string? Look(string folder, Func<string, bool> fits) => fits(folder) ? folder : Children(folder).FirstOrDefault(fits);
 
-    /// <summary>Сейф от прошлой установки: в корне дисков и там, куда его кладут чаще всего.</summary>
-    public static string? FindOld(IEnumerable<string> roots) => roots.Select(SafeIn).FirstOrDefault(f => f is not null);
+    /// <summary>Сейф от прошлой установки: в корне дисков и там, куда его кладут чаще всего.
+    /// Чужие хранилища Cryptomator сами не предлагаем: после приёма писать в них смог бы только Pawsoff.</summary>
+    public static string? FindOld(IEnumerable<string> roots) =>
+        roots.Select(r => Look(r, f => IsSafe(f) && File.Exists(Path.Combine(f, SafeInfo.ReadMe)))).FirstOrDefault(f => f is not null);
 
     public static IEnumerable<string> UsualRoots(string profile) =>
     [

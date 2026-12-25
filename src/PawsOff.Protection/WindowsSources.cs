@@ -42,6 +42,13 @@ public sealed partial class WindowsSources(string userSid, ProfileEnvironment pr
     /// <summary>См. <see cref="VaultConfig.Product"/>.</summary>
     internal static string? ProductOf(string exe) => VersionOf(exe) is { } v && (v.ProductName ?? "") + "|" + (v.OriginalFilename ?? "") is { Length: > 1 } product ? product : null;
 
+    /// <summary>Как файл назвал его автор. Переименованная программа выдаёт себя этим.</summary>
+    internal static string? OriginalOf(string exe)
+    {
+        var name = VersionOf(exe)?.OriginalFilename?.Trim();
+        return name?.EndsWith(".mui", StringComparison.OrdinalIgnoreCase) == true ? name[..^4] : name;
+    }
+
     private static FileVersionInfo? VersionOf(string exe) =>
         Limited.Run("version " + exe, ReadLimit, () => Quiet(() => FileVersionInfo.GetVersionInfo(exe)), out var info) ? info : null;
 

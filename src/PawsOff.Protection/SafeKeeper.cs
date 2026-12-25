@@ -20,8 +20,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
     /// <summary>На столько от последнего ввода PIN можно продлить без нового.</summary>
     public static readonly TimeSpan LongestExtended = TimeSpan.FromHours(4);
     private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(1);
-    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 3000;
-    private const string Id = "safe", NewKey = SafeKey.FileName + ".new", ReadMe = "README Pawsoff.txt";
+    private const long RetryMs = 5000, AskAgainMs = 60_000, KnockAgainMs = 3000, StopMs = 4000;
+    private const string Id = "safe", NewKey = SafeKey.FileName + ".new";
 
     /// <summary>Что помним о сейфе. Ключ завёрнут для SYSTEM этой Windows и в другой не откроется.</summary>
     internal sealed record Stored
@@ -36,7 +36,12 @@ public sealed class SafeKeeper : ISafe, IDisposable
         public IReadOnlyList<SafeProgram> Programs { get; init; } = [];
         /// <summary>Права отдали человеку при аварийном выходе: прежде чем снова верить папке, её надо закрыть.</summary>
         public bool Released { get; init; }
+        /// <summary>Номер папки на диске. На место настоящей могли поставить копию.</summary>
+        public string? PlaceId { get; init; }
     }
+
+    /// <summary>По пути к файлам сейфа лежит не та папка, которую мы закрывали. Своей она станет после ключа восстановления.</summary>
+    private sealed class StrangerException(string message) : IOException(message);
 
     /// <summary>Кого пускать. Том читает это без блокировок: под ними мы сами ждём том.</summary>
     private sealed record Door(string Sid, int Session, IReadOnlyDictionary<string, ProgramIdentity> Programs);
@@ -63,7 +68,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private Timer? _watch;
     private bool _stopped;
     private SafeStatus _told;
-    private int _busy;
+    private int _busy, _unreadable;
+    private Task _telling = Task.CompletedTask;
 
     public event Action<SafeInfo>? Changed;
     public event Action<SafeKnock>? Knocked;
@@ -139,7 +145,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
         };
         return new(status, s.View, s.Place, status == SafeStatus.Open ? _until : null, _otherPhrase, _volume is null ? _problem : null)
         {
-            Programs = s.Programs,
+            Programs = s.Programs, Unreadable = _volume?.Unreadable ?? 0,
             Busy = [.. (_volume?.Busy ?? []).Select(w => new SafeBusy(NameOf(w.Pid), w.Path.TrimStart('\\')))],
         };
     }
@@ -154,8 +160,9 @@ public sealed class SafeKeeper : ISafe, IDisposable
     private void Tell()
     {
         var info = Look();
-        (_told, _busy) = (info.Status, info.Busy.Count);
-        Background.Start(() => Changed?.Invoke(info), _log);
+        (_told, _busy, _unreadable) = (info.Status, info.Busy.Count, info.Unreadable);
+        // По очереди: приди старое последним, окно так и показывало бы его.
+        _telling = _telling.ContinueWith(_ => Background.Run(() => Changed?.Invoke(info), _log), TaskScheduler.Default);
     }
 
     public string? Create(SafeOwner owner, string place, string view, string phrase, bool old)
@@ -215,20 +222,57 @@ public sealed class SafeKeeper : ISafe, IDisposable
             // Сначала пусто, и только потом закрываем: в чужой папке права не трогаем.
             if (Directory.EnumerateFileSystemEntries(place).Any())
                 return SafeProblem.NotEmpty;
-            VaultTake.Share(place, owner.Sid, full: false);
-            if (Directory.EnumerateFileSystemEntries(place).Any())
-                return SafeProblem.NotEmpty;
-            SafeStore.Create(place, phrase).Dispose();
-            File.WriteAllText(Path.Combine(place, ReadMe), About, Encoding.UTF8);
+            var ours = false;
+            return OrGiveBack(owner, place, () => ours, () =>
+            {
+                VaultTake.Share(place, owner.Sid, full: false);
+                if (Directory.EnumerateFileSystemEntries(place).Any())
+                    return SafeProblem.NotEmpty;
+                ours = true;
+                SafeStore.Create(place, phrase).Dispose();
+                File.WriteAllText(Path.Combine(place, SafeInfo.ReadMe), About, Encoding.UTF8);
+                // Читаем с диска то, что записали: фраза должна открывать сейф уже сейчас, а не когда понадобится.
+                return Remember(owner, place, view, phrase, hold);
+            });
         }
+    }
 
-        // Читаем с диска то, что записали: фраза должна открывать сейф уже сейчас, а не когда понадобится.
-        return Remember(owner, place, view, phrase);
+    // Под _gate. Не вышло, значит, папка снова человека. Ту, что уже была нашим сейфом, оставляем закрытой.
+    private string? OrGiveBack(SafeOwner owner, string place, Func<bool> clean, Func<string?> act)
+    {
+        var done = _stored is not null;
+        try
+        {
+            var problem = act();
+            done |= problem is null;
+            return problem;
+        }
+        finally
+        {
+            if (!done)
+                Background.Run(() =>
+                {
+                    File.Delete(_file);
+                    File.Delete(_file + TwinFile.Copy);
+                    if (clean())
+                        foreach (var entry in new DirectoryInfo(place).EnumerateFileSystemInfos().ToArray())
+                        {
+                            if (entry is DirectoryInfo folder)
+                                folder.Delete(recursive: true);
+                            else
+                                entry.Delete();
+                        }
+
+                    VaultTake.Share(place, owner.Sid, full: true);
+                }, _log);
+        }
     }
 
     private string? Adopt(SafeOwner owner, string place, string view, string phrase)
     {
-        if (!File.Exists(Path.Combine(place, SafeKey.FileName)) || !File.Exists(Path.Combine(place, SafeKey.ConfigName)))
+        string[] needed = [SafeKey.FileName, SafeKey.ConfigName];
+        // У известного сейфа пропавшее вернём из своей копии.
+        if (needed.Any(n => !File.Exists(Path.Combine(place, n)) && (_stored is null || !File.Exists(Path.Combine(_copies, n)))))
             return SafeProblem.NotSafe;
         if (_volume is { State: not SafeState.Closed })
             return SafeProblem.Busy;
@@ -237,6 +281,9 @@ public sealed class SafeKeeper : ISafe, IDisposable
         {
             if (!VaultTake.IsPlainFolder(hold))
                 return SafeProblem.BadPlace;
+            if (_stored is { } known)
+                foreach (var name in needed.Where(n => !File.Exists(Path.Combine(place, n))))
+                    Repair(known, name);
             // Фразу проверяем до прав: чужую папку, которую нам не открыть, не трогаем.
             using (var key = SafeKey.Unlock(File.ReadAllBytes(Path.Combine(place, SafeKey.FileName)), phrase))
             {
@@ -246,19 +293,21 @@ public sealed class SafeKeeper : ISafe, IDisposable
             }
 
             Lower();
-            if (VaultTake.Share(place, owner.Sid, full: false) is { } link)
+            return OrGiveBack(owner, place, () => false, () =>
             {
-                // Писать через неё SYSTEM стал бы в чужое место.
-                _log("сейф: внутри ссылка, не беру: " + link);
-                VaultTake.Share(place, owner.Sid, full: true);
-                return SafeProblem.Damaged;
-            }
-        }
+                if (VaultTake.Share(place, owner.Sid, full: false) is { } link)
+                {
+                    // Писать через неё SYSTEM стал бы в чужое место.
+                    _log("сейф: внутри ссылка, не беру: " + link);
+                    return SafeProblem.Damaged;
+                }
 
-        return Remember(owner, place, view, phrase);
+                return Remember(owner, place, view, phrase, hold);
+            });
+        }
     }
 
-    private string? Remember(SafeOwner owner, string place, string view, string phrase)
+    private string? Remember(SafeOwner owner, string place, string view, string phrase, SafeFileHandle folder)
     {
         using var key = SafeKey.Unlock(File.ReadAllBytes(Path.Combine(place, SafeKey.FileName)), phrase);
         if (key is null)
@@ -273,7 +322,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             Save(new()
             {
                 Place = place, View = view, UserSid = owner.Sid, Phrase = RecoveryKey.Hash(phrase), Programs = _stored?.Programs ?? [],
-                Key = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser),
+                Key = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser), PlaceId = VaultTake.Identity(folder),
             });
         }
         finally
@@ -310,22 +359,19 @@ public sealed class SafeKeeper : ISafe, IDisposable
             WinFspGuard.EnsureDriver();
             SystemFolders.EnsureReadable(Path.GetDirectoryName(_mount)!);
             Draw(s.View);
-            _hold = SystemFolders.HoldLink(s.Place);
+            _hold = HoldPlace(s);
             if (s.Released)
             {
-                if (!VaultTake.IsPlainFolder(_hold) || VaultTake.Share(s.Place, s.UserSid, full: false) is not null)
+                if (VaultTake.Share(s.Place, s.UserSid, full: false) is not null)
                     throw new SafeDamagedException("в папке сейфа появились ссылки");
-                Save(s = s with { Released = false });
+            }
+            else if (!VaultTake.IsOurs(_hold))
+            {
+                throw new StrangerException("у папки сейфа другой владелец");
             }
 
-            using var parent = SystemFolders.HoldParent(s.View);
-            // Пока нас не было, на этом месте могли создать папку. Не удаляем, отодвигаем.
-            if (Native.GetFileAttributes(s.View) != Native.InvalidAttributes && !Linked(s))
-            {
-                var aside = $"{s.View}.foreign-{DateTime.Now:yyyyMMdd-HHmmss}";
-                Directory.Move(s.View, aside);
-                _log($"сейф: на его месте было чужое, отложено: {aside}");
-            }
+            if (s.Released || s.PlaceId is null)
+                Save(s = s with { Released = false, PlaceId = VaultTake.Identity(_hold) });
 
             if (Native.GetFileAttributes(_mount) != Native.InvalidAttributes)
                 Native.RemoveDirectory(_mount);
@@ -334,12 +380,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             var status = _host.Mount(_mount, null, false, 0);
             if (status < 0)
                 throw new IOException($"Том не поднялся, 0x{status:X8}");
-            if (!Linked(s))
-                SystemFolders.CreateLink(s.View, _mount);
-            _link = SystemFolders.HoldLink(s.View);
-            if (!Linked(s))
-                throw new IOException($"Ссылка ведёт не туда: {s.View}");
-            SystemFolders.MarkLink(s.View, custom: true);
+            Link(s);
             (_volume, _problem) = (volume, null);
             _log("сейф на месте, закрыт");
         }
@@ -352,12 +393,77 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 DirectoryNotFoundException when !Directory.Exists(s.Place) => GuardProblem.NoData,
                 DllNotFoundException => GuardProblem.NoDriver,
                 SafeDamagedException => SafeProblem.Damaged,
+                StrangerException => SafeProblem.NeedPhrase,
                 _ => ex.Message,
             };
             if (_problem != problem)
                 _log("сейф не поднялся: " + ex);
             _problem = problem;
         }
+    }
+
+    private static SafeFileHandle HoldPlace(Stored s)
+    {
+        var hold = SystemFolders.HoldLink(s.Place, Native.ReadControl);
+        if (VaultTake.IsPlainFolder(hold) && (s.PlaceId is null || s.PlaceId == VaultTake.Identity(hold)))
+            return hold;
+        hold.Dispose();
+        throw new StrangerException($"по пути к сейфу другая папка: {s.Place}");
+    }
+
+    // Отдать человеку именно свою папку: на её место могли поставить ссылку в чужую.
+    private static void GiveBack(Stored s)
+    {
+        using var hold = HoldPlace(s);
+        VaultTake.Share(s.Place, s.UserSid, full: true);
+    }
+
+    // Под _gate. Том при этом не трогаем: открытые файлы от ссылки не зависят.
+    private void Link(Stored s)
+    {
+        _link?.Dispose();
+        _link = null;
+        using var parent = SystemFolders.HoldParent(s.View);
+        if (Native.GetFileAttributes(s.View) != Native.InvalidAttributes)
+        {
+            var ours = false;
+            if (Linked(s))
+            {
+                using (var old = SystemFolders.HoldLink(s.View, Native.ReadControl))
+                    ours = VaultTake.IsOurs(old);
+                // Ведёт куда надо, но создана не нами или прошлой версией: перенаправить её может кто угодно.
+                if (!ours)
+                {
+                    SystemFolders.MarkLink(s.View, custom: false);
+                    if (!SystemFolders.RemoveLink(s.View, _mount))
+                        throw new IOException($"Ссылку держит другая программа: {s.View}");
+                }
+            }
+            else
+            {
+                // Пока нас не было, на этом месте могли создать папку. Не удаляем, отодвигаем.
+                var aside = $"{s.View}.foreign-{DateTime.Now:yyyyMMdd-HHmmss}";
+                Directory.Move(s.View, aside);
+                _log($"сейф: на его месте было чужое, отложено: {aside}");
+            }
+
+            if (!ours)
+                SystemFolders.CreateOwnLink(s.View, _mount, s.UserSid);
+        }
+        else
+        {
+            SystemFolders.CreateOwnLink(s.View, _mount, s.UserSid);
+        }
+
+        var link = SystemFolders.HoldLink(s.View, Native.ReadControl);
+        if (!Linked(s) || !VaultTake.IsOurs(link))
+        {
+            link.Dispose();
+            throw new IOException($"Ссылка ведёт не туда: {s.View}");
+        }
+
+        _link = link;
+        SystemFolders.MarkLink(s.View, custom: true);
     }
 
     // Том сейчас под своей блокировкой и ждёт нас.
@@ -562,7 +668,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
     /// <summary>Экран заблокировали, сеанс отключили или из него вышли. null, если это касается всех: компьютер засыпает.</summary>
     public void Left(int? session, string why)
     {
-        if (_door is { } door && (session is null || door.Session == session))
+        // Закрытый не ждёт: блокировку может держать приём большого сейфа, а нас зовут перед сном.
+        if (_volume?.State == SafeState.Open && _door is { } door && (session is null || door.Session == session))
             Close(why);
     }
 
@@ -585,13 +692,27 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 return;
             }
 
-            if (!Directory.Exists(s.Place) || (Native.GetFileAttributes(_mount) & (uint)FileAttributes.ReparsePoint) == 0 || !Linked(s))
+            if (!Directory.Exists(s.Place) || (Native.GetFileAttributes(_mount) & (uint)FileAttributes.ReparsePoint) == 0)
             {
-                _log("сейф: том, ссылка или папка с файлами пропали, поднимаю заново");
+                _log("сейф: том или папка с файлами пропали, поднимаю заново");
                 Lower();
                 Raise();
                 Tell();
                 return;
+            }
+
+            if (!Linked(s) && Environment.TickCount64 >= _retryAt)
+            {
+                try
+                {
+                    Link(s);
+                    _log("сейф: ссылка вела не туда, вернул");
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _retryAt = Environment.TickCount64 + RetryMs;
+                    _log("сейф: ссылка не возвращается: " + ex.Message);
+                }
             }
 
             if (_volume.State == SafeState.Open && _time.GetElapsedTime(_pinAt) >= _limit)
@@ -599,7 +720,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             _volume.Tick();
             settle = s.NextPhrase is not null;
             var info = Look();
-            if (info.Status == _told && info.Busy.Count == _busy)
+            if (info.Status == _told && info.Busy.Count == _busy && info.Unreadable == _unreadable)
                 return;
             if (info.Status == SafeStatus.Closed)
                 _log("сейф закрыт, ключа в памяти нет");
@@ -638,7 +759,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             Background.Start(() =>
             {
                 _log("сейф: просится " + path);
-                Knocked?.Invoke(new(path, Signatures.Look(path, TimeSpan.FromSeconds(10)).Publisher));
+                Knocked?.Invoke(new(path, Signatures.Look(path, TimeSpan.FromSeconds(10)).Publisher, Judge(path, out var _)));
             }, _log);
         return false;
     }
@@ -685,12 +806,35 @@ public sealed class SafeKeeper : ISafe, IDisposable
     {
         if (_stored is null)
             return SafeProblem.None;
+        if (Judge(exe, out var program) is { } problem)
+            return problem;
+        lock (_gate)
+        {
+            if (_stored is not { } s)
+                return SafeProblem.None;
+            if (owner.Sid != s.UserSid)
+                return SafeProblem.NotYours;
+            return SavePrograms(s, [.. s.Programs.Where(p => !Same(p.Exe, exe)), program!], "разрешил " + exe);
+        }
+    }
+
+    // Кроме общего списка: такие в сторожимые папки ходят и по делу, а сейф открыли бы любому сценарию.
+    private static readonly HashSet<string> SafeRunners = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "java.exe", "javaw.exe", "autohotkey.exe", "autoit3.exe", "perl.exe", "ruby.exe", "php.exe", "deno.exe", "bun.exe",
+    };
+
+    private static bool IsRunner(string name) => TheftSignsReader.IsRunner(name) || SafeRunners.Contains(Path.GetFileName(name));
+
+    /// <summary>Можно ли пустить такую программу в сейф. Имя файла меняют легко, а то, что внутри под подписью, нет.</summary>
+    internal static string? Judge(string exe, out SafeProgram? program)
+    {
+        program = null;
         if (!Path.IsPathFullyQualified(exe) || exe.StartsWith(@"\\", StringComparison.Ordinal) || !File.Exists(exe))
             return GuardProblem.Unknown;
-        if (TheftSignsReader.IsRunner(exe))
+        if (IsRunner(exe) || WindowsSources.OriginalOf(exe) is { } original && IsRunner(original))
             return SafeProblem.Runner;
         var fixedPlace = WindowsSources.IsProtected(exe) || Signatures.InWindows(exe);
-        SafeProgram program;
         using (var file = Native.CreateFile(exe, Native.GenericRead, Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero))
         {
             if (file.IsInvalid)
@@ -699,15 +843,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             if (!signed && !fixedPlace)
                 return SafeProblem.Unsigned;
             program = new(exe, signed ? publisher : null, signed ? WindowsSources.ProductOf(exe) : null);
-        }
-
-        lock (_gate)
-        {
-            if (_stored is not { } s)
-                return SafeProblem.None;
-            if (owner.Sid != s.UserSid)
-                return SafeProblem.NotYours;
-            return SavePrograms(s, [.. s.Programs.Where(p => !Same(p.Exe, exe)), program], "разрешил " + exe);
+            return null;
         }
     }
 
@@ -751,7 +887,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
             try
             {
                 using var key = Unwrap(s);
-                if (key is null || !Directory.Exists(s.Place))
+                // Папку, которую не держим, могли подменить: писать в неё нельзя.
+                if (key is null || _hold is null)
                     return false;
                 var wrapped = key.Lock(phrase);
                 using (var back = SafeKey.Unlock(wrapped, phrase))
@@ -791,8 +928,12 @@ public sealed class SafeKeeper : ISafe, IDisposable
             _otherPhrase = other;
             try
             {
-                if (next is not null && Directory.Exists(s.Place))
+                if (next is not null && _hold is not null)
                 {
+                    // Из сейфа новая обёртка пропала, а своя копия цела.
+                    var (here, copy) = (Path.Combine(s.Place, NewKey), Path.Combine(_copies, NewKey));
+                    if (accepted && !File.Exists(here) && File.Exists(copy))
+                        TwinFile.Replace(here, File.ReadAllBytes(copy));
                     // Сначала сейф, потом своя копия: пока копия новой обёртки жива, оборванное доделаем.
                     foreach (var folder in new[] { s.Place, _copies })
                     {
@@ -817,12 +958,14 @@ public sealed class SafeKeeper : ISafe, IDisposable
         }
     }
 
-    public string? Forget(string phrase)
+    public string? Forget(SafeOwner owner, string phrase)
     {
         lock (_gate)
         {
             if (_stored is not { } s)
                 return SafeProblem.None;
+            if (owner.Sid != s.UserSid)
+                return SafeProblem.NotYours;
             var file = Path.Combine(s.Place, SafeKey.FileName);
             var here = File.Exists(file);
             try
@@ -840,7 +983,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 Lower();
                 Unlink(s);
                 if (here)
-                    VaultTake.Share(s.Place, s.UserSid, full: true);
+                    GiveBack(s);
                 File.Delete(_file);
                 File.Delete(_file + TwinFile.Copy);
                 _stored = null;
@@ -870,7 +1013,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
         lock (_gate)
         {
             _stopped = true;
-            if (_stored is not { } s)
+            // В режиме восстановления сейф не поднимали и запись о нём ещё не читали.
+            if ((_stored ??= Load()) is not { } s)
                 return null;
             Lower();
             Background.Run(() =>
@@ -878,7 +1022,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 Unlink(s);
                 Save(s with { Released = true });
                 if (Directory.Exists(s.Place))
-                    VaultTake.Share(s.Place, s.UserSid, full: true);
+                    GiveBack(s);
             }, _log);
             return s.Place;
         }
@@ -890,6 +1034,14 @@ public sealed class SafeKeeper : ISafe, IDisposable
         {
             _stopped = true;
             _watch?.Dispose();
+            if (_volume is { } volume)
+            {
+                // Перезапуск и обновление: дать дописать, но службу долго не задерживать.
+                volume.Lock();
+                for (var until = Environment.TickCount64 + StopMs; Environment.TickCount64 < until && volume.Tick() != SafeState.Closed && volume.HasTenants;)
+                    Thread.Sleep(50);
+            }
+
             Lower();
         }
     }

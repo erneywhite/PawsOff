@@ -36,6 +36,8 @@ public partial class PinWindow : Window
     private string? _key;
     private bool _busy;
 
+    public Purpose Asks => _purpose;
+
     /// <summary>Служба выполнила то, ради чего окно открывали.</summary>
     public bool Done { get; private set; }
 
@@ -45,7 +47,7 @@ public partial class PinWindow : Window
     /// <param name="skip">С каких программ снять охрану, для <see cref="Purpose.Skip"/>.</param>
     /// <param name="plugins">Для <see cref="Purpose.Trust"/>.</param>
     /// <param name="subject">Путь к программе для <see cref="Purpose.SafeProgram"/>, к файлам сейфа для <see cref="Purpose.SafeForget"/>.</param>
-    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "")
+    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", string? publisher = null)
     {
         _program = subject;
         _plugins = plugins;
@@ -84,7 +86,7 @@ public partial class PinWindow : Window
         if (purpose == Purpose.SafeProgram)
         {
             Heading.Text = Loc.F("Pin_SafeProgramTitle", EventText.Visible(EventText.FileName(subject)));
-            Note.Text = EventText.Visible(subject) + "\n\n" + Loc.T("Pin_SafeProgramNote");
+            Note.Text = EventText.Visible(subject) + (publisher is null ? "" : "\n" + Loc.F("Pin_Publisher", EventText.Visible(publisher))) + "\n\n" + Loc.T("Pin_SafeProgramNote");
         }
         else if (purpose == Purpose.SafeForget)
         {

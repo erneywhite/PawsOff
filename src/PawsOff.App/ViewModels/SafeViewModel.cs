@@ -52,7 +52,8 @@ public sealed class SafeViewModel(ISafeClient? client = null, Func<DateTimeOffse
     public bool IsOpen => _info?.Status == SafeStatus.Open;
     public bool CanCreate => _info?.Status == SafeStatus.None;
     // При сбое тоже: страж заодно попробует поднять папку ещё раз и скажет, что мешает.
-    public bool CanOpen => _info?.Status is SafeStatus.Closed or SafeStatus.Error;
+    // И пока закрывается: просмотрщик может держать файл сколько угодно, а человеку уже снова надо внутрь.
+    public bool CanOpen => _info?.Status is SafeStatus.Closed or SafeStatus.Closing or SafeStatus.Error;
     public bool CanExtend => IsOpen && _info!.Until is not null;
 
     private int MinutesLeft => _info?.Until is { } until ? Math.Max(1, (int)Math.Ceiling((until - _now()).TotalMinutes)) : int.MaxValue;
@@ -94,7 +95,7 @@ public sealed class SafeViewModel(ISafeClient? client = null, Func<DateTimeOffse
     /// <summary>Строка в меню у часов; null, если предложить нечего.</summary>
     public string? MenuText => _info switch
     {
-        null or { Status: SafeStatus.Closing } => null,
+        null => null,
         { Status: SafeStatus.None } => Loc.T("Tray_SafeCreate"),
         { Status: SafeStatus.Open, Until: { } until } => Loc.F("Tray_SafeClose", Clock(until)),
         { Status: SafeStatus.Open } => Loc.T("Tray_SafeCloseNow"),
@@ -110,7 +111,8 @@ public sealed class SafeViewModel(ISafeClient? client = null, Func<DateTimeOffse
     }
 
     public string PlaceNote => _info is not { Place: { } place } info ? "" : Loc.F("Safe_PlaceNote", place)
-        + (info.OtherPhrase ? "\n" + Loc.T("Safe_OtherKey") : "");
+        + (info.OtherPhrase ? "\n" + Loc.T("Safe_OtherKey") : "")
+        + (info.Unreadable > 0 ? "\n" + Loc.F("Safe_Unreadable", info.Unreadable) : "");
 
     public IReadOnlyList<SafeProgramRow> Programs => [.. (_info?.Programs ?? []).Select(p => new SafeProgramRow(p.Exe, SafeText.Name(p)))];
 
