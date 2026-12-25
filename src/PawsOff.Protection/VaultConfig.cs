@@ -68,6 +68,9 @@ public sealed record VaultConfig
 
     public string? LoginFile { get; init; }
 
+    /// <summary>См. <see cref="CatalogEntry.Successor"/>. У копий его нет: новая программа их не читает.</summary>
+    public string? Successor { get; init; }
+
     // Программу переставили «для всех пользователей», и exe теперь в другой папке, а данные те же. Подпись всё равно сверяем.
     // Место в профиле не добавляем: вор положил бы туда настоящий браузер со своими скриптами, а их страж не видит.
     // Копию со своими данными и программы с плагинами или особым запуском это не касается: там важно, кто именно пришёл.
@@ -98,7 +101,7 @@ public sealed record VaultConfig
         return entry is null ? this : this with
         {
             Masks = [.. Masks.Where(m => Kind != ProgramKind.Browser || m.Contains('*') || ExeMask.IsForAll(m)).Concat(Places(entry)).Distinct(StringComparer.OrdinalIgnoreCase)],
-            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Code = entry.Code, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
+            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Successor = entry.Id == Id ? entry.Successor : null, Code = entry.Code, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
         };
     }
 

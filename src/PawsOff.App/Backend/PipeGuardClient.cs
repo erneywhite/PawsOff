@@ -172,6 +172,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     public Task<PinResult> ConfirmRecoveryKeyAsync(string key) => _pin.AskAsync(id => new ConfirmRecoveryKey(id, key));
     public Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin) => AllowAsync(PinAction.Skip(ids), pin, id => new SkipPrograms(id, ids));
     public Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin) => AllowAsync(PinAction.Trust(id, hashes), pin, r => new TrustPlugins(r, id, hashes));
+    public Task<PinResult> ClearDataAsync(string id, string pin) => AllowAsync(PinAction.Clear(id), pin, r => new ClearData(r, id));
     public Task<GuardActionResult> PlaceDecoysAsync() => ActAsync(id => new SetDecoys(id, true));
     public Task<PinResult> RemoveDecoysAsync(string pin) => AllowAsync(PinAction.Decoys, pin, id => new SetDecoys(id, false));
     public Task<PinResult> PauseGuardAsync(string pin) => AllowAsync(PinAction.Pause, pin, id => new PauseGuard(id));

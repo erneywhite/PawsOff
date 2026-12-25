@@ -65,6 +65,10 @@ public sealed record ProgramPage
     public string PluginSay { get; init; } = "";
     public string PluginMine { get; init; } = "";
     public bool HasPlugin => PluginSay.Length > 0;
+    /// <summary>Предложение стереть данные старой программы.</summary>
+    public string ClearSay { get; init; } = "";
+    public string ClearButton => Loc.T("Clear_Button");
+    public bool HasClear => ClearSay.Length > 0;
     public bool HasPaw { get; init; }
 }
 
@@ -75,12 +79,13 @@ public sealed record SkipItem(string Id, string Name);
 /// <param name="askSkip">Спросить PIN и снять охрану со всех отмеченных.</param>
 /// <param name="search">Попросить службу поискать заново.</param>
 /// <param name="keep">Согласиться, что программа переехала.</param>
+/// <param name="askClear">Спросить PIN и стереть данные старой программы.</param>
 /// <param name="discord">Какой Discord сейчас стоит.</param>
 /// <param name="askTrust">Спросить PIN и признать плагины своими.</param>
 public sealed class ProgramsViewModel(
     Func<string, Task<GuardActionResult>>? guard = null, Action<IReadOnlyList<SkipItem>>? askSkip = null,
     Action? search = null, TimeProvider? time = null, Func<string, Task<GuardActionResult>>? keep = null,
-    Action<Views.PinRequest>? askTrust = null, Func<Backend.DiscordClient?>? discord = null) : ViewModelBase
+    Action<Views.PinRequest>? askTrust = null, Func<Backend.DiscordClient?>? discord = null, Action<string>? askClear = null) : ViewModelBase
 {
     private const string Unknown = "Unknown", Harmless = "Harmless";
     private static readonly TimeSpan SearchEvery = TimeSpan.FromMinutes(1);
@@ -94,6 +99,7 @@ public sealed class ProgramsViewModel(
     private DateTimeOffset _searched = DateTimeOffset.MinValue;
     private string? _selected;
     private string? _busy;
+    private string? _clearFailed;
     private (string Id, string Text)? _failed;
     private bool _refusals;
 
@@ -166,7 +172,7 @@ public sealed class ProgramsViewModel(
     {
         if (id == _selected && !_refusals)
             return;
-        (_selected, _refusals, _failed) = (id, false, null);
+        (_selected, _refusals, _failed, _clearFailed) = (id, false, null, null);
         Build();
     }
 
@@ -235,6 +241,33 @@ public sealed class ProgramsViewModel(
     {
         if (Page is { HasPlugin: true } page && _states.GetValueOrDefault(page.Id) is { NewPlugins.Count: > 0 } state)
             askTrust?.Invoke(new(state.Id, state.Name, state.NewPlugins));
+    }
+
+    public void AskClear()
+    {
+        if (Page is not { HasClear: true } page)
+            return;
+        // Открытый Discord тут же записал бы всё обратно, и страж откажет.
+        _clearFailed = discord?.Invoke() is { IsOpen: true } ? "Clear_QuitFirst" : null;
+        Build();
+        if (_clearFailed is null)
+            askClear?.Invoke(page.Id);
+    }
+
+    /// <summary>Данные стёрты, а папку старого клиента удалить не вышло.</summary>
+    public void ClearLeftClient()
+    {
+        _clearFailed = "Clear_ClientLeft";
+        Build();
+    }
+
+    // Пока у Phoenix нет своего входа, здесь лежит единственный.
+    private string ClearSayOf(ProgramCard card, ProtectedProgramState? state, Backend.DiscordClient? client)
+    {
+        if (card.Id != "discord" || state is not { Status: ProtectionStatus.Protected } || client is not { IsPhoenix: true } || !state.Leftovers && !client.HasOld
+            || _states.GetValueOrDefault(Backend.PhoenixStart.Id) is not { Status: ProtectionStatus.Protected, HasLogin: true })
+            return "";
+        return (_clearFailed is { } failed ? Loc.T(failed) + "\n\n" : "") + Loc.T(client.HasOld ? "Clear_Say" : "Clear_SayData");
     }
 
     public void AskSkip()
@@ -363,8 +396,9 @@ public sealed class ProgramsViewModel(
             facts.Add(new(Loc.T("Detail_Problem"), ProblemText(problem, state?.OpenAs)));
         if (state is { Stale: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), StaleText(state)));
-        if (card.Kind == ProgramKind.Discord && discord?.Invoke() is { } client)
-            facts.AddRange(client.Facts(card.Id));
+        var client = card.Kind == ProgramKind.Discord ? discord?.Invoke() : null;
+        if (client is not null)
+            facts.AddRange(client.Facts(card.Id, empty: state is { Leftovers: false, Status: ProtectionStatus.Protected }));
         if (state is { LosesLogins: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), Loc.T("Problem_Loses")));
         if (card is { IsFork: true, Ready: true })
@@ -415,6 +449,7 @@ public sealed class ProgramsViewModel(
             GuardNote = moved ? Loc.F(waits ? "Move_KeepOpenNote" : "Move_KeepNote", card.Name) : Loc.T(marked && guarded ? "Choice_GuardStill" : guarded && !bad ? "Choice_GuardOn" : "Choice_GuardOff"),
             SkipNote = moved ? Loc.T(waits ? "Move_BackOpenNote" : "Move_BackNote") : Loc.T(card.Choice == ProgramChoice.Skip ? "Choice_SkipOn" : marked ? "Choice_SkipMarked" : "Choice_SkipOff"),
             Facts = facts,
+            ClearSay = marked ? "" : ClearSayOf(card, state, client),
             PluginSay = fresh.Count == 0 ? "" : Loc.F(fresh.Count == 1 ? "Page_Plugin" : "Page_Plugins", string.Join(", ", fresh.Select(p => EventText.Visible(EventText.FileName(p.Path)))), card.Name),
             PluginMine = Loc.T(fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
             Tail = card.Ready ? "" : Loc.T(card.Rivals.Count > 0 ? "Page_RivalsTail" : !card.NoSignature ? "Page_SoonTail" : card.ExePath is { } place && ExeMask.IsForAll(place) ? "Page_NoUacTail" : "Page_NoSignatureTail"),

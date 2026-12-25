@@ -37,7 +37,8 @@ public sealed record DiscordClient(bool IsPhoenix, string Version, bool IsOpen, 
         id == Id && client is { IsPhoenix: true } ? Loc.F("Discord_Old", name) : name;
 
     /// <summary>Что рассказать на странице программы.</summary>
-    public IEnumerable<Fact> Facts(string id)
+    /// <param name="empty">Данных старого клиента в папке уже нет.</param>
+    public IEnumerable<Fact> Facts(string id, bool empty = false)
     {
         // Без Phoenix Discord у человека один, и уточнять, какой именно, незачем.
         if (HasPhoenix)
@@ -49,9 +50,37 @@ public sealed record DiscordClient(bool IsPhoenix, string Version, bool IsOpen, 
         if (id != Id)
             yield break;
         if (IsPhoenix)
-            yield return new(Loc.T("Detail_WhyOld"), Loc.T("Client_WhyOld"));
+            yield return new(Loc.T("Detail_WhyOld"), Loc.T(empty ? "Client_WhyEmpty" : "Client_WhyOld"));
         if (HasOld)
             yield return new(Loc.T("Detail_Loose"), Loc.T(IsPhoenix ? "Client_LooseLeft" : HasPhoenix ? "Client_Loose" : "Client_LooseUsual"));
+    }
+
+    /// <summary>
+    /// Удалить старый клиент с диска: стоит открыть его без данных, и Phoenix завершит и свой вход. Удаляет обычный пользователь,
+    /// а не мы: папка в его профиле, и ссылка вместо неё увела бы наши полные права куда угодно.
+    /// </summary>
+    /// <returns>false, если папка осталась.</returns>
+    public static async Task<bool> RemoveOldAsync()
+    {
+        string[] Left() => OldFolders(Root);
+        var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        foreach (var folder in Left())
+            UserLaunch.Start(cmd, $"/d /c rd /s /q \"{folder}\"", hidden: true);
+        for (var i = 0; i < 60 && Left().Length > 0; i++)
+            await Task.Delay(500);
+        return Left().Length == 0;
+    }
+
+    public static string[] OldFolders(string root)
+    {
+        try
+        {
+            return [.. Directory.EnumerateDirectories(root, Old + "*").Where(d => System.Version.TryParse(Path.GetFileName(d)[Old.Length..], out _))];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     private static string? Newest(string root, string prefix)

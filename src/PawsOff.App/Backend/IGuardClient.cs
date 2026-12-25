@@ -46,6 +46,9 @@ public interface IGuardClient : IDisposable
     /// <summary>Признать плагины программы своими.</summary>
     Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin);
 
+    /// <summary>Стереть данные старой программы, на смену которой пришла новая.</summary>
+    Task<PinResult> ClearDataAsync(string id, string pin);
+
     Task<GuardActionResult> PlaceDecoysAsync();
     Task<PinResult> RemoveDecoysAsync(string pin);
 

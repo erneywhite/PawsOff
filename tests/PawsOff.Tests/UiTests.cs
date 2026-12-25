@@ -186,6 +186,20 @@ public class WindowTests
         page.UpdateProgram(demo.Programs[0] with { NewPlugins = [new(@"C:\p\new-plugin.dll", "A1")], Plugins = [@"C:\p\obs-teleport.dll"] });
         Assert.True(page.Catalog.Page!.HasPlugin);
         Render(pageWindow, "programs-plugin");
+        var moved = new MainViewModel(false, new AppSettings(), _ => { }, _ => { })
+        {
+            Catalog = new ProgramsViewModel(discord: () => new(true, "2.0.102170", false, true, true)),
+        };
+        ProgramCard Card(string id, string name) => new(id, name, ProgramKind.Discord, ProtectionLevel.Must, true, false, "Discord Inc.", @"C:\d\Discord.exe", [@"C:\d\" + id], null, ProgramChoice.Guard, null);
+        ProtectedProgramState Closed(string id, string name) => new(id, name, ProgramKind.Discord, ProtectionStatus.Protected, @"C:\d\" + id, "Discord Inc.", null) { Leftovers = true, HasLogin = true };
+        ProtectedProgramState[] closed = [Closed("discord", "Discord"), Closed("discord-phoenix", "Discord Phoenix")];
+        moved.Reset(closed, new());
+        moved.SetPrograms(new([Card("discord", "Discord"), Card("discord-phoenix", "Discord Phoenix")], [], closed));
+        moved.Catalog.Select("discord");
+        Assert.True(moved.Catalog.Page!.HasClear);
+        var movedWindow = new MainWindow(moved);
+        ((System.Windows.Controls.TabControl)movedWindow.FindName("Tabs")).SelectedIndex = 1;
+        Render(movedWindow, "programs-clear");
         page.UpdateProgram(demo.Programs[0]);
         Assert.False(page.Catalog.Page!.HasPlugin);
         page.UpdateProgram(demo.Programs[0] with { Status = ProtectionStatus.Off, Problem = GuardProblem.Running });
@@ -875,6 +889,7 @@ public class WindowTests
         public Task<GuardActionResult> KeepMoveAsync(string id) => Task.FromResult(GuardActionResult.Ok);
         public Task<GuardActionResult> AddPlacesAsync(IReadOnlyList<string> paths) => Task.FromResult(GuardActionResult.Ok);
         public Task<PinResult> SkipProgramsAsync(IReadOnlyList<string> ids, string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
+        public Task<PinResult> ClearDataAsync(string id, string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
         public void Dispose() { }
         public Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision) => Task.FromResult(GuardActionResult.Ok);

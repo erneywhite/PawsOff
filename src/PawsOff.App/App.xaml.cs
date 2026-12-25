@@ -81,7 +81,7 @@ public partial class App : Application
             Environment.UserName, Environment.MachineName)
         {
             Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust,
-                discord: options.Demo ? null : DiscordClient.OnThisComputer),
+                discord: options.Demo ? null : DiscordClient.OnThisComputer, askClear: AskClear),
             Safe = new SafeViewModel(_client.Safe),
         };
         // В демонстрации настоящие ярлыки и реестр не трогаем.
@@ -328,6 +328,21 @@ public partial class App : Application
             AskPin(PinWindow.Purpose.Skip, null, programs);
         else
             AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Skip, null, programs));
+    }
+
+    private void AskClear(string id)
+    {
+        if (_main!.HasPin)
+            Ask();
+        else
+            AskPin(PinWindow.Purpose.Create, Ask);
+
+        void Ask() => AskPin(PinWindow.Purpose.Clear, async () =>
+        {
+            if (!await DiscordClient.RemoveOldAsync())
+                _main.Catalog.ClearLeftClient();
+            CheckDiscord();
+        }, subject: id);
     }
 
     private void AskDecoys()

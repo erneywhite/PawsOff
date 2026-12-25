@@ -64,6 +64,9 @@ public sealed record CatalogEntry
     /// <summary>Файл в папке данных, где в этом случае лежит вход.</summary>
     public string? LoginFile { get; init; }
 
+    /// <summary>Id программы, на которую эта обновляется. Когда вход есть у новой, данные этой можно стереть.</summary>
+    public string? Successor { get; init; }
+
     /// <summary>Папки, откуда программа берёт плагины и куда может писать любой. Только общие для всех переменные.</summary>
     public IReadOnlyList<string> Plugins { get; init; } = [];
 

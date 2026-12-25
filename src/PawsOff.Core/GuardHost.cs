@@ -68,6 +68,9 @@ public sealed class GuardHost : IDisposable
     /// <summary>Признать плагины своими. Плагин видит всё, что видит программа, поэтому нужен PIN.</summary>
     public GuardActionResult Trust(string id, IReadOnlyList<string> hashes) => WithConsent(PinAction.Trust(id, hashes), () => _guard.Trust(id, hashes));
 
+    /// <summary>Стереть данные старой программы. Вернуть их нельзя, поэтому нужен PIN.</summary>
+    public GuardActionResult Clear(string id) => WithConsent(PinAction.Clear(id), () => _guard.Clear(id));
+
     private static readonly GuardActionResult Failed = new(false, GuardProblem.Unknown);
 
     private GuardActionResult WithConsent(PinAction action, Func<GuardActionResult> act)

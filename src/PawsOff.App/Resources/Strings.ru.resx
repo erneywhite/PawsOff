@@ -668,7 +668,16 @@
   <data name="Client_Open" xml:space="preserve"><value>{0}, запущен</value></data>
   <data name="Client_Quit" xml:space="preserve"><value>{0}, не запущен</value></data>
   <data name="Detail_WhyOld" xml:space="preserve"><value>Зачем сторожу и это</value></data>
-  <data name="Client_WhyOld" xml:space="preserve"><value>Discord у тебя уже обновился до Phoenix, но в этой папке мог остаться вход от старого клиента. С ним могут зайти в твой аккаунт, поэтому её я тоже закрываю. Phoenix сюда заглядывает при запуске, его я пускаю.</value></data>
+  <data name="Clear_Say" xml:space="preserve"><value>Старый клиент больше не нужен: у Phoenix свой вход. Могу удалить старый клиент вместе с данными, тогда красть отсюда будет нечего. Из Phoenix тебя не выкинет.</value></data>
+  <data name="Clear_SayData" xml:space="preserve"><value>Старого клиента уже нет, а его данные остались. Phoenix они не нужны, у него свой вход. Могу их удалить, тогда красть отсюда будет нечего. Из Phoenix тебя не выкинет.</value></data>
+  <data name="Clear_Button" xml:space="preserve"><value>Удалить старые данные</value></data>
+  <data name="Clear_QuitFirst" xml:space="preserve"><value>Сначала выйди из Discord: правая кнопка на его значке у часов. Пока он запущен, данные он запишет обратно.</value></data>
+  <data name="Clear_ClientLeft" xml:space="preserve"><value>Данные удалены, а старый клиент ещё на диске: его папку что-то держит. Попробуй ещё раз после перезагрузки.</value></data>
+  <data name="Pin_ClearTitle" xml:space="preserve"><value>Удалить старые данные Discord?</value></data>
+  <data name="Pin_ClearNote" xml:space="preserve"><value>Удалю мимо корзины данные старого клиента и его самого, если он ещё на диске. Вернуть их будет нельзя. Если в нём были аккаунты, которые ты не открывал в Phoenix, в них придётся войти заново.</value></data>
+  <data name="Pin_ClearButton" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Client_WhyEmpty" xml:space="preserve"><value>Данных старого клиента здесь больше нет. Папку держу закрытой на случай, если Discord снова что-то сюда положит.</value></data>
+  <data name="Client_WhyOld" xml:space="preserve"><value>Discord у тебя уже обновился до Phoenix, но в этой папке может лежать вход в твой аккаунт: Phoenix читает её при запуске и пишет в неё при выходе. Поэтому её я тоже закрываю.</value></data>
   <data name="Client_LooseUsual" xml:space="preserve"><value>Скрипты Discord может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу. В новом клиенте, Phoenix, таких скриптов нет, но доступен он пока не всем. Если Discord предложит на него перейти, соглашайся.</value></data>
   <data name="Client_Loose" xml:space="preserve"><value>Это старый клиент Discord. Его скрипты может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу. В новом клиенте, Phoenix, таких скриптов нет. Если Discord предложит перейти на него, соглашайся.</value></data>
   <data name="Client_LooseLeft" xml:space="preserve"><value>Старый клиент ещё лежит на диске. Любая программа может подменить его скрипты, запустить его и через него добраться до этой папки. С Phoenix так не выйдет.</value></data>

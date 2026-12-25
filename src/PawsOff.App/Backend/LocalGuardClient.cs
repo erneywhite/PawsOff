@@ -104,6 +104,8 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
 
     public Task<PinResult> TrustPluginsAsync(string id, IReadOnlyList<string> hashes, string pin) => AllowAsync(PinAction.Trust(id, hashes), pin, () => _host.Trust(id, hashes));
 
+    public Task<PinResult> ClearDataAsync(string id, string pin) => AllowAsync(PinAction.Clear(id), pin, () => _host.Clear(id));
+
     private async Task MoveAsync()
     {
         _registry.Check(User, []);

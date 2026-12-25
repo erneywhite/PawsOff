@@ -1,5 +1,6 @@
 using PawsOff.App;
 using PawsOff.App.Backend;
+using PawsOff.App.ViewModels;
 using PawsOff.Core;
 using PawsOff.Core.Catalog;
 
@@ -68,6 +69,52 @@ public sealed class DiscordClientTests : IDisposable
         Assert.Equal(["old client 1.0.9, not running", Loc.T("Client_Loose")], Say(old, "discord"));
         Assert.Equal([Loc.T("Client_LooseUsual")], Say(old with { HasPhoenix = false }, "discord"));
         Assert.Equal(["Phoenix 2.0.1, running"], Say(phoenix, "discord-phoenix"));
+    }
+
+    [Fact]
+    public void Only_folders_of_the_old_client_are_removed()
+    {
+        foreach (var name in new[] { "app-1.0.9275", "app-1.0.998", "app-", "app-data", "phoenix-2.0.1", "phoenix", "packages" })
+            Directory.CreateDirectory(Path.Combine(_root, name));
+        Assert.Equal(["app-1.0.9275", "app-1.0.998"], DiscordClient.OldFolders(_root).Select(Path.GetFileName).Order());
+        Assert.Empty(DiscordClient.OldFolders(Path.Combine(_root, "нет")));
+    }
+
+    [Fact]
+    public void Old_data_is_offered_for_deletion_only_when_phoenix_has_its_own_login()
+    {
+        Loc.Use("en");
+        var asked = new List<string>();
+        DiscordClient? client = new(true, "2.0.1", false, true, true);
+        ProgramCard Card(string id) => new(id, id, ProgramKind.Discord, ProtectionLevel.Must, true, false, "Discord Inc.", @"C:\d\Discord.exe", [@"C:\d\" + id], null, ProgramChoice.Guard, null);
+        ProtectedProgramState State(string id) => new(id, id, ProgramKind.Discord, ProtectionStatus.Protected, @"C:\d\" + id, "Discord Inc.", null);
+        string Offer(bool login, bool leftovers, ProtectionStatus phoenix = ProtectionStatus.Protected)
+        {
+            var model = new ProgramsViewModel(discord: () => client, askClear: asked.Add);
+            model.Load(new([Card("discord"), Card("discord-phoenix")], [], []), new Dictionary<string, ProtectedProgramState>
+            {
+                ["discord"] = State("discord") with { Leftovers = leftovers },
+                ["discord-phoenix"] = State("discord-phoenix") with { HasLogin = login, Status = phoenix },
+            });
+            model.Select("discord");
+            model.AskClear();
+            return model.Page!.ClearSay;
+        }
+
+        Assert.Equal(Loc.T("Clear_Say"), Offer(login: true, leftovers: true));
+        Assert.Equal(["discord"], asked);
+        Assert.Empty(Offer(login: false, leftovers: true));
+        Assert.Empty(Offer(login: true, leftovers: true, ProtectionStatus.Off));
+
+        client = client with { IsOpen = true };
+        Assert.StartsWith(Loc.T("Clear_QuitFirst"), Offer(login: true, leftovers: true));
+        client = client with { IsOpen = false, HasOld = false };
+        Assert.Empty(Offer(login: true, leftovers: false));
+        Assert.Equal(Loc.T("Clear_SayData"), Offer(login: true, leftovers: true));
+        asked.RemoveAt(1);
+        client = client with { IsPhoenix = false, HasOld = true };
+        Assert.Empty(Offer(login: true, leftovers: true));
+        Assert.Single(asked);
     }
 
     [Fact]

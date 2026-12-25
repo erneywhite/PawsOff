@@ -8,6 +8,8 @@ public sealed record GuardAdd(int RequestId, GuardRequest Request) : IpcMessage;
 /// <summary>Страж выполнит это, только если человек ввёл на это PIN (<see cref="Allow"/>), как и <see cref="GuardTrust"/> и паузу.</summary>
 public sealed record GuardRemove(int RequestId, IReadOnlyList<string> Ids) : IpcMessage;
 public sealed record GuardTrust(int RequestId, string Id, IReadOnlyList<string> Hashes) : IpcMessage;
+/// <summary>Тоже только по PIN.</summary>
+public sealed record GuardClear(int RequestId, string Id) : IpcMessage;
 public sealed record GuardPause(int RequestId, bool Paused) : IpcMessage;
 /// <summary>Убирает приманки тоже только по PIN.</summary>
 public sealed record GuardDecoys(int RequestId, bool On) : IpcMessage;

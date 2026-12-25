@@ -107,6 +107,8 @@ public partial class ProgramsPanel : UserControl
     private void OnNext(object sender, RoutedEventArgs e) => _model?.Next();
     private void OnEnterPin(object sender, RoutedEventArgs e) => _model?.AskSkip();
 
+    private void OnClear(object sender, RoutedEventArgs e) => _model?.AskClear();
+
     private void OnTrust(object sender, RoutedEventArgs e) => _model?.AskTrust();
 
     private async void OnGuard(object sender, RoutedEventArgs e)

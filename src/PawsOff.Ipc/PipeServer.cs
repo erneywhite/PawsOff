@@ -242,6 +242,9 @@ public sealed class PipeServer(
                     case TrustPlugins trust:
                         Later(() => Answer(trust.RequestId, "признать плагины " + trust.Id, host.Trust(trust.Id, trust.Hashes)));
                         break;
+                    case ClearData clear:
+                        Later(() => Answer(clear.RequestId, "стереть старые данные " + clear.Id, host.Clear(clear.Id)));
+                        break;
                     default:
                         throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение служба не принимает.");
                 }

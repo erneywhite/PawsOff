@@ -290,6 +290,9 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
             case GuardTrust trust:
                 Consented(client, trust.RequestId, PinAction.Trust(trust.Id, trust.Hashes), () => guard.Trust(trust.Id, trust.Hashes));
                 break;
+            case GuardClear clear:
+                Consented(client, clear.RequestId, PinAction.Clear(clear.Id), () => guard.Clear(clear.Id));
+                break;
             case GuardPause pause:
                 // Включить охрану можно и без PIN.
                 var refused = !pause.Paused || _paused ? null : Refusal(PinAction.Pause);

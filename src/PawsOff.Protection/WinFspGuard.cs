@@ -55,7 +55,7 @@ public sealed class WinFspGuard : IVaultGuard
         public string? Problem;
         public long RetryAt;
         public volatile IReadOnlyList<KnownModule> NewPlugins = [];
-        public bool HasLogin;
+        public bool HasLogin, Leftovers;
         public IReadOnlyList<string> Survivors = [];
         public long SurvivorsAt;
         public string? OpenAs;
@@ -193,7 +193,7 @@ public sealed class WinFspGuard : IVaultGuard
     private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Stale = v.Stale, OpenAs = v.Stale || v.Problem == GuardProblem.Running ? v.OpenAs : null, LosesLogins = v.LosesLogins, Loose = v.Loose };
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Leftovers = v.Leftovers, Stale = v.Stale, OpenAs = v.Stale || v.Problem == GuardProblem.Running ? v.OpenAs : null, LosesLogins = v.LosesLogins, Loose = v.Loose };
 
     public void Start()
     {
@@ -716,6 +716,7 @@ public sealed class WinFspGuard : IVaultGuard
                     {
                         KeepCode(vault);
                         CheckLogin(vault);
+                        CheckLeftovers(vault);
                         CheckSurvivors(vault);
                         CheckNetwork(vault);
                         continue;
@@ -734,6 +735,61 @@ public sealed class WinFspGuard : IVaultGuard
         finally
         {
             _gate.Exit();
+        }
+    }
+
+    public GuardActionResult Clear(string id)
+    {
+        lock (_gate)
+        {
+            if (_paused || _vaults.FirstOrDefault(v => v.Config.Id == id && IsWanted(v)) is not { Status: ProtectionStatus.Protected, Config.Successor: { } next } vault
+                || !_vaults.Any(v => v.Config.Id == next && v.Config.UserSid == vault.Config.UserSid && IsWanted(v) && v.Status == ProtectionStatus.Protected
+                    && v.Config.LoginFile is { } login && File.Exists(Path.Combine(v.Config.RealPath, login))))
+                return new(false, GuardProblem.Unknown);
+            if (Processes.IsRunning(vault.Config.Exe, vault.Config.Masks))
+                return new(false, GuardProblem.Running);
+            try
+            {
+                foreach (var item in new DirectoryInfo(vault.Config.RealPath).EnumerateFileSystemInfos())
+                {
+                    if (item is DirectoryInfo folder)
+                        folder.Delete(recursive: true);
+                    else
+                        item.Delete();
+                }
+
+                _log($"{id}: старые данные стёрты");
+                return GuardActionResult.Ok;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log($"{id}: старые данные стёрты не все: {ex.Message}");
+                return new(false, GuardProblem.Busy);
+            }
+            finally
+            {
+                CheckLeftovers(vault);
+            }
+        }
+    }
+
+    private void CheckLeftovers(Vault vault)
+    {
+        if (vault.Config.Successor is null || HasAny(vault.Config.RealPath) is var has && has == vault.Leftovers)
+            return;
+        vault.Leftovers = has;
+        Set(vault, vault.Status, vault.Problem, always: true);
+    }
+
+    private static bool HasAny(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFileSystemEntries(folder).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

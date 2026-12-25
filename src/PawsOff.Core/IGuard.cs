@@ -45,6 +45,12 @@ public interface IGuard : IDisposable
     GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes) => new(false, GuardProblem.Unknown);
 
     /// <summary>
+    /// Стереть всё в папке программы, на смену которой пришла другая (<see cref="Catalog.CatalogEntry.Successor"/>). Вызывать только
+    /// после верного PIN. Откажет, если у новой программы нет своего входа: тогда здесь лежит единственный.
+    /// </summary>
+    GuardActionResult Clear(string id) => new(false, GuardProblem.Unknown);
+
+    /// <summary>
     /// На паузе данные открыты всем, программы работают как без охраны. Вызывать только после верного PIN.
     /// </summary>
     /// <returns>false, если не вышло.</returns>

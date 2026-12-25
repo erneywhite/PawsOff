@@ -20,7 +20,7 @@ public sealed record PinRequest(string Id, string Name, IReadOnlyList<KnownModul
 /// <summary>PIN: придумать, сменить, выйти из программы, перестать сторожить; и показ ключа восстановления. Проверяет всё служба.</summary>
 public partial class PinWindow : Window
 {
-    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys, Safe, SafeProgram, SafeForget }
+    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys, Clear, Safe, SafeProgram, SafeForget }
 
     private const int MaxNames = 4;
 
@@ -47,7 +47,7 @@ public partial class PinWindow : Window
 
     /// <param name="skip">С каких программ снять охрану, для <see cref="Purpose.Skip"/>.</param>
     /// <param name="plugins">Для <see cref="Purpose.Trust"/>.</param>
-    /// <param name="subject">Путь к программе для <see cref="Purpose.SafeProgram"/>, к файлам сейфа для <see cref="Purpose.SafeForget"/>.</param>
+    /// <param name="subject">Id программы для <see cref="Purpose.Clear"/>, путь к программе для <see cref="Purpose.SafeProgram"/>, к файлам сейфа для <see cref="Purpose.SafeForget"/>.</param>
     public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", string? publisher = null)
     {
         _program = subject;
@@ -278,6 +278,7 @@ public partial class PinWindow : Window
             Purpose.Exit => await _client.PauseGuardAsync(Old.Password),
             Purpose.Skip => await _client.SkipProgramsAsync([.. _skip.Select(s => s.Id)], Old.Password),
             Purpose.Trust => await _client.TrustPluginsAsync(_plugins!.Id, [.. _plugins.Plugins.Select(p => p.Hash)], Old.Password),
+            Purpose.Clear => await _client.ClearDataAsync(_program, Old.Password),
             Purpose.Decoys => await _client.RemoveDecoysAsync(Old.Password),
             Purpose.NewKey => await _client.NewRecoveryKeyAsync(Old.Password),
             Purpose.Change => await _client.SetPinAsync(Old.Password, New.Password),

@@ -19,6 +19,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GuardProgram), "guardProgram")]
 [JsonDerivedType(typeof(SkipPrograms), "skipPrograms")]
 [JsonDerivedType(typeof(TrustPlugins), "trustPlugins")]
+[JsonDerivedType(typeof(ClearData), "clearData")]
 [JsonDerivedType(typeof(AddPlaces), "addPlaces")]
 [JsonDerivedType(typeof(KeepMove), "keepMove")]
 [JsonDerivedType(typeof(Programs), "programs")]
@@ -34,6 +35,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(GuardAdd), "guardAdd")]
 [JsonDerivedType(typeof(GuardRemove), "guardRemove")]
 [JsonDerivedType(typeof(GuardTrust), "guardTrust")]
+[JsonDerivedType(typeof(GuardClear), "guardClear")]
 [JsonDerivedType(typeof(GuardPause), "guardPause")]
 [JsonDerivedType(typeof(GuardDecoys), "guardDecoys")]
 [JsonDerivedType(typeof(SetDecoys), "setDecoys")]
@@ -81,6 +83,8 @@ public sealed record GuardProgram(int RequestId, string Id) : IpcMessage;
 public sealed record SkipPrograms(int RequestId, IReadOnlyList<string> Ids) : IpcMessage;
 /// <summary>Человек признал плагины своими. Хеши те, что служба сама прислала в <see cref="ProgramChanged"/>.</summary>
 public sealed record TrustPlugins(int RequestId, string Id, IReadOnlyList<string> Hashes) : IpcMessage;
+/// <summary>Стереть данные старой программы. Тоже только после <see cref="Allow"/>.</summary>
+public sealed record ClearData(int RequestId, string Id) : IpcMessage;
 /// <summary>Копии данных, которые окно нашло на дисках. Служба проверяет каждую сама. Перед ответом приходит новый список программ.</summary>
 public sealed record AddPlaces(int RequestId, IReadOnlyList<string> Paths) : IpcMessage;
 /// <summary>Программа переехала, и человек согласен сторожить её на новом месте. Отказ это <see cref="SkipPrograms"/> с PIN.</summary>

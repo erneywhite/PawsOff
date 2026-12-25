@@ -304,6 +304,8 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     public GuardActionResult RemoveAll(IReadOnlyList<string> ids) => DoAsync(r => new GuardRemove(r, ids), limit: LongAnswer).GetAwaiter().GetResult();
     public GuardActionResult Trust(string id, IReadOnlyCollection<string> hashes) => DoAsync(r => new GuardTrust(r, id, [.. hashes]), limit: LongAnswer).GetAwaiter().GetResult();
 
+    public GuardActionResult Clear(string id) => DoAsync(r => new GuardClear(r, id), limit: LongAnswer).GetAwaiter().GetResult();
+
     public GuardActionResult SetDecoys(bool on) => DoAsync(r => new GuardDecoys(r, on), limit: LongAnswer).GetAwaiter().GetResult();
 
     public bool SetPaused(bool paused)

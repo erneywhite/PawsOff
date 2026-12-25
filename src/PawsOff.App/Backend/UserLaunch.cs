@@ -13,19 +13,20 @@ namespace PawsOff.App.Backend;
 /// </summary>
 public static class UserLaunch
 {
-    private const uint Query = 0x8, Duplicate = 0x2, Assign = 0x1, AdjustDefault = 0x80, AdjustSession = 0x100;
+    private const uint Query = 0x8, Duplicate = 0x2, Assign = 0x1, AdjustDefault = 0x80, AdjustSession = 0x100, NoWindow = 0x08000000;
 
-    public static bool Start(string exe, string arguments)
+    /// <param name="hidden">Не показывать окно консоли.</param>
+    public static bool Start(string exe, string arguments, bool hidden = false)
     {
         try
         {
             if (IsElevated(Process.GetCurrentProcess().SafeHandle) != true)
             {
-                using var process = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
+                using var process = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false, CreateNoWindow = hidden, WorkingDirectory = Path.GetDirectoryName(exe) });
                 return true;
             }
 
-            return StartAsShell(exe, arguments);
+            return StartAsShell(exe, arguments, hidden);
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
         {
@@ -34,7 +35,7 @@ public static class UserLaunch
     }
 
     // Права берём у Проводника: он работает от имени человека и без повышения.
-    private static bool StartAsShell(string exe, string arguments)
+    private static bool StartAsShell(string exe, string arguments, bool hidden)
     {
         if (GetShellWindow() is var window && window == IntPtr.Zero || GetWindowThreadProcessId(window, out var pid) == 0)
             return false;
@@ -49,7 +50,7 @@ public static class UserLaunch
             using (primary)
             {
                 var startup = new StartupInfo { Size = Marshal.SizeOf<StartupInfo>(), Desktop = @"winsta0\default" };
-                if (!CreateProcessWithToken(primary, 0, exe, new StringBuilder($"\"{exe}\" {arguments}".TrimEnd()), 0, IntPtr.Zero, Path.GetDirectoryName(exe), ref startup, out var info))
+                if (!CreateProcessWithToken(primary, 0, exe, new StringBuilder($"\"{exe}\" {arguments}".TrimEnd()), hidden ? NoWindow : 0, IntPtr.Zero, Path.GetDirectoryName(exe), ref startup, out var info))
                     return false;
                 CloseHandle(info.Thread);
                 CloseHandle(info.Process);

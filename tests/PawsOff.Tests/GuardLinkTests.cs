@@ -37,6 +37,13 @@ public sealed class GuardLinkTests : IDisposable
 
         public GuardActionResult Remove(string id) => new(List.RemoveAll(p => p.Id == id) > 0);
         public bool Refuse;
+        public string? Cleared;
+        public GuardActionResult Clear(string id)
+        {
+            Cleared = id;
+            return GuardActionResult.Ok;
+        }
+
         public bool Answers { get; set; } = true;
         public ManualResetEventSlim Slow { get; } = new(true);
         public IReadOnlyList<ProcessKey> Frozen { get; set; } = [];
@@ -179,6 +186,22 @@ public sealed class GuardLinkTests : IDisposable
         Assert.False(_fake.Paused);
         remote.SetPaused(true);
         Assert.False(_fake.Paused);
+    }
+
+    [Fact]
+    public void Old_data_is_cleared_only_with_its_own_pin()
+    {
+        var remote = Remote();
+        Assert.False(remote.Clear("discord").Success);
+        Allow(PinAction.Skip("discord"));
+        Assert.False(remote.Clear("discord").Success);
+        Assert.Null(_fake.Cleared);
+        Allow(PinAction.Clear("discord"));
+        Assert.False(remote.Clear("telegram").Success);
+        Assert.True(remote.Clear("discord").Success);
+        Assert.Equal("discord", _fake.Cleared);
+        // Одного PIN хватает на один раз.
+        Assert.False(remote.Clear("discord").Success);
     }
 
     [Fact]

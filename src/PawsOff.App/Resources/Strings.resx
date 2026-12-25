@@ -668,7 +668,16 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Client_Open" xml:space="preserve"><value>{0}, running</value></data>
   <data name="Client_Quit" xml:space="preserve"><value>{0}, not running</value></data>
   <data name="Detail_WhyOld" xml:space="preserve"><value>Why I guard this too</value></data>
-  <data name="Client_WhyOld" xml:space="preserve"><value>Your Discord has already moved to Phoenix, but a sign-in from the old client may still be in this folder. It could be used to get into your account, so I lock this one too. Phoenix looks in here when it starts, and I let it.</value></data>
+  <data name="Clear_Say" xml:space="preserve"><value>You no longer need the old client: Phoenix keeps its own sign-in. I can delete the old client and its data so there is nothing here to steal. You will stay signed in to Phoenix.</value></data>
+  <data name="Clear_SayData" xml:space="preserve"><value>The old client is gone, but its data is still here. Phoenix keeps its own sign-in and does not need it. I can delete the data so there is nothing here to steal. You will stay signed in to Phoenix.</value></data>
+  <data name="Clear_Button" xml:space="preserve"><value>Delete old data</value></data>
+  <data name="Clear_QuitFirst" xml:space="preserve"><value>Quit Discord first: right-click its icon near the clock. While it is running, it would write the data back.</value></data>
+  <data name="Clear_ClientLeft" xml:space="preserve"><value>The data is deleted, but the old client is still on the disk: something is using its folder. Try again after restarting the computer.</value></data>
+  <data name="Pin_ClearTitle" xml:space="preserve"><value>Delete old Discord data?</value></data>
+  <data name="Pin_ClearNote" xml:space="preserve"><value>I will delete the old client's data, and the client itself if it is still on the disk, past the Recycle Bin. They cannot be brought back. If it had accounts you have not opened in Phoenix, you will have to sign in to them again.</value></data>
+  <data name="Pin_ClearButton" xml:space="preserve"><value>Delete</value></data>
+  <data name="Client_WhyEmpty" xml:space="preserve"><value>There is no old client data here anymore. I keep the folder locked in case Discord puts something in it again.</value></data>
+  <data name="Client_WhyOld" xml:space="preserve"><value>Your Discord has already moved to Phoenix, but this folder may still hold a sign-in to your account: Phoenix reads it when it starts and writes to it when it quits. So I lock this folder too.</value></data>
   <data name="Client_LooseUsual" xml:space="preserve"><value>Any program can swap Discord's scripts, and then Discord will hand over your sign-in itself without me noticing. The new client, Phoenix, has no such scripts, but not everyone can get it yet. If Discord offers to switch, say yes.</value></data>
   <data name="Client_Loose" xml:space="preserve"><value>This is the old Discord client. Any program can swap its scripts, and then it will hand over your sign-in itself without me noticing. The new client, Phoenix, has no such scripts. If Discord offers to switch to it, say yes.</value></data>
   <data name="Client_LooseLeft" xml:space="preserve"><value>The old client is still on the disk. Any program can swap its scripts, launch it and get to this folder through it. Phoenix does not have this problem.</value></data>
