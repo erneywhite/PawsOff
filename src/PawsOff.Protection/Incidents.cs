@@ -332,7 +332,7 @@ internal sealed class Incidents : IDisposable
             _log($"подпись {path} не прочиталась за {_signatureLimit.TotalSeconds:0} с");
         var unsigned = look.Unsigned && !_ours.Contains(path!, StringComparer.OrdinalIgnoreCase);
         // Не узнали: считаем, что может.
-        var mayWrite = unsigned && incident.Cause.Reason is DenialReason.OtherProgram or DenialReason.Decoy && (path!.StartsWith(@"\\", StringComparison.Ordinal)
+        var mayWrite = unsigned && incident.Cause.Reason is DenialReason.OtherProgram or DenialReason.Decoy or DenialReason.ChangedCode && (path!.StartsWith(@"\\", StringComparison.Ordinal)
             || MayWrite(path, pid));
 
         // Сначала решаем, потом собираем подробности: его родители тоже могут не дать себя прочитать.
@@ -405,7 +405,7 @@ internal sealed class Incidents : IDisposable
         // shortcut: возраст программы и её хеш ещё не учитываем.
         var reason = incident.Cause.Reason;
         var freeze = incident.Adopted || _settings.FreezeUnsignedPrograms && (IsScript(incident) || unsigned
-            && (reason is DenialReason.KilledGuard or DenialReason.TookPipe || reason is DenialReason.OtherProgram or DenialReason.Decoy && mayWrite));
+            && (reason is DenialReason.KilledGuard or DenialReason.TookPipe || reason is DenialReason.OtherProgram or DenialReason.Decoy or DenialReason.ChangedCode && mayWrite));
         if (!freeze)
             Resume(incident);
         else if (incident.Frozen.Count == 0)

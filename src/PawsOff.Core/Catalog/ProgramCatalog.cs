@@ -9,6 +9,11 @@ public enum SupportState { Planned, Ready }
 /// <summary>Насколько программе нужна охрана. Порядок не менять: по нему сортируется список.</summary>
 public enum ProtectionLevel { Must, Strong, Optional }
 
+/// <summary>Неподписанный код программы. Менять его может только она сама.</summary>
+/// <param name="Folder">Путь от папки exe.</param>
+/// <param name="Staging">Папка, откуда обновление переносит сюда новые файлы.</param>
+public sealed record CodeFolder(string Folder, string? Staging = null);
+
 /// <summary>Одна программа, чьи данные входа воруют стилеры. Пути записаны с переменными профиля.</summary>
 public sealed record CatalogEntry
 {
@@ -61,6 +66,9 @@ public sealed record CatalogEntry
 
     /// <summary>Папки, откуда программа берёт плагины и куда может писать любой. Только общие для всех переменные.</summary>
     public IReadOnlyList<string> Plugins { get; init; } = [];
+
+    /// <summary>Скрипты, которые программа исполняет у себя внутри.</summary>
+    public CodeFolder? Code { get; init; }
 
     /// <summary>Файлы и папки с данными входа. %EXEDIR% это папка, где лежит сама программа: так хранит данные portable.</summary>
     public required IReadOnlyList<string> Data { get; init; }

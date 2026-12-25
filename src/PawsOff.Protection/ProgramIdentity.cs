@@ -103,13 +103,14 @@ internal sealed class ProgramIdentity
             return new Rejection(DenialReason.OtherProgram);
         }
 
-        if (!Processes.IsSame(path, _exe, _masks))
-            return new Rejection(DenialReason.OtherProgram);
         if (Processes.StartTime(process) is not { } start)
             return new Rejection(DenialReason.OtherProgram);
 
         // Время запуска в ключе, чтобы чужой процесс не получил ответ по старому номеру.
         var key = pid + ":" + start;
+        // Steam, обновляясь, переименовывает собственный exe на ходу. Процесс от этого другим не становится.
+        if (!Processes.IsSame(path, _exe, _masks) && !IsVerified(key))
+            return new Rejection(DenialReason.OtherProgram);
         return Refused(key) ?? CheckFile(process, path, key, start) ?? CheckModules(pid, key);
     }
 
@@ -123,13 +124,16 @@ internal sealed class ProgramIdentity
     /// <summary>С запасом на медленный диск и антивирус сразу после включения компьютера.</summary>
     internal static readonly TimeSpan FileLimit = TimeSpan.FromSeconds(30);
 
-    private Rejection? CheckFile(SafeProcessHandle process, string path, string key, long start)
+    private bool IsVerified(string key)
     {
         lock (_verified)
-        {
-            if (_verified.Contains(key))
-                return null;
-        }
+            return _verified.Contains(key);
+    }
+
+    private Rejection? CheckFile(SafeProcessHandle process, string path, string key, long start)
+    {
+        if (IsVerified(key))
+            return null;
 
         // Мы внутри запроса к тому: держать его открытием файла никто не должен.
         if ((Limited.Run("exe " + path, FileLimit, () => Verify(process, path), out var bad, stranger: false) ? bad : "файл программы не открывается") is not null)

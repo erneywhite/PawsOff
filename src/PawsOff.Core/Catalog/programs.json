@@ -571,7 +571,12 @@
     "marks": [
       "local.vdf"
     ],
+    "code": {
+      "folder": "steamui",
+      "staging": "package\\tmp\\steamui"
+    },
     "forbid": [
+      "overridepackageurl",
       "cef-enable-debugging",
       "cef-enable-remote-debugging",
       "remote-debugging-port",

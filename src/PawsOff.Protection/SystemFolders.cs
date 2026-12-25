@@ -63,6 +63,16 @@ public static class SystemFolders
         return target.StartsWith(@"\??\", StringComparison.Ordinal) ? target[4..] : target;
     }
 
+    /// <summary>Создать папку там, где пишет кто угодно: через подложенную ссылку служба не пойдёт.</summary>
+    internal static void CreateFolder(string folder)
+    {
+        if (Directory.Exists(folder))
+            return;
+        CreateFolder(Path.GetDirectoryName(folder) ?? throw new IOException($"Нет диска: {folder}"));
+        using var parent = HoldParent(folder);
+        Directory.CreateDirectory(folder);
+    }
+
     internal static void CreateLink(string path, string target)
     {
         Directory.CreateDirectory(path);

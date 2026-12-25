@@ -23,6 +23,10 @@ public sealed class GuardClaimTests
         const string far = @"D:\Portable\Telegram\tdata";
         Assert.NotNull(Check(ProgramId.OfCopy("telegram", far), far, @"D:\Portable\Telegram\Telegram.exe"));
 
+        var steam = Check("steam", Me + @"\AppData\Local\Steam", @"D:\Steam\steam.exe")!;
+        Assert.Equal(("steamui", @"package\tmp\steamui"), (steam.Code!.Folder, steam.Code.Staging));
+        Assert.Null(steam.CodeAt);
+
         var obs = Check("obs", Me + @"\AppData\Roaming\obs-studio", @"C:\Program Files\obs-studio\bin\64bit\obs64.exe")!;
         Assert.Equal(2, obs.Masks.Count);
         Assert.NotEmpty(obs.Plugins);

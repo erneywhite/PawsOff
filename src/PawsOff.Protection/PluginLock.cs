@@ -124,20 +124,11 @@ internal sealed class PluginLock(Action<string> log)
         }
     }
 
+    // Нет папки: её мог бы создать вор, пока программа грузится.
     private static SafeFileHandle Open(string folder)
     {
-        Create(folder);
+        SystemFolders.CreateFolder(folder);
         return SystemFolders.HoldParent(Path.Combine(folder, "x"));
-    }
-
-    // Нет папки: её мог бы создать вор, пока программа грузится.
-    private static void Create(string folder)
-    {
-        if (Directory.Exists(folder))
-            return;
-        Create(Path.GetDirectoryName(folder) ?? throw new IOException($"Нет диска: {folder}"));
-        using var parent = SystemFolders.HoldParent(folder);
-        Directory.CreateDirectory(folder);
     }
 
     private static bool IsClosed(FileSystemSecurity security) =>

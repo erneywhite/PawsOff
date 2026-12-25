@@ -43,7 +43,7 @@ The name is written Pawsoff. In folders, services and the repository it is spell
 | Discord | the regular client |
 | Discord Phoenix | needs an extra start option. Pawsoff explains the change and asks before making it, and you sign in once more |
 | Google Chrome, Microsoft Edge, Mozilla Firefox, Brave, Opera, Vivaldi | |
-| Steam | does not work under guard with debugging of its built-in browser turned on |
+| Steam | both the login and the interface scripts are guarded: only Steam itself can change them. Does not work under guard with debugging of its built-in browser turned on |
 | OBS Studio | a new unsigned plugin has to be confirmed with the PIN |
 
 Other browsers built on Chromium or Firefox are recognized by how they are put together. Waterfox, LibreWolf and ungoogled-chromium have been tried. Such a browser needs a digital signature, or has to be installed in Program Files with User Account Control on.

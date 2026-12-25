@@ -12,9 +12,10 @@ namespace PawsOff.Protection;
 /// Том WinFsp поверх папки, доступной только SYSTEM. Перед каждым открытием спрашивает, кого пускать:
 /// номер процесса известен раньше, чем ему уйдёт первый байт.
 /// </summary>
+/// <param name="userSid">Чья это папка; null, если общая: Steam один на всех пользователей компьютера.</param>
 /// <param name="allow">Номер процесса, путь внутри тома и какой доступ просят (0, если только узнать о файле). Любой сбой внутри означает отказ.</param>
 /// <param name="badge">Наш desktop.ini со значком папки; null, если значок показывать не надо.</param>
-internal sealed class GuardedVolume(string root, string userSid, Func<int, string, uint, bool> allow, Func<string?>? badge = null) : FileSystemBase
+internal sealed class GuardedVolume(string root, string? userSid, Func<int, string, uint, bool> allow, Func<string?>? badge = null) : FileSystemBase
 {
     /// <summary>В правах, которые спрашивают у allow: создают новый файл или папку. Настоящие права этот бит не занимают.</summary>
     public const uint Creating = 0x10000000;
@@ -27,13 +28,29 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
 
     // Видимые права как у обычной папки пользователя: решает не ACL, а проверка программы.
     private readonly VisibleRights _rights = new(Descriptor(
-        $"O:{userSid}G:{userSid}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{userSid})"));
+        $"O:{userSid ?? "BA"}G:{userSid ?? "BA"}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{userSid ?? "BU"})"));
 
     private readonly byte[] _readOnly = Descriptor("O:SYG:SYD:P(A;;FA;;;SY)(A;;FR;;;WD)");
 
     // Этот файл читают все, Проводник тоже: в нём только путь к значку. Среди данных программы его нет.
     private string? Badge(string name) =>
         name.Equals(@"\desktop.ini", StringComparison.OrdinalIgnoreCase) ? badge?.Invoke() : null;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Opened, byte> _open = new();
+
+    /// <summary>
+    /// Закрыть всё, что осталось открытым. Звать, когда том уже снят: отображённые в память файлы Windows держит дольше
+    /// самой программы, и о них нас уже не спросят. С открытым файлом внутри папку на место не перенести.
+    /// </summary>
+    /// <returns>Сколько таких нашлось.</returns>
+    public int CloseLeft()
+    {
+        var left = _open.Keys.ToArray();
+        foreach (var opened in left)
+            opened.Handle.Dispose();
+        _open.Clear();
+        return left.Length;
+    }
 
     private sealed class Opened(SafeFileHandle handle, bool directory)
     {
@@ -201,7 +218,9 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
             return result;
         }
 
-        desc = new Opened(handle, directory ?? (info.FileAttributes & (uint)FileAttributes.Directory) != 0);
+        var opened = new Opened(handle, directory ?? (info.FileAttributes & (uint)FileAttributes.Directory) != 0);
+        _open[opened] = 0;
+        desc = opened;
         return STATUS_SUCCESS;
     }
 
@@ -242,7 +261,11 @@ internal sealed class GuardedVolume(string root, string userSid, Func<int, strin
         handle.Dispose();
     }
 
-    public override void Close(object node, object desc) => ((Opened)desc).Handle.Dispose();
+    public override void Close(object node, object desc)
+    {
+        _open.TryRemove((Opened)desc, out _);
+        ((Opened)desc).Handle.Dispose();
+    }
 
     public override unsafe int Read(object node, object desc, IntPtr buffer, ulong offset, uint length, out uint done)
     {

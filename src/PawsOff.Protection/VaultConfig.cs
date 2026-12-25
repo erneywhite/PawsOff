@@ -18,6 +18,10 @@ public enum VaultStage
     Releasing,
 }
 
+/// <param name="Home">Папка программы, откуда забрали скрипты.</param>
+/// <param name="Real">Где они лежат.</param>
+public sealed record CodePlace(string Home, string Real);
+
 /// <summary>Одна охраняемая папка. Файл с настройками лежит там, куда пишет только SYSTEM.</summary>
 public sealed record VaultConfig
 {
@@ -39,6 +43,12 @@ public sealed record VaultConfig
     /// <summary>Папки, откуда программа берёт плагины, и плагины без подписи, которые человек признал своими.</summary>
     public IReadOnlyList<string> Plugins { get; init; } = [];
     public IReadOnlyList<KnownModule> Modules { get; init; } = [];
+
+    /// <summary>Папки со скриптами программы, см. <see cref="CodeVault"/>; пути от папки exe.</summary>
+    public CodeFolder? Code { get; init; }
+
+    /// <summary>Куда они переехали; null, если ещё на месте.</summary>
+    public CodePlace? CodeAt { get; init; }
 
     /// <summary>См. <see cref="LaunchRule"/>.</summary>
     public string? Require { get; init; }
@@ -88,7 +98,7 @@ public sealed record VaultConfig
         return entry is null ? this : this with
         {
             Masks = [.. Masks.Where(m => Kind != ProgramKind.Browser || m.Contains('*') || ExeMask.IsForAll(m)).Concat(Places(entry)).Distinct(StringComparer.OrdinalIgnoreCase)],
-            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
+            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Code = entry.Code, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
         };
     }
 

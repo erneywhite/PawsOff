@@ -46,6 +46,10 @@ public sealed class WinFspGuard : IVaultGuard
         public readonly ProgramIdentity Identity = identity;
         // Пока на объект есть ссылка, сборщик мусора не снимет точку монтирования.
         public FileSystemHost? Host;
+        public GuardedVolume? Volume;
+        public CodeVault? Code;
+        public long CodeRetryAt;
+        public string? CodeProblem;
         public SafeFileHandle? Link;
         public ProtectionStatus Status = ProtectionStatus.Off;
         public string? Problem;
@@ -280,6 +284,8 @@ public sealed class WinFspGuard : IVaultGuard
             foreach (var vault in _vaults)
             {
                 _plugins.Release(vault.Config.Id);
+                if (GiveCodeBack(vault) is { } stuck)
+                    problems[vault.Config.Id] = stuck;
                 Lower(vault);
                 if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault), vault.Config.Stage != VaultStage.Taking) is { } problem)
                     problems[vault.Config.Id] = problem;
@@ -481,6 +487,14 @@ public sealed class WinFspGuard : IVaultGuard
             return;
         }
 
+        if (GiveCodeBack(vault) is { } stuck)
+        {
+            if (vault.Problem != stuck.ToString())
+                _log($"{vault.Config.Id}: код программы не вернулся: {stuck}");
+            vault.Problem = stuck.ToString();
+            return;
+        }
+
         Lower(vault);
         if (VaultRestore.Run(vault.Config.RealPath, vault.Config.ViewPath, Mount(vault), wasTaken: true)?.ToString() is { } problem)
         {
@@ -499,6 +513,92 @@ public sealed class WinFspGuard : IVaultGuard
 
     private string Mount(Vault vault) => Path.Combine(_mounts, vault.Config.Id);
 
+    /// <summary>Закрыть от правок скрипты программы. Данные к этому времени уже закрыты и от этого шага не зависят.</summary>
+    private void KeepCode(Vault vault)
+    {
+        var config = vault.Config;
+        if (vault.Code?.IsAlive == true || Environment.TickCount64 < vault.CodeRetryAt || config.CodeAt is null && config.Code is null)
+            return;
+        vault.CodeRetryAt = Environment.TickCount64 + (long)RetryEvery.TotalMilliseconds;
+        try
+        {
+            vault.Code?.Lower();
+            vault.Code = null;
+            if (config.CodeAt is null)
+            {
+                // Забираем только у закрытой программы: открытая держит эти файлы.
+                var home = Path.GetDirectoryName(config.Exe)!;
+                if (!Directory.Exists(Path.Combine(home, config.Code!.Folder)) || Processes.IsRunning(config.Exe, config.Masks)
+                    || VaultTake.Place(home, CodeId(vault), _data) is not { } real)
+                    return;
+                // Сначала запись, потом перенос: убьют посередине, и мы будем знать, где искать.
+                vault.Config = config with { CodeAt = new(home, real) };
+                if (Save() is not null)
+                {
+                    vault.Config = config;
+                    return;
+                }
+            }
+
+            var code = Code(vault)!;
+            if (!code.CanTake)
+                throw new DirectoryNotFoundException("нет папки со скриптами");
+            vault.Code = code;
+            code.Raise();
+            vault.CodeProblem = null;
+            _log($"{config.Id}: код программы закрыт от правок");
+        }
+        catch (Exception ex)
+        {
+            vault.Code?.Lower();
+            vault.Code = null;
+            if (vault.CodeProblem != ex.Message)
+                _log($"{config.Id}: код программы не закрылся: {ex}");
+            vault.CodeProblem = ex.Message;
+        }
+    }
+
+    private static string CodeId(Vault vault) => vault.Config.Id + "-code";
+
+    private CodeVault? Code(Vault vault)
+    {
+        if (vault.Config is not { CodeAt: { } at, Code: { } code } config)
+            return null;
+        // Обновить Steam может любой пользователь компьютера, поэтому владельца процесса здесь не сверяем.
+        var writer = new ProgramIdentity(config.Exe, config.Publisher, Path.Combine(_data, $"known-{CodeId(vault)}.txt"))
+        {
+            Forbid = config.Forbid, ForbidEnv = config.ForbidEnv,
+        };
+        // Когда она запущена, неважно: пустыми файлами, как данные, скрипты она не затрёт.
+        writer.GuardedFrom(DateTimeOffset.FromFileTime(0));
+        CodeVault? made = null;
+        return made = new CodeVault(at.Home, code.Folder, code.Staging, at.Real, Path.Combine(_mounts, CodeId(vault)), (pid, file, access) =>
+        {
+            if (!CodeVault.IsChange(access) || _paused || pid == Environment.ProcessId || writer.Check(pid) is not { } rejection)
+                return true;
+            _incidents.Report(pid, rejection.Reason == DenialReason.OtherProgram ? new(DenialReason.ChangedCode) : rejection, config.Id, made!.Shown(file));
+            return false;
+        });
+    }
+
+    private RecoveryProblem? GiveCodeBack(Vault vault)
+    {
+        if ((vault.Code ?? Code(vault)) is not { } code)
+            return null;
+        if (code.Restore() is { } problem)
+        {
+            // Не вернулся, пусть работает через том: без своих скриптов программа не покажет и окна.
+            if (!_stopped)
+                KeepCode(vault);
+            return problem;
+        }
+
+        vault.Code = null;
+        vault.Config = vault.Config with { CodeAt = null };
+        Save();
+        return null;
+    }
+
     // Сбой одного хранилища не должен оставить без охраны остальные.
     private void Raise(Vault vault)
     {
@@ -507,6 +607,8 @@ public sealed class WinFspGuard : IVaultGuard
             Protect(vault);
             Set(vault, ProtectionStatus.Protected, null);
             _log($"{vault.Config.Id}: охрана включена");
+            if (vault.Config.Stage == VaultStage.Guarded)
+                KeepCode(vault);
         }
         catch (Exception ex)
         {
@@ -549,6 +651,7 @@ public sealed class WinFspGuard : IVaultGuard
 
         var volume = new GuardedVolume(config.RealPath, config.UserSid, (pid, file, access) => Allow(vault, pid, file, access),
             () => _paused || !IsWanted(vault) ? null : _badge);
+        vault.Volume = volume;
         vault.Host = new FileSystemHost(volume) { FileSystemName = "PawsOff" };
         var status = vault.Host.Mount(mount, null, false, 0);
         if (status < 0)
@@ -610,6 +713,7 @@ public sealed class WinFspGuard : IVaultGuard
                                 && (a & (uint)FileAttributes.ReparsePoint) != 0 && Linked(vault);
                     if (alive)
                     {
+                        KeepCode(vault);
                         CheckLogin(vault);
                         CheckSurvivors(vault);
                         CheckNetwork(vault);
@@ -692,6 +796,8 @@ public sealed class WinFspGuard : IVaultGuard
         vault.Host?.Unmount();
         vault.Host?.Dispose();
         vault.Host = null;
+        vault.Volume?.CloseLeft();
+        vault.Volume = null;
     }
 
     /// <summary>После аварийного выхода отпустить их будет некому.</summary>
@@ -746,6 +852,7 @@ public sealed class WinFspGuard : IVaultGuard
             foreach (var vault in _vaults)
             {
                 _plugins.Release(vault.Config.Id);
+                vault.Code?.Dispose();
                 Lower(vault);
             }
         }

@@ -392,6 +392,64 @@ public sealed class ProtectionTests : IDisposable
         Assert.Equal([4], File.ReadAllBytes(Assert.Single(Directory.GetFiles(_dir, "Сейф.lnk.foreign-*"))));
     }
 
+    // Steam при обновлении переименовывает себя в steam.exe.old и только потом меняет остальные файлы.
+    [Fact]
+    public void Checked_program_stays_itself_when_its_file_is_renamed()
+    {
+        var exe = Path.Combine(_dir, "steam.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), exe);
+        ProgramIdentity Identity()
+        {
+            var made = new ProgramIdentity(exe, null);
+            made.GuardedFrom(DateTimeOffset.FromFileTime(0));
+            return made;
+        }
+
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-n 30 127.0.0.1") { CreateNoWindow = true, RedirectStandardOutput = true })!;
+        try
+        {
+            var identity = Identity();
+            Assert.Null(identity.Check(process.Id));
+            File.Move(exe, exe + ".old");
+            Assert.Null(identity.Check(process.Id));
+            // Кто пришёл уже под чужим именем, своим не становится.
+            Assert.Equal(DenialReason.OtherProgram, Identity().Check(process.Id)!.Reason);
+        }
+        finally
+        {
+            process.Kill();
+            process.WaitForExit();
+        }
+    }
+
+    [Fact]
+    public void Code_of_a_program_is_read_by_all_and_changed_by_itself()
+    {
+        Assert.False(CodeVault.IsChange(0));
+        Assert.False(CodeVault.IsChange(Native.ReadOnlyAccess));
+        // Запись, дозапись, атрибуты, удаление, смена прав и владельца, создание.
+        Assert.All(new uint[] { 0x2, 0x4, 0x10, 0x40, 0x100, 0x10000, 0x40000, 0x80000, GuardedVolume.Creating | 0x80 }, a => Assert.True(CodeVault.IsChange(a)));
+
+        using var code = new CodeVault(@"D:\Steam", "steamui", @"package\tmp\steamui", @"D:\v", @"C:\m", (_, _, _) => false);
+        Assert.Equal(@"D:\Steam\steamui\a.js", code.Shown(@"\main\a.js"));
+        Assert.Equal(@"D:\Steam\package\tmp\steamui\a.js", code.Shown(@"\new\a.js"));
+        Assert.Equal(@"D:\Steam\steamui", code.Shown(@"\"));
+    }
+
+    [Fact]
+    public void Folder_is_not_created_through_a_planted_link()
+    {
+        var (real, outside) = (Path.Combine(_dir, "package"), Path.Combine(_dir, "outside"));
+        SystemFolders.CreateFolder(Path.Combine(real, "tmp"));
+        Assert.True(Directory.Exists(Path.Combine(real, "tmp")));
+
+        Directory.CreateDirectory(outside);
+        SystemFolders.CreateLink(Path.Combine(_dir, "planted"), outside);
+        Assert.Throws<IOException>(() => SystemFolders.CreateFolder(Path.Combine(_dir, "planted", "tmp")));
+        Assert.Empty(Directory.GetFileSystemEntries(outside));
+        Directory.Delete(Path.Combine(_dir, "planted"));
+    }
+
     [Fact]
     public void Shortcut_is_named_in_the_language_of_windows()
     {
