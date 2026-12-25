@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO;
+using PawsOff.App.Views;
 using PawsOff.Core;
 using PawsOff.Ipc;
 
@@ -60,6 +61,11 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
                         case SafeNow now:
                             Changed?.Invoke(now.Safe);
                             break;
+                        case MarkNow now:
+                            // У окна без полных прав метку прочитает любая программа, и подделке она станет известна.
+                            if (!requireSystemServer || Environment.IsPrivilegedProcess)
+                                PinMarkLine.Set(now.Mark);
+                            break;
                         case SafeKnocked knocked:
                             Knocked?.Invoke(knocked.Knock);
                             break;
@@ -74,6 +80,7 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
             if (_client is not null)
                 Changed?.Invoke(null);
             _client = null;
+            PinMarkLine.Set(null);
             foreach (var id in _asked.Keys)
                 Answer(id, null);
 

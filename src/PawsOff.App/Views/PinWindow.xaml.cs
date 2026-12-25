@@ -57,6 +57,7 @@ public partial class PinWindow : Window
         _purpose = purpose;
         InitializeComponent();
         PinField.TypeOnly(Old, New, Again);
+        PinMark.IsFirst = purpose == Purpose.Create;
         _timer.Tick += (_, _) => ShowLock();
 
         var text = "Pin_" + purpose;
@@ -336,7 +337,7 @@ public partial class PinWindow : Window
         _page = Page.Key;
         Heading.Text = Loc.T("Key_Title");
         Note.Text = Loc.T("Key_Note");
-        OldPanel.Visibility = NewPanel.Visibility = GroupPanel.Visibility = Visibility.Collapsed;
+        OldPanel.Visibility = NewPanel.Visibility = GroupPanel.Visibility = PinMark.Visibility = Visibility.Collapsed;
         KeyPanel.Visibility = CommandPanel.Visibility = Visibility.Visible;
         Problem.Text = "";
         var groups = _key!.Split('-');

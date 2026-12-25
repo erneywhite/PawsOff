@@ -49,6 +49,7 @@
                      AutomationProperties.LabeledBy="{Binding ElementName=KeyLabel}" />
             <TextBlock x:Name="KeyNote" Style="{StaticResource Hint}" Foreground="{DynamicResource Look.Text}" />
 
+            <v:PinMarkLine x:Name="PinMark" Margin="0,12,0,0" />
             <TextBlock x:Name="PinLabel" Style="{StaticResource Label}" Text="{app:T Pin_Pin}" />
             <PasswordBox x:Name="Pin" Template="{StaticResource Look.Field}" Foreground="{DynamicResource Look.Text}" CaretBrush="{DynamicResource Look.Text}"
                          FontSize="20" MaxLength="12" PreviewTextInput="OnDigitsOnly" PasswordChanged="OnTyped" AutomationProperties.LabeledBy="{Binding ElementName=PinLabel}" />

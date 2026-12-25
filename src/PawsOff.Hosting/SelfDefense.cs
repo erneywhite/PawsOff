@@ -86,14 +86,22 @@ public sealed class SelfDefense(string service, string programFolder) : IDisposa
     private void SetFolder(string sddl)
     {
         var info = new DirectoryInfo(programFolder);
-        var wanted = new DirectorySecurity();
-        wanted.SetSecurityDescriptorSddlForm(sddl, AccessControlSections.Access);
-        if (sddl != OpenFolder)
-        {
-            info.SetAccessControl(wanted);
-            return;
-        }
+        if (sddl == OpenFolder)
+            Open(info);
+        else
+            info.SetAccessControl(Rights(sddl));
+    }
 
+    private static DirectorySecurity Rights(string sddl)
+    {
+        var rights = new DirectorySecurity();
+        rights.SetSecurityDescriptorSddlForm(sddl, AccessControlSections.Access);
+        return rights;
+    }
+
+    /// <summary>Вернуть папке права той, что выше.</summary>
+    public static void Open(DirectoryInfo info)
+    {
         // Папка стража лежит внутри папки службы, и открывают их два процесса сразу. Успей страж раньше, он унаследует
         // ещё запертые права, и такими они останутся: обновление и удаление споткнутся о них.
         for (var i = 0; !IsOpen(info.GetAccessControl(AccessControlSections.Access)); i++)
@@ -102,7 +110,8 @@ public sealed class SelfDefense(string service, string programFolder) : IDisposa
                 throw new IOException("папка выше всё ещё закрыта");
             if (i > 0)
                 Thread.Sleep(250);
-            info.SetAccessControl(wanted);
+            // Каждый раз новый объект: один и тот же .NET записал бы на диск только однажды.
+            info.SetAccessControl(Rights(OpenFolder));
         }
     }
 

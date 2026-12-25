@@ -87,6 +87,7 @@ public class WindowTests
         foreach (var name in new[] { "Look.Dark", "Look" })
             application.Resources.MergedDictionaries.Add(Dictionary(name));
         Loc.Use("ru");
+        PinMarkLine.Set(37);
         // Приложение WPF в процессе одно, поэтому части делятся между процессами переменной, а без неё идут подряд.
         var part = Environment.GetEnvironmentVariable("PAWSOFF_PART");
         if (part is null or ['w', ..])

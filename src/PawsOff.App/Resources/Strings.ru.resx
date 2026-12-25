@@ -910,4 +910,7 @@
   <data name="Toast_SafeDamaged" xml:space="preserve"><value>В сейфе не дописались файлы: {0}</value></data>
   <data name="Toast_SafeDamagedNote" xml:space="preserve"><value>Сейф не успел закрыться: пропало питание или меня закрыли силой. Открой его, и я покажу, какие файлы не читаются.</value></data>
   <data name="Toast_SafeDamagedListNote" xml:space="preserve"><value>Эти файлы не читаются. Если остались оригиналы, положи их в сейф заново.</value></data>
+  <data name="Pin_Mark" xml:space="preserve"><value>Твоя метка: {0}. Если её нет или она другая, не вводи PIN.</value></data>
+  <data name="Pin_MarkFirst" xml:space="preserve"><value>Запомни свою метку: {0}. Она есть в каждом моём окне, где нужен PIN. Если её нет или она другая, окно не моё.</value></data>
+  <data name="Wiz_Safe" xml:space="preserve"><value>Свои файлы можно убрать в сейф: он на вкладке «Охрана».</value></data>
 </root>

@@ -157,6 +157,31 @@ public class SelfTests
         Assert.Equal(open, SelfDefense.IsOpen(rights));
     }
 
+    [System.Runtime.InteropServices.DllImport("advapi32", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetFileSecurityW(string path, uint what, byte[] rights);
+
+    // Служба открывает общую папку позже стража, и на его папку это само не переходит.
+    [Fact]
+    public async Task Inner_folder_opens_even_when_the_outer_one_is_late()
+    {
+        using var folder = new TempFolder();
+        var outer = new DirectoryInfo(folder.File("outer"));
+        outer.Create();
+        var inner = outer.CreateSubdirectory("inner");
+        var rights = new System.Security.AccessControl.DirectorySecurity();
+        rights.SetSecurityDescriptorSddlForm("D:P(A;OICI;FA;;;WD)(A;OICI;FA;;;OW)", System.Security.AccessControl.AccessControlSections.Access);
+        outer.SetAccessControl(rights);
+        Assert.False(SelfDefense.IsOpen(inner.GetAccessControl()));
+
+        var opening = Task.Run(() => SelfDefense.Open(inner));
+        await Task.Delay(400);
+        Assert.False(opening.IsCompleted);
+        rights.SetSecurityDescriptorSddlForm("D:(A;OICI;FA;;;WD)", System.Security.AccessControl.AccessControlSections.Access);
+        Assert.True(SetFileSecurityW(outer.FullName, 4, rights.GetSecurityDescriptorBinaryForm()));
+        await opening;
+        Assert.True(SelfDefense.IsOpen(inner.GetAccessControl()));
+    }
+
     [Fact]
     public void Lock_change_is_reported_once()
     {

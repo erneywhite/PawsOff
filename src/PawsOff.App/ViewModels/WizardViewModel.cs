@@ -372,7 +372,7 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
             if (Rows.Count == 0)
                 return Loc.T("Wiz_GuardNoneNote");
             if (!IsAsking)
-                return Loc.F("Wiz_Count", DoneCount, Rows.Count) + (HasStamp ? ". " + Loc.T("Wiz_Decoys") : "");
+                return Loc.F("Wiz_Count", DoneCount, Rows.Count) + (HasStamp ? ". " + Loc.T("Wiz_Decoys") + " " + Loc.T("Wiz_Safe") : "");
             var many = OpenRows.Length > 1 ? "Many" : "One";
             return Loc.T((Rows.Any(r => r.State == OpState.Stuck) ? "Wiz_StuckNote" : Rows.Any(r => r.State == OpState.Self) ? "Wiz_SelfNote"
                 : CanRestart ? "Wiz_AskNote" : "Wiz_SelfNote") + many);

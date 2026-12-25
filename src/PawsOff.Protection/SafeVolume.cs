@@ -45,7 +45,10 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     /// Программа держит файл открытым, но не читает: плеер на паузе, забытый документ. Ради неё ключ в памяти не держим.
     /// Чтению это безвредно, а откроют сейф снова, и тот же описатель оживёт.
     /// </summary>
-    public static readonly TimeSpan IdleRead = TimeSpan.FromSeconds(30);
+    public TimeSpan IdleRead { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Кто просит. В тестах WinFsp нет, и номер процесса даём сами.</summary>
+    internal Func<int> Caller { get; init; } = () => GetOperationProcessId();
 
     /// <summary>
     /// Документ открыт в программе, но в него давно ничего не пишут: экран заблокировали и ушли. Дольше ключ в памяти не
@@ -331,7 +334,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     /// <param name="known">Кто открыл файл, если он уже открыт. Переименование папки приходит от самой Windows, без номера программы.</param>
     private bool Enter(string name, uint access, int? known = null)
     {
-        var pid = known ?? GetOperationProcessId();
+        var pid = known ?? Caller();
         lock (_gate)
         {
             if (_store is null || _state == SafeState.Closed)
@@ -527,7 +530,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         {
             if (!IsRoot(name) || State == SafeState.Open || (access & ~Native.ReadOnlyAccess) != 0)
                 return Refuse(name);
-            desc = new Opened(null, GetOperationProcessId(), write: false);
+            desc = new Opened(null, Caller(), write: false);
             info = ClosedRoot();
             return STATUS_SUCCESS;
         }
@@ -559,7 +562,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         if (!_lives.TryGetValue(node.Data, out var live))
             _lives[node.Data] = live = new(name, node);
         live.Refs++;
-        var opened = new Opened(live, GetOperationProcessId(), (access & (WriteData | AppendData)) != 0);
+        var opened = new Opened(live, Caller(), (access & (WriteData | AppendData)) != 0);
         _opened.Add(opened);
         return opened;
     }

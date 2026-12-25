@@ -910,4 +910,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Toast_SafeDamaged" xml:space="preserve"><value>Files in the safe that were not fully saved: {0}</value></data>
   <data name="Toast_SafeDamagedNote" xml:space="preserve"><value>The safe had no chance to lock: the power went out or I was shut down by force. Open it and I will show which files cannot be read.</value></data>
   <data name="Toast_SafeDamagedListNote" xml:space="preserve"><value>These files cannot be read. If you still have the originals, put them in the safe again.</value></data>
+  <data name="Pin_Mark" xml:space="preserve"><value>Your mark: {0}. If it is missing or different, do not type your PIN.</value></data>
+  <data name="Pin_MarkFirst" xml:space="preserve"><value>Remember your mark: {0}. I show it in every window that asks for the PIN. If it is missing or different, the window is not mine.</value></data>
+  <data name="Wiz_Safe" xml:space="preserve"><value>Your own files can go in the safe, on the Guard tab.</value></data>
 </root>

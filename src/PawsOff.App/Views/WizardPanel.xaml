@@ -396,6 +396,7 @@
                                 </StackPanel>
                             </Grid>
                             <TextBlock Margin="16,0" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Wiz_PinHint}" />
+                            <v:PinMarkLine Margin="16,16,16,0" MaxWidth="608" HorizontalAlignment="Left" IsFirst="True" />
                             <TextBlock Margin="16,4,16,16" Style="{StaticResource Text}" Foreground="{DynamicResource Look.Refused}" Text="{Binding Problem, Mode=OneWay}" AutomationProperties.LiveSetting="Assertive" />
                         </StackPanel>
                     </ScrollViewer>

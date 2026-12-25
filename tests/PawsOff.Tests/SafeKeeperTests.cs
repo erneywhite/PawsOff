@@ -90,6 +90,31 @@ public sealed class SafeKeeperTests : IDisposable
         Assert.Equal([second, second], asked);
     }
 
+    [Fact]
+    public void Mark_stays_the_same_whatever_happens_to_the_pin()
+    {
+        var path = Path.Combine(_folder, "access.json");
+        int mark;
+        using (var access = new AccessGate(path, iterations: 1))
+        {
+            mark = access.Mark!.Value;
+            Assert.Equal(new AccessState(false, false), access.State);
+            access.ConfirmRecoveryKey(access.SetPin(null, "4071").RecoveryKey!);
+            access.Check("1704");
+            access.SetPin("4071", "5082");
+        }
+
+        using (var again = new AccessGate(path, iterations: 1))
+            Assert.Equal(mark, again.Mark);
+        // Все метки разные на обоих языках.
+        foreach (var russian in new[] { true, false })
+            Assert.Equal(PinMark.Count, Enumerable.Range(0, PinMark.Count).Select(m => PinMark.Text(m, russian)).Distinct().Count());
+        File.WriteAllText(path, "{");
+        File.WriteAllText(path + ".bak", "{");
+        using var broken = new AccessGate(path, iterations: 1);
+        Assert.Null(broken.Mark);
+    }
+
     private sealed class FakeSafe : ISafe
     {
         public readonly List<string> Calls = [];
@@ -149,6 +174,7 @@ public sealed class SafeKeeperTests : IDisposable
             }
 
             Assert.Equal(SafeStatus.None, (await Read<SafeNow>()).Safe.Status);
+            await Read<MarkNow>();
             Assert.Equal(PinOutcome.Wrong, (await Ask(new OpenSafe(1, "1704", 15))).Pin.Outcome);
             Assert.Equal(PinOutcome.Wrong, (await Ask(new CreateSafe(2, "1704", phrase, "D", "V", false))).Pin.Outcome);
             Assert.Equal(PinOutcome.Ok, access.Check("4071").Outcome);

@@ -58,6 +58,7 @@ public sealed class AccessGate : IAccess, IDisposable
         public int Locks { get; init; }
         public DateTimeOffset? LockedUntil { get; init; }
         public byte[]? RecoveryHash { get; init; }
+        public int? Mark { get; init; }
     }
 
     private readonly string _path;
@@ -132,6 +133,23 @@ public sealed class AccessGate : IAccess, IDisposable
         {
             lock (_gate)
                 return new(_broken || _stored.PinHash is not null, _stored.RecoveryHash is not null);
+        }
+    }
+
+    /// <summary>
+    /// Личная метка: её видно в каждом нашем окне с PIN, а поддельное окно её не знает. Говорим только проверенному окну.
+    /// null: файл испорчен или не записался.
+    /// </summary>
+    public int? Mark
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (!_broken && _stored.Mark is null)
+                    Save(_stored with { Mark = RandomNumberGenerator.GetInt32(PinMark.Count) });
+                return _broken ? null : _stored.Mark;
+            }
         }
     }
 

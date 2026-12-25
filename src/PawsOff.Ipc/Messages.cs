@@ -53,6 +53,7 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(SafeAnswer), "safeAnswer")]
 [JsonDerivedType(typeof(SafeNow), "safeNow")]
 [JsonDerivedType(typeof(SafeKnocked), "safeKnocked")]
+[JsonDerivedType(typeof(MarkNow), "markNow")]
 [JsonDerivedType(typeof(GuardAllowed), "guardAllowed")]
 [JsonDerivedType(typeof(GuardAccuse), "guardAccuse")]
 [JsonDerivedType(typeof(GuardWindows), "guardWindows")]
@@ -114,6 +115,9 @@ public sealed record SafeNow(SafeInfo Safe) : IpcMessage;
 public sealed record SafeKnocked(SafeKnock Knock) : IpcMessage;
 /// <summary>Служба просила снять охрану, а PIN на это никто не вводил.</summary>
 public sealed record GuardAlarm : IpcMessage;
+
+/// <summary>Личная метка для окон с PIN. Идёт только по каналу PIN: службе её знать незачем.</summary>
+public sealed record MarkNow(int Mark) : IpcMessage;
 
 // Служба → приложение.
 public sealed record Welcome : IpcMessage;

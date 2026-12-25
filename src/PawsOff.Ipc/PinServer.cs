@@ -125,6 +125,8 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             TellAlarm(queue);
             if (safe is not null)
                 queue.Writer.TryWrite(new SafeNow(safe.Info));
+            if (access.Mark is { } mark)
+                queue.Writer.TryWrite(new MarkNow(mark));
             while (await Protocol.ReadAsync(pipe, Protocol.MaxRequestBytes, stop.Token).ConfigureAwait(false) is { } message)
             {
                 if (safe is not null && Safe(pipe, message) is { } answer)
