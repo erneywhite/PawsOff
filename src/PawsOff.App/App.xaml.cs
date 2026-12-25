@@ -378,10 +378,11 @@ public partial class App : Application
             if (info?.View is { } view && info.Status != before?.Status)
                 NativeWindow.RefreshFolder(view);
         });
-        _client.Safe.Knocked += knock => Post(() =>
+        _client.Safe.Knocked += knock => Post(async () =>
         {
             // Вопрос о PIN уже на экране.
-            if (knock.Exe is null && (_pinWindow is not null || _safeWindow is not null))
+            bool IsAsked() => _pinWindow is not null || _safeWindow is not null;
+            if (knock.Exe is null && (IsAsked() || safe.Info?.View is not { } view || !await Explorer.IsShowingAsync(view) || IsAsked()))
                 return;
             _toasts.SafeKnocked(knock);
             _toastWindow!.Wake();

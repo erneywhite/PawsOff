@@ -302,6 +302,14 @@ public sealed class SafeFolderTests : IDisposable
         Assert.StartsWith(@"C:\no such name", SafeFolders.PlaceIn(@"C:\", "no such name"));
     }
 
+    [Theory]
+    [InlineData(@"C:\Users\demo\Сейф\", true)]
+    [InlineData(@"::{7D2B6A54-0C0E-4E0B-9C1B-5B1F5C6F0A3E}", true)]
+    [InlineData(@"C:\Users\demo\Сейф 2", false)]
+    [InlineData(@"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", false)]
+    public void Explorer_window_shows_the_safe_by_path_or_by_link(string shown, bool same) =>
+        Assert.Equal(same, Explorer.IsSame(shown, @"C:\Users\demo\сейф"));
+
     [Fact]
     public void Old_safe_is_found_by_its_two_files()
     {

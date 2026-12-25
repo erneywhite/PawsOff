@@ -10,7 +10,8 @@ namespace PawsOff.App;
 /// </summary>
 public sealed class SidebarLink(string root = "Software")
 {
-    private const string Id = "{7D2B6A54-0C0E-4E0B-9C1B-5B1F5C6F0A3E}", FolderClass = "{0E5AAE11-A475-4c5b-AB00-C66DE400274E}";
+    internal const string Id = "{7D2B6A54-0C0E-4E0B-9C1B-5B1F5C6F0A3E}";
+    private const string FolderClass = "{0E5AAE11-A475-4c5b-AB00-C66DE400274E}";
     private string Class => $@"{root}\Classes\CLSID\{Id}";
     private string Desktop => $@"{root}\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\{Id}";
     private string Hidden => $@"{root}\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel";
