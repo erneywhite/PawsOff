@@ -41,6 +41,12 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     /// </summary>
     public static readonly TimeSpan LateGrace = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Программа держит файл открытым, но не читает: плеер на паузе, забытый документ. Ради неё ключ в памяти не держим.
+    /// Чтению это безвредно, а откроют сейф снова, и тот же описатель оживёт.
+    /// </summary>
+    public static readonly TimeSpan IdleRead = TimeSpan.FromSeconds(30);
+
     // Копирование многих мелких файлов: между двумя файлами у программы ничего не открыто.
     private static readonly TimeSpan JustWrote = TimeSpan.FromSeconds(3);
 
@@ -82,6 +88,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         public SafeFileHandle? Handle;
         // Записано, но, возможно, ещё не на диске.
         public volatile bool Dirty;
+        // Создан только что: время изменения у него на диске и так свежее.
+        public bool Fresh;
         // Дату назначили явно: Windows перестаёт обновлять её при записи через этот описатель.
         public bool TimeSet;
         public readonly ulong Index = Hash(node.Data);
@@ -96,6 +104,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         public readonly SafeFileHandle? Sign = sign;
         // Программа его закрыла. Close придёт позже, когда файл отпустит и кэш Windows.
         public bool Released;
+        // Когда в последний раз читали.
+        public long ReadAt = Environment.TickCount64;
         // И писала в него уже после этого.
         public volatile bool Late;
         public List<Entry>? Entries;
@@ -149,6 +159,32 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             lock (_gate)
                 return _tenants.Count > 0;
         }
+    }
+
+    private volatile bool _lost;
+
+    /// <summary>Записать на диск то, что программа отдала, не вышло, а сказать ей об этом было уже нельзя. Спросили, и отметка снята.</summary>
+    public bool TakeLost()
+    {
+        lock (_gate)
+            return (_lost, _lost = false).Item1;
+    }
+
+    /// <summary>В закрытый программой файл ещё писали через отображение в память, и Windows его не отпустила.</summary>
+    public bool HasLate
+    {
+        get
+        {
+            lock (_gate)
+                return _opened.Any(o => o.Late);
+        }
+    }
+
+    /// <summary>В этот файл на диске сейчас могут писать: судить, цел ли он, рано.</summary>
+    public bool IsWritten(string data)
+    {
+        lock (_gate)
+            return _opened.Any(o => o is { Write: true, IsFolder: false } && string.Equals(o.Live!.Node.Data, data, StringComparison.OrdinalIgnoreCase));
     }
 
     public int Unreadable
@@ -213,8 +249,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
                     _tenants.Remove(pid);
             }
 
-            // Кто открыл на чтение, дочитывает.
-            if (_tenants.Count > 0 || _opened.Any(o => o is { Released: false, IsFolder: false }))
+            // Кто читает, тот дочитывает.
+            if (_tenants.Count > 0 || _opened.Any(o => o is { Released: false, IsFolder: false } && (o.Write || now - Interlocked.Read(ref o.ReadAt) < IdleRead.TotalMilliseconds)))
                 return _state;
             if (_opened.Any(o => !o.IsFolder) && now - Interlocked.Read(ref _cacheAt) < CacheGrace.TotalMilliseconds)
                 return _state;
@@ -241,24 +277,25 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     }
 
     // Файл с ключом внутри закрываем, запись о нём остаётся: через неё Windows дочитает его, когда сейф откроют снова.
-    private static void Release(Live live, bool whole = true)
+    private void Release(Live live, bool whole = true)
     {
         lock (live.Gate)
         {
             if (live.File is { } file)
             {
-                Quietly(() =>
+                _lost |= !Quietly(() =>
                 {
                     if (whole)
                         file.Complete();
                     if (live.Dirty)
                         file.Flush();
-                });
+                }) && live.Dirty;
                 live.Dirty = false;
                 file.Dispose();
             }
 
             live.File = null;
+            live.Fresh = false;
         }
     }
 
@@ -285,8 +322,9 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         {
             if (_store is null || _state == SafeState.Closed)
                 return false;
-            if (_state == SafeState.Closing)
-                return _tenants.ContainsKey(pid);
+            // Дописывающего пускаем дальше, но проверяем, как всех: номер процесса мог достаться другой программе.
+            if (_state == SafeState.Closing && !_tenants.ContainsKey(pid))
+                return false;
         }
 
         try
@@ -417,14 +455,26 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             var folder = (options & DirectoryFile) != 0;
             var made = folder ? _store.CreateFolder(name[1..]) : _store.CreateFile(name[1..]);
             var opened = Hold(name, made, access);
-            if (!folder)
+            try
             {
-                Content(opened.Live!).Complete();
-                opened.Live!.Dirty = true;
+                opened.Live!.Fresh = true;
+                if (!folder)
+                {
+                    Content(opened.Live).Complete();
+                    opened.Live.Dirty = true;
+                }
+
+                Mark(opened.Live, (FileAttributes)attributes | (folder ? 0 : FileAttributes.Archive));
+                info = InfoOf(opened.Live);
+            }
+            catch
+            {
+                Abandon(opened.Live!);
+                _opened.Remove(opened);
+                Quietly(() => _store.Delete(name[1..]));
+                throw;
             }
 
-            Mark(opened.Live!, (FileAttributes)attributes | (folder ? 0 : FileAttributes.Archive));
-            info = InfoOf(opened.Live!);
             desc = opened;
             return STATUS_SUCCESS;
         }
@@ -473,7 +523,17 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             if (_store?.Find(name[1..]) is not { } found)
                 return Missing(name);
             var opened = Hold(name, found, access);
-            info = InfoOf(opened.Live!);
+            try
+            {
+                info = InfoOf(opened.Live!);
+            }
+            catch
+            {
+                // Windows этого открытия не увидит и закрыть его не попросит: сейф ждал бы его вечно.
+                Forget(opened);
+                throw;
+            }
+
             desc = opened;
             return STATUS_SUCCESS;
         }
@@ -488,6 +548,19 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         var opened = new Opened(live, GetOperationProcessId(), (access & (WriteData | AppendData)) != 0);
         _opened.Add(opened);
         return opened;
+    }
+
+    // Под _gate. true: больше файл никто не держит.
+    private bool Forget(Opened opened)
+    {
+        var live = opened.Live!;
+        _opened.Remove(opened);
+        if (--live.Refs > 0)
+            return false;
+        // Удалённый уже забыт, и под его именем может стоять новый.
+        if (_lives.TryGetValue(live.Node.Data, out var known) && known == live)
+            _lives.Remove(live.Node.Data);
+        return true;
     }
 
     // Файл на диске открываем только ради содержимого: Проводник тысячами спрашивает одни размеры.
@@ -520,9 +593,9 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         }
 
         var file = Content(live);
+        Soil(live);
         file.SetLength(0);
         file.Complete();
-        live.Dirty = true;
         var wanted = (FileAttributes)attributes | FileAttributes.Archive;
         Mark(live, replace ? wanted : wanted | File.GetAttributes(live.Node.Data) & Kept);
         info = InfoOf(live);
@@ -550,11 +623,12 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             if (live.Dirty && live.File is { } file)
             {
                 live.Dirty = false;
-                Quietly(() =>
+                if (!Quietly(() =>
                 {
                     file.Complete();
                     file.Flush();
-                });
+                }))
+                    (live.Dirty, _lost) = (true, true);
             }
 
             return;
@@ -591,12 +665,8 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             return;
         lock (_gate)
         {
-            _opened.Remove(opened);
-            if (--live.Refs > 0)
+            if (!Forget(opened))
                 return;
-            // Удалённый уже забыт, и под его именем может стоять новый.
-            if (_lives.TryGetValue(live.Node.Data, out var known) && known == live)
-                _lives.Remove(live.Node.Data);
         }
 
         Release(live);
@@ -619,8 +689,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     public override unsafe int Read(object node, object desc, IntPtr buffer, ulong offset, uint length, out uint done)
     {
         var opened = (Opened)desc;
-        if (opened.Released)
-            Interlocked.Exchange(ref _cacheAt, Environment.TickCount64);
+        Interlocked.Exchange(ref opened.Released ? ref _cacheAt : ref opened.ReadAt, Environment.TickCount64);
         var target = new Span<byte>((void*)buffer, (int)length);
         done = (uint)(opened.Sign is { } sign ? RandomAccess.Read(sign, target, (long)offset) : Content(opened.Live!).Read((long)offset, target));
         return done == 0 && length != 0 ? STATUS_END_OF_FILE : STATUS_SUCCESS;
@@ -652,7 +721,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
             Interlocked.Exchange(ref _lateAt, Environment.TickCount64);
         }
 
-        live.Dirty = true;
+        Soil(live);
         file.Write((long)(toEnd ? size : offset), new ReadOnlySpan<byte>((void*)buffer, (int)length));
         if (live.TimeSet && live.Handle is { } handle)
         {
@@ -663,6 +732,22 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
         done = length;
         info = InfoOf(live);
         return STATUS_SUCCESS;
+    }
+
+    // После аварии проверяем то, что менялось, а время изменения NTFS пишет на диск, когда файл закрывают: правка на месте
+    // осталась бы незамеченной. Поэтому ставим его сами, до первой записи.
+    private static void Soil(Live live)
+    {
+        if (live.Dirty)
+            return;
+        if (!live.Fresh && live.Handle is { IsClosed: false } handle)
+        {
+            var info = new Native.BasicInfo { Changed = (ulong)DateTime.UtcNow.ToFileTimeUtc() };
+            if (Native.SetBasicInfo(handle, 0, ref info, Marshal.SizeOf<Native.BasicInfo>()))
+                RandomAccess.FlushToDisk(handle);
+        }
+
+        live.Dirty = true;
     }
 
     public override int Flush(object node, object desc, out FspFileInfo info)
@@ -733,7 +818,7 @@ internal sealed class SafeVolume(string root, string userSid, Func<int, string, 
     {
         var live = ((Opened)desc).Live!;
         var file = Content(live);
-        live.Dirty = true;
+        Soil(live);
         var now = (ulong)file.Length;
         if (size > now)
         {

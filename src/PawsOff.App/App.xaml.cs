@@ -32,6 +32,7 @@ public partial class App : Application
     private SafeMoveWindow? _safeMove;
     private SafeDamageWindow? _safeDamage;
     private SafeLeaveWindow? _safeLeave;
+    private DateTimeOffset _moveAsked;
     private bool _damageAsked;
     private DateTimeOffset _safeAsked;
 
@@ -588,15 +589,20 @@ public partial class App : Application
         wait.Start();
         if (!SafeDrop.Listen(files => Post(() =>
         {
-            OpenRequest.Send(files);
+            if (!OpenRequest.Send(files))
+                MessageBox.Show(Loc.T("SafeMove_NoWindow"), Loc.T("AppName"));
             Shutdown();
         })))
             Shutdown();
     }
 
     // Попросить мог кто угодно, поэтому без ответа человека ничего не трогаем.
-    private void MoveToSafe(IReadOnlyList<string> files)
+    private async void MoveToSafe(IReadOnlyList<string> files)
     {
+        var now = DateTimeOffset.Now;
+        if (now - _moveAsked < TimeSpan.FromSeconds(1))
+            return;
+        _moveAsked = now;
         if (_safeMove is not null)
         {
             _safeMove.Activate();
@@ -612,7 +618,12 @@ public partial class App : Application
 
         if (safe.Info?.View is not { } view)
             return;
-        _safeMove = new SafeMoveWindow(safe, _client!.Safe, files, first: !_main.SafeMoveTold);
+        // Путей могли прислать сотни тысяч: в потоке окна замерли бы и алерты.
+        string?[] own = [view, safe.Info.Place];
+        var (good, refused) = await Task.Run(() => SafeMover.Sort(files, own));
+        if (_safeMove is not null)
+            return;
+        _safeMove = new SafeMoveWindow(safe, _client!.Safe, good, refused, first: !_main.SafeMoveTold);
         _safeMove.Moved += gone =>
         {
             _main.SafeMoveTold = true;
@@ -685,6 +696,8 @@ public partial class App : Application
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
+        _safeMove?.Halt();
+        _safeLeave?.Halt();
         _alertWindow?.ForceClose();
         _moveWindow?.ForceClose();
         base.OnSessionEnding(e);

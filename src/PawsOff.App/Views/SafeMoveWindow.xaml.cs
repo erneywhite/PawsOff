@@ -22,30 +22,26 @@ public partial class SafeMoveWindow : Window
     private readonly SafeViewModel _safe;
     private readonly Backend.ISafeClient _client;
     private readonly IReadOnlyList<string> _files;
-    private readonly List<SafeMoveProblem> _refused = [];
+    private readonly IReadOnlyList<SafeMoveProblem> _refused;
     private readonly CancellationTokenSource _stop = new();
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    private readonly bool _closed;
     private Task<(int Files, long Bytes)> _count = Task.FromResult((0, 0L));
     private SafeMover? _mover;
     private readonly SafeHold _hold;
+    private Task? _work;
     private bool _busy, _over;
+
+    // Пока окно на экране, сейф могли и открыть, и закрыть: смотрим каждый раз.
+    private bool NeedsPin => !_safe.IsOpen;
 
     /// <summary>Что ушло целиком: об этих местах Windows ещё помнит.</summary>
     public event Action<IReadOnlyList<string>>? Moved;
 
+    /// <param name="files">Что можно убрать, и отдельно то, что нельзя: <see cref="SafeMover.Sort"/>.</param>
     /// <param name="first">Человек делает это впервые: рассказать, чего удаление не может.</param>
-    public SafeMoveWindow(SafeViewModel safe, Backend.ISafeClient client, IReadOnlyList<string> files, bool first)
+    public SafeMoveWindow(SafeViewModel safe, Backend.ISafeClient client, IReadOnlyList<string> files, IReadOnlyList<SafeMoveProblem> refused, bool first)
     {
-        (_safe, _client, _closed, _hold) = (safe, client, safe.Info?.Status != SafeStatus.Open, new(safe, client));
-        string?[] own = [safe.Info?.View, safe.Info?.Place];
-        foreach (var file in files)
-        {
-            if (SafeMover.Refusal(file, own) is { } why)
-                _refused.Add(new(file, why));
-        }
-
-        _files = [.. files.Except(_refused.Select(r => r.Path))];
+        (_safe, _client, _files, _refused, _hold) = (safe, client, files, refused, new(safe, client));
         InitializeComponent();
         PinField.TypeOnly(Pin);
         using (var icon = typeof(SafeMoveWindow).Assembly.GetManifestResourceStream("safe.ico")!)
@@ -60,23 +56,22 @@ public partial class SafeMoveWindow : Window
         }
 
         Heading.Text = Loc.T("SafeMove_Title");
-        Note.Text = Loc.T("SafeMove_Note") + (_closed ? " " + Loc.T("SafeMove_LockNote") : "");
         First.Visibility = first ? Visibility.Visible : Visibility.Collapsed;
         List.ItemsSource = Rows(_files.Select(f => new SafeMoveRow(f, NameOf(f))));
         Total.Text = Loc.T("SafeMove_Counting");
-        PinPanel.Visibility = _closed ? Visibility.Visible : Visibility.Collapsed;
         Ok.Content = Loc.T("SafeMove_Ok");
-        Allow();
+        AskPin();
+        _safe.PropertyChanged += OnSafe;
         _tick.Tick += (_, _) => Tick();
         Loaded += async (_, _) =>
         {
-            if (_closed)
+            if (NeedsPin)
                 Pin.Focus();
             _count = Task.Run(() => SafeMover.Count(_files, _stop.Token));
             try
             {
                 var (count, bytes) = await _count;
-                Total.Text = Loc.F("SafeMove_Count", count, SizeText(bytes));
+                Total.Text = Loc.F("SafeMove_Count", count, SizeText(bytes)) + "\n" + From();
             }
             catch (OperationCanceledException)
             {
@@ -84,9 +79,37 @@ public partial class SafeMoveWindow : Window
         };
         Closed += (_, _) =>
         {
+            _safe.PropertyChanged -= OnSafe;
             _tick.Stop();
             _stop.Cancel();
         };
+    }
+
+    private void OnSafe(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (!_busy && !_over)
+            AskPin();
+    }
+
+    private void AskPin()
+    {
+        Note.Text = Loc.T("SafeMove_Note") + (NeedsPin ? " " + Loc.T("SafeMove_LockNote") : "");
+        PinPanel.Visibility = NeedsPin ? Visibility.Visible : Visibility.Collapsed;
+        Allow();
+    }
+
+    // Список прислал не обязательно Проводник: пусть будет видно, откуда берём.
+    private string From()
+    {
+        var folders = _files.Select(f => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(f))).Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToList();
+        return folders.Count == 1 ? Loc.F("SafeMove_From", EventText.Visible(folders[0] ?? "")) : Loc.T("SafeMove_FromMany");
+    }
+
+    /// <summary>Windows завершает сеанс: недописанную копию надо успеть убрать.</summary>
+    public void Halt()
+    {
+        _stop.Cancel();
+        _work?.Wait(3000);
     }
 
     private static string NameOf(string path) => EventText.Visible(Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) is { Length: > 0 } name ? name : path);
@@ -104,7 +127,7 @@ public partial class SafeMoveWindow : Window
         _ => Loc.F("Size_KB", ((bytes + 1023) / 1024).ToString(Loc.Culture)),
     };
 
-    private void Allow() => Ok.IsEnabled = _over || !_busy && (!_closed || AccessGate.IsValidPin(Pin.Password));
+    private void Allow() => Ok.IsEnabled = _over || !_busy && (!NeedsPin || AccessGate.IsValidPin(Pin.Password));
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -150,14 +173,16 @@ public partial class SafeMoveWindow : Window
             return;
         }
 
-        if (_busy)
+        // Нажатие ждёт своей очереди, и окно за это время успевают закрыть.
+        if (_busy || _stop.IsCancellationRequested)
             return;
         _busy = true;
         Allow();
         Problem.Text = "";
+        var opening = NeedsPin;
         try
         {
-            if (_closed)
+            if (opening)
             {
                 var opened = await _client.OpenAsync(Pin.Password, Minutes);
                 if (!opened.Success)
@@ -172,8 +197,17 @@ public partial class SafeMoveWindow : Window
             Pin.Clear();
             await RunAsync();
         }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // Без урезанных прав не переносим.
+            Over(new(0, [], [], SafeMoveStop.None));
+            Problem.Text = ex.Message;
+        }
         finally
         {
+            // Открывали сами, сами и закрываем.
+            if (opening && _mover is not null)
+                _safe.Close();
             _busy = false;
             Allow();
         }
@@ -186,11 +220,10 @@ public partial class SafeMoveWindow : Window
         _mover = new(view);
         ShowRunning("", 0);
         _tick.Start();
-        var result = await Task.Run(() => PlainRights.Run(() => _mover.Run(_files, _stop.Token)));
+        var work = Task.Run(() => PlainRights.Run(() => _mover.Run(_files, _stop.Token)));
+        _work = work;
+        var result = await work;
         _tick.Stop();
-        // Открывали сами, сами и закрываем.
-        if (_closed)
-            _safe.Close();
         Over(result);
         if (result.Gone.Count > 0)
             Moved?.Invoke(result.Gone);

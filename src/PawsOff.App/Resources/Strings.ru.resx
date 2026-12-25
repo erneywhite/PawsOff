@@ -742,6 +742,9 @@
   <data name="SafeMove_First" xml:space="preserve"><value>На SSD удалённое иногда можно восстановить специальными программами. Если файлы лежали в облаке, копии могли остаться там: их удали отдельно.</value></data>
   <data name="SafeMove_Counting" xml:space="preserve"><value>Считаю файлы…</value></data>
   <data name="SafeMove_Count" xml:space="preserve"><value>Файлов: {0}, {1}</value></data>
+  <data name="SafeMove_From" xml:space="preserve"><value>Из папки {0}</value></data>
+  <data name="SafeMove_FromMany" xml:space="preserve"><value>Из разных папок</value></data>
+  <data name="SafeMove_NoWindow" xml:space="preserve"><value>Главное окно Pawsoff не отвечает, поэтому файлы остались на месте. Если в списке очень много файлов, выдели папку целиком.</value></data>
   <data name="SafeMove_Ok" xml:space="preserve"><value>Убрать</value></data>
   <data name="SafeMove_Runs" xml:space="preserve"><value>Убираю в сейф</value></data>
   <data name="SafeMove_Done" xml:space="preserve"><value>Всё в сейфе</value></data>
@@ -763,6 +766,7 @@
   <data name="SafeMoveTrouble_Link" xml:space="preserve"><value>это ссылка, сами файлы лежат в другом месте</value></data>
   <data name="SafeMoveTrouble_Twin" xml:space="preserve"><value>у файла есть второе имя на диске, и содержимое осталось бы под ним</value></data>
   <data name="SafeMoveTrouble_Streams" xml:space="preserve"><value>к файлу привязаны скрытые данные, в сейфе они бы пропали</value></data>
+  <data name="SafeMoveTrouble_Drive" xml:space="preserve"><value>этот диск виден только Проводнику: скопируй файлы в открытый сейф сам</value></data>
   <data name="Size_KB" xml:space="preserve"><value>{0} КБ</value></data>
   <data name="Size_MB" xml:space="preserve"><value>{0} МБ</value></data>
   <data name="Size_GB" xml:space="preserve"><value>{0} ГБ</value></data>
@@ -770,6 +774,7 @@
   <data name="SafeDamage_Title" xml:space="preserve"><value>Не читаются файлы: {0}</value></data>
   <data name="SafeDamage_Note" xml:space="preserve"><value>Часть каждого файла испорчена. Обычно так бывает, если во время записи пропало питание или сбоит диск. Если есть целая копия, положи в сейф её. Если нет, соберу новый файл из того, что читается. Сам испорченный кусок не вернуть.</value></data>
   <data name="SafeDamage_Rescue" xml:space="preserve"><value>Спасти, что читается</value></data>
+  <data name="SafeDamage_Again" xml:space="preserve"><value>Попробовать ещё раз</value></data>
   <data name="SafeDamage_Remove" xml:space="preserve"><value>Удалить испорченное</value></data>
   <data name="SafeDamage_Later" xml:space="preserve"><value>Не сейчас</value></data>
   <data name="SafeDamage_Show" xml:space="preserve"><value>Показать</value></data>
@@ -802,7 +807,7 @@
   <data name="SafeLeave_WhereNote" xml:space="preserve"><value>В обычной папке их сможет прочитать любая программа. То, что лежит в корзине сейфа, удалится вместе с ним: нужное верни оттуда заранее.</value></data>
   <data name="SafeLeave_Where" xml:space="preserve"><value>Куда сложить</value></data>
   <data name="SafeLeave_Folder" xml:space="preserve"><value>Из сейфа</value></data>
-  <data name="SafeLeave_Cloud" xml:space="preserve"><value>Эту папку синхронизирует OneDrive: расшифрованные файлы уйдут в облако.</value></data>
+  <data name="SafeLeave_Cloud" xml:space="preserve"><value>Эту папку синхронизирует облако: расшифрованные файлы уйдут туда.</value></data>
   <data name="SafeLeave_BadWhere" xml:space="preserve"><value>Это папка самого сейфа. Выбери другую.</value></data>
   <data name="SafeLeave_Ok" xml:space="preserve"><value>Расшифровать</value></data>
   <data name="SafeLeave_Return" xml:space="preserve"><value>Назад</value></data>

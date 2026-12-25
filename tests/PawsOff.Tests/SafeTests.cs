@@ -430,6 +430,85 @@ public sealed class SafeTests
     }
 
     [Fact]
+    public void Only_a_safe_without_files_is_empty()
+    {
+        var root = Directory.CreateTempSubdirectory("pawsoff-safe").FullName;
+        try
+        {
+            var phrase = RecoveryKey.Create();
+            using (var store = SafeStore.Create(root, phrase))
+            {
+                Assert.True(store.IsEmpty());
+                store.CreateFolder("$RECYCLE.BIN");
+                store.CreateFolder(@"$RECYCLE.BIN\S-1");
+                Put(store, @"$RECYCLE.BIN\S-1\" + new string('ж', 200), "удалён");
+                store.CreateFolder(@"Папка");
+                Assert.True(store.IsEmpty());
+                Put(store, @"Папка\a.txt", "цел");
+                Assert.False(store.IsEmpty());
+                // Ссылка на папку пропала: в дереве её нет, а файл в ней цел.
+                Directory.Delete(store.Find("Папка")!.Cipher, recursive: true);
+            }
+
+            using (var store = SafeStore.Open(root, phrase)!)
+            {
+                Assert.Null(store.Find("Папка"));
+                Assert.False(store.IsEmpty());
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Names_from_a_mac_are_found_and_a_taken_name_is_not_overwritten()
+    {
+        var root = Directory.CreateTempSubdirectory("pawsoff-safe").FullName;
+        try
+        {
+            var phrase = RecoveryKey.Create();
+            using (var store = SafeStore.Create(root, phrase))
+            {
+                store.CreateFolder("и\u0306");
+                Put(store, "и\u0306\\е\u0308.txt", "мак");
+                Assert.Equal("мак", Get(store, "\u0439\\\u0451.txt"));
+                Assert.Equal("мак", Get(store, "и\u0306\\е\u0308.txt"));
+                Put(store, "a.txt", "малая");
+            }
+
+            // Так сейф заполняют там, где «a» и «A» разные файлы.
+            using (var store = SafeStore.Open(root, phrase)!)
+            {
+                Put(store, "x", "большая");
+                var small = store.Find("a.txt")!.Data;
+                File.Move(small, small + ".aside");
+                store.Move("x", "tmp", replace: false);
+            }
+
+            using (var store = SafeStore.Open(root, phrase)!)
+                store.Move("tmp", "A.txt", replace: false);
+            File.Move(Directory.EnumerateFiles(root, "*.aside", SearchOption.AllDirectories).Single(), Directory.EnumerateFiles(root, "*.aside", SearchOption.AllDirectories).Single()[..^6]);
+            using (var store = SafeStore.Open(root, phrase)!)
+            {
+                var second = store.List("").Single(n => n.Name.EndsWith(" (2).txt", StringComparison.Ordinal));
+                var (first, hidden) = second.Name.StartsWith('A') ? ("a.txt", "A.txt") : ("A.txt", "a.txt");
+                var kept = Get(store, second.Name);
+                store.Delete(first);
+                Put(store, "y", "новая");
+                Assert.Throws<IOException>(() => store.Move("y", hidden, replace: true));
+                Assert.Equal(kept, Get(store, second.Name));
+                Assert.Equal("новая", Get(store, "y"));
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Check_finds_files_cut_short_by_a_power_failure()
     {
         var root = Directory.CreateTempSubdirectory("pawsoff-safe").FullName;

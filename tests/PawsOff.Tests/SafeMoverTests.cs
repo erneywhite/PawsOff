@@ -127,7 +127,7 @@ public sealed class SafeMoverTests : IDisposable
         File.WriteAllText(Path.Combine(there, "c.txt"), "чужой");
         File.WriteAllText(Path.Combine(there, SafeMover.Part), "огрызок");
 
-        var result = new SafeMover(_safe, back: true).Run([folder]);
+        var result = new SafeMover(_safe).Run([folder]);
         Assert.Equal((3, SafeMoveStop.None), (result.Files, result.Stop));
         Assert.Empty(result.Problems);
         Assert.False(Directory.Exists(folder));
@@ -147,14 +147,56 @@ public sealed class SafeMoverTests : IDisposable
         Assert.Equal(["чужое.txt"], Directory.GetFileSystemEntries(root).Select(Path.GetFileName));
         File.Delete(Path.Combine(root, "чужое.txt"));
         PawsOff.Core.Safe.SafeStore.Erase(root);
-        Assert.False(Directory.Exists(root));
+        Assert.Empty(Directory.GetFileSystemEntries(root));
+    }
+
+    [Fact]
+    public void Half_written_copy_never_has_the_real_name()
+    {
+        var folder = Path.GetDirectoryName(Put("п\\a.bin", 3_000_000))!;
+        // Окно убили на середине: в сейфе огрызок, исходник цел.
+        var there = Directory.CreateDirectory(Path.Combine(_safe, "п")).FullName;
+        File.WriteAllBytes(Path.Combine(there, SafeMover.Part), new byte[3_000_000]);
+        using var stop = new CancellationTokenSource();
+        string? seen = null;
+        new SafeMover(_safe) { Copied = copy => (seen, _) = (Path.GetFileName(copy), stop.CancelAsync()) }.Run([folder], stop.Token);
+        Assert.Equal(SafeMover.Part, seen);
+        Assert.Empty(Directory.GetFileSystemEntries(there));
+        Assert.True(File.Exists(Path.Combine(folder, "a.bin")));
+        // Второй заход продолжает в той же папке, а не в «п (2)».
+        Assert.Empty(new SafeMover(_safe).Run([folder]).Problems);
+        Assert.Equal(["п"], Directory.GetFileSystemEntries(_safe).Select(Path.GetFileName));
+        Assert.Equal(["a.bin"], Directory.GetFileSystemEntries(there).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Copy_made_under_a_second_name_is_recognised()
+    {
+        var file = Put("a.txt", 5000);
+        File.WriteAllText(Path.Combine(_safe, "a.txt"), "чужой");
+        File.Copy(file, Path.Combine(_safe, "a (2).txt"));
+        Assert.Empty(new SafeMover(_safe).Run([file]).Problems);
+        Assert.False(File.Exists(file));
+        Assert.Equal(2, Directory.GetFiles(_safe).Length);
+        // Тот же файл самому себе не копия.
+        var own = Path.Combine(_safe, "a.txt");
+        new SafeMover(_safe).Run([own]);
+        Assert.Contains(Directory.GetFiles(_safe), f => File.ReadAllText(f) == "чужой");
+    }
+
+    [Fact]
+    public void Name_written_with_two_characters_is_stored_with_one()
+    {
+        var file = Put("и\u0306.txt");
+        Assert.Empty(new SafeMover(_safe).Run([file]).Problems);
+        Assert.Equal("\u0439.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(_safe))));
     }
 
     [Fact]
     public void Way_back_never_shows_an_unchecked_copy()
     {
         var file = Put("a.bin", 1000);
-        var result = new SafeMover(_safe, back: true)
+        var result = new SafeMover(_safe)
         {
             Copied = copy =>
             {
@@ -186,7 +228,8 @@ public sealed class SafeMoverTests : IDisposable
         string[] own = [@"D:\Файлы сейфа"];
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         foreach (var bad in new[] { @"C:\", @"C:\Windows\notepad.exe", @"C:\Program Files", @"D:\Файлы сейфа\d", @"D:\", @"C:\Users", profile, Path.Combine(profile, "AppData"),
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "a.txt" })
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "a.txt",
+            @"D:\x\..\Файлы сейфа", @"\\?\C:\Windows", @"\\.\C:\Windows", profile + @"\Downloads\..", @"C:\PROGRA~1\Common Files" })
             Assert.Equal(SafeMoveTrouble.System, SafeMover.Refusal(bad, own));
         Assert.Null(SafeMover.Refusal(Path.Combine(profile, "Downloads", "a.txt"), own));
         Assert.Null(SafeMover.Refusal(@"D:\Файлы сейфа 2", own));

@@ -90,18 +90,19 @@ public sealed class SafeKey : IDisposable
     {
         var (salt, encryption, mac, cost, block) = Parse(file);
         var kek = Derive(phrase, salt, cost, block);
-        byte[]? first = null, second = null;
+        byte[]? first = null, second = null, both = null;
         try
         {
             first = SafeCrypto.Unwrap(kek, encryption);
             second = SafeCrypto.Unwrap(kek, mac);
-            return first is null || second is null ? null : From([.. first, .. second]);
+            return first is null || second is null ? null : From(both = [.. first, .. second]);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(kek);
             CryptographicOperations.ZeroMemory(first);
             CryptographicOperations.ZeroMemory(second);
+            CryptographicOperations.ZeroMemory(both);
         }
     }
 

@@ -742,6 +742,9 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="SafeMove_First" xml:space="preserve"><value>On an SSD, special tools can sometimes bring deleted files back. If these files were in cloud storage, copies may still be there: delete them separately.</value></data>
   <data name="SafeMove_Counting" xml:space="preserve"><value>Counting files…</value></data>
   <data name="SafeMove_Count" xml:space="preserve"><value>Files: {0}, {1}</value></data>
+  <data name="SafeMove_From" xml:space="preserve"><value>From {0}</value></data>
+  <data name="SafeMove_FromMany" xml:space="preserve"><value>From different folders</value></data>
+  <data name="SafeMove_NoWindow" xml:space="preserve"><value>The main Pawsoff window is not responding, so the files stayed where they were. If you selected very many files, select the whole folder instead.</value></data>
   <data name="SafeMove_Ok" xml:space="preserve"><value>Move</value></data>
   <data name="SafeMove_Runs" xml:space="preserve"><value>Moving to the safe</value></data>
   <data name="SafeMove_Done" xml:space="preserve"><value>Everything is in the safe</value></data>
@@ -763,6 +766,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="SafeMoveTrouble_Link" xml:space="preserve"><value>this is a link, the files are somewhere else</value></data>
   <data name="SafeMoveTrouble_Twin" xml:space="preserve"><value>it has a second name on the disk, and the contents would stay there</value></data>
   <data name="SafeMoveTrouble_Streams" xml:space="preserve"><value>it has hidden data attached, which the safe would lose</value></data>
+  <data name="SafeMoveTrouble_Drive" xml:space="preserve"><value>only File Explorer can see this drive: copy the files into the open safe yourself</value></data>
   <data name="Size_KB" xml:space="preserve"><value>{0} KB</value></data>
   <data name="Size_MB" xml:space="preserve"><value>{0} MB</value></data>
   <data name="Size_GB" xml:space="preserve"><value>{0} GB</value></data>
@@ -770,6 +774,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="SafeDamage_Title" xml:space="preserve"><value>Files that cannot be read: {0}</value></data>
   <data name="SafeDamage_Note" xml:space="preserve"><value>Part of each file is damaged. This usually happens when the power goes out during a write or the disk is failing. If you have an intact copy, put it in the safe instead. If not, I will build a new file from the parts that can still be read. The damaged part itself is lost.</value></data>
   <data name="SafeDamage_Rescue" xml:space="preserve"><value>Save what I can</value></data>
+  <data name="SafeDamage_Again" xml:space="preserve"><value>Try again</value></data>
   <data name="SafeDamage_Remove" xml:space="preserve"><value>Delete the damaged</value></data>
   <data name="SafeDamage_Later" xml:space="preserve"><value>Not now</value></data>
   <data name="SafeDamage_Show" xml:space="preserve"><value>Show</value></data>
@@ -802,7 +807,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="SafeLeave_WhereNote" xml:space="preserve"><value>In an ordinary folder any program can read them. Files in the safe's Recycle Bin will be deleted with the safe: restore what you need first.</value></data>
   <data name="SafeLeave_Where" xml:space="preserve"><value>Folder for the files</value></data>
   <data name="SafeLeave_Folder" xml:space="preserve"><value>From the safe</value></data>
-  <data name="SafeLeave_Cloud" xml:space="preserve"><value>OneDrive syncs this folder: the decrypted files will go to the cloud.</value></data>
+  <data name="SafeLeave_Cloud" xml:space="preserve"><value>This folder syncs to the cloud: the decrypted files will go there.</value></data>
   <data name="SafeLeave_BadWhere" xml:space="preserve"><value>This folder belongs to the safe. Pick another one.</value></data>
   <data name="SafeLeave_Ok" xml:space="preserve"><value>Decrypt</value></data>
   <data name="SafeLeave_Return" xml:space="preserve"><value>Back</value></data>

@@ -93,8 +93,9 @@ internal static class VaultTake
     }
 
     /// <summary>
-    /// Права на папку сейфа, тем же порядком. Человеку чтение, чтобы работали его резервные копии: внутри шифротекст.
-    /// Всё он получает, когда сейф отпускаем.
+    /// Права на папку сейфа. Человеку чтение, чтобы работали его резервные копии: внутри шифротекст. Всё он получает, когда
+    /// сейф отпускаем, и тогда идём снизу вверх: в отданной папке он (или вирус) сразу подложил бы ссылку в чужое место, а
+    /// мы идём по путям. Саму папку сейфа при этом должен держать тот, кто зовёт.
     /// </summary>
     /// <returns>Первая найденная внутри ссылка или null.</returns>
     public static string? Share(string path, string sid, bool full)
@@ -102,7 +103,37 @@ internal static class VaultTake
         using var restore = new RestorePrivilege();
         var (owner, rights) = full ? (sid, "FA") : ("SY", "0x1200a9");
         var folder = Bytes($"O:{owner}G:SYD:AI(A;OICIID;FA;;;SY)(A;OICIID;{rights};;;{sid})");
-        return Share(path, Bytes($"O:{owner}G:SYD:P(A;OICI;FA;;;SY)(A;OICI;{rights};;;{sid})"), folder, Bytes($"O:{owner}G:SYD:AI(A;ID;FA;;;SY)(A;ID;{rights};;;{sid})"));
+        var top = Bytes($"O:{owner}G:SYD:P(A;OICI;FA;;;SY)(A;OICI;{rights};;;{sid})");
+        var file = Bytes($"O:{owner}G:SYD:AI(A;ID;FA;;;SY)(A;ID;{rights};;;{sid})");
+        if (!full)
+            return Share(path, top, folder, file);
+        IOException? failed = null;
+        GiveUp(path, top, folder, file, ref failed);
+        return failed is null ? null : throw failed;
+    }
+
+    // Один упрямый файл не причина оставить человека без остальных.
+    private static void GiveUp(string path, byte[]? root, byte[] folder, byte[] file, ref IOException? failed)
+    {
+        try
+        {
+            using var handle = Open(path, Native.WriteDac | Native.WriteOwner | Native.ReadControl | Native.ReadAttributes);
+            if (!Native.GetFileInformationByHandle(handle, out var info))
+                throw new IOException($"Не вижу, что это: {path}", Native.LastError());
+            var attributes = (FileAttributes)info.Attributes;
+            if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                return;
+            var isFolder = attributes.HasFlag(FileAttributes.Directory);
+            if (isFolder)
+                foreach (var child in Directory.EnumerateFileSystemEntries(@"\\?\" + path, "*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
+                    GiveUp(child[4..], null, folder, file, ref failed);
+            if (!Native.SetKernelObjectSecurity(handle, Owner | Group | Dacl, root ?? (isFolder ? folder : file)))
+                throw new IOException($"Права не поставились: {path}", Native.LastError());
+        }
+        catch (IOException ex)
+        {
+            failed ??= ex;
+        }
     }
 
     private static string? Share(string path, byte[]? root, byte[] folder, byte[] file)

@@ -410,7 +410,8 @@ public class WindowTests
         SafeMoveWindow Mover(SafeStatus status, bool first, params string[] files)
         {
             moving.Set(new(status, @"C:\Users\demo\" + Loc.T("Safe_Folder"), place));
-            return new(moving, client, files, first);
+            var (good, refused) = SafeMover.Sort(files, []);
+            return new(moving, client, good, refused, first);
         }
 
         var six = Enumerable.Range(1, 6).Select(i => $@"C:\x\{new string('w', i * 12)}.pdf").ToArray();
@@ -438,6 +439,15 @@ public class WindowTests
         Check(leave, "leave-bad");
         leave.ShowRunning(six[1][5..], 0.42);
         Check(leave, "leave-run");
+        // Окно закрыли раньше, чем дошло нажатие: расшифровка без окна пойти не должна.
+        leave = Leave();
+        leave.Choose(@"D:\x");
+        ((System.Windows.Controls.PasswordBox)leave.FindName("Pin")).Password = "4071";
+        leave.Show();
+        leave.Close();
+        client.Calls.Clear();
+        ((System.Windows.Controls.Button)leave.FindName("Ok")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Empty(client.Calls);
         leave = Leave();
         leave.Over(new(1234, [], [], SafeMoveStop.None));
         Check(leave, "leave-done");
@@ -451,7 +461,7 @@ public class WindowTests
         Check(Damage(), "damage");
         var saving = Damage();
         saving.Rescued([new("a", "видео.mp4", SafeDamageWindow.StateOf(new(SafeRescueState.Saved, @"C:\x\видео (спасённое).mp4", 9999, 10000))),
-            .. new[] { SafeRescueState.Nothing, SafeRescueState.Full, SafeRescueState.Failed }.Select(s => new SafeDamageRow("b", "файл.zip", SafeDamageWindow.StateOf(new(s))))], true);
+            .. new[] { SafeRescueState.Nothing, SafeRescueState.Full, SafeRescueState.Failed }.Select(s => new SafeDamageRow("b", "файл.zip", SafeDamageWindow.StateOf(new(s)), Again: s != SafeRescueState.Nothing))], true);
         Check(saving, "damage-saved");
         saving = Damage();
         saving.Rescued([new("b", "файл.zip", SafeDamageWindow.StateOf(new(SafeRescueState.Nothing)))], false);

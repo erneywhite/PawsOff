@@ -8,7 +8,8 @@ using PawsOff.Core;
 
 namespace PawsOff.App.Views;
 
-public sealed record SafeDamageRow(string Path, string Name, string State = "")
+/// <param name="Again">Спасти не вышло по причине, которая пройдёт: место кончилось или сейф закрылся. Такой файл не удаляем.</param>
+public sealed record SafeDamageRow(string Path, string Name, string State = "", bool Again = false)
 {
     public string ShowName => Loc.F("SafeDamage_ShowName", Name);
     public override string ToString() => State.Length > 0 ? $"{Name}: {State}" : Name;
@@ -53,14 +54,14 @@ public partial class SafeDamageWindow : Window
     private void Ask(bool delete)
     {
         _asking = delete;
-        Heading.Text = delete ? Loc.F("SafeDamage_Ask", _rows.Count) : _tried ? Loc.T(_saved ? "SafeDamage_Saved" : "SafeDamage_NotSaved") : Loc.F("SafeDamage_Title", _rows.Count + _nameless);
+        Heading.Text = delete ? Loc.F("SafeDamage_Ask", _rows.Count(r => !r.Again)) : _tried ? Loc.T(_saved ? "SafeDamage_Saved" : "SafeDamage_NotSaved") : Loc.F("SafeDamage_Title", _rows.Count + _nameless);
         Note.Text = Loc.T(delete ? "SafeDamage_AskNote" : _tried ? _saved ? "SafeDamage_SavedNote" : "SafeDamage_NotSavedNote" : "SafeDamage_Note");
         Extra.Text = !delete && _nameless > 0 ? Loc.F("SafeDamage_Nameless", _nameless) : "";
-        List.ItemsSource = _rows;
-        Rescue.Content = Loc.T(delete ? "SafeDamage_AskYes" : "SafeDamage_Rescue");
-        Rescue.Visibility = delete || !_tried ? Visibility.Visible : Visibility.Collapsed;
+        List.ItemsSource = delete ? _rows.Where(r => !r.Again) : _rows;
+        Rescue.Content = Loc.T(delete ? "SafeDamage_AskYes" : _tried ? "SafeDamage_Again" : "SafeDamage_Rescue");
+        Rescue.Visibility = delete || !_tried || _rows.Exists(r => r.Again) ? Visibility.Visible : Visibility.Collapsed;
         Remove.Content = Loc.T("SafeDamage_Remove");
-        Remove.Visibility = delete ? Visibility.Collapsed : Visibility.Visible;
+        Remove.Visibility = delete || _rows.TrueForAll(r => r.Again) ? Visibility.Collapsed : Visibility.Visible;
         ListPanel.Visibility = Buttons.Visibility = _rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         No.Content = Loc.T(delete ? "Pin_Cancel" : "SafeDamage_Later");
         No.IsEnabled = Buttons.IsEnabled = true;
@@ -109,7 +110,8 @@ public partial class SafeDamageWindow : Window
 
     private async void OnRescue(object sender, RoutedEventArgs e)
     {
-        if (_work is not null)
+        // Нажатие ждёт своей очереди, и окно за это время успевают закрыть.
+        if (_work is not null || _stop.IsCancellationRequested)
             return;
         var work = _work = new();
         Buttons.IsEnabled = false;
@@ -117,16 +119,18 @@ public partial class SafeDamageWindow : Window
         _tick.Start();
         if (_asking)
         {
-            var left = await Task.Run(() => PlainRights.Run(() => _rows.Where(r => !work.Delete(r.Path, _stop.Token)).ToList()));
+            var left = await Task.Run(() => PlainRights.Run(() => _rows.Where(r => r.Again || !work.Delete(r.Path, _stop.Token)).ToList()));
             Finish();
             Deleted(left);
         }
         else
         {
             var word = Loc.T("SafeDamage_Word");
-            var rows = await Task.Run(() => PlainRights.Run(() => _rows.Select(r => (Row: r, Result: work.Run(r.Path, word, _stop.Token))).ToList()));
+            // Второй заход только за теми, что не вышли: у остальных копия уже есть.
+            var rows = await Task.Run(() => PlainRights.Run(() => _rows.Select(r => (Row: r, Result: _tried && !r.Again ? null : work.Run(r.Path, word, _stop.Token))).ToList()));
             Finish();
-            Rescued([.. rows.Select(r => r.Row with { State = StateOf(r.Result) })], rows.Exists(r => r.Result.State == SafeRescueState.Saved));
+            Rescued([.. rows.Select(r => r.Result is { } done ? r.Row with { State = StateOf(done), Again = done.State is SafeRescueState.Full or SafeRescueState.Failed } : r.Row)],
+                _saved || rows.Exists(r => r.Result?.State == SafeRescueState.Saved));
         }
     }
 

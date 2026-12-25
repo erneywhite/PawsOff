@@ -111,12 +111,16 @@ public sealed class SafeRescue
     {
         try
         {
-            if (!File.Exists(path))
-                return true;
+            // Закрытый сейф отвечает отказом, и это не значит, что файла нет.
+            File.GetAttributes(path);
             if (Reads(path, ct))
                 return false;
             File.SetAttributes(path, FileAttributes.Normal);
             File.Delete(path);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)

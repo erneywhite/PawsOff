@@ -25,9 +25,10 @@ public partial class SafeLeaveWindow : Window
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private CancellationTokenSource _stop = new();
     private SafeMover? _mover;
+    private Task? _work;
     private long _bytes;
     private Step _step;
-    private bool _busy, _again;
+    private bool _busy, _again, _left;
     private string _where;
 
     /// <summary>Человек решил оставить файлы зашифрованными.</summary>
@@ -43,7 +44,11 @@ public partial class SafeLeaveWindow : Window
             SafeMark.Source = BitmapDecoder.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.First(f => f.PixelWidth == 64);
         KeepNote.Text = Loc.F("SafeLeave_KeepNote", safe.Info?.Place ?? "");
         _tick.Tick += (_, _) => Tick();
-        Closed += (_, _) => _tick.Stop();
+        Closed += (_, _) =>
+        {
+            _left = true;
+            _tick.Stop();
+        };
         Show(Step.Choice);
     }
 
@@ -70,7 +75,7 @@ public partial class SafeLeaveWindow : Window
         if (step == Step.Where)
         {
             (Where.Text, Where.ToolTip) = (_where, _where);
-            CloudNote.Visibility = If(new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }.Any(n => SafeMover.IsUnder(_where, Environment.GetEnvironmentVariable(n))));
+            CloudNote.Visibility = If(CloudFolders.Roots().Any(c => SafeMover.IsUnder(_where, c)));
             Pin.Focus();
         }
 
@@ -133,7 +138,8 @@ public partial class SafeLeaveWindow : Window
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (_step == Step.Run)
+        // И пока проверяется PIN: иначе расшифровка пошла бы уже без окна.
+        if (_step == Step.Run || _busy)
         {
             e.Cancel = true;
             _stop.Cancel();
@@ -142,9 +148,17 @@ public partial class SafeLeaveWindow : Window
         base.OnClosing(e);
     }
 
+    /// <summary>Windows завершает сеанс: недописанную копию надо успеть убрать.</summary>
+    public void Halt()
+    {
+        _stop.Cancel();
+        _work?.Wait(3000);
+    }
+
     private async void OnOk(object sender, RoutedEventArgs e)
     {
-        if (_busy)
+        // Нажатие ждёт своей очереди, и окно за это время успевают закрыть.
+        if (_busy || _left)
             return;
         if (_step == Step.Over)
         {
@@ -160,8 +174,10 @@ public partial class SafeLeaveWindow : Window
         }
 
         _busy = true;
+        _stop = new();
         Allow();
         Problem.Text = "";
+        var was = _safe.IsOpen;
         try
         {
             var opened = await _client.OpenAsync(Pin.Password, Minutes);
@@ -173,7 +189,15 @@ public partial class SafeLeaveWindow : Window
                 return;
             }
 
-            await RunAsync();
+            await RunAsync(was);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // Без урезанных прав не переносим.
+            _tick.Stop();
+            _safe.Close();
+            Over(new(0, [], [], SafeMoveStop.None), refusal: ex.Message);
+            _again = true;
         }
         finally
         {
@@ -182,19 +206,22 @@ public partial class SafeLeaveWindow : Window
         }
     }
 
-    private async Task RunAsync()
+    /// <param name="was">Сейф был открыт и до нас: не вышло, так и оставим.</param>
+    private async Task RunAsync(bool was)
     {
         // Ответ на PIN приходит раньше, чем новость о том, что сейф открыт.
         for (var i = 0; i < 50 && !_safe.IsOpen; i++)
             await Task.Delay(100);
         if (_safe.Info?.View is not { } view)
             return;
-        var stop = _stop = new();
+        var stop = _stop;
         Show(Step.Run);
         Current.Text = Loc.T("SafeMove_Counting");
         Bar.Value = 0;
-        var mover = new SafeMover(_where, back: true);
-        var result = await Task.Run(() => PlainRights.Run(() =>
+        var mover = _mover = new(_where);
+        Interlocked.Exchange(ref _bytes, 0);
+        _tick.Start();
+        var work = Task.Run(() => PlainRights.Run(() =>
         {
             string[] files;
             try
@@ -212,15 +239,11 @@ public partial class SafeLeaveWindow : Window
                 return new SafeMoveResult(0, [], [], SafeMoveStop.Safe);
             }
 
-            Dispatcher.BeginInvoke(() =>
-            {
-                _mover = mover;
-                _tick.Start();
-            });
             return mover.Run(files, stop.Token);
         }));
-        // Начатое событие с таймером могло ещё ждать своей очереди.
-        await Dispatcher.InvokeAsync(() => _tick.Stop(), DispatcherPriority.Background);
+        _work = work;
+        var result = await work;
+        _tick.Stop();
         _mover = null;
         if (!_safe.IsOpen)
         {
@@ -231,7 +254,8 @@ public partial class SafeLeaveWindow : Window
 
         if (result is not { Problems.Count: 0, Stop: SafeMoveStop.None })
         {
-            _safe.Close();
+            if (!was)
+                _safe.Close();
             Over(result);
             return;
         }
@@ -255,7 +279,8 @@ public partial class SafeLeaveWindow : Window
     {
         if (_mover is not { } mover)
             return;
-        Current.Text = EventText.Visible(mover.Current);
+        if (mover.Current.Length > 0)
+            Current.Text = EventText.Visible(mover.Current);
         if (Interlocked.Read(ref _bytes) is > 0 and var bytes)
             Bar.Value = Math.Min(1, mover.Passed / 2.0 / bytes);
         _hold.Keep();

@@ -171,12 +171,12 @@ public sealed class SafeKeeper : ISafe, IDisposable
             // Диск отключили посреди проверки: пропавшие файлы сошли бы за удалённые.
             if (!File.Exists(Path.Combine(s.Place, SafeKey.FileName)))
                 throw new FileNotFoundException("папка сейфа пропала");
-            // Сейф открыли, и в этот файл прямо сейчас пишут.
-            found = [.. found.Where(f => !ChangedAfter(f.Data, started))];
             lock (_gate)
             {
                 if (_stopped || round.IsCancellationRequested || _stored is not { } now || now.Place != s.Place)
                     return;
+                // Сейф открыли, и в этот файл прямо сейчас пишут.
+                found = [.. found.Where(f => s.Damaged.Contains(f.Data) || !ChangedAfter(f.Data, started) && _volume?.IsWritten(f.Data) != true)];
                 _damaged = [.. found.Where(f => f.Path.Length > 0).Select(f => f.Path)];
                 Save(now with { Damaged = [.. found.Select(f => f.Data)], CheckSince = null,
                     CheckedAt = all || s.CheckSince is not null ? _time.GetUtcNow() : now.CheckedAt,
@@ -270,13 +270,20 @@ public sealed class SafeKeeper : ISafe, IDisposable
             {
                 return JsonSerializer.Deserialize<Stored>(File.ReadAllBytes(path));
             }
-            catch (Exception ex) when (ex is JsonException or IOException)
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
                 _log($"сейф: {path} не читается: {ex.Message}");
             }
         }
 
         return null;
+    }
+
+    // Сначала копию: оборвись мы между ними, запись воскресла бы из неё.
+    private void DropRecord()
+    {
+        File.Delete(_file + TwinFile.Copy);
+        File.Delete(_file);
     }
 
     private void Save(Stored stored)
@@ -416,8 +423,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
             if (!done)
                 Background.Run(() =>
                 {
-                    File.Delete(_file);
-                    File.Delete(_file + TwinFile.Copy);
+                    DropRecord();
                     if (clean())
                         foreach (var entry in new DirectoryInfo(place).EnumerateFileSystemInfos().ToArray())
                         {
@@ -902,6 +908,10 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 return;
             }
 
+            // Раньше всего остального: сбой со ссылкой или ярлыком не должен оставить сейф открытым.
+            if (_volume.State == SafeState.Open && _time.GetElapsedTime(_pinAt) >= _limit)
+                Close("время вышло");
+
             if (!Directory.Exists(s.Place) || (Native.GetFileAttributes(_mount) & (uint)FileAttributes.ReparsePoint) == 0)
             {
                 _log("сейф: том или папка с файлами пропали, поднимаю заново");
@@ -929,11 +939,12 @@ public sealed class SafeKeeper : ISafe, IDisposable
             if (_shortcut is null && _link is not null && Environment.TickCount64 >= _shortcutAt)
                 PutShortcut(s);
 
-            if (_volume.State == SafeState.Open && _time.GetElapsedTime(_pinAt) >= _limit)
-                Close("время вышло");
             if (_volume.Tick() == SafeState.Closed && _stored is { OpenedAt: not null } done)
             {
-                SaveQuietly(done with { OpenedAt = null });
+                var lost = _volume.TakeLost();
+                if (lost)
+                    _log("сейф: часть записанного не легла на диск, проверю файлы");
+                SaveQuietly(done with { OpenedAt = null, CheckSince = lost ? done.CheckSince ?? done.OpenedAt : done.CheckSince });
                 _recheck = true;
             }
 
@@ -1234,8 +1245,7 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 Unlink(s);
                 if (here)
                     GiveBack(s);
-                File.Delete(_file);
-                File.Delete(_file + TwinFile.Copy);
+                DropRecord();
                 _stored = null;
                 _checkProblem = null;
                 _log($"сейф больше не наш, файлы зашифрованы и лежат в {s.Place}");
@@ -1265,6 +1275,9 @@ public sealed class SafeKeeper : ISafe, IDisposable
                 return SafeProblem.None;
             if (owner.Sid != s.UserSid)
                 return SafeProblem.NotYours;
+            // Папку, которую не держим, могли подменить: стирать в ней нельзя.
+            if (_volume is null)
+                return _problem ?? GuardProblem.Unknown;
             try
             {
                 if (Unwrap(s) is not { } key)
@@ -1278,23 +1291,35 @@ public sealed class SafeKeeper : ISafe, IDisposable
 
                 using (var store = SafeStore.Open(s.Place, key))
                 {
-                    if (HasFiles(store))
+                    if (!store.IsEmpty())
                         return SafeProblem.HasFiles;
                 }
 
                 DropCheck();
                 _round?.Cancel();
-                Lower();
-                Unlink(s);
-                File.Delete(_file);
-                File.Delete(_file + TwinFile.Copy);
-                (_stored, _checkProblem, _damaged) = (null, null, []);
-                _log("сейф пуст, стираю");
+                using (HoldPlace(s))
+                {
+                    Lower();
+                    Unlink(s);
+                    DropRecord();
+                    (_stored, _checkProblem, _damaged) = (null, null, []);
+                    _log("сейф пуст, стираю");
+                    try
+                    {
+                        SafeStore.Erase(s.Place);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _log("пустой сейф стёрся не весь: " + ex.Message);
+                    }
+                }
+
                 Directory.Delete(_copies, recursive: true);
-                SafeStore.Erase(s.Place);
-                // Осталось чужое: папку не трогаем, только возвращаем человеку права.
-                if (Directory.Exists(s.Place))
+                // Осталось чужое или недостёртое: папку не трогаем, только возвращаем человеку права.
+                if (Directory.EnumerateFileSystemEntries(s.Place).Any())
                     GiveBack(s);
+                else
+                    Directory.Delete(s.Place);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -1309,24 +1334,6 @@ public sealed class SafeKeeper : ISafe, IDisposable
 
             return null;
         }
-    }
-
-    // Корзину сейфа за файлы не считаем: человек их уже удалил. Нечитаемое считаем, даже если имя не расшифровалось.
-    private static bool HasFiles(SafeStore store)
-    {
-        var folders = new Stack<string>([""]);
-        while (folders.TryPop(out var folder))
-        {
-            foreach (var node in store.List(folder))
-            {
-                if (!node.IsFolder)
-                    return true;
-                if (folder.Length > 0 || !node.Name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase))
-                    folders.Push(folder.Length == 0 ? node.Name : folder + '\\' + node.Name);
-            }
-        }
-
-        return store.Unreadable.Count > 0;
     }
 
     /// <summary>Аварийный выход: папка остаётся зашифрованной, человек получает на неё все права, запись о сейфе хранится.</summary>
@@ -1345,8 +1352,9 @@ public sealed class SafeKeeper : ISafe, IDisposable
             var cut = LetWrite(LeaveMs);
             problems.AddRange(cut.Select(f => new RecoveryProblem(RecoveryTrouble.SafeCut, f)));
             // Недописанное найдёт проверка, если охрану включат снова.
-            var written = raised && cut.Count == 0;
+            var volume = _volume;
             Lower();
+            var written = raised && cut.Count == 0 && !Unsure(volume!);
             try
             {
                 Unlink(s);
@@ -1365,6 +1373,8 @@ public sealed class SafeKeeper : ISafe, IDisposable
             return (s.Place, problems);
         }
     }
+
+    private static bool Unsure(SafeVolume volume) => volume.TakeLost() || volume.HasLate;
 
     // Под _gate. Закрывается, но начатое даём дописать. Между файлами одного копирования проходят доли секунды.
     // Возвращает то, что дописать не успели.
@@ -1390,8 +1400,10 @@ public sealed class SafeKeeper : ISafe, IDisposable
             _stop.Cancel();
             _watch?.Dispose();
             // Перезапуск и обновление: службу долго не задерживаем. После аварийного выхода тома уже нет, и отметку не трогаем.
-            var written = _volume is not null && LetWrite(StopMs).Count == 0;
+            var volume = _volume;
+            var written = volume is not null && LetWrite(StopMs).Count == 0;
             Lower();
+            written = written && !Unsure(volume!);
             // Кто-то не дописал: отметку оставляем, и следующий запуск проверит.
             if (written && _stored is { OpenedAt: not null } s)
                 SaveQuietly(s with { OpenedAt = null });

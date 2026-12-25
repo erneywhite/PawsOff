@@ -123,7 +123,7 @@ public sealed class SafeStore : IDisposable
     /// <summary>Стереть с диска всё, что завёл сейф. Чужое, если оно тут есть, остаётся вместе с папкой.</summary>
     public static void Erase(string root)
     {
-        // Первым ключ: без него остальное уже не сейф, даже если нас прервут.
+        // Первым ключ: без него остальное уже не сейф, даже если нас прервут. Саму папку удаляет тот, кто её держит.
         foreach (var file in Directory.GetFiles(root).Where(f => IsOurs(Path.GetFileName(f))))
         {
             File.SetAttributes(file, FileAttributes.Normal);
@@ -143,8 +143,28 @@ public sealed class SafeStore : IDisposable
 
         if (Directory.Exists(data))
             Directory.Delete(data, recursive: true);
-        if (!Directory.EnumerateFileSystemEntries(root).Any())
-            Directory.Delete(root);
+    }
+
+    /// <summary>
+    /// Не осталось ни одного файла. Смотрим по диску, а не по дереву: папку, на которую пропала ссылка, в дереве не видно, а
+    /// файлы в ней целы. Корзину сейфа за файлы не считаем, человек их уже удалил.
+    /// </summary>
+    public bool IsEmpty()
+    {
+        lock (_gate)
+        {
+            var bins = new List<string>();
+            var folders = new Stack<SafeNode>(Children(RootId).Values.Where(n => n.IsFolder && n.Name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)));
+            while (folders.TryPop(out var folder))
+            {
+                bins.Add(Path.GetFullPath(Place(folder.FolderId!)) + '\\');
+                foreach (var inside in Children(folder.FolderId!).Values.Where(n => n.IsFolder))
+                    folders.Push(inside);
+            }
+
+            return !Directory.EnumerateFiles(Path.GetFullPath(Path.Combine(_root, "d")), "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false })
+                .Any(f => Path.GetFileName(f) is not (SafeNames.BackupFile or SafeNames.FolderFile or SafeNames.NameFile) && !bins.Any(b => f.StartsWith(b, StringComparison.OrdinalIgnoreCase)));
+        }
     }
 
     // Рядом с ключом лежат его запасные копии с тем же началом имени.
@@ -195,9 +215,7 @@ public sealed class SafeStore : IDisposable
         {
             var (folder, name) = Free(path);
             var (cipher, data) = MakeContainer(folder, name, isFolder: false);
-            using (File.OpenHandle(data, FileMode.CreateNew, FileAccess.Write))
-            {
-            }
+            OrUndo(cipher, data, () => File.OpenHandle(data, FileMode.CreateNew, FileAccess.Write).Dispose());
 
             return Children(folder)[name] = new(name, cipher, data, null);
         }
@@ -212,7 +230,7 @@ public sealed class SafeStore : IDisposable
             // Сначала место, потом ссылка на него: обрыв оставит лишнюю пустую папку, а не папку, которая не открывается.
             MakePlace(id);
             var (cipher, data) = MakeContainer(folder, name, isFolder: true);
-            Save(data, Encoding.ASCII.GetBytes(id));
+            OrUndo(cipher, data, () => Save(data, Encoding.ASCII.GetBytes(id)));
             _folders[id] = NewList();
             return Children(folder)[name] = new(name, cipher, data, id);
         }
@@ -256,14 +274,20 @@ public sealed class SafeStore : IDisposable
             var name = Name(to);
             var old = Locate(to);
             if (old is not null && old != node && (!replace || old.IsFolder || node.IsFolder))
-                throw new IOException($"Имя занято: {to}");
+                throw Taken(to);
 
             var (cipher, data) = MakeContainer(folder, name, node.IsFolder);
             if (!string.Equals(data, node.Data, StringComparison.Ordinal))
             {
                 if (File.Exists(data))
+                {
+                    // На диске это имя занял файл, который в списке назван иначе («A (2).txt»). Заменять просили не его.
+                    if (!string.Equals(old?.Data, data, StringComparison.Ordinal))
+                        throw Taken(to);
                     Writable(data);
-                File.Move(node.Data, data, overwrite: true);
+                }
+
+                OrUndo(cipher, data, () => File.Move(node.Data, data, overwrite: true));
                 Drop(node);
                 // Заменяемый мог лежать под другим именем на диске: «Отчёт.txt» и «отчёт.txt» там разные файлы.
                 if (old is not null && old != node && !string.Equals(old.Data, data, StringComparison.Ordinal))
@@ -283,7 +307,7 @@ public sealed class SafeStore : IDisposable
         var node = new SafeNode("", "", "", RootId);
         foreach (var part in path.Split('\\', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (node.FolderId is not { } id || !Children(id).TryGetValue(part, out var next))
+            if (node.FolderId is not { } id || !Children(id).TryGetValue(Composed(part), out var next))
                 return null;
             node = next;
         }
@@ -297,7 +321,23 @@ public sealed class SafeStore : IDisposable
     {
         var folder = FolderAt(Parent(path));
         var name = Name(path);
-        return Children(folder).ContainsKey(name) ? throw new IOException($"Имя занято: {path}") : (folder, name);
+        return Children(folder).ContainsKey(name) ? throw Taken(path) : (folder, name);
+    }
+
+    // ERROR_FILE_EXISTS: программа увидит обычное «уже есть».
+    private static IOException Taken(string path) => new($"Имя занято: {path}", unchecked((int)0x80070050));
+
+    // Файлы с Мака называют «й» двумя знаками, а в списке он один.
+    private static string Composed(string name)
+    {
+        try
+        {
+            return name.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            return name;
+        }
     }
 
     private static string Parent(string path) => path.LastIndexOf('\\') is >= 0 and var at ? path[..at] : "";
@@ -396,6 +436,21 @@ public sealed class SafeStore : IDisposable
         if (isLong)
             Save(Path.Combine(path, SafeNames.NameFile), Encoding.ASCII.GetBytes(cipher));
         return (path, Path.Combine(path, isFolder ? SafeNames.FolderFile : SafeNames.ContentFile));
+    }
+
+    // Обёртка без содержимого навсегда осталась бы «нечитаемой».
+    private static void OrUndo(string cipher, string data, Action act)
+    {
+        try
+        {
+            act();
+        }
+        catch
+        {
+            if (cipher != data && !File.Exists(data) && Directory.Exists(cipher))
+                Directory.Delete(cipher, recursive: true);
+            throw;
+        }
     }
 
     private static void Remove(SafeNode node)

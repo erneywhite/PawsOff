@@ -1,5 +1,3 @@
-using System.Security;
-using Microsoft.Win32;
 using PawsOff.Core;
 using PawsOff.Core.Catalog;
 using PawsOff.Core.Safe;
@@ -34,25 +32,5 @@ internal static class SafePlace
 
     private static bool Crosses(string a, string b) => DataLocator.Contains(a, b) || DataLocator.Contains(b, a);
 
-    /// <summary>Папки OneDrive, Dropbox и других, кто сообщил о них Windows. MEGA и подобные сюда не попадают.</summary>
-    public static IReadOnlyList<string> Clouds()
-    {
-        const string path = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
-        var found = new List<string>();
-        try
-        {
-            using var manager = Registry.LocalMachine.OpenSubKey(path);
-            foreach (var provider in manager?.GetSubKeyNames() ?? [])
-            {
-                using var roots = manager!.OpenSubKey(provider + @"\UserSyncRoots");
-                found.AddRange((roots?.GetValueNames() ?? []).Select(n => roots!.GetValue(n) as string).Where(v => !string.IsNullOrEmpty(v)).Select(v => Path.TrimEndingDirectorySeparator(v!)));
-            }
-        }
-        catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
-        {
-            // Без подсказки обойдёмся: это предупреждение, а не защита.
-        }
-
-        return found;
-    }
+    public static IReadOnlyList<string> Clouds() => CloudFolders.Roots();
 }
