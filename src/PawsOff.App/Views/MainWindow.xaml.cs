@@ -244,6 +244,10 @@ public partial class MainWindow : Window
 
     public void ShowGuard() => Tabs.SelectedIndex = GuardTab;
 
+    public void ShowSettings() => Tabs.SelectedIndex = Tabs.Items.Count - 1;
+
+    private void OnUpdate(object sender, RoutedEventArgs e) => _ = _model.Updates?.PressAsync();
+
     private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

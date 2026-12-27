@@ -57,6 +57,9 @@ public sealed record LosesToast(string Id, string Name) : Toast;
 /// <summary>В программе незнакомый плагин, и к её же файлам её не пустили.</summary>
 public sealed record PluginToast(string Id, string Name, IReadOnlyList<KnownModule> Plugins) : Toast;
 
+/// <summary>Вышла новая версия.</summary>
+public sealed record UpdateToast(string Version) : Toast;
+
 /// <summary>Returned: снова то, что человек уже видел, вслух о нём не говорим.</summary>
 public enum ToastChange { Shown, Bumped, Refreshed, Returned, Hidden }
 
@@ -101,14 +104,14 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
         PluginToast or PlainStartToast or SafeFailedToast or SafeCheckedToast { Damaged: > 0 } => 4,
         StaleToast or LosesToast or SafeLeftToast or SafeProgramToast => 5,
         DeniedToast => 6,
-        GuardOnToast or MutedToast or StillFailedToast or SafeCheckedToast => 7,
+        GuardOnToast or MutedToast or StillFailedToast or SafeCheckedToast or UpdateToast => 7,
         _ => throw new ArgumentOutOfRangeException(nameof(toast)),
     };
 
     /// <summary>Сколько висит уведомление; 0, если само не уходит.</summary>
     public static int Seconds(Toast toast) => toast switch
     {
-        DecoyToast or SafeProgramToast => 20,
+        DecoyToast or SafeProgramToast or UpdateToast => 20,
         SelfToast => 15,
         DeniedToast or SafeCheckedToast { Damaged: 0 } => 10,
         MutedToast or StillFailedToast => 8,
@@ -151,6 +154,7 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
     private readonly HashSet<string> _hadTurn = [];
     private StillFailedToast? _still;
     private GuardOnToast? _on;
+    private UpdateToast? _update;
     private bool _plain, _away, _held;
     private TimeSpan _now, _left, _total, _age, _rest, _overGame, _heldFor;
     private TimeSpan? _forgedAt;
@@ -458,6 +462,12 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
         }
     }
 
+    public void Update(string version)
+    {
+        _update = new(version);
+        Decide();
+    }
+
     // ---- Кого показать ----
 
     /// <summary>Кто ждёт своей очереди.</summary>
@@ -491,6 +501,8 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
             yield return new DeniedToast([.. _denied], _away);
         if (_on is { } on)
             yield return on;
+        if (_update is { } update)
+            yield return update;
     }
 
     /// <summary>Уведомление ушло на экран, ждать ему больше нечего.</summary>
@@ -533,6 +545,9 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
                 break;
             case GuardOnToast:
                 _on = null;
+                break;
+            case UpdateToast:
+                _update = null;
                 break;
             default:
                 TakeSafe(toast);
@@ -579,6 +594,9 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
                 break;
             case DeniedToast d:
                 _denied.InsertRange(0, d.Items);
+                break;
+            case UpdateToast u:
+                _update = u;
                 break;
             default:
                 PutBackSafe();

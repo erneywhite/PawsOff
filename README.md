@@ -24,7 +24,7 @@ Some malware steals no passwords at all. It copies the folder where a messenger 
 
 <img src="assets/readme/journal-en.png" width="820" alt="Journal: denials and the details of one of them">
 
-The interface is in English and Russian. Pawsoff sends nothing over the network.
+The interface is in English and Russian. Once a day Pawsoff asks GitHub whether a new version is out. It sends nothing about you or your computer, and you can turn this off in the settings. It installs an update only when you press the button, and only if the author's signature matches.
 
 The name is written Pawsoff. In folders, services and the repository it is spelled `PawsOff`.
 

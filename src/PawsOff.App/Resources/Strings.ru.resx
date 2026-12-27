@@ -1042,4 +1042,26 @@
   <data name="Update_CheckGuard" xml:space="preserve"><value>Открой Pawsoff и проверь, что под охраной.</value></data>
   <data name="Update_SeeLog" xml:space="preserve"><value>Подробности в журнале</value></data>
   <data name="Update_NoteUnknown" xml:space="preserve"><value>Охрана сейчас не работает, и увидеть, что запущено, я не могу. Выйди из программ, которые под охраной.</value></data>
+  <data name="Release_Title" xml:space="preserve"><value>Обновления</value></data>
+  <data name="Release_Idle" xml:space="preserve"><value>Стоит версия {0}</value></data>
+  <data name="Release_Checking" xml:space="preserve"><value>Спрашиваю GitHub</value></data>
+  <data name="Release_Latest" xml:space="preserve"><value>Стоит последняя версия, {0}. Проверено в {1}.</value></data>
+  <data name="Release_Found" xml:space="preserve"><value>{1} вышла версия {0}. Стоит {2}. Скачаю установщик, он спросит PIN.</value></data>
+  <data name="Release_FoundPage" xml:space="preserve"><value>{1} вышла версия {0}. Стоит {2}. Моих прав не хватит, чтобы её поставить: скачай установщик со страницы выпуска.</value></data>
+  <data name="Release_Loading" xml:space="preserve"><value>Скачиваю {0}: {1} %</value></data>
+  <data name="Release_Installing" xml:space="preserve"><value>Установщик открыт, дальше всё в его окне</value></data>
+  <data name="Release_NoLink" xml:space="preserve"><value>GitHub не ответил. Проверь интернет и файрвол.</value></data>
+  <data name="Release_Forged" xml:space="preserve"><value>Подпись не сошлась, ставить такое не буду. Возможно, файл подменили. Попробуй позже.</value></data>
+  <data name="Release_NoSpace" xml:space="preserve"><value>На диске с Windows не хватает места</value></data>
+  <data name="Release_NotStarted" xml:space="preserve"><value>Установщик не открылся. Возможно, его остановил антивирус.</value></data>
+  <data name="Release_Broken" xml:space="preserve"><value>Скачивание оборвалось. Попробуй ещё раз.</value></data>
+  <data name="Release_Check" xml:space="preserve"><value>Проверить</value></data>
+  <data name="Release_Install" xml:space="preserve"><value>Обновить</value></data>
+  <data name="Release_OpenPage" xml:space="preserve"><value>Страница выпуска</value></data>
+  <data name="Release_Cancel" xml:space="preserve"><value>Отменить</value></data>
+  <data name="Release_Auto" xml:space="preserve"><value>Проверять обновления раз в день</value></data>
+  <data name="Release_AutoNote" xml:space="preserve"><value>Спрашиваю у GitHub только номер версии и ничего не сообщаю о тебе и компьютере. Без тебя ничего не ставлю.</value></data>
+  <data name="Toast_Update" xml:space="preserve"><value>Вышел Pawsoff {0}</value></data>
+  <data name="Toast_UpdateNote" xml:space="preserve"><value>Скачаю сейчас, а установщик спросит PIN.</value></data>
+  <data name="Toast_UpdateNews" xml:space="preserve"><value>Что нового</value></data>
 </root>

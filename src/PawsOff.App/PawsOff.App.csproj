@@ -10,11 +10,16 @@
     <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NeutralLanguage>en</NeutralLanguage>
+    <!-- Где лежат выпуски. Свой адрес нужен только проверочной сборке. -->
+    <Releases Condition="'$(Releases)' == ''">https://github.com/erneywhite/PawsOff/releases/</Releases>
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <Using Include="System.IO" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Releases" Value="$(Releases)" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\assets\icon.ico" LogicalName="icon.ico" />

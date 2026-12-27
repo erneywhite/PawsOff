@@ -1042,4 +1042,26 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Update_CheckGuard" xml:space="preserve"><value>Open Pawsoff and check what is guarded.</value></data>
   <data name="Update_SeeLog" xml:space="preserve"><value>Details are in the log</value></data>
   <data name="Update_NoteUnknown" xml:space="preserve"><value>The guard is off right now, so I can't see what is running. Quit the programs it protects.</value></data>
+  <data name="Release_Title" xml:space="preserve"><value>Updates</value></data>
+  <data name="Release_Idle" xml:space="preserve"><value>This is version {0}</value></data>
+  <data name="Release_Checking" xml:space="preserve"><value>Asking GitHub</value></data>
+  <data name="Release_Latest" xml:space="preserve"><value>You have the latest version, {0}. Checked at {1}.</value></data>
+  <data name="Release_Found" xml:space="preserve"><value>Version {0} came out on {1}. You have {2}. I'll download the installer, and it will ask for your PIN.</value></data>
+  <data name="Release_FoundPage" xml:space="preserve"><value>Version {0} came out on {1}. You have {2}. My rights are not enough to install it: download it from the release page.</value></data>
+  <data name="Release_Loading" xml:space="preserve"><value>Downloading {0}: {1}%</value></data>
+  <data name="Release_Installing" xml:space="preserve"><value>The installer is open, the rest happens in its window</value></data>
+  <data name="Release_NoLink" xml:space="preserve"><value>GitHub did not answer. Check your connection and firewall.</value></data>
+  <data name="Release_Forged" xml:space="preserve"><value>The signature does not match, so I won't install this. Someone may have replaced the file. Try again later.</value></data>
+  <data name="Release_NoSpace" xml:space="preserve"><value>There is not enough space on the Windows drive</value></data>
+  <data name="Release_NotStarted" xml:space="preserve"><value>The installer did not open. An antivirus may have stopped it.</value></data>
+  <data name="Release_Broken" xml:space="preserve"><value>The download stopped halfway. Try again.</value></data>
+  <data name="Release_Check" xml:space="preserve"><value>Check</value></data>
+  <data name="Release_Install" xml:space="preserve"><value>Update</value></data>
+  <data name="Release_OpenPage" xml:space="preserve"><value>Release page</value></data>
+  <data name="Release_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Release_Auto" xml:space="preserve"><value>Check for updates every day</value></data>
+  <data name="Release_AutoNote" xml:space="preserve"><value>I ask GitHub for the version number and send nothing about you or your computer. I install nothing without you.</value></data>
+  <data name="Toast_Update" xml:space="preserve"><value>Pawsoff {0} is out</value></data>
+  <data name="Toast_UpdateNote" xml:space="preserve"><value>I'll download it now, and the installer will ask for your PIN.</value></data>
+  <data name="Toast_UpdateNews" xml:space="preserve"><value>What's new</value></data>
 </root>

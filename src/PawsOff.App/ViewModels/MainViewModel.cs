@@ -354,6 +354,24 @@ public sealed class MainViewModel : ViewModelBase
         set => Save(_settings with { SafeMoveTold = value });
     }
 
+    public UpdateViewModel? Updates { get; init; }
+
+    public bool CheckUpdates
+    {
+        get => _settings.CheckUpdates;
+        set
+        {
+            Save(_settings with { CheckUpdates = value });
+            Raise(nameof(CheckUpdates));
+        }
+    }
+
+    public string? UpdateTold
+    {
+        get => _settings.UpdateTold;
+        set => Save(_settings with { UpdateTold = value });
+    }
+
     public DateTimeOffset? SafeCheckTold
     {
         get => _settings.SafeCheckTold;

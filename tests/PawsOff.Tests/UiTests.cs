@@ -505,7 +505,8 @@ public class WindowTests
             ("error", closed with { Status = SafeStatus.Error, Problem = GuardProblem.NoDriver }),
         })
         {
-            var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { }) { Safe = new(client, () => now) };
+            var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { }) { Safe = new(client, () => now), Updates = new(new DemoReleases(), new(0, 1, 0), () => true, () => null, _ => { }) };
+            main.Updates.PressAsync().GetAwaiter().GetResult();
             main.Reset(new DemoGuard().Programs, new GuardSettings());
             main.Safe.Set(info);
             var window = new MainWindow(main) { Width = 900, Height = 560 };
@@ -545,6 +546,7 @@ public class WindowTests
             ("denied-many", new DeniedToast([chrome, strange, chrome with { Target = "Discord", Count = 1 }, strange, strange], false)),
             ("away", new DeniedToast([chrome], true)),
             ("muted", new MutedToast(chrome.Program)),
+            ("update", new UpdateToast("0.2.0")),
             ("killed", new SelfToast(Self(SelfEventKind.Killed, new(@"C:\Windows\System32\taskkill.exe", @"C:\Windows\System32\cmd.exe", "User")))),
             ("killed-long", new SelfToast(Self(SelfEventKind.WindowKilled, new(strange.Program.Path, strange.Program.Path, new string('U', 60))))),
             ("killed-unknown", new SelfToast(Self(SelfEventKind.Killed, null))),

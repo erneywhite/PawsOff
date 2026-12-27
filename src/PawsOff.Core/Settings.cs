@@ -38,6 +38,12 @@ public sealed record AppSettings
     /// <summary>О какой проверке сейфа после аварии уже рассказали. Проходит она до входа в Windows, когда окна ещё нет.</summary>
     public DateTimeOffset? SafeCheckTold { get; init; }
 
+    /// <summary>Раз в день спрашивать GitHub о новой версии.</summary>
+    public bool CheckUpdates { get; init; } = true;
+
+    /// <summary>О какой версии уже сообщили.</summary>
+    public string? UpdateTold { get; init; }
+
     /// <summary>Уже объяснили, что удалённое после «Убрать в сейф» иногда можно восстановить.</summary>
     public bool SafeMoveTold { get; init; }
 }

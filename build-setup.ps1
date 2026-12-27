@@ -1,4 +1,7 @@
 # Собирает dist\setup\PawsoffSetup.exe. Нужны .NET 10 SDK, C++ Build Tools 2022, Windows SDK и dist\menu (src\PawsOff.Menu\build.cmd dist\menu).
+# Рядом кладёт release.txt. Подписать: ssh-keygen -Y sign -f <ключ>.pub -n pawsoff-release release.txt, и выложить в выпуск v<версия> три файла: установщик, release.txt, release.txt.sig.
+# -Releases: свой адрес выпусков, только для проверок.
+param([string]$Releases)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $out = "$PSScriptRoot\dist\setup"; $files = "$out\files"
@@ -14,7 +17,7 @@ if (-not (Test-Path dist\menu\PawsOff.msix)) { throw 'Сначала собер�
 if (Test-Path $files) { Remove-Item $files -Recurse -Force }
 # Окно последним: у службы своя заглушка WindowsBase.dll, с ней окно не запустится.
 foreach ($part in @(@('Service', $files), @('Guard', "$files\Guard"), @('App', $files))) {
-    dotnet publish "src\PawsOff.$($part[0])" -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:NuGetAudit=false -p:DebugType=none -o $part[1] --nologo -v q
+    dotnet publish "src\PawsOff.$($part[0])" -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:NuGetAudit=false -p:DebugType=none "-p:Releases=$Releases" -o $part[1] --nologo -v q
     if ($LASTEXITCODE) { throw "PawsOff.$($part[0]) не собрался" }
 }
 New-Item -ItemType Directory "$files\WinFsp" | Out-Null
@@ -23,4 +26,8 @@ Copy-Item LICENSE $files
 
 cmd /c "src\PawsOff.Bootstrap\build.cmd" $files "$out\PawsoffSetup.exe" $version
 if ($LASTEXITCODE) { throw 'Установщик не собрался' }
-Get-FileHash "$out\PawsoffSetup.exe" -Algorithm SHA256 | ForEach-Object Hash
+$setup = Get-Item "$out\PawsoffSetup.exe"
+$sum = (Get-FileHash $setup -Algorithm SHA256).Hash
+[IO.File]::WriteAllText("$out\release.txt", "pawsoff 1`nversion $version`ndate $(Get-Date -Format 'yyyy-MM-dd')`nsize $($setup.Length)`nsha256 $sum`n")
+$sum
+if (Select-String -Path src\PawsOff.Core\Updates\Release.cs -Pattern '// TEST' -Quiet) { Write-Warning 'Ключ подписи тестовый: выпускать такую сборку нельзя' }

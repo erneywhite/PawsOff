@@ -23,6 +23,7 @@ public partial class App : Application
     private MoveViewModel? _move;
     private MoveWindow? _moveWindow;
     private TrayIcon? _tray;
+    private readonly Releases _releases = new();
     private PinWindow? _pinWindow;
     private WizardViewModel? _wizard;
     private bool _wizardShown;
@@ -90,7 +91,14 @@ public partial class App : Application
             Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust,
                 discord: options.Demo ? null : DiscordClient.OnThisComputer, askClear: AskClear),
             Safe = new SafeViewModel(_client.Safe),
+            Updates = new(options.Demo ? new DemoReleases() : _releases, UpdateInstall.Ours, () => _main!.CheckUpdates, () => _main!.UpdateTold, version => _main!.UpdateTold = version),
         };
+        _main.Updates.Appeared += version =>
+        {
+            _toasts.Update(version.ToString());
+            _toastWindow!.Wake();
+        };
+        _main.Updates.PageAsked += page => Explorer.OpenFolder(page); // через Проводник, чтобы браузер не получил наши права
         // В демонстрации настоящие ярлыки и реестр не трогаем.
         if (!options.Demo)
         {
@@ -103,6 +111,15 @@ public partial class App : Application
             check.Tick += (_, _) => _ = _phoenix.CheckAsync();
             _discord = DiscordClient.OnThisComputer();
             check.Tick += (_, _) => CheckDiscord();
+            // До конца настройки не отвлекаем.
+            check.Tick += (_, _) =>
+            {
+                if (!_main.NeedsSetup)
+                    _ = _main.Updates!.TickAsync();
+            };
+            // Остаток прошлого обновления: установщик закрыл нас раньше, чем вышел сам.
+            if (options.FromService)
+                Task.Delay(TimeSpan.FromSeconds(30)).ContinueWith(_ => _releases.Clean(), TaskScheduler.Default);
             check.Start();
         }
 
@@ -838,6 +855,14 @@ public partial class App : Application
                 return;
             case ToastAction.SafeMore:
                 _main!.Safe.Extend();
+                return;
+            case ToastAction.UpdateNews:
+                _main!.Updates!.OpenPage();
+                return;
+            case ToastAction.Update:
+                ShowMainWindow();
+                _mainWindow!.ShowSettings();
+                _ = _main!.Updates!.InstallNowAsync();
                 return;
             case ToastAction.SafeClose:
                 _main!.Safe.Close();

@@ -24,7 +24,7 @@ public sealed record ToastRow(string Head, string Tail, string Before, string Af
 }
 
 /// <summary>Нажатие на кнопку уведомления.</summary>
-public enum ToastAction { Journal, SelfJournal, Guard, Mute, Unmute, Trust, SafeOpen, SafeAllow, SafeMore, SafeClose, SafeDamage }
+public enum ToastAction { Journal, SelfJournal, Guard, Mute, Unmute, Trust, SafeOpen, SafeAllow, SafeMore, SafeClose, SafeDamage, Update, UpdateNews }
 
 public sealed record ToastButton(ToastAction Action, string Text);
 
@@ -141,6 +141,11 @@ public sealed record ToastView
             Buttons = [new(ToastAction.Guard, Loc.T("Toast_Details"))],
         },
         SafeProgramToast t => WantsSafe(t),
+        UpdateToast t => new()
+        {
+            Title = Loc.F("Toast_Update", t.Version), Note = Loc.T("Toast_UpdateNote"),
+            Buttons = [new(ToastAction.Update, Loc.T("Release_Install")), new(ToastAction.UpdateNews, Loc.T("Toast_UpdateNews"))],
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(toast)),
     };
 
