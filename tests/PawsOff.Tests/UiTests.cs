@@ -932,6 +932,88 @@ public class WindowTests
         public PawsOff.Setup.SetupResult Run(IReadOnlyList<PawsOff.Core.OpenProgram> programs, Action<PawsOff.Setup.SetupPart, double> progress, CancellationToken stop) => throw new InvalidOperationException();
     }
 
+    private sealed class FakeRemoval(PawsOff.Ipc.RemovalInfo? info, PawsOff.App.Backend.DriverFate fate) : IProgramRemoval
+    {
+        public PawsOff.Ipc.RemovalInfo? Info { get; set; } = info;
+        public int? Mark => 7;
+        public bool IsGuarding { get; init; }
+        public bool HasDriver => false;
+        public IReadOnlyList<RecoveryProblem> Problems { get; init; } = [];
+        public IReadOnlyList<string> Left { get; init; } = [];
+        public IReadOnlyList<string> Restarted => [.. Info?.Open.Select(p => p.Name) ?? []];
+        public bool Asked { get; private set; }
+        public Task<PawsOff.Ipc.RemovalInfo?> LookAsync() => Task.FromResult(Info);
+        public Task<PinResult> AllowAsync(string pin) => throw new InvalidOperationException();
+        public Task<PawsOff.App.Backend.DriverFate> DriverAsync() => Task.FromResult(fate);
+        public bool LeaveSafe() => Asked = true;
+        public PawsOff.Setup.SetupResult Run(IReadOnlyList<PawsOff.Core.OpenProgram> open, PawsOff.Setup.RemovalWish wish, Action<PawsOff.Setup.SetupPart, double> progress, CancellationToken stop) => throw new InvalidOperationException();
+    }
+
+    private static void Removal(string tail)
+    {
+        static T Find<T>(SetupWindow window, string name) => (T)window.FindName(name);
+        static void Click(SetupWindow window, string name) => Find<System.Windows.Controls.Button>(window, name).RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        SetupWindow Open(FakeRemoval removal)
+        {
+            var window = new SetupWindow(removal, still: true);
+            window.LookToRemoveAsync().GetAwaiter().GetResult();
+            return window;
+        }
+
+        var edge = new PawsOff.Core.OpenProgram("edge", "Microsoft Edge", ProgramKind.Browser, [-1]);
+        PawsOff.Core.OpenProgram[] many = [new("tg", "Telegram", ProgramKind.Telegram, [-1]), edge, new("obs", "OBS Studio", ProgramKind.Streaming, [-1]), new("steam", "Steam", ProgramKind.Game, [-1])];
+        const string place = @"D:\Файлы сейфа Pawsoff";
+        var stay = new FakeRemoval(new(1, true, [edge], false, place), new(true, null));
+        var window = Open(stay);
+        Assert.False(Find<System.Windows.Controls.Button>(window, "Ok").IsEnabled);
+        Find<System.Windows.Controls.RadioButton>(window, "SafeKeep").IsChecked = true;
+        Assert.True(Find<System.Windows.Controls.Button>(window, "Ok").IsEnabled);
+        Render(window, "remove-safe" + tail);
+        Click(window, "Ok");
+        Assert.False(Find<System.Windows.Controls.Button>(window, "Ok").IsEnabled);
+        Find<System.Windows.Controls.PasswordBox>(window, "Pin").Password = "4071";
+        Assert.True(Find<System.Windows.Controls.Button>(window, "Ok").IsEnabled);
+        Render(window, "remove-ask" + tail);
+        window.Over(new(PawsOff.Setup.SetupEnd.Done, PawsOff.Setup.SetupPart.Open));
+        Render(window, "remove-done-kept" + tail);
+
+        // Расшифровать: ждём, пока сейфа не станет, и сами идём дальше.
+        var back = new FakeRemoval(new(1, true, many, true, place), new(false, "Cryptomator"));
+        window = Open(back);
+        Find<System.Windows.Controls.RadioButton>(window, "SafeBack").IsChecked = true;
+        Click(window, "Ok");
+        Assert.True(back.Asked);
+        window.LookToRemoveAsync().GetAwaiter().GetResult();
+        Assert.Equal(Loc.T("Remove_WaitTitle"), Find<System.Windows.Controls.TextBlock>(window, "Heading").Text);
+        Render(window, "remove-wait" + tail);
+        back.Info = back.Info! with { SafeOpen = false, SafePlace = null };
+        window.LookToRemoveAsync().GetAwaiter().GetResult();
+        Assert.Equal(Loc.T("Remove_Ask"), Find<System.Windows.Controls.TextBlock>(window, "Heading").Text);
+        Find<System.Windows.Controls.PasswordBox>(window, "Pin").Password = "4071";
+        Assert.False(Find<System.Windows.Controls.Button>(window, "Ok").IsEnabled); // OBS
+        Render(window, "remove-ask-many" + tail);
+
+        window = Open(new(new(1, false, [], false, null), new(true, null)));
+        Assert.True(Find<System.Windows.Controls.Button>(window, "Ok").IsEnabled);
+        window.BeginRun();
+        window.Pour.Report(PawsOff.Setup.SetupPart.Guard, 0);
+        for (var i = 0; i < 120; i++)
+            window.Advance(20);
+        Render(window, "remove-run" + tail);
+
+        window = Open(new(new(1, true, [], false, null), new(true, null)) { Problems = [new(RecoveryTrouble.Kept, @"C:\Users\demo\AppData\Roaming\Telegram Desktop\tdata", @"C:\ProgramData\PawsOff\vaults\telegram")] });
+        window.Over(new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.CheckDriver, PawsOff.Setup.SetupProblem.FolderKept));
+        Render(window, "remove-kept" + tail);
+        window = Open(new(new(1, true, [], false, null), new(true, null)) { IsGuarding = true });
+        window.Over(new(PawsOff.Setup.SetupEnd.Failed, PawsOff.Setup.SetupPart.Files, PawsOff.Setup.SetupProblem.ProgramOpen, "Telegram"));
+        Render(window, "remove-failed" + tail);
+        window = Open(new(new(1, true, [], false, null), new(true, null)) { Left = [@"C:\ProgramData\PawsOff\vaults\edge"], Problems = [new(RecoveryTrouble.Missing, @"C:\Users\demo\AppData\Roaming\obs-studio")] });
+        window.Over(new(PawsOff.Setup.SetupEnd.Reboot, PawsOff.Setup.SetupPart.Open));
+        Render(window, "remove-done-left" + tail);
+        Render(Open(new(null, new(true, null))), "remove-stuck" + tail);
+        PinMarkLine.Set(null);
+    }
+
     private static void Setup(Application application)
     {
         SetupWindow Window(Version? driver = null, bool installed = false) => new((_, _) => throw new InvalidOperationException(), 187L << 20, driver, installed, still: true);
@@ -947,6 +1029,7 @@ public class WindowTests
             application.Resources.MergedDictionaries[0] = Dictionary("Look." + theme);
             Loc.Use(language);
             var tail = "-" + language;
+            Removal(tail);
             Render(Window(), "setup-start" + tail);
             Render(Window(new(2, 3, 1), installed: true), "setup-installed" + tail);
             var run = Window();

@@ -37,6 +37,9 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
 
     private volatile bool _isUpdating;
 
+    /// <summary>Программу удаляют: снять охрану насовсем и вернуть папки. Возвращает, что не вышло.</summary>
+    public Func<IReadOnlyList<RecoveryProblem>>? Lift { get; init; }
+
     private void SetUpdating(bool on)
     {
         _isUpdating = on;
@@ -212,6 +215,7 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
         if (!await _setups.WaitAsync(0, ct).ConfigureAwait(false))
             return;
         var allowed = _isUpdating;
+        var mayLift = false;
         try
         {
             using (var hello = CancellationTokenSource.CreateLinkedTokenSource(ct))
@@ -250,6 +254,24 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                             SetUpdating(false);
                         allowed = false;
                         answer = new PinAnswer(finish.RequestId, Fine, access.State);
+                        break;
+                    case AskRemoval ask:
+                        var info = safe?.Info ?? SafeInfo.None;
+                        answer = new RemovalInfo(ask.RequestId, access.State.HasRecoveryKey, open?.Invoke() ?? [],
+                            info.Status is SafeStatus.Open or SafeStatus.Closing, info.Status == SafeStatus.None ? null : info.Place);
+                        break;
+                    case AllowRemoval allow:
+                        var pin = access.State.HasRecoveryKey ? access.Check(allow.Pin) : Fine;
+                        log?.Invoke($"PIN на удаление программы: {pin.Outcome}");
+                        mayLift = pin.Outcome == PinOutcome.Ok;
+                        answer = new PinAnswer(allow.RequestId, pin, access.State);
+                        break;
+                    case LiftGuard lift:
+                        var may = mayLift && Lift is not null;
+                        mayLift = false;
+                        if (!may)
+                            log?.Invoke("снять охрану просят без PIN, отказано");
+                        answer = new GuardLifted(lift.RequestId, may ? [.. Lift!().Select(p => p.Line)] : null);
                         break;
                     default:
                         throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение от установщика страж не принимает.");

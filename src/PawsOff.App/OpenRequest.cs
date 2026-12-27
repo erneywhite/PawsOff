@@ -5,17 +5,17 @@ namespace PawsOff.App;
 
 /// <summary>
 /// Запуск с ярлыка, когда окно уже держит служба: вторая копия просит его открыться и закрывается.
-/// Просьбу может послать любая программа, поэтому она умеет только показать главное окно или вопрос: о PIN сейфа или о том,
-/// убирать ли в него файлы.
+/// Просьбу может послать любая программа, поэтому она умеет только показать главное окно или вопрос: о PIN сейфа, о том,
+/// убирать ли в него файлы и что с ними сделать перед удалением программы.
 /// </summary>
 public static class OpenRequest
 {
     private const string WindowName = "PawsOff.OpenRequest";
-    private static readonly IntPtr Safe = 1;
+    private static readonly IntPtr Safe = 1, Leave = 2;
     private const int CopyData = 0x4A, MostBytes = 8 << 20;
     private static readonly uint Message = RegisterWindowMessage(WindowName);
 
-    public static HwndSource Listen(Action open, Action openSafe, Action<IReadOnlyList<string>> files)
+    public static HwndSource Listen(Action open, Action openSafe, Action leaveSafe, Action<IReadOnlyList<string>> files)
     {
         // Обычное скрытое окно: чисто служебные (HWND_MESSAGE) FindWindow без родителя не видит.
         var source = new HwndSource(new HwndSourceParameters(WindowName) { WindowStyle = 0, Width = 0, Height = 0 });
@@ -24,7 +24,7 @@ public static class OpenRequest
             if ((uint)message == Message)
             {
                 handled = true;
-                (wParam == Safe ? openSafe : open)();
+                (wParam == Safe ? openSafe : wParam == Leave ? leaveSafe : open)();
             }
             else if (message == CopyData)
             {
@@ -42,14 +42,14 @@ public static class OpenRequest
         return source;
     }
 
-    public static bool Send(bool safe = false)
+    public static bool Send(bool safe = false, bool leave = false)
     {
         var window = FindWindow(null, WindowName);
         if (window == IntPtr.Zero)
             return false;
         _ = GetWindowThreadProcessId(window, out var pid);
         AllowSetForegroundWindow(pid);
-        return PostMessage(window, Message, safe ? Safe : IntPtr.Zero, IntPtr.Zero);
+        return PostMessage(window, Message, leave ? Leave : safe ? Safe : IntPtr.Zero, IntPtr.Zero);
     }
 
     /// <summary>Отдать окну список файлов для сейфа.</summary>

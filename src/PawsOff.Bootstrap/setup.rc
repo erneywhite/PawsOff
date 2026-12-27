@@ -1,6 +1,13 @@
 #pragma code_page(65001)
 #include <windows.h>
 #include "version.h"
+#ifdef REMOVER
+#define ABOUT "Pawsoff Uninstall"
+#define FILE_NAME "Uninstall.exe"
+#else
+#define ABOUT "Pawsoff Setup"
+#define FILE_NAME "PawsoffSetup.exe"
+#endif
 1 ICON "..\\..\\assets\\icon.ico"
 1 VERSIONINFO
 FILEVERSION VERSION_NUMBERS
@@ -13,10 +20,10 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Erney White"
-      VALUE "FileDescription", "Pawsoff Setup"
+      VALUE "FileDescription", ABOUT
       VALUE "FileVersion", VERSION_TEXT
       VALUE "LegalCopyright", "Copyright (C) 2026 Erney White, GPL-3.0-only"
-      VALUE "OriginalFilename", "PawsoffSetup.exe"
+      VALUE "OriginalFilename", FILE_NAME
       VALUE "ProductName", "Pawsoff"
       VALUE "ProductVersion", VERSION_TEXT
     END

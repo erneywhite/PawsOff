@@ -71,6 +71,11 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(PrepareUpdate), "prepareUpdate")]
 [JsonDerivedType(typeof(FinishUpdate), "finishUpdate")]
 [JsonDerivedType(typeof(UpdateInfo), "updateInfo")]
+[JsonDerivedType(typeof(AskRemoval), "askRemoval")]
+[JsonDerivedType(typeof(RemovalInfo), "removalInfo")]
+[JsonDerivedType(typeof(AllowRemoval), "allowRemoval")]
+[JsonDerivedType(typeof(LiftGuard), "liftGuard")]
+[JsonDerivedType(typeof(GuardLifted), "guardLifted")]
 public abstract record IpcMessage;
 
 // Приложение → служба.
@@ -145,6 +150,18 @@ public sealed record FinishUpdate(int RequestId) : IpcMessage;
 /// <param name="Open">Программы под охраной, которые сейчас запущены.</param>
 /// <param name="SafeOpen">Сейф открыт: файлы в нём могут как раз писать.</param>
 public sealed record UpdateInfo(int RequestId, bool NeedsPin, IReadOnlyList<OpenProgram> Open, bool SafeOpen = false) : IpcMessage;
+
+// Удаление программы. Спрашивает та же версия, что стоит, поэтому менять эти сообщения можно.
+
+public sealed record AskRemoval(int RequestId) : IpcMessage;
+/// <param name="SafePlace">Где лежат зашифрованные файлы сейфа; null, если сейфа нет.</param>
+public sealed record RemovalInfo(int RequestId, bool NeedsPin, IReadOnlyList<OpenProgram> Open, bool SafeOpen, string? SafePlace) : IpcMessage;
+/// <summary>PIN на удаление. Сама охрана пока работает: сначала надо выйти из программ.</summary>
+public sealed record AllowRemoval(int RequestId, string Pin) : IpcMessage;
+/// <summary>Снять охрану насовсем и вернуть папки. Нужен принятый перед этим <see cref="AllowRemoval"/>, и хватает его на один раз.</summary>
+public sealed record LiftGuard(int RequestId) : IpcMessage;
+/// <param name="Problems">Строки <see cref="RecoveryProblem.Line"/>; null, если разрешения не было.</param>
+public sealed record GuardLifted(int RequestId, IReadOnlyList<string>? Problems) : IpcMessage;
 
 // Служба → приложение.
 public sealed record Welcome : IpcMessage;

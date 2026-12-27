@@ -4,7 +4,7 @@ namespace PawsOff.Setup;
 public enum SetupPart { Files, CheckDriver, Driver, Guard, Service, Open }
 
 /// <summary>Чем кончился шаг, который не обязан был удаться.</summary>
-public enum SetupProblem { Other, NoSpace, Busy, Driver, FileInUse, Service, ProgramOpen, SafeOpen }
+public enum SetupProblem { Other, NoSpace, Busy, Driver, FileInUse, Service, ProgramOpen, SafeOpen, FolderKept }
 
 /// <summary>Шаг не вышел, и мы знаем почему.</summary>
 public sealed class SetupException(SetupProblem problem, string message, int code = 0) : Exception(message)
@@ -37,6 +37,9 @@ public sealed class SetupContext(Action<double> progress, Action<string> log, Ca
     /// <summary>Что сделать, если дальше не выйдет. Записывать до самого действия: оно могло успеть наполовину.</summary>
     public void OnFail(string name, Action undo) => _undo.Push((name, undo));
 
+    /// <summary>Назад дороги нет: сделанное до этого уже не отменяем.</summary>
+    public void Commit() => _undo.Clear();
+
     internal bool RollBack()
     {
         var clean = true;
@@ -62,7 +65,7 @@ public sealed class SetupContext(Action<double> progress, Action<string> log, Ca
 public sealed record SetupStep(SetupPart Part, Action<SetupContext> Do);
 
 /// <summary>Выполняет шаги по порядку, а если один не вышел, отменяет сделанное с конца.</summary>
-public sealed class StepRunner(IReadOnlyList<SetupStep> steps, Action<SetupPart, double> progress, Action<string> log)
+public sealed class StepRunner(IReadOnlyList<SetupStep> steps, Action<SetupPart, double> progress, Action<string> log, SetupPart lastCancel = StepRunner.LastCancel)
 {
     /// <summary>С этого шага отмены уже нет: службы работают, проще удалить программу целиком.</summary>
     public const SetupPart LastCancel = SetupPart.Driver;
@@ -76,7 +79,7 @@ public sealed class StepRunner(IReadOnlyList<SetupStep> steps, Action<SetupPart,
             foreach (var step in steps)
             {
                 part = step.Part;
-                if (part <= LastCancel + 1)
+                if (part <= lastCancel + 1)
                     stop.ThrowIfCancellationRequested();
                 log("шаг: " + part);
                 progress(part, 0);

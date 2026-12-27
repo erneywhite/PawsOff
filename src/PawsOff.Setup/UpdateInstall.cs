@@ -85,11 +85,16 @@ public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupCo
             new(SetupPart.Open, context =>
             {
                 if (context.NeedsReboot)
+                {
+                    InstallRecord.Write();
                     return;
+                }
+
                 WaitForWindow(context);
                 // Служба могла доложить, что работает, и сразу упасть.
                 if (!IsHealthy || !Finish(null, log.Write))
                     throw new SetupException(SetupProblem.Service, "новая версия запустилась, но не отвечает");
+                InstallRecord.Write();
                 restart();
             }),
         ], progress, log.Write).Run(stop);
@@ -136,13 +141,12 @@ public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupCo
     }
 
     // Сначала основная: она подняла бы стража снова. Окно после неё: его подняла бы она.
-    private static void Stop()
+    internal static void Stop()
     {
         ServiceControl.Halt(ServiceNames.Main, ServiceLimit);
         // Силой окно закрываем, только если само не вышло: от убитого у часов остаётся мёртвый значок.
         RestartManager.Shutdown(Windows());
-        for (var i = 0; i < 30 && Windows().Length > 0; i++)
-            Thread.Sleep(100);
+        WaitForNoWindows(TimeSpan.FromSeconds(3));
         FreshInstall.CloseWindows();
         CloseMenuHosts();
         ServiceControl.Halt(ServiceNames.Guard, ServiceLimit);
@@ -168,6 +172,17 @@ public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupCo
                 }
             }
         }
+    }
+
+    internal static bool WaitForNoWindows(TimeSpan limit)
+    {
+        for (var until = Environment.TickCount64 + (long)limit.TotalMilliseconds; Windows().Length > 0; Thread.Sleep(100))
+        {
+            if (Environment.TickCount64 > until)
+                return false;
+        }
+
+        return true;
     }
 
     private static int[] Windows() => [.. Process.GetProcessesByName(Path.GetFileNameWithoutExtension(FreshInstall.App)).Select(p =>

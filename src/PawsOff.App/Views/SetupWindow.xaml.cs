@@ -21,7 +21,7 @@ public partial class SetupWindow : Window
 
     public sealed record StepRow(string Name, string Note, bool IsWaiting, bool IsDone);
 
-    private enum Step { Start, Installed, Looking, Update, Stuck, Run, Failed, Reboot, Late, Updated }
+    private enum Step { Start, Installed, Looking, Update, Stuck, Run, Failed, Reboot, Late, Updated, Safe, SafeWait, Remove }
 
     // Больше программ на страницу не влезет.
     private const int MostPrograms = 3;
@@ -72,7 +72,7 @@ public partial class SetupWindow : Window
         ShowLooking();
     }
 
-    private string Key(string install) => _update is null ? "Setup_" + install : "Update_" + install;
+    private string Key(string install) => _removal is not null ? "Remove_" + install : _update is null ? "Setup_" + install : "Update_" + install;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -87,7 +87,7 @@ public partial class SetupWindow : Window
         if (!_still && _step == Step.Start)
             Paw.Peek();
         if (_step == Step.Looking)
-            _ = LookAsync();
+            _ = _removal is null ? LookAsync() : LookToRemoveAsync();
     }
 
     // ---- Страницы ----
@@ -99,11 +99,11 @@ public partial class SetupWindow : Window
         (Heading.Text, Big.Text, Facts.ItemsSource) = (heading, big, facts);
         (Ok.Content, No.Content, Link.Content, Hint.Text, Note.Text, Problem.Text) = (ok, no, link, hint, note, "");
         Note.Visibility = If(note != "");
-        Problem.Visibility = PinPanel.Visibility = Visibility.Collapsed;
+        Problem.Visibility = PinPanel.Visibility = SafePanel.Visibility = DataPanel.Visibility = Visibility.Collapsed;
         Ok.IsEnabled = true;
         // Снимок экрана с цифрами PIN никому не нужен, а вот страницу со сбоем могут захотеть показать.
-        if (_update is not null && new WindowInteropHelper(this).Handle is var window && window != IntPtr.Zero)
-            _ = step is Step.Update ? NativeWindow.HideFromCapture(window) : NativeWindow.ShowToCapture(window);
+        if (_work is null && new WindowInteropHelper(this).Handle is var window && window != IntPtr.Zero)
+            _ = step is Step.Update or Step.Remove ? NativeWindow.HideFromCapture(window) : NativeWindow.ShowToCapture(window);
         Big.Visibility = If(big != "");
         Facts.Visibility = FactsEnd.Visibility = If(facts.Length > 0);
         Ok.Visibility = If(ok != "");
@@ -150,7 +150,7 @@ public partial class SetupWindow : Window
 
     private bool IsRepair => _update!.From is null || _update.From == _update.To;
 
-    private string Heading2() => IsRepair ? Loc.T("Update_Repair") : Loc.F("Update_Ask", _update!.To);
+    private string Heading2() => _removal is not null ? Loc.T("Remove_Ask") : IsRepair ? Loc.T("Update_Repair") : Loc.F("Update_Ask", _update!.To);
 
     /// <summary>Узнать у стража, что запущено, и показать. Повторяется, пока человек выходит из программ.</summary>
     public async Task LookAsync()
@@ -183,24 +183,30 @@ public partial class SetupWindow : Window
         var focus = Pin.IsKeyboardFocused || _step == Step.Looking;
         var problem = _step == Step.Update ? Problem.Text : "";
         var human = info.Open.Where(ProgramExit.IsLeftToHuman).ToArray();
-        // Тех, кого ждём, показываем первыми: в «и ещё» их не заметят.
-        var list = info.Open.OrderBy(p => ProgramExit.IsLeftToHuman(p) ? 0 : 1).ToArray();
-        var most = info.SafeOpen ? MostPrograms - 1 : MostPrograms;
-        var shown = list.Length > most + 1 ? most : list.Length;
-        var facts = list.Take(shown).Select(p => new Fact(p.Name, Loc.T(ProgramExit.IsElsewhere(p) ? "Update_Elsewhere" : ProgramExit.IsLeftToHuman(p) ? "Update_QuitObs" : "Update_Running"))).ToList();
-        if (info.SafeOpen)
-            facts.Insert(0, new(Loc.T("Safe_Name"), Loc.T("Update_SafeOpen")));
-        if (shown < list.Length)
-            facts.Add(new(Loc.F("Update_More", list.Length - shown), string.Join(", ", list.Skip(shown).Select(p => p.Name))));
-        Fill(Step.Update, Heading2(), IsRepair ? "" : Loc.F("Update_FromTo", _update!.From!, _update.To), [.. facts],
-            Loc.T(list.Length == human.Length ? IsRepair ? "Update_GoRepair" : "Update_Go" : IsRepair ? "Update_QuitGoRepair" : "Update_QuitGo"), Loc.T("Update_NotNow"),
+        Fill(Step.Update, Heading2(), IsRepair ? "" : Loc.F("Update_FromTo", _update!.From!, _update.To), Running(info.Open, info.SafeOpen, MostPrograms),
+            Loc.T(info.Open.Count == human.Length ? IsRepair ? "Update_GoRepair" : "Update_Go" : IsRepair ? "Update_QuitGoRepair" : "Update_QuitGo"), Loc.T("Update_NotNow"),
             hint: info.SafeOpen ? Loc.T("Update_WaitingSafe") : human.Length > 0 ? Loc.F("Update_Waiting", human[0].Name) : "",
-            note: Loc.T(list.Length > 0 ? "Update_NoteOpen" : info.RequestId == 0 ? "Update_NoteUnknown" : "Update_NoteNone"));
+            note: Loc.T(info.Open.Count > 0 ? "Update_NoteOpen" : info.RequestId == 0 ? "Update_NoteUnknown" : "Update_NoteNone"));
         PinPanel.Visibility = info.NeedsPin ? Visibility.Visible : Visibility.Collapsed;
         Say(problem);
         Settle();
         if (focus && info.NeedsPin)
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Pin.Focus());
+    }
+
+    private static Fact[] Running(IReadOnlyList<Core.OpenProgram> open, bool safeOpen, int most)
+    {
+        // Тех, кого ждём, показываем первыми: в «и ещё» их не заметят.
+        var list = open.OrderBy(p => ProgramExit.IsLeftToHuman(p) ? 0 : 1).ToArray();
+        if (safeOpen)
+            most--;
+        var shown = list.Length > most + 1 ? most : list.Length;
+        var facts = list.Take(shown).Select(p => new Fact(p.Name, Loc.T(ProgramExit.IsElsewhere(p) ? "Update_Elsewhere" : ProgramExit.IsLeftToHuman(p) ? "Update_QuitObs" : "Update_Running"))).ToList();
+        if (safeOpen)
+            facts.Insert(0, new(Loc.T("Safe_Name"), Loc.T("Update_SafeOpen")));
+        if (shown < list.Length)
+            facts.Add(new(Loc.F("Update_More", list.Length - shown), string.Join(", ", list.Skip(shown).Select(p => p.Name))));
+        return [.. facts];
     }
 
     private void Say(string problem)
@@ -209,7 +215,8 @@ public partial class SetupWindow : Window
         Problem.Visibility = problem == "" ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void Settle() => Ok.IsEnabled = _info is { SafeOpen: false } info && !info.Open.Any(ProgramExit.IsLeftToHuman) && (!info.NeedsPin || Pin.Password.Length >= AccessGate.MinPin);
+    private void Settle() => Ok.IsEnabled = (_removal is null ? _info is { } info ? (info.SafeOpen, info.Open, info.NeedsPin) : null : _ask is { } ask ? (ask.SafeOpen, ask.Open, ask.NeedsPin) : ((bool SafeOpen, IReadOnlyList<Core.OpenProgram> Open, bool NeedsPin)?)null)
+        is { SafeOpen: false } now && !now.Open.Any(ProgramExit.IsLeftToHuman) && (!now.NeedsPin || Pin.Password.Length >= AccessGate.MinPin);
 
     private void OnPin(object sender, RoutedEventArgs e)
     {
@@ -228,15 +235,15 @@ public partial class SetupWindow : Window
             await Task.Delay(50);
         _look.Stop();
         Settle();
-        if (_step != Step.Update || !Ok.IsEnabled)
+        if (_step is not (Step.Update or Step.Remove) || !Ok.IsEnabled)
         {
-            if (_step == Step.Update)
+            if (_step is Step.Update or Step.Remove)
                 _look.Start();
             return;
         }
 
         (_asking, Ok.IsEnabled) = (true, false);
-        var result = await _update!.AllowAsync(Pin.Password);
+        var result = await (_removal?.AllowAsync(Pin.Password) ?? _update!.AllowAsync(Pin.Password));
         Pin.Clear();
         _asking = false;
         if (!IsLoaded)
@@ -269,10 +276,10 @@ public partial class SetupWindow : Window
     {
         (Pour, _result, _row, _last) = (new(), null, -1, default);
         Topmost = false;
-        Fill(Step.Run, _update is null ? Loc.T("Setup_Running") : IsRepair ? Loc.T("Update_RunningRepair") : Loc.F("Update_Running2", _update.To), "", [], "", hint: "");
+        Fill(Step.Run, _removal is not null ? Loc.T("Remove_Running") : _update is null ? Loc.T("Setup_Running") : IsRepair ? Loc.T("Update_RunningRepair") : Loc.F("Update_Running2", _update.To), "", [], "", hint: "");
         ShowRow();
         for (var i = 0; i < SetupPour.Parts; i++)
-            Paw.Pour(i, 0);
+            Paw.Pour(i, _removal is null ? 0 : 1);
         if (_still)
             Paw.Put(WorkPose);
         else
@@ -283,15 +290,16 @@ public partial class SetupWindow : Window
     {
         using var stop = _stop = new();
         BeginRun();
-        NativeWindow.BlockShutdown(new WindowInteropHelper(this).Handle, Loc.T(_update is null ? "Setup_Block" : "Update_Block"));
+        NativeWindow.BlockShutdown(new WindowInteropHelper(this).Handle, Loc.T(Key("Block")));
         CompositionTarget.Rendering += OnFrame;
+        var wish = new RemovalWish(EraseData.IsChecked == true, _kept);
         try
         {
-            _result = await Task.Run(() => Do((part, share) => Dispatcher.BeginInvoke(() =>
+            _result = await Task.Run(() => Do(wish, (part, share) => Dispatcher.BeginInvoke(() =>
             {
                 Pour.Report(part, share);
                 // Дальше служб отменять нечего.
-                Cross.IsEnabled = part <= StepRunner.LastCancel && !stop.IsCancellationRequested;
+                Cross.IsEnabled = part <= (_removal is null ? StepRunner.LastCancel : SetupPart.Files) && !stop.IsCancellationRequested;
             }), stop.Token));
         }
         catch (Exception ex)
@@ -307,8 +315,8 @@ public partial class SetupWindow : Window
             Over(_result);
     }
 
-    private SetupResult Do(Action<SetupPart, double> progress, CancellationToken stop) =>
-        _update is null ? _work!(progress, stop) : _update.Run(_info!.Open, progress, stop);
+    private SetupResult Do(RemovalWish wish, Action<SetupPart, double> progress, CancellationToken stop) =>
+        _removal is not null ? _removal.Run(_ask!.Open, wish, progress, stop) : _update is null ? _work!(progress, stop) : _update.Run(_info!.Open, progress, stop);
 
     private void OnFrame(object? sender, EventArgs e)
     {
@@ -328,7 +336,7 @@ public partial class SetupWindow : Window
         var shown = Pour.Shown;
         Pour.Tick(milliseconds);
         for (var i = 0; i < SetupPour.Parts; i++)
-            Paw.Pour(PawPart(i), Pour.Level((SetupPart)i));
+            Paw.Pour(PawPart(i), _removal is null ? Pour.Level((SetupPart)i) : 1 - Pour.Level((SetupPart)i));
         if (Pour.Shown != shown && !_still)
             Paw.Pop(PawPart(shown));
         if (Pour.Shown != _row)
@@ -341,9 +349,10 @@ public partial class SetupWindow : Window
     private void ShowRow()
     {
         _row = Pour.Shown;
-        Steps.ItemsSource = StepNames.Select((name, i) => new StepRow(Loc.T(Key(name)),
-            i == RowOf[_row] ? Loc.F(Key("Now_" + (SetupPart)_row), FreshInstall.Folder) : "", i > RowOf[_row], i < RowOf[_row])).ToArray();
-        Remains.Text = Loc.T(_row <= (int)SetupPart.Driver ? "Setup_LeftMinute" : "Setup_LeftSeconds");
+        var (names, row) = _removal is null ? (StepNames, RowOf[_row]) : (RemovalSteps, RemovalRowOf[_row]);
+        Steps.ItemsSource = names.Select((name, i) => new StepRow(Loc.T(Key(name)),
+            i == row ? Loc.F(Key("Now_" + (SetupPart)_row), FreshInstall.Folder) : "", i > row, i < row)).ToArray();
+        Remains.Text = Loc.T(_row <= (int)(_removal is null ? SetupPart.Driver : SetupPart.Service) ? "Setup_LeftMinute" : "Setup_LeftSeconds");
         // Свернуть можно, и по кнопке на панели задач видно, сколько прошло.
         TaskbarItemInfo ??= new() { ProgressState = System.Windows.Shell.TaskbarItemProgressState.Normal };
         TaskbarItemInfo.ProgressValue = (double)_row / SetupPour.Parts;
@@ -356,6 +365,9 @@ public partial class SetupWindow : Window
         End = result.End;
         switch (result.End)
         {
+            case SetupEnd.Done or SetupEnd.Reboot when _removal is not null:
+                ShowGone(result);
+                break;
             case SetupEnd.Done when _update is not null:
                 ShowUpdated();
                 break;
@@ -388,6 +400,12 @@ public partial class SetupWindow : Window
 
     private void ShowFailed(SetupResult result)
     {
+        if (_removal is not null)
+        {
+            ShowRemovalFailed(result);
+            return;
+        }
+
         if (_update is not null)
         {
             ShowUpdateFailed(result);
@@ -457,11 +475,14 @@ public partial class SetupWindow : Window
     {
         switch (_step)
         {
-            case Step.Failed or Step.Stuck when _update is not null:
+            case Step.Failed or Step.Stuck when _work is null:
                 ShowLooking();
-                _ = LookAsync();
+                _ = _removal is null ? LookAsync() : LookToRemoveAsync();
                 break;
-            case Step.Update:
+            case Step.Safe or Step.SafeWait:
+                AfterSafeChoice();
+                break;
+            case Step.Update or Step.Remove:
                 _ = AllowAsync();
                 break;
             case Step.Start or Step.Failed:
@@ -489,6 +510,13 @@ public partial class SetupWindow : Window
 
     private void OnClose(object sender, RoutedEventArgs e)
     {
+        if ((_step == Step.SafeWait || _step == Step.Remove && CanReturn) && !_asking && ReferenceEquals(sender, No))
+        {
+            _kept = null;
+            ShowSafeChoice();
+            return;
+        }
+
         // Окно уже запущено и ждёт в трее, второй запуск только покажет его.
         if (_step == Step.Updated && ReferenceEquals(sender, No))
             UserLaunch.Start(Path.Combine(FreshInstall.Folder, "PawsOff.App.exe"), "");

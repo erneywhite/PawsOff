@@ -77,7 +77,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         var server = new GuardServer(guard, access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.Service.exe"))), log: log.Write);
         var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write, safe: safe,
             // Папка рядом с программой, писать в неё может только администратор.
-            setup: new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "..", "PawsOff.Setup", "PawsOff.App.exe")), elevated: true), open: () => guard.Open) { IsUpdating = updating };
+            setup: new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "..", "PawsOff.Setup", "PawsOff.App.exe")), elevated: true), open: () => guard.Open) { IsUpdating = updating, Lift = LiftForGood };
         server.Updating = updating;
         server.Forged += pins.Alarm;
         void Accuse(ProcessKey other) => Background.Start(() =>
@@ -94,9 +94,10 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             main.Apply();
         }
 
-        var recovery = new RecoveryServer(access, () =>
+        var lifted = false;
+        IReadOnlyList<RecoveryProblem> Lift()
         {
-            server.Note(SelfEventKind.Emergency);
+            lifted = true;
             defense.Release(configPath);
             defense.Locked = false;
             // Основная служба могла не ответить, а её папку после этого человек захочет удалить.
@@ -104,6 +105,24 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             // Своя папка внутри той, поэтому второй.
             defense.Apply();
             return [.. Dismantle(guard, configPath), .. StopForGood(), .. guard.StillFrozen.Select(p => new RecoveryProblem(RecoveryTrouble.Frozen, p))];
+        }
+
+        // Не вышло с первого раза, просят снова: стража после этого останавливает сам удаляющий.
+        IReadOnlyList<RecoveryProblem> LiftForGood()
+        {
+            log.Write("программу удаляют, снимаю охрану");
+            // Основная служба по этому знаку снимает и свою самозащиту.
+            server.Updating = true;
+            RecoveryProblem[] problems = [.. Lift(), .. safe.Leave()?.Problems ?? []];
+            foreach (var problem in problems)
+                log.Write("удаление: " + problem);
+            return problems;
+        }
+
+        var recovery = new RecoveryServer(access, () =>
+        {
+            server.Note(SelfEventKind.Emergency);
+            return Lift();
         }, log.Write, safe.Leave);
         if (arguments.Contains(ServiceRecovery.RecoverArgument))
         {
@@ -141,7 +160,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         var paused = false;
         void Refresh()
         {
-            defense.Locked = access.State.HasRecoveryKey && !paused && !server.Updating;
+            defense.Locked = access.State.HasRecoveryKey && !paused && !server.Updating && !lifted;
             // Права на сотни файлов меняются не мгновенно, а ответа на PIN ждёт человек.
             Background.Start(defense.Apply, log.Write);
         }

@@ -1068,4 +1068,57 @@
   <data name="Update_SafeOpenStop" xml:space="preserve"><value>Сейф открыт. Закрой его и нажми «Повторить».</value></data>
   <data name="Setup_Block" xml:space="preserve"><value>Pawsoff устанавливается. Подожди несколько секунд.</value></data>
   <data name="Update_Block" xml:space="preserve"><value>Pawsoff обновляется. Подожди несколько секунд.</value></data>
+  <data name="Remove_Title" xml:space="preserve"><value>Удаление Pawsoff</value></data>
+  <data name="Remove_SafeTitle" xml:space="preserve"><value>Что сделать с файлами в сейфе?</value></data>
+  <data name="Remove_BackNote" xml:space="preserve"><value>Pawsoff откроет своё окно и переложит их в обычную папку. Там их сможет прочитать любая программа.</value></data>
+  <data name="Remove_KeepNote" xml:space="preserve"><value>Останутся в {0}. Открыть их сможет Pawsoff или Cryptomator, если ввести ключ восстановления.</value></data>
+  <data name="Remove_KeyNote" xml:space="preserve"><value>Проверь, что ключ восстановления у тебя. Без него эти файлы не открыть, PIN не поможет.</value></data>
+  <data name="Remove_Next" xml:space="preserve"><value>Дальше</value></data>
+  <data name="Remove_WaitTitle" xml:space="preserve"><value>Сначала расшифруем сейф</value></data>
+  <data name="Remove_WaitNote" xml:space="preserve"><value>Я открыл окно Pawsoff с этим вопросом: выбери там папку и введи PIN. Когда сейф опустеет, продолжу сам.</value></data>
+  <data name="Remove_WaitSelf" xml:space="preserve"><value>Окно Pawsoff открыть не получилось. Открой его по значку у часов и в настройках убери сейф. Когда он опустеет, продолжу сам.</value></data>
+  <data name="Remove_WaitAgain" xml:space="preserve"><value>Показать то окно</value></data>
+  <data name="Remove_Waiting" xml:space="preserve"><value>Жду, пока сейф опустеет</value></data>
+  <data name="Remove_Ask" xml:space="preserve"><value>Удалить Pawsoff?</value></data>
+  <data name="Remove_Note" xml:space="preserve"><value>Верну папки на место. Файлы в них снова сможет прочитать любая программа.</value></data>
+  <data name="Remove_Driver" xml:space="preserve"><value>WinFsp тоже удалю: его ставил я, и другим программам он не нужен.</value></data>
+  <data name="Remove_DriverStays" xml:space="preserve"><value>WinFsp оставлю, им пользуется {0}.</value></data>
+  <data name="Remove_Data" xml:space="preserve"><value>Удалить журнал, настройки и карантин</value></data>
+  <data name="Remove_DataNote" xml:space="preserve"><value>Если оставить, новая установка продолжит с ними, и PIN будет прежним</value></data>
+  <data name="Remove_Go" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Remove_QuitGo" xml:space="preserve"><value>Выйти из них и удалить</value></data>
+  <data name="Remove_StuckNote" xml:space="preserve"><value>Без неё не проверить PIN и не вернуть папки на место. Перезагрузи компьютер и попробуй ещё раз. Не поможет, сними охрану этой командой с ключом восстановления, потом удаляй.</value></data>
+  <data name="Remove_Running" xml:space="preserve"><value>Удаляюсь</value></data>
+  <data name="Remove_Block" xml:space="preserve"><value>Pawsoff удаляется. Подожди несколько секунд.</value></data>
+  <data name="Remove_Step_Files" xml:space="preserve"><value>Выйти из программ</value></data>
+  <data name="Remove_Step_Folders" xml:space="preserve"><value>Вернуть папки</value></data>
+  <data name="Remove_Step_Windows" xml:space="preserve"><value>Убрать службы</value></data>
+  <data name="Remove_Step_Erase" xml:space="preserve"><value>Удалить файлы</value></data>
+  <data name="Remove_Now_Files" xml:space="preserve"><value>Жду, пока они всё сохранят</value></data>
+  <data name="Remove_Now_CheckDriver" xml:space="preserve"><value>Возвращаю папки на прежние места</value></data>
+  <data name="Remove_Now_Driver" xml:space="preserve"><value>Останавливаю обе и убираю сейф из Проводника</value></data>
+  <data name="Remove_Now_Guard" xml:space="preserve"><value>Убираю обе из Windows</value></data>
+  <data name="Remove_Now_Service" xml:space="preserve"><value>Проверяю, нужен ли кому-то WinFsp</value></data>
+  <data name="Remove_Now_Open" xml:space="preserve"><value>Удаляю {0}</value></data>
+  <data name="Remove_Done" xml:space="preserve"><value>Pawsoff удалён</value></data>
+  <data name="Remove_DoneNote" xml:space="preserve"><value>Папки на прежних местах. Их файлы может прочитать любая программа.</value></data>
+  <data name="Remove_SafeStays" xml:space="preserve"><value>Остался зашифрованным. Откроется ключом восстановления</value></data>
+  <data name="Remove_DataName" xml:space="preserve"><value>Журнал и настройки</value></data>
+  <data name="Remove_DataStays" xml:space="preserve"><value>Остались, пригодятся при новой установке</value></data>
+  <data name="Remove_LeftName" xml:space="preserve"><value>Не стёр</value></data>
+  <data name="Remove_Left" xml:space="preserve"><value>Там данные программ или ключ от сейфа, и другой копии может не быть</value></data>
+  <data name="Remove_ProblemName" xml:space="preserve"><value>Не вышло</value></data>
+  <data name="Remove_DriverReboot" xml:space="preserve"><value>Его файл занят, Windows уберёт его при перезагрузке</value></data>
+  <data name="Remove_Failed" xml:space="preserve"><value>Не получилось удалить</value></data>
+  <data name="Remove_FolderName" xml:space="preserve"><value>Папка</value></data>
+  <data name="Remove_HalfWay" xml:space="preserve"><value>Сам я ещё на компьютере. Нажми «Повторить», и я продолжу</value></data>
+  <data name="Remove_KeptElsewhere" xml:space="preserve"><value>Не все папки вернулись на место, данные ещё здесь: {0}. Нажми «Повторить».</value></data>
+  <data name="Remove_Service" xml:space="preserve"><value>Служба Pawsoff не ответила или не остановилась. Нажми «Повторить», а если не поможет, перезагрузи компьютер.</value></data>
+  <data name="Remove_Kept" xml:space="preserve"><value>Не вернулась на место: её держит открытая программа. Выйди из неё</value></data>
+  <data name="Remove_OtherDisk" xml:space="preserve"><value>Данные на другом диске, перенеси их сам: {0}</value></data>
+  <data name="Remove_Rights" xml:space="preserve"><value>На месте, но обычные права на неё не вернулись</value></data>
+  <data name="Remove_Missing" xml:space="preserve"><value>Не нашёл данные для папки {0}</value></data>
+  <data name="Remove_Frozen" xml:space="preserve"><value>{0} остался замороженным, заверши его в диспетчере задач</value></data>
+  <data name="Remove_SafeCut" xml:space="preserve"><value>Сейф закрылся раньше, чем дописался файл {0}. Проверь его</value></data>
+  <data name="Remove_DriverKept" xml:space="preserve"><value>Остался: он занят другой программой или не удалился сам</value></data>
 </root>

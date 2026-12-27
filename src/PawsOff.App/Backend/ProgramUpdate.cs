@@ -46,18 +46,19 @@ public sealed class ProgramUpdate(string source) : IProgramUpdate, IDisposable
         if (_link is not null && await _link.AskAsync() is { } known)
             return known;
         Drop();
-        _link = await Task.Run(ConnectAsync);
+        _link = await Task.Run(() => ConnectAsync());
         if (_link is not null)
             return await _link.AskAsync();
         return await Task.Run(() => UpdateInstall.IsUnlocked) ? new UpdateInfo(0, false, []) : null;
     }
 
-    private static async Task<GuardLink?> ConnectAsync()
+    /// <param name="needed">Нужен ли страж, хотя самозащита и снята.</param>
+    internal static async Task<GuardLink?> ConnectAsync(Func<bool>? needed = null)
     {
         if (!ServiceControl.IsRunning(ServiceNames.Guard))
         {
             // Без самозащиты страж для обновления не нужен. После аварийного выхода запускать его рано.
-            if (UpdateInstall.IsUnlocked)
+            if (UpdateInstall.IsUnlocked && needed?.Invoke() != true)
                 return null;
             try
             {

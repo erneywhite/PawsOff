@@ -76,10 +76,93 @@ public sealed class WinFspDriver(string package)
             InstallMark.DriverIsOurs = true;
     }
 
+    /// <summary>Чужой или кому-то ещё нужный не трогаем. Не снялся сам, программу всё равно удаляем: без неё он ничего не делает.</summary>
+    public void Uninstall(SetupContext context)
+    {
+        if (!IsOursAlone(out var neighbour))
+        {
+            context.Log($"WinFsp остаётся, {(neighbour is null ? "ставили не мы" : "им пользуется " + neighbour)}");
+            return;
+        }
+
+        if (HasVolumes())
+        {
+            context.Log("WinFsp остаётся: на нём работает чужой диск");
+            return;
+        }
+
+        var code = Run("/x", context.Log);
+        for (var i = 0; code == AlreadyRunning && i < 12; i++)
+        {
+            Thread.Sleep(5000);
+            code = Run("/x", context.Log);
+        }
+
+        context.NeedsReboot |= code is RebootNeeded or RebootStarted;
+    }
+
+    // Записи в «Программах» тех, кому он нужен. О службах WinFsp они говорят ему сами, но не все.
+    private static readonly string[] Users = ["Cryptomator", "SSHFS", "rclone", "SecureFS"];
+
+    /// <summary>Ставили его мы, версия та же, и никто другой им не пользуется.</summary>
+    /// <param name="neighbour">Кто пользуется; null, если его ставили не мы или его нет вовсе.</param>
+    public static bool IsOursAlone(out string? neighbour)
+    {
+        neighbour = null;
+        if (!InstallMark.DriverIsOurs || Installed() != Ours)
+            return false;
+        neighbour = Neighbour();
+        return neighbour is null;
+    }
+
+    private static string? Neighbour()
+    {
+        foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+        {
+            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+            using var programs = machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+            foreach (var name in programs?.GetSubKeyNames() ?? [])
+            {
+                using var program = programs!.OpenSubKey(name);
+                if (program?.GetValue("DisplayName") is string title && Users.Any(u => title.Contains(u, StringComparison.OrdinalIgnoreCase)))
+                    return title;
+            }
+
+            // Примеры memfs WinFsp записывает сюда сам.
+            using var services = machine.OpenSubKey(@"SOFTWARE\WinFsp\Services");
+            if (services?.GetSubKeyNames().FirstOrDefault(n => !n.StartsWith("memfs", StringComparison.OrdinalIgnoreCase)) is { } service)
+                return service;
+        }
+
+        return null;
+    }
+
+    /// <summary>Открыт ли сейчас хоть один диск WinFsp. Спрашивать, когда наши уже закрыты.</summary>
+    private static bool HasVolumes()
+    {
+        // По загруженной библиотеке судить нельзя: Проводник и другие программы подгружают её сами, вместе с сетевыми папками.
+        using var key = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32).OpenSubKey(@"SOFTWARE\WinFsp");
+        var start = new ProcessStartInfo(Path.Combine(key?.GetValue("InstallDir") as string ?? "", "bin", "fsptool-x64.exe"), "lsvol")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        try
+        {
+            using var process = Process.Start(start)!;
+            var volumes = process.StandardOutput.ReadToEndAsync();
+            // Не узнали, значит, не трогаем.
+            return !process.WaitForExit(10_000) || process.ExitCode != 0 || !string.IsNullOrWhiteSpace(volumes.GetAwaiter().GetResult());
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return true;
+        }
+    }
+
     private int Run(string verb, Action<string> log)
     {
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe")) { UseShellExecute = false };
-        foreach (var argument in new[] { verb, package, "/qn", "/norestart" })
+        // Без последнего Windows сама закрыла бы программы, которые держат файлы WinFsp, а подгружает их и Проводник, и кто угодно.
+        // Теперь занятый файл дождётся перезагрузки.
+        foreach (var argument in new[] { verb, package, "/qn", "/norestart", "MSIRESTARTMANAGERCONTROL=Disable" })
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
         process.WaitForExit();

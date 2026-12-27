@@ -12,8 +12,8 @@ public sealed class FreshInstall(string source)
     private static readonly TimeSpan ServiceLimit = TimeSpan.FromSeconds(60), WindowLimit = TimeSpan.FromSeconds(30);
 
     public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawsOff");
-    internal static string App => Path.Combine(Folder, "PawsOff.App.exe");
-    private static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "Pawsoff.lnk");
+    public static string App => Path.Combine(Folder, "PawsOff.App.exe");
+    internal static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "Pawsoff.lnk");
 
     /// <summary>Папка журнала. Данные самой программы открыты только SYSTEM, и показать их человеку нельзя.</summary>
     public static string LogFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Logs", "PawsOff");
@@ -121,6 +121,8 @@ public sealed class FreshInstall(string source)
         var link = shell.CreateShortcut(Shortcut);
         link.TargetPath = App;
         link.Save();
+        context.OnFail("запись о программе", InstallRecord.Remove);
+        InstallRecord.Write();
         if (context.NeedsReboot)
             return;
         WaitForWindow(context);
@@ -133,8 +135,17 @@ public sealed class FreshInstall(string source)
     internal static void WaitForWindow(SetupContext context)
     {
         var until = Environment.TickCount64 + (long)WindowLimit.TotalMilliseconds;
+        // Настройки остались от прошлой установки: мастер не нужен, и окно ждёт у часов. Второй запуск просит его показаться.
+        var ask = Environment.TickCount64 + 3000;
         while (!VisibleWindow.Of(App))
         {
+            if (Environment.TickCount64 > ask)
+            {
+                ask = long.MaxValue;
+                using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(App) { UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory }))
+                    context.Log("прошу окно показаться");
+            }
+
             if (Environment.TickCount64 > until)
             {
                 context.Log("окно за полминуты не открылось");

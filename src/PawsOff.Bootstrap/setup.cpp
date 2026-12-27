@@ -1,5 +1,7 @@
 // Пускач установщика. Распаковывает себя в C:\Program Files\PawsOff.Setup, куда без прав администратора никто
 // не пишет, запускает оттуда окно и убирает папку, когда оно закрылось.
+// Он же без файлов внутри лежит рядом с программой как Uninstall.exe: копирует туда саму программу и запускает удаление,
+// потому что удалить папку, из которой работаешь, нельзя.
 #include <windows.h>
 #include <compressapi.h>
 #include <shellapi.h>
@@ -169,6 +171,30 @@ static bool unpack(const wstring& folder)
         && VirtualFree(stream, 0, MEM_RELEASE);
 }
 
+// Права у копий берутся от закрытой папки. Страж для удаления не нужен, поэтому его не копируем.
+static bool copy(const wstring& from, const wstring& to, bool root = true)
+{
+    if (!CreateDirectoryW(to.c_str(), root ? closed() : nullptr))
+        return false;
+    WIN32_FIND_DATAW found;
+    auto search = FindFirstFileW((from + L"\\*").c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE)
+        return false;
+    bool done = true;
+    do
+    {
+        wstring name = found.cFileName;
+        if (name == L"." || name == L".." || (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || (root && !_wcsicmp(name.c_str(), L"Guard")))
+            continue;
+        done = found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ? copy(from + L"\\" + name, to + L"\\" + name, false)
+            : CopyFileW((from + L"\\" + name).c_str(), (to + L"\\" + name).c_str(), TRUE);
+    } while (done && FindNextFileW(search, &found));
+    auto code = GetLastError();
+    FindClose(search);
+    SetLastError(code);
+    return done;
+}
+
 // Только переменные самой Windows: через DOTNET_STARTUP_HOOKS из профиля человека в окно с правами администратора
 // загрузили бы чужой код.
 static wstring environment()
@@ -196,30 +222,41 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     if (!supported())
         return say(L"Нужна 64-битная Windows 10 версии 2004 или новее. На процессорах ARM я пока не работаю.",
             L"I need 64-bit Windows 10 version 2004 or later. ARM processors are not supported yet.");
-    auto folder = known(FOLDERID_ProgramFiles) + L"\\PawsOff.Setup";
+    auto program = known(FOLDERID_ProgramFiles) + L"\\PawsOff", folder = program + L".Setup";
+    const bool removing = !FindResourceW(nullptr, PayloadName, RT_RCDATA);
+    if (removing)
+    {
+        wchar_t self[MAX_PATH];
+        auto length = GetModuleFileNameW(nullptr, self, MAX_PATH);
+        if (_wcsicmp(wstring(self, length).c_str(), (program + L"\\Uninstall.exe").c_str()))
+            return say(L"Удалить Pawsoff можно в параметрах Windows, в списке программ.", L"You can remove Pawsoff in Windows Settings, in the list of apps.");
+    }
     // Файл, а не мьютекс: мьютекс с таким именем заранее завела бы любая программа, и установщик не открылся бы никогда.
     auto lock = CreateFileW((folder + L".lock").c_str(), GENERIC_WRITE, 0, closed(), OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
     if (lock == INVALID_HANDLE_VALUE)
     {
         auto code = GetLastError();
         return code == ERROR_SHARING_VIOLATION ? say(L"Установщик уже открыт.", L"The installer is already open.")
-            : say(L"Не удалось начать установку.", L"Could not start the installation.", code);
+            : say(L"Не удалось начать.", L"Could not start.", code);
     }
 
     if (!wipe(folder))
         return say(L"Не удалось убрать папку прошлой установки. Перезагрузи компьютер и попробуй снова.",
             L"Could not remove the folder left by the previous setup. Restart the computer and try again.", GetLastError());
-    if (!unpack(folder))
+    if (!(removing ? copy(program, folder) : unpack(folder)))
     {
         auto code = GetLastError();
         wipe(folder);
         if (code == ERROR_DISK_FULL)
             return say(L"На диске с Windows не хватает места.", L"There is not enough space on the Windows drive.");
+        if (removing)
+            return say(L"Файлы Pawsoff повреждены. Скачай установщик, поставь программу заново и потом удали.",
+                L"Pawsoff files are damaged. Download the installer, install the program again and then remove it.", code);
         return say(L"Не удалось распаковать установщик. Скачай его заново.", L"Could not unpack the installer. Download it again.", code);
     }
 
     auto exe = folder + L"\\PawsOff.App.exe";
-    auto command = L"\"" + exe + L"\" --setup";
+    auto command = L"\"" + exe + (removing ? L"\" --remove" : L"\" --setup");
     auto variables = environment();
     wchar_t windows[MAX_PATH];
     GetSystemDirectoryW(windows, MAX_PATH);
@@ -230,7 +267,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     {
         auto code = GetLastError();
         wipe(folder);
-        return say(L"Окно установщика не открылось.", L"The installer window did not open.", code);
+        return say(L"Окно не открылось.", L"The window did not open.", code);
     }
 
     AllowSetForegroundWindow(process.dwProcessId);

@@ -1068,4 +1068,57 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Update_SafeOpenStop" xml:space="preserve"><value>The safe is open. Lock it and press “Try again”.</value></data>
   <data name="Setup_Block" xml:space="preserve"><value>Pawsoff is being installed. Wait a few seconds.</value></data>
   <data name="Update_Block" xml:space="preserve"><value>Pawsoff is being updated. Wait a few seconds.</value></data>
+  <data name="Remove_Title" xml:space="preserve"><value>Remove Pawsoff</value></data>
+  <data name="Remove_SafeTitle" xml:space="preserve"><value>What about the files in the safe?</value></data>
+  <data name="Remove_BackNote" xml:space="preserve"><value>Pawsoff will open its window and move them to a regular folder. Any program will be able to read them there.</value></data>
+  <data name="Remove_KeepNote" xml:space="preserve"><value>They stay in {0}. Pawsoff or Cryptomator can open them with the recovery key.</value></data>
+  <data name="Remove_KeyNote" xml:space="preserve"><value>Make sure you have the recovery key. Without it these files cannot be opened, and the PIN will not help.</value></data>
+  <data name="Remove_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Remove_WaitTitle" xml:space="preserve"><value>First, decrypt the safe</value></data>
+  <data name="Remove_WaitNote" xml:space="preserve"><value>I opened a Pawsoff window for this: choose a folder there and enter your PIN. Once the safe is empty, I will continue by myself.</value></data>
+  <data name="Remove_WaitSelf" xml:space="preserve"><value>I could not open the Pawsoff window. Open it from the icon near the clock and remove the safe in settings. Once it is empty, I will continue by myself.</value></data>
+  <data name="Remove_WaitAgain" xml:space="preserve"><value>Show that window</value></data>
+  <data name="Remove_Waiting" xml:space="preserve"><value>Waiting for the safe to be empty</value></data>
+  <data name="Remove_Ask" xml:space="preserve"><value>Remove Pawsoff?</value></data>
+  <data name="Remove_Note" xml:space="preserve"><value>I will put the folders back. Any program will be able to read the files in them again.</value></data>
+  <data name="Remove_Driver" xml:space="preserve"><value>I will remove WinFsp too: I installed it, and no other program needs it.</value></data>
+  <data name="Remove_DriverStays" xml:space="preserve"><value>WinFsp stays, {0} uses it.</value></data>
+  <data name="Remove_Data" xml:space="preserve"><value>Delete the log, settings and quarantine</value></data>
+  <data name="Remove_DataNote" xml:space="preserve"><value>If you keep them, a new installation will pick them up, with the same PIN</value></data>
+  <data name="Remove_Go" xml:space="preserve"><value>Remove</value></data>
+  <data name="Remove_QuitGo" xml:space="preserve"><value>Quit them and remove</value></data>
+  <data name="Remove_StuckNote" xml:space="preserve"><value>Without it I cannot check the PIN or put the folders back. Restart the computer and try again. If that does not help, turn protection off with this command and your recovery key, then remove.</value></data>
+  <data name="Remove_Running" xml:space="preserve"><value>Removing</value></data>
+  <data name="Remove_Block" xml:space="preserve"><value>Pawsoff is being removed. Wait a few seconds.</value></data>
+  <data name="Remove_Step_Files" xml:space="preserve"><value>Quit the programs</value></data>
+  <data name="Remove_Step_Folders" xml:space="preserve"><value>Put the folders back</value></data>
+  <data name="Remove_Step_Windows" xml:space="preserve"><value>Remove the services</value></data>
+  <data name="Remove_Step_Erase" xml:space="preserve"><value>Delete the files</value></data>
+  <data name="Remove_Now_Files" xml:space="preserve"><value>Waiting for them to save everything</value></data>
+  <data name="Remove_Now_CheckDriver" xml:space="preserve"><value>Moving the folders back in place</value></data>
+  <data name="Remove_Now_Driver" xml:space="preserve"><value>Stopping both and removing the safe from File Explorer</value></data>
+  <data name="Remove_Now_Guard" xml:space="preserve"><value>Removing both from Windows</value></data>
+  <data name="Remove_Now_Service" xml:space="preserve"><value>Checking whether anything needs WinFsp</value></data>
+  <data name="Remove_Now_Open" xml:space="preserve"><value>Deleting {0}</value></data>
+  <data name="Remove_Done" xml:space="preserve"><value>Pawsoff is removed</value></data>
+  <data name="Remove_DoneNote" xml:space="preserve"><value>The folders are back in place. Any program can read the files in them.</value></data>
+  <data name="Remove_SafeStays" xml:space="preserve"><value>Still encrypted. The recovery key opens it</value></data>
+  <data name="Remove_DataName" xml:space="preserve"><value>Log and settings</value></data>
+  <data name="Remove_DataStays" xml:space="preserve"><value>Kept for a new installation</value></data>
+  <data name="Remove_LeftName" xml:space="preserve"><value>Not deleted</value></data>
+  <data name="Remove_Left" xml:space="preserve"><value>Program data or the safe key is there, and it may be the only copy</value></data>
+  <data name="Remove_ProblemName" xml:space="preserve"><value>Did not work</value></data>
+  <data name="Remove_DriverReboot" xml:space="preserve"><value>Its file is in use, Windows will remove it on restart</value></data>
+  <data name="Remove_Failed" xml:space="preserve"><value>Could not remove Pawsoff</value></data>
+  <data name="Remove_FolderName" xml:space="preserve"><value>Folder</value></data>
+  <data name="Remove_HalfWay" xml:space="preserve"><value>I am still on this computer. Press Try again and I will continue</value></data>
+  <data name="Remove_KeptElsewhere" xml:space="preserve"><value>Not all folders are back in place, the data is still here: {0}. Press Try again.</value></data>
+  <data name="Remove_Service" xml:space="preserve"><value>The Pawsoff service did not answer or did not stop. Press Try again, and if that does not help, restart the computer.</value></data>
+  <data name="Remove_Kept" xml:space="preserve"><value>Not back in place: an open program is holding it. Quit that program</value></data>
+  <data name="Remove_OtherDisk" xml:space="preserve"><value>The data is on another drive, move it yourself: {0}</value></data>
+  <data name="Remove_Rights" xml:space="preserve"><value>In place, but its usual permissions are not back</value></data>
+  <data name="Remove_Missing" xml:space="preserve"><value>No data found for the folder {0}</value></data>
+  <data name="Remove_Frozen" xml:space="preserve"><value>{0} is still frozen, end it in Task Manager</value></data>
+  <data name="Remove_SafeCut" xml:space="preserve"><value>The safe locked before {0} was fully written. Check that file</value></data>
+  <data name="Remove_DriverKept" xml:space="preserve"><value>Still here: another program uses it, or it did not uninstall</value></data>
 </root>

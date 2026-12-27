@@ -45,9 +45,16 @@ public partial class App : Application
         base.OnStartup(e);
         var options = AppOptions.Parse(e.Args);
 
-        if (options.Setup)
+        if (options.Setup || options.Remove)
         {
-            SetUpProgram();
+            SetUpProgram(options.Remove);
+            return;
+        }
+
+        if (options.Forget)
+        {
+            ProfileTraces.Forget(options.ForgetAll);
+            Shutdown();
             return;
         }
 
@@ -61,7 +68,7 @@ public partial class App : Application
         if (!options.FromService)
         {
             _instance = new Mutex(true, options.Demo ? @"Local\PawsOff.App.Demo" : @"Local\PawsOff.App", out var first);
-            if (!first || (!options.Demo && OpenRequest.Send(options.OpenSafe)))
+            if (!first || (!options.Demo && OpenRequest.Send(options.OpenSafe, options.LeaveSafe)))
             {
                 Shutdown();
                 return;
@@ -252,7 +259,7 @@ public partial class App : Application
         }
 
         if (options.FromService)
-            _openRequests = OpenRequest.Listen(ShowMainWindow, OpenSafeAsked, files => Post(() => MoveToSafe(files)));
+            _openRequests = OpenRequest.Listen(ShowMainWindow, OpenSafeAsked, LeaveSafeAsked, files => Post(() => MoveToSafe(files)));
         if (options.Open || !options.FromService && !waitsForService)
             ShowMainWindow();
 
@@ -262,14 +269,14 @@ public partial class App : Application
             var twin = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             twin.Tick += (_, _) =>
             {
-                if (_main is { HasLink: false } && OpenRequest.Send(options.OpenSafe))
+                if (_main is { HasLink: false } && OpenRequest.Send(options.OpenSafe, options.LeaveSafe))
                     Shutdown();
             };
             twin.Start();
         }
     }
 
-    private void SetUpProgram()
+    private void SetUpProgram(bool remove)
     {
         // Только из папки, куда распаковал пускач: она под замком администратора. Из других мест ставить нечего.
         var source = AppContext.BaseDirectory.TrimEnd('\\');
@@ -280,6 +287,19 @@ public partial class App : Application
         }
 
         UseTheme(new AppSettings().Theme);
+        if (remove)
+        {
+            var removal = new ProgramRemoval(source);
+            var last = new SetupWindow(removal);
+            last.Closed += (_, _) =>
+            {
+                removal.Dispose();
+                Shutdown(ExitCode(last.End));
+            };
+            last.Show();
+            return;
+        }
+
         var size = ProgramFolder.SizeOf(source);
         SetupWindow window;
         if (FreshInstall.IsInstalled && (UpdateInstall.Installed() is not { } now || now < UpdateInstall.Ours || now == UpdateInstall.Ours && !UpdateInstall.IsHealthy))
@@ -295,9 +315,11 @@ public partial class App : Application
             window = new(new FreshInstall(source).Run, size, WinFspDriver.IsEnough(driver) ? driver : null, FreshInstall.IsInstalled);
         }
 
-        window.Closed += (_, _) => Shutdown(window.End switch { SetupEnd.Done => 0, SetupEnd.Reboot => 3010, null or SetupEnd.Cancelled => 1602, _ => 1603 });
+        window.Closed += (_, _) => Shutdown(ExitCode(window.End));
         window.Show();
     }
+
+    private static int ExitCode(SetupEnd? end) => end switch { SetupEnd.Done => 0, SetupEnd.Reboot => 3010, null or SetupEnd.Cancelled => 1602, _ => 1603 };
 
     // Цвета лежат первым словарём, окна берут их через DynamicResource и перекрашиваются сразу.
     // shortcut: при «Как в Windows» смена темы системы подхватится после перезапуска программы.
@@ -668,6 +690,15 @@ public partial class App : Application
             OpenSafe(ShowSafeOnce);
         else if (safe.Info?.Status == SafeStatus.Open)
             ShowSafe(safe);
+    }
+
+    // Попросить может кто угодно, но окно лишь спрашивает и без PIN ничего не сделает.
+    private void LeaveSafeAsked()
+    {
+        if (_main!.Safe.Info is { Status: not SafeStatus.None })
+            LeaveSafe(_main.Safe);
+        else
+            ShowMainWindow();
     }
 
     // Нас позвал Проводник: взять у него файлы, отдать окну службы и закрыться.

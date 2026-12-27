@@ -1,4 +1,5 @@
 using PawsOff.App;
+using PawsOff.Core;
 using PawsOff.Setup;
 
 namespace PawsOff.Tests;
@@ -11,6 +12,69 @@ public sealed class SetupTests : IDisposable
     public void Dispose() => Directory.Delete(_root, true);
 
     private SetupResult Run(CancellationToken stop, params SetupStep[] steps) => new StepRunner(steps, (_, _) => { }, _log.Add).Run(stop);
+
+    [Fact]
+    public void Removal_cannot_be_cancelled_or_undone_once_the_folders_are_back()
+    {
+        var undone = false;
+        using var stop = new CancellationTokenSource();
+        var done = false;
+        var result = new StepRunner(
+        [
+            new(SetupPart.Files, c => c.OnFail("программы", () => undone = true)),
+            new(SetupPart.CheckDriver, c => { c.Commit(); stop.Cancel(); }),
+            new(SetupPart.Driver, _ => done = true),
+            new(SetupPart.Open, _ => throw new SetupException(SetupProblem.FolderKept, "нет")),
+        ], (_, _) => { }, _log.Add, lastCancel: SetupPart.Files).Run(stop.Token);
+        Assert.Equal((SetupEnd.Failed, SetupProblem.FolderKept, true, false), (result.End, result.Problem, done, undone));
+
+        result = new StepRunner([new(SetupPart.Files, _ => { }), new(SetupPart.CheckDriver, _ => Assert.Fail("после отмены"))], (_, _) => { }, _log.Add, SetupPart.Files).Run(stop.Token);
+        Assert.Equal(SetupEnd.Cancelled, result.End);
+    }
+
+    [Fact]
+    public void Data_not_given_back_and_the_only_safe_key_are_never_erased()
+    {
+        string Put(string path)
+        {
+            var file = Path.Combine(_root, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "1");
+            return file;
+        }
+
+        var disk = Path.Combine(_root, "d");
+        var data = new ProgramData(_root, [disk]);
+        var place = Path.Combine(_root, "сейф");
+        string[] ours = [Put(@"PawsOff\service.log"), Put(@"PawsOff\quarantine\a.bin")];
+        string[] theirs = [Put(@"PawsOff\vaults\tg\key_datas"), Put(@"d\PawsOffVaults\edge\Cookies"), Put(@"PawsOff\safe\masterkey.cryptomator"), Put(@"PawsOff\safe.json")];
+        Directory.CreateDirectory(Path.Combine(_root, @"PawsOff\vaults\empty"));
+        Assert.Equal(2, data.Kept().Count);
+        Assert.Equal(4, data.Erase(place).Count);
+        Assert.All(ours, f => Assert.False(File.Exists(f)));
+        Assert.All(theirs, f => Assert.True(File.Exists(f)));
+
+        // Данные вернулись, а сейф открывается и без нас.
+        Directory.Delete(Path.Combine(_root, @"PawsOff\vaults\tg"), true);
+        Directory.Delete(Path.Combine(disk, @"PawsOffVaults\edge"), true);
+        Put(@"сейф\masterkey.cryptomator");
+        Assert.Equal(2, data.Erase(null).Count);
+        Assert.Empty(data.Erase(place));
+        Assert.False(Directory.Exists(data.Folder));
+        Assert.False(Directory.Exists(Path.Combine(disk, "PawsOffVaults")));
+        Assert.True(Directory.Exists(place));
+        Assert.Empty(data.Erase(null));
+    }
+
+    [Theory]
+    [InlineData(RecoveryTrouble.Kept, true)]
+    [InlineData(RecoveryTrouble.OtherDisk, true)]
+    [InlineData(RecoveryTrouble.Rights, true)]
+    [InlineData(RecoveryTrouble.SafeRights, true)]
+    [InlineData(RecoveryTrouble.Missing, false)]
+    [InlineData(RecoveryTrouble.Frozen, false)]
+    [InlineData(RecoveryTrouble.SafeCut, false)]
+    public void Only_unreturned_data_stops_the_removal(RecoveryTrouble kind, bool stops) => Assert.Equal(stops, RemovalInstall.Stops(new(kind, "x")));
 
     [Fact]
     public void Failed_step_undoes_everything_from_the_end()

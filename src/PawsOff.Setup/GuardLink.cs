@@ -7,7 +7,9 @@ namespace PawsOff.Setup;
 /// <summary>Связь установщика со стражем. Пока она держится, разрешение заменить файлы действует.</summary>
 public sealed class GuardLink : IDisposable
 {
-    private static readonly TimeSpan AnswerLimit = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan AnswerLimit = TimeSpan.FromSeconds(20),
+        // Права возвращаются по одному файлу, а профиль браузера большой.
+        LiftLimit = TimeSpan.FromMinutes(10);
     private readonly PipeClient _client;
     private readonly SemaphoreSlim _one = new(1, 1);
     private int _lastId;
@@ -54,12 +56,24 @@ public sealed class GuardLink : IDisposable
     /// <summary>Файлы на месте, самозащиту пора вернуть.</summary>
     public async Task<bool> FinishAsync() => await SendAsync(id => new FinishUpdate(id)).ConfigureAwait(false) is not null;
 
-    private async Task<IpcMessage?> SendAsync(Func<int, IpcMessage> message)
+    /// <returns>null, если связь пропала.</returns>
+    public async Task<RemovalInfo?> AskRemovalAsync() => await SendAsync(id => new AskRemoval(id)).ConfigureAwait(false) as RemovalInfo;
+
+    public async Task<PinResult> AllowRemovalAsync(string pin) =>
+        await SendAsync(id => new AllowRemoval(id, pin)).ConfigureAwait(false) is PinAnswer answer ? answer.Result : new(PinOutcome.Unavailable);
+
+    /// <summary>Снять охрану и вернуть папки.</summary>
+    /// <returns>Что не вышло; null, если страж не ответил или отказал.</returns>
+    public async Task<IReadOnlyList<RecoveryProblem>?> LiftAsync() =>
+        await SendAsync(id => new LiftGuard(id), LiftLimit).ConfigureAwait(false) is GuardLifted { Problems: { } lines }
+            ? [.. lines.Select(RecoveryProblem.Parse).OfType<RecoveryProblem>()] : null;
+
+    private async Task<IpcMessage?> SendAsync(Func<int, IpcMessage> message, TimeSpan? patience = null)
     {
         await _one.WaitAsync().ConfigureAwait(false);
         try
         {
-            using var limit = new CancellationTokenSource(AnswerLimit);
+            using var limit = new CancellationTokenSource(patience ?? AnswerLimit);
             var id = ++_lastId;
             await _client.SendAsync(message(id), limit.Token).ConfigureAwait(false);
             while (await _client.ReadAsync(limit.Token).ConfigureAwait(false) is { } answer)
@@ -71,6 +85,10 @@ public sealed class GuardLink : IDisposable
                         break;
                     case UpdateInfo info when info.RequestId == id:
                         return info;
+                    case RemovalInfo info when info.RequestId == id:
+                        return info;
+                    case GuardLifted lifted when lifted.RequestId == id:
+                        return lifted;
                     case PinAnswer pin when pin.RequestId == id:
                         return pin;
                 }

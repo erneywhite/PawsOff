@@ -194,6 +194,45 @@ public sealed class PipeTests : IDisposable
     }
 
     [Fact]
+    public async Task Guard_is_lifted_for_good_only_after_the_pin_and_only_once()
+    {
+        _access.ConfirmRecoveryKey(_access.SetPin(null, "4071").RecoveryKey!);
+        var name = _name + ".r";
+        var lifted = 0;
+        var kept = new RecoveryProblem(RecoveryTrouble.Kept, @"C:\u\Telegram", @"C:\real\tg");
+        var pins = new PinServer(_access, new Verdict(false), name, setup: new Verdict(true), open: () => [new("tg", "Telegram", ProgramKind.Telegram, [5])])
+        {
+            Lift = () =>
+            {
+                lifted++;
+                return [kept];
+            },
+        };
+        var serving = pins.RunAsync(_stop.Token);
+        using (var link = await PawsOff.Setup.GuardLink.ConnectAsync(null, TimeSpan.FromSeconds(10), pipeName: name))
+        {
+            var info = await link!.AskRemovalAsync();
+            Assert.True(info!.NeedsPin);
+            Assert.Null(info.SafePlace);
+            Assert.Single(info.Open);
+            Assert.Null(await link.LiftAsync());
+            Assert.Equal(PinOutcome.Wrong, (await link.AllowRemovalAsync("1704")).Outcome);
+            Assert.Null(await link.LiftAsync());
+            // PIN на обновление охрану не снимает.
+            Assert.Equal(PinOutcome.Ok, (await link.PrepareAsync("4071")).Outcome);
+            Assert.Null(await link.LiftAsync());
+            Assert.Equal(PinOutcome.Ok, (await link.AllowRemovalAsync("4071")).Outcome);
+            Assert.Equal(0, lifted);
+            Assert.Equal([kept], await link.LiftAsync());
+            Assert.Null(await link.LiftAsync());
+            Assert.Equal(1, lifted);
+        }
+
+        _stop.Cancel();
+        await serving;
+    }
+
+    [Fact]
     public async Task Installer_may_only_replace_the_files_and_only_while_it_is_there()
     {
         _access.SetPin(null, "4071");

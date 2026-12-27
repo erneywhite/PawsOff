@@ -3,7 +3,8 @@ using PawsOff.Ipc;
 
 namespace PawsOff.App;
 
-public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeName, bool RequireSystemServer, bool FromService = false, bool Open = false, bool Wizard = false, bool Moved = false, bool OpenSafe = false, bool Take = false, bool Setup = false)
+public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeName, bool RequireSystemServer, bool FromService = false, bool Open = false, bool Wizard = false, bool Moved = false, bool OpenSafe = false, bool Take = false, bool Setup = false,
+    bool Remove = false, bool LeaveSafe = false, bool Forget = false, bool ForgetAll = false)
 {
     public static AppOptions Parse(string[] args)
     {
@@ -34,6 +35,21 @@ public sealed record AppOptions(bool Demo, TimeSpan DemoInterval, string PipeNam
                 // Запустил пускач установщика.
                 case "--setup":
                     options = options with { Setup = true };
+                    break;
+                // Запустил пускач из папки программы.
+                case "--remove":
+                    options = options with { Remove = true };
+                    break;
+                // Удаление просит расшифровать сейф: сделать это может только окно хозяина.
+                case "--leave-safe":
+                    options = options with { LeaveSafe = true };
+                    break;
+                // Удаление просит убрать следы из профиля, со вторым и настройки окна.
+                case "--forget":
+                    options = options with { Forget = true };
+                    break;
+                case "--forget-all":
+                    options = options with { Forget = true, ForgetAll = true };
                     break;
                 // Проводник отдаёт файлы для сейфа.
                 case SafeMenu.Take:

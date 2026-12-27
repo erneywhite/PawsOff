@@ -9,6 +9,34 @@
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="48" GlassFrameThickness="0,0,0,1" CornerRadius="0" ResizeBorderThickness="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Choice" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="GroupName" Value="Safe" />
+            <Setter Property="Foreground" Value="{DynamicResource Look.Text}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Look.FocusVisual}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Box" Padding="14,12" CornerRadius="10" BorderThickness="1.5" BorderBrush="{DynamicResource Look.Edge}" Background="{DynamicResource Look.Window}">
+                            <DockPanel>
+                                <Border Width="18" Height="18" Margin="0,1,14,0" VerticalAlignment="Top" CornerRadius="9" BorderThickness="1.5" BorderBrush="{DynamicResource Look.Muted}">
+                                    <Ellipse x:Name="Dot" Width="9" Height="9" Fill="{DynamicResource Look.Text}" Visibility="Hidden" />
+                                </Border>
+                                <ContentPresenter />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Look.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Border BorderBrush="{DynamicResource Look.Edge}" BorderThickness="1" Background="{DynamicResource Look.Sheet}">
         <Grid ClipToBounds="True">
             <Grid.RowDefinitions>
@@ -64,6 +92,28 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Border x:Name="FactsEnd" Height="1" Background="{DynamicResource Look.Rule}" />
+                <StackPanel x:Name="SafePanel" Margin="0,16,0,0">
+                    <RadioButton x:Name="SafeBack" Style="{StaticResource Choice}" Checked="OnSafeChoice" AutomationProperties.Name="{app:T SafeLeave_Back}">
+                        <StackPanel>
+                            <TextBlock FontWeight="Medium" LineHeight="20" Text="{app:T SafeLeave_Back}" />
+                            <TextBlock FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Remove_BackNote}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="SafeKeep" Style="{StaticResource Choice}" Margin="0,8,0,0" Checked="OnSafeChoice" AutomationProperties.Name="{app:T SafeLeave_Keep}">
+                        <StackPanel>
+                            <TextBlock FontWeight="Medium" LineHeight="20" Text="{app:T SafeLeave_Keep}" />
+                            <TextBlock x:Name="KeepNote" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <TextBlock x:Name="KeyNote" Margin="0,16,0,0" LineHeight="20" TextWrapping="Wrap" Text="{app:T Remove_KeyNote}" />
+                </StackPanel>
+                <DockPanel x:Name="DataPanel" Margin="0,16,0,0">
+                    <CheckBox x:Name="EraseData" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource Look.Switch}" AutomationProperties.Name="{app:T Remove_Data}" />
+                    <StackPanel>
+                        <TextBlock LineHeight="20" Text="{app:T Remove_Data}" />
+                        <TextBlock FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Remove_DataNote}" />
+                    </StackPanel>
+                </DockPanel>
                 <StackPanel x:Name="PinPanel">
                     <v:PinMarkLine Margin="0,12,0,0" />
                     <DockPanel Margin="0,12,0,0">
