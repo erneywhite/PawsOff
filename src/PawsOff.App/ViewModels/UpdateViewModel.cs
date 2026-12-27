@@ -1,4 +1,3 @@
-using System.Net.Http;
 using PawsOff.App.Backend;
 using PawsOff.Core.Updates;
 
@@ -35,7 +34,7 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
     {
         Step.Checking => Loc.T("Release_Checking"),
         Step.Latest => Loc.F("Release_Latest", current, _checkedAt.LocalDateTime.ToString("t", Loc.Culture)),
-        Step.Found => Loc.F(releases.CanInstall ? "Release_Found" : "Release_FoundPage", _found!.Version, _found.Date.ToString(Loc.Culture.DateTimeFormat.MonthDayPattern, Loc.Culture), current),
+        Step.Found => Loc.F("Release_Found", _found!.Version, _found.Date.ToString(Loc.Culture.DateTimeFormat.MonthDayPattern, Loc.Culture), current),
         Step.Loading => Loc.F("Release_Loading", _found!.Version, _percent),
         Step.Installing => Loc.T("Release_Installing"),
         _ => Loc.F("Release_Idle", current),
@@ -44,8 +43,7 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
     public string Button => Loc.T(_step switch
     {
         Step.Loading => "Release_Cancel",
-        Step.Found when releases.CanInstall => "Release_Install",
-        Step.Found => "Release_OpenPage",
+        Step.Found => "Release_Install",
         _ => "Release_Check",
     });
 
@@ -77,9 +75,6 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
             case Step.Loading:
                 _stop?.Cancel();
                 break;
-            case Step.Found when !releases.CanInstall:
-                PageAsked?.Invoke(releases.Page);
-                break;
             case Step.Found:
                 await InstallAsync();
                 break;
@@ -96,11 +91,9 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
 
     private async Task CheckAsync(bool asked)
     {
-        var before = _step;
-        if (asked)
-            Go(Step.Checking);
-        else
-            _step = Step.Checking;
+        var (before, problem) = (_step, _problem);
+        // И при проверке без просьбы: иначе кнопка выглядела бы живой, а нажатие пропадало.
+        Go(Step.Checking);
         try
         {
             var latest = await releases.LatestAsync(CancellationToken.None);
@@ -115,12 +108,13 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
                     Appeared?.Invoke(found.Version);
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or ForgedReleaseException)
+        // Любая ошибка: иначе кнопка осталась бы мёртвой до перезапуска.
+        catch (Exception ex)
         {
             _next = _now() + AfterFailure;
             // Нет сети, а человек ни о чём не просил: молчим. О поддельной подписи говорим всегда.
-            Go(_found is null ? before == Step.Checking ? Step.Idle : before : Step.Found,
-                ex is ForgedReleaseException ? "Release_Forged" : asked ? "Release_NoLink" : _problem);
+            Go(before,
+                ex is ForgedReleaseException ? "Release_Forged" : asked ? "Release_NoLink" : problem);
         }
     }
 
@@ -144,11 +138,12 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
             // Мы всё ещё работаем: установщик закрыли, ничего не поставив.
             Go(Step.Found);
         }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        // 1223: на вопрос Windows о правах администратора ответили «Нет».
+        catch (Exception ex) when (ex is OperationCanceledException && stop.IsCancellationRequested || ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 })
         {
             Go(Step.Found);
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException or ForgedReleaseException or System.ComponentModel.Win32Exception)
+        catch (Exception ex)
         {
             Go(Step.Found, ex switch
             {

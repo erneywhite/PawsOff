@@ -21,6 +21,22 @@ public static class NativeWindow
 
     public static bool ShowToCapture(IntPtr window) => SetWindowDisplayAffinity(window, 0);
 
+    /// <summary>Попросить Windows не выключаться и показать почему; null, когда уже можно.</summary>
+    public static void BlockShutdown(IntPtr window, string? why)
+    {
+        if (window == IntPtr.Zero)
+            return;
+        _ = why is null ? ShutdownBlockReasonDestroy(window) : ShutdownBlockReasonCreate(window, why);
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShutdownBlockReasonCreate(IntPtr window, string reason);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShutdownBlockReasonDestroy(IntPtr window);
+
     /// <summary>Скруглить углы окна без рамки. До Windows 11 ничего не делает.</summary>
     public static void RoundCorners(IntPtr window)
     {

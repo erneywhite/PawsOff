@@ -920,14 +920,14 @@ public class WindowTests
 
     // Окно установщика: все страницы, обе темы и английский, где строки длиннее.
     /// <param name="needsPin">null: страж не отвечает.</param>
-    private sealed class FakeUpdate(bool? needsPin, IReadOnlyList<PawsOff.Core.OpenProgram> open) : IProgramUpdate
+    private sealed class FakeUpdate(bool? needsPin, IReadOnlyList<PawsOff.Core.OpenProgram> open, bool safe = false) : IProgramUpdate
     {
         public Version? From => new(0, 1, 0);
         public Version To => new(0, 2, 0);
         public int? Mark => 7;
         public bool IsGuarding { get; init; } = true;
         public IReadOnlyList<string> Restarted => [.. open.Select(p => p.Name)];
-        public Task<PawsOff.Ipc.UpdateInfo?> LookAsync() => Task.FromResult(needsPin is { } pin ? new PawsOff.Ipc.UpdateInfo(1, pin, open) : null);
+        public Task<PawsOff.Ipc.UpdateInfo?> LookAsync() => Task.FromResult(needsPin is { } pin ? new PawsOff.Ipc.UpdateInfo(1, pin, open, safe) : null);
         public Task<PinResult> AllowAsync(string pin) => throw new InvalidOperationException();
         public PawsOff.Setup.SetupResult Run(IReadOnlyList<PawsOff.Core.OpenProgram> programs, Action<PawsOff.Setup.SetupPart, double> progress, CancellationToken stop) => throw new InvalidOperationException();
     }
@@ -980,6 +980,7 @@ public class WindowTests
             Assert.False(((System.Windows.Controls.Button)live.FindName("Ok")).IsEnabled);
             Render(live, "setup-update-obs" + tail);
             Render(Update(new(null, [])), "setup-update-stuck" + tail);
+            Render(Update(new(true, [new("edge", "Microsoft Edge", PawsOff.Core.ProgramKind.Browser, [4]), new("tg", "Telegram", PawsOff.Core.ProgramKind.Telegram, [-1])], safe: true)), "setup-update-safe" + tail);
             var going = Update(new(true, two));
             going.BeginRun();
             going.Pour.Report(PawsOff.Setup.SetupPart.Driver, 0);

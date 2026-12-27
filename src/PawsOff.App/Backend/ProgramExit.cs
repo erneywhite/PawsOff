@@ -15,7 +15,25 @@ public sealed class ProgramExit(IReadOnlyList<OpenProgram> open)
     private readonly List<(string Name, string Exe, string Arguments)> _closed = [];
 
     /// <summary>OBS сами не выключаем: вдруг идёт эфир.</summary>
-    public static bool IsLeftToHuman(OpenProgram program) => program.Kind == ProgramKind.Streaming;
+    public static bool IsLeftToHuman(OpenProgram program) => program.Kind == ProgramKind.Streaming || IsElsewhere(program);
+
+    /// <summary>Открыта у другого человека, который тоже вошёл в Windows: окон его мы не видим, и сохранить он не успеет.</summary>
+    public static bool IsElsewhere(OpenProgram program) => program.Pids.Any(pid => SessionOf(pid) is { } session && session != Session);
+
+    private static readonly int? Session = SessionOf(Environment.ProcessId);
+
+    private static int? SessionOf(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.SessionId;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return null; // уже закрылась
+        }
+    }
 
     /// <summary>Кого удалось запустить снова.</summary>
     public IReadOnlyList<string> Restarted { get; private set; } = [];
@@ -23,7 +41,12 @@ public sealed class ProgramExit(IReadOnlyList<OpenProgram> open)
     public void Quit(SetupContext context)
     {
         context.OnFail("программы", Restart);
-        foreach (var program in open)
+        Quit(context, open);
+    }
+
+    public void Quit(SetupContext context, IReadOnlyList<OpenProgram> programs)
+    {
+        foreach (var program in programs)
         {
             var main = Oldest(program.Pids);
             if (ProgramRestart.PathOf(main) is not { } exe)
@@ -33,14 +56,16 @@ public sealed class ProgramExit(IReadOnlyList<OpenProgram> open)
             if (IsLeftToHuman(program))
                 throw new SetupException(SetupProblem.ProgramOpen, program.Name);
             context.Log($"прошу выйти: {program.Name}, процессов {program.Pids.Count}");
-            Ask(program, exe);
+            // Без окон браузер на просьбу не отвечает, и Windows ждала бы его полминуты.
+            if (shown || !HidesInBackground(program))
+                Ask(program, exe);
             if (!WaitForExit(program, shown, context.Stop))
                 throw new SetupException(SetupProblem.ProgramOpen, program.Name);
             _closed.Add((program.Name, exe, arguments));
         }
     }
 
-    public void Restart() => Restarted = [.. _closed.Where(p => UserLaunch.Start(p.Exe, p.Arguments)).Select(p => p.Name)];
+    public void Restart() => Restarted = [.. _closed.DistinctBy(p => p.Exe, StringComparer.OrdinalIgnoreCase).Where(p => UserLaunch.Start(p.Exe, p.Arguments)).Select(p => p.Name)];
 
     /// <summary>С чем запустить снова, чтобы всё вернулось как было.</summary>
     /// <param name="shown">Было ли у программы окно. Из фона возвращаем в фон.</param>
@@ -70,17 +95,19 @@ public sealed class ProgramExit(IReadOnlyList<OpenProgram> open)
             RestartManager.Shutdown([Oldest(program.Pids)]);
     }
 
+    // Остаются в фоне без единого окна: сохранять там нечего.
+    private static bool HidesInBackground(OpenProgram program) => program.Kind is ProgramKind.Browser or ProgramKind.Discord;
+
     private static bool WaitForExit(OpenProgram program, bool shown, CancellationToken stop)
     {
         // После закрытия окон браузер ещё дописывает вкладки. Если окон не было, дописывать нечего.
-        var alone = shown ? Patience / 2 : TimeSpan.FromSeconds(1);
+        var alone = shown ? Patience / 2 : TimeSpan.Zero;
         for (var clock = Stopwatch.StartNew(); ; stop.ThrowIfCancellationRequested())
         {
             var left = program.Pids.Where(pid => ProgramRestart.PathOf(pid) is not null).ToArray();
             if (left.Length == 0)
                 return true;
-            // Браузеры и Discord остаются в фоне без единого окна: сохранять там нечего.
-            if (clock.Elapsed > alone && program.Kind is ProgramKind.Browser or ProgramKind.Discord && !HasWindow(left))
+            if (clock.Elapsed > alone && HidesInBackground(program) && !HasWindow(left))
             {
                 foreach (var pid in left)
                     Kill(pid);

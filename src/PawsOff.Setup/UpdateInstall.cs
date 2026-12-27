@@ -14,8 +14,9 @@ namespace PawsOff.Setup;
 /// <param name="source">Папка, куда пускач распаковал новую версию. Мы сами запущены из неё.</param>
 /// <param name="link">Связь со стражем, который уже принял PIN; null, если он не работает и файлы не заперты.</param>
 /// <param name="quit">Выйти из программ под охраной. Сам записывает, как при сбое запустить их снова.</param>
+/// <param name="recheck">Прямо перед остановкой служб: не запустилось ли что-то снова.</param>
 /// <param name="restart">Запустить их снова.</param>
-public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupContext> quit, Action restart)
+public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupContext> quit, Action<SetupContext> recheck, Action restart)
 {
     private static readonly TimeSpan ServiceLimit = TimeSpan.FromSeconds(60), GuardLimit = TimeSpan.FromSeconds(30), WindowLimit = TimeSpan.FromSeconds(30);
     public static string GuardExe { get; } = Path.Combine(FreshInstall.Folder, "Guard", "PawsOff.Guard.exe");
@@ -56,10 +57,13 @@ public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupCo
             }),
             new(SetupPart.Driver, context =>
             {
+                recheck(context);
                 context.OnFail("прежние службы", () =>
                 {
                     Start(log.Write);
-                    Finish(null, log.Write);
+                    // Страж мог и не останавливаться, тогда место занято нашей же связью.
+                    if (link is null || !Finish(link, log.Write))
+                        Finish(null, log.Write);
                 });
                 Stop();
                 // Только теперь: том стража держал бы драйвер занятым.
@@ -122,8 +126,11 @@ public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupCo
         log("прежние службы запущены");
     }
 
-    private static bool Finish(GuardLink? link, Action<string> log)
+    /// <summary>Отвечает ли страж. Заодно возвращает ему самозащиту.</summary>
+    internal static bool Finish(GuardLink? link, Action<string> log)
     {
+        if (link is null && !ServiceControl.IsRunning(ServiceNames.Guard))
+            return false;
         using var own = link is null ? GuardLink.ConnectAsync(GuardExe, GuardLimit, log).GetAwaiter().GetResult() : null;
         return (link ?? own)?.FinishAsync().GetAwaiter().GetResult() == true;
     }

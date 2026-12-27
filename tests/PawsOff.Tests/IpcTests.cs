@@ -176,6 +176,24 @@ public sealed class PipeTests : IDisposable
     }
 
     [Fact]
+    public void Installer_needs_administrator_rights()
+    {
+        Assert.Equal(Environment.IsPrivilegedProcess, ExePathClientVerifier.IsElevated(Environment.ProcessId));
+        Assert.False(ExePathClientVerifier.IsElevated(-1));
+    }
+
+    /// <summary>Новый установщик говорит со стражем прошлой версии: после первого выпуска эти строки менять нельзя.</summary>
+    [Fact]
+    public void Update_messages_stay_the_same()
+    {
+        string Text(IpcMessage m) => System.Text.Encoding.UTF8.GetString(Protocol.Encode(m, Protocol.MaxRequestBytes).AsSpan(4));
+        Assert.Equal("""{"v":1,"message":{"type":"askUpdate","requestId":1}}""", Text(new AskUpdate(1)));
+        Assert.Equal("""{"v":1,"message":{"type":"prepareUpdate","requestId":2,"pin":"1704"}}""", Text(new PrepareUpdate(2, "1704")));
+        Assert.Equal("""{"v":1,"message":{"type":"finishUpdate","requestId":3}}""", Text(new FinishUpdate(3)));
+        Assert.Equal("PawsOff.pin.v1", PinServer.PipeName);
+    }
+
+    [Fact]
     public async Task Installer_may_only_replace_the_files_and_only_while_it_is_there()
     {
         _access.SetPin(null, "4071");

@@ -51,6 +51,9 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         var updating = permit.Left > TimeSpan.Zero;
         if (updating)
             log.Write("идёт обновление, самозащиту пока не включаю");
+        else
+            // Осталось от оборванного обновления: после перезагрузки счёт времени начнётся заново, и оно снова стало бы годным.
+            permit.TryTake();
         defense.Locked = access.State.HasRecoveryKey && !updating;
         defense.Hold([configPath]);
         var mounts = Path.Combine(common, "PawsOffMnt");
@@ -74,7 +77,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         var server = new GuardServer(guard, access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.Service.exe"))), log: log.Write);
         var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write, safe: safe,
             // Папка рядом с программой, писать в неё может только администратор.
-            setup: new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "..", "PawsOff.Setup", "PawsOff.App.exe"))), open: () => guard.Open) { IsUpdating = updating };
+            setup: new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "..", "PawsOff.Setup", "PawsOff.App.exe")), elevated: true), open: () => guard.Open) { IsUpdating = updating };
         server.Updating = updating;
         server.Forged += pins.Alarm;
         void Accuse(ProcessKey other) => Background.Start(() =>

@@ -138,6 +138,19 @@ public sealed class SetupTests : IDisposable
         Assert.Equal(TimeSpan.Zero, permit.Left);
         File.WriteAllText(file, "мусор");
         Assert.Equal(TimeSpan.Zero, permit.Left);
+        // Негодное страж убирает при запуске, иначе после перезагрузки оно однажды снова подошло бы по времени.
+        permit.TryTake();
+        Assert.False(File.Exists(file));
+        permit.TryTake();
+    }
+
+    [Fact]
+    public void Program_of_another_windows_session_is_left_to_its_owner()
+    {
+        PawsOff.Core.OpenProgram Edge(int pid) => new("edge", "Edge", PawsOff.Core.ProgramKind.Browser, [Environment.ProcessId, pid]);
+        Assert.False(PawsOff.App.Backend.ProgramExit.IsLeftToHuman(Edge(Environment.ProcessId)));
+        // System живёт в сеансе служб.
+        Assert.True(PawsOff.App.Backend.ProgramExit.IsLeftToHuman(Edge(4)));
     }
 
     [Theory]

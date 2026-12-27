@@ -166,11 +166,12 @@ public partial class SetupWindow : Window
         if (info is null)
         {
             _look.Stop();
-            Fill(Step.Stuck, Loc.T("Update_Stuck"), Loc.T("Update_StuckNote"), [], Loc.T("Setup_Again"), Loc.T("Window_Close"));
+            Fill(Step.Stuck, Loc.T("Update_Stuck"), Loc.T("Update_StuckNote"),
+                [new(Loc.T("Settings_Command"), Code: EmergencyCommand.For(FreshInstall.Folder))], Loc.T("Setup_Again"), Loc.T("Window_Close"));
             return;
         }
 
-        var same = _step == Step.Update && _info is { } known && known.NeedsPin == info.NeedsPin && known.Open.Select(p => p.Id).SequenceEqual(info.Open.Select(p => p.Id));
+        var same = _step == Step.Update && _info is { } known && known.NeedsPin == info.NeedsPin && known.SafeOpen == info.SafeOpen && known.Open.Select(p => p.Id).SequenceEqual(info.Open.Select(p => p.Id));
         _info = info;
         if (!same)
             ShowUpdate(info);
@@ -184,13 +185,16 @@ public partial class SetupWindow : Window
         var human = info.Open.Where(ProgramExit.IsLeftToHuman).ToArray();
         // Тех, кого ждём, показываем первыми: в «и ещё» их не заметят.
         var list = info.Open.OrderBy(p => ProgramExit.IsLeftToHuman(p) ? 0 : 1).ToArray();
-        var shown = list.Length > MostPrograms + 1 ? MostPrograms : list.Length;
-        var facts = list.Take(shown).Select(p => new Fact(p.Name, Loc.T(ProgramExit.IsLeftToHuman(p) ? "Update_QuitObs" : "Update_Running"))).ToList();
+        var most = info.SafeOpen ? MostPrograms - 1 : MostPrograms;
+        var shown = list.Length > most + 1 ? most : list.Length;
+        var facts = list.Take(shown).Select(p => new Fact(p.Name, Loc.T(ProgramExit.IsElsewhere(p) ? "Update_Elsewhere" : ProgramExit.IsLeftToHuman(p) ? "Update_QuitObs" : "Update_Running"))).ToList();
+        if (info.SafeOpen)
+            facts.Insert(0, new(Loc.T("Safe_Name"), Loc.T("Update_SafeOpen")));
         if (shown < list.Length)
             facts.Add(new(Loc.F("Update_More", list.Length - shown), string.Join(", ", list.Skip(shown).Select(p => p.Name))));
         Fill(Step.Update, Heading2(), IsRepair ? "" : Loc.F("Update_FromTo", _update!.From!, _update.To), [.. facts],
             Loc.T(list.Length == human.Length ? IsRepair ? "Update_GoRepair" : "Update_Go" : IsRepair ? "Update_QuitGoRepair" : "Update_QuitGo"), Loc.T("Update_NotNow"),
-            hint: human.Length > 0 ? Loc.F("Update_Waiting", human[0].Name) : "",
+            hint: info.SafeOpen ? Loc.T("Update_WaitingSafe") : human.Length > 0 ? Loc.F("Update_Waiting", human[0].Name) : "",
             note: Loc.T(list.Length > 0 ? "Update_NoteOpen" : info.RequestId == 0 ? "Update_NoteUnknown" : "Update_NoteNone"));
         PinPanel.Visibility = info.NeedsPin ? Visibility.Visible : Visibility.Collapsed;
         Say(problem);
@@ -205,7 +209,7 @@ public partial class SetupWindow : Window
         Problem.Visibility = problem == "" ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void Settle() => Ok.IsEnabled = _info is { } info && !info.Open.Any(ProgramExit.IsLeftToHuman) && (!info.NeedsPin || Pin.Password.Length >= AccessGate.MinPin);
+    private void Settle() => Ok.IsEnabled = _info is { SafeOpen: false } info && !info.Open.Any(ProgramExit.IsLeftToHuman) && (!info.NeedsPin || Pin.Password.Length >= AccessGate.MinPin);
 
     private void OnPin(object sender, RoutedEventArgs e)
     {
@@ -218,10 +222,20 @@ public partial class SetupWindow : Window
 
     private async Task AllowAsync()
     {
-        if (_asking || _info is null)
-            return;
-        (_asking, Ok.IsEnabled) = (true, false);
         _look.Stop();
+        // Как раз спрашиваем стража: раньше нажатие тут терялось.
+        while (_asking)
+            await Task.Delay(50);
+        _look.Stop();
+        Settle();
+        if (_step != Step.Update || !Ok.IsEnabled)
+        {
+            if (_step == Step.Update)
+                _look.Start();
+            return;
+        }
+
+        (_asking, Ok.IsEnabled) = (true, false);
         var result = await _update!.AllowAsync(Pin.Password);
         Pin.Clear();
         _asking = false;
@@ -269,6 +283,7 @@ public partial class SetupWindow : Window
     {
         using var stop = _stop = new();
         BeginRun();
+        NativeWindow.BlockShutdown(new WindowInteropHelper(this).Handle, Loc.T(_update is null ? "Setup_Block" : "Update_Block"));
         CompositionTarget.Rendering += OnFrame;
         try
         {
@@ -285,6 +300,7 @@ public partial class SetupWindow : Window
         }
 
         _stop = null;
+        NativeWindow.BlockShutdown(new WindowInteropHelper(this).Handle, null);
         if (_result.End is SetupEnd.Done or SetupEnd.Reboot)
             Pour.Finish(); // лапа дольётся, и OnFrame закончит
         else
@@ -428,6 +444,7 @@ public partial class SetupWindow : Window
         SetupProblem.Driver when result.Part == SetupPart.CheckDriver => Loc.T("Setup_Damaged"),
         SetupProblem.Driver => Loc.F("Setup_DriverCode", result.Code),
         SetupProblem.FileInUse => Loc.T("Setup_InUse"),
+        SetupProblem.SafeOpen => Loc.T("Update_SafeOpenStop"),
         SetupProblem.ProgramOpen => Loc.F("Update_ProgramOpen", result.Detail),
         SetupProblem.Service when result.Code == 0 => Loc.T("Update_ServiceSilent"),
         SetupProblem.Service => Loc.F("Setup_ServiceCode", result.Code),
@@ -478,10 +495,16 @@ public partial class SetupWindow : Window
         Close();
     }
 
+    /// <summary>Файлы и службы меняются прямо сейчас: выход из Windows оборвал бы это на полпути.</summary>
+    public bool IsBusy => _step == Step.Run && _result is null;
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_step != Step.Run || _result is not null)
+        // Закрыли, пока доливалась лапа: дело уже сделано.
+        if (_result is { } result)
+            End = result.End;
+        if (!IsBusy)
             return;
         // Сначала всё отменить, потом закрыться. После запуска служб крестик выключен, а Alt+F4 просто не слушаем.
         e.Cancel = true;

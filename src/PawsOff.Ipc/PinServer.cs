@@ -231,7 +231,8 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 switch (message)
                 {
                     case AskUpdate ask:
-                        answer = new UpdateInfo(ask.RequestId, access.State.HasRecoveryKey, open?.Invoke() ?? []);
+                        answer = new UpdateInfo(ask.RequestId, access.State.HasRecoveryKey, open?.Invoke() ?? [],
+                            safe?.Info.Status is SafeStatus.Open or SafeStatus.Closing);
                         break;
                     case PrepareUpdate prepare:
                         var result = access.State.HasRecoveryKey ? access.Check(prepare.Pin) : Fine;

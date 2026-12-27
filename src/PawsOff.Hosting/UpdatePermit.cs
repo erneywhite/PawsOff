@@ -4,8 +4,8 @@ namespace PawsOff.Hosting;
 
 /// <summary>
 /// Разрешение заменить файлы программы, данное по PIN. Его надо пережить и новому стражу: включи он самозащиту сразу,
-/// вернуть прежнюю версию при сбое было бы нельзя. Файл лежит там, куда пишет только SYSTEM, поэтому администратор
-/// без PIN себе такого не выпишет.
+/// вернуть прежнюю версию при сбое было бы нельзя. Файл лежит там, куда пишет только SYSTEM: от того, кто
+/// уже получил права SYSTEM, оно не защищает.
 /// </summary>
 public sealed class UpdatePermit(string path, TimeProvider? time = null)
 {
@@ -37,4 +37,15 @@ public sealed class UpdatePermit(string path, TimeProvider? time = null)
     public void Give() => File.WriteAllText(path, Now.ToString(CultureInfo.InvariantCulture));
 
     public void Take() => File.Delete(path);
+
+    public void TryTake()
+    {
+        try
+        {
+            Take();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
 }

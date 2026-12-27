@@ -15,5 +15,5 @@ rc /nologo /i "%OBJ%" /fo "%OBJ%\setup.res" setup.rc || exit /b 1
 set "FLAGS=/nologo /utf-8 /std:c++20 /permissive- /W4 /WX /O2 /MT /EHsc /guard:cf /DUNICODE /D_UNICODE"
 cl %FLAGS% pack.cpp /Fo"%OBJ%\\" /Fe"%OBJ%\pack.exe" /link cabinet.lib || exit /b 1
 rem Свои DLL ищем только в System32: рядом с установщиком в «Загрузках» могла лежать чужая.
-cl %FLAGS% setup.cpp "%OBJ%\setup.res" /Fo"%OBJ%\\" /Fe"%OBJ%\setup.exe" /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTUAC:NO /MANIFESTINPUT:setup.manifest /DEPENDENTLOADFLAG:0x800 /guard:cf /CETCOMPAT /DELAYLOAD:userenv.dll /DELAYLOAD:cabinet.dll /DELAYLOAD:shell32.dll /DELAYLOAD:ole32.dll cabinet.lib shell32.lib ole32.lib user32.lib userenv.lib delayimp.lib || exit /b 1
+cl %FLAGS% setup.cpp "%OBJ%\setup.res" /Fo"%OBJ%\\" /Fe"%OBJ%\setup.exe" /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTUAC:NO /MANIFESTINPUT:setup.manifest /DEPENDENTLOADFLAG:0x800 /guard:cf /CETCOMPAT /DELAYLOAD:userenv.dll /DELAYLOAD:cabinet.dll /DELAYLOAD:shell32.dll /DELAYLOAD:ole32.dll cabinet.lib shell32.lib ole32.lib user32.lib advapi32.lib userenv.lib delayimp.lib || exit /b 1
 "%OBJ%\pack.exe" "%OBJ%\setup.exe" "%FILES%" "%OUT%"

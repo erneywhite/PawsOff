@@ -16,10 +16,14 @@ if (-not (Test-Path dist\menu\PawsOff.msix)) { throw 'Сначала собер�
 
 if (Test-Path $files) { Remove-Item $files -Recurse -Force }
 # Окно последним: у службы своя заглушка WindowsBase.dll, с ней окно не запустится.
+# Пустое -p:Releases= затёрло бы адрес из проекта, поэтому без параметра не передаём ничего.
+$address = @(if ($Releases) { "-p:Releases=$Releases" })
 foreach ($part in @(@('Service', $files), @('Guard', "$files\Guard"), @('App', $files))) {
-    dotnet publish "src\PawsOff.$($part[0])" -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:NuGetAudit=false -p:DebugType=none "-p:Releases=$Releases" -o $part[1] --nologo -v q
+    dotnet publish "src\PawsOff.$($part[0])" -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:NuGetAudit=false -p:DebugType=none @address -o $part[1] --nologo -v q
     if ($LASTEXITCODE) { throw "PawsOff.$($part[0]) не собрался" }
 }
+$expected = if ($Releases) { $Releases } else { 'https://github.com/erneywhite/PawsOff/releases/' }
+if (-not [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes("$files\PawsOff.App.dll")).Contains($expected)) { throw 'В программу не попал адрес выпусков' }
 New-Item -ItemType Directory "$files\WinFsp" | Out-Null
 Copy-Item $msi "$files\WinFsp"
 Copy-Item LICENSE $files

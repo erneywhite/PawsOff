@@ -75,7 +75,10 @@ public interface IClientVerifier
 /// и запущенный самой службой: в копию, которую открыла чужая программа, та может внедриться.
 /// shortcut: файл проверяется только по пути, подпись издателя добавить вместе с установщиком.
 /// </summary>
-public sealed partial class ExePathClientVerifier(string expectedExePath, Func<int, bool>? isOurs = null) : IClientVerifier
+/// <param name="elevated">
+/// Только с правами администратора. Для установщика: его exe может запустить и обычная программа, а потом внедриться в него.
+/// </param>
+public sealed partial class ExePathClientVerifier(string expectedExePath, Func<int, bool>? isOurs = null, bool elevated = false) : IClientVerifier
 {
     private const uint ProcessQueryLimitedInformation = 0x1000;
 
@@ -85,8 +88,25 @@ public sealed partial class ExePathClientVerifier(string expectedExePath, Func<i
     {
         if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid))
             return false;
-        return TryGetImagePath((int)pid) is { } image && Matches(image) && (isOurs is null || isOurs((int)pid));
+        return TryGetImagePath((int)pid) is { } image && Matches(image) && (isOurs is null || isOurs((int)pid)) && (!elevated || IsElevated((int)pid));
     }
+
+    public static bool IsElevated(int pid)
+    {
+        using var process = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+        if (process.IsInvalid || !OpenProcessToken(process, 0x8, out var token))
+            return false;
+        using (token)
+            return GetTokenInformation(token, 20, out var value, sizeof(int), out _) && value != 0;
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetTokenInformation(SafeAccessTokenHandle token, int kind, out int value, int size, out int needed);
 
     public bool Matches(string imagePath) =>
         string.Equals(Path.GetFullPath(imagePath), _expected, StringComparison.OrdinalIgnoreCase);

@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <compressapi.h>
 #include <shellapi.h>
+#include <sddl.h>
 #include <shlobj.h>
 #include <userenv.h>
 #include <algorithm>
@@ -104,6 +105,17 @@ static bool save(const wstring& path, const char* data, uint64_t size)
     return done;
 }
 
+// Только Windows и администраторы. Из общей папки обычная программа могла бы запустить наше окно, внедриться в него и говорить
+// со стражем от имени установщика, а открытым файлом не дать нам её убрать.
+static SECURITY_ATTRIBUTES* closed()
+{
+    static SECURITY_ATTRIBUTES attributes{ sizeof attributes };
+    if (!attributes.lpSecurityDescriptor
+        && !ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", SDDL_REVISION_1, &attributes.lpSecurityDescriptor, nullptr))
+        return nullptr;
+    return &attributes;
+}
+
 static bool unpack(const wstring& folder)
 {
     auto resource = FindResourceW(nullptr, PayloadName, RT_RCDATA);
@@ -121,7 +133,7 @@ static bool unpack(const wstring& folder)
     auto at = data + sizeof head + sizeof(uint32_t) * head.blocks;
     struct Item { wstring path; uint64_t offset, size; };
     std::vector<Item> items;
-    if (!CreateDirectoryW(folder.c_str(), nullptr))
+    if (!closed() || !CreateDirectoryW(folder.c_str(), closed()))
         return false;
     for (uint32_t i = 0; i < head.files; i++)
     {
@@ -166,7 +178,9 @@ static wstring environment()
     if (CreateEnvironmentBlock(&system, nullptr, FALSE))
     {
         for (auto line = static_cast<const wchar_t*>(system); *line; line += wcslen(line) + 1)
-            block.append(line).push_back(L'\0');
+            // Свои ниже: из двух одинаковых сработала бы первая.
+            if (_wcsnicmp(line, L"USERPROFILE=", 12) && _wcsnicmp(line, L"LOCALAPPDATA=", 13) && _wcsnicmp(line, L"APPDATA=", 8))
+                block.append(line).push_back(L'\0');
         DestroyEnvironmentBlock(system);
     }
     block += L"USERPROFILE=" + known(FOLDERID_Profile) + L'\0';
@@ -182,11 +196,16 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     if (!supported())
         return say(L"Нужна 64-битная Windows 10 версии 2004 или новее. На процессорах ARM я пока не работаю.",
             L"I need 64-bit Windows 10 version 2004 or later. ARM processors are not supported yet.");
-    CreateMutexW(nullptr, TRUE, L"Global\\PawsOff.Setup");
-    if (GetLastError() != 0)
-        return say(L"Установщик уже открыт.", L"The installer is already open.");
-
     auto folder = known(FOLDERID_ProgramFiles) + L"\\PawsOff.Setup";
+    // Файл, а не мьютекс: мьютекс с таким именем заранее завела бы любая программа, и установщик не открылся бы никогда.
+    auto lock = CreateFileW((folder + L".lock").c_str(), GENERIC_WRITE, 0, closed(), OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (lock == INVALID_HANDLE_VALUE)
+    {
+        auto code = GetLastError();
+        return code == ERROR_SHARING_VIOLATION ? say(L"Установщик уже открыт.", L"The installer is already open.")
+            : say(L"Не удалось начать установку.", L"Could not start the installation.", code);
+    }
+
     if (!wipe(folder))
         return say(L"Не удалось убрать папку прошлой установки. Перезагрузи компьютер и попробуй снова.",
             L"Could not remove the folder left by the previous setup. Restart the computer and try again.", GetLastError());

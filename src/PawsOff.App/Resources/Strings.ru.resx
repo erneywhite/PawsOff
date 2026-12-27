@@ -1009,7 +1009,7 @@
   <data name="Update_GoRepair" xml:space="preserve"><value>Поставить заново</value></data>
   <data name="Update_QuitGoRepair" xml:space="preserve"><value>Выйти из них и поставить</value></data>
   <data name="Update_Stuck" xml:space="preserve"><value>Служба Pawsoff не отвечает</value></data>
-  <data name="Update_StuckNote" xml:space="preserve"><value>Без неё не проверить PIN, а без PIN файлы не заменит никто. Перезагрузи компьютер и открой установщик ещё раз.</value></data>
+  <data name="Update_StuckNote" xml:space="preserve"><value>Без неё не проверить PIN, а без PIN файлы не заменит никто. Перезагрузи компьютер и открой установщик ещё раз. Не поможет, выполни аварийную команду в Терминале от имени администратора: она спросит ключ восстановления и снимет охрану. Потом снова открой установщик.</value></data>
   <data name="Update_Running2" xml:space="preserve"><value>Обновляюсь до {0}</value></data>
   <data name="Update_RunningRepair" xml:space="preserve"><value>Ставлюсь заново</value></data>
   <data name="Update_Step_Files" xml:space="preserve"><value>Выйти из программ</value></data>
@@ -1047,7 +1047,6 @@
   <data name="Release_Checking" xml:space="preserve"><value>Спрашиваю GitHub</value></data>
   <data name="Release_Latest" xml:space="preserve"><value>Стоит последняя версия, {0}. Проверено в {1}.</value></data>
   <data name="Release_Found" xml:space="preserve"><value>{1} вышла версия {0}. Стоит {2}. Скачаю установщик, он спросит PIN.</value></data>
-  <data name="Release_FoundPage" xml:space="preserve"><value>{1} вышла версия {0}. Стоит {2}. Моих прав не хватит, чтобы её поставить: скачай установщик со страницы выпуска.</value></data>
   <data name="Release_Loading" xml:space="preserve"><value>Скачиваю {0}: {1} %</value></data>
   <data name="Release_Installing" xml:space="preserve"><value>Установщик открыт, дальше всё в его окне</value></data>
   <data name="Release_NoLink" xml:space="preserve"><value>GitHub не ответил. Проверь интернет и файрвол.</value></data>
@@ -1057,11 +1056,16 @@
   <data name="Release_Broken" xml:space="preserve"><value>Скачивание оборвалось. Попробуй ещё раз.</value></data>
   <data name="Release_Check" xml:space="preserve"><value>Проверить</value></data>
   <data name="Release_Install" xml:space="preserve"><value>Обновить</value></data>
-  <data name="Release_OpenPage" xml:space="preserve"><value>Страница выпуска</value></data>
   <data name="Release_Cancel" xml:space="preserve"><value>Отменить</value></data>
   <data name="Release_Auto" xml:space="preserve"><value>Проверять обновления раз в день</value></data>
   <data name="Release_AutoNote" xml:space="preserve"><value>Спрашиваю у GitHub только номер версии и ничего не сообщаю о тебе и компьютере. Без тебя ничего не ставлю.</value></data>
   <data name="Toast_Update" xml:space="preserve"><value>Вышел Pawsoff {0}</value></data>
   <data name="Toast_UpdateNote" xml:space="preserve"><value>Скачаю сейчас, а установщик спросит PIN.</value></data>
   <data name="Toast_UpdateNews" xml:space="preserve"><value>Что нового</value></data>
+  <data name="Update_Elsewhere" xml:space="preserve"><value>Открыт у другого пользователя Windows</value></data>
+  <data name="Update_SafeOpen" xml:space="preserve"><value>Открыт. Закрой его: вдруг в нём что-то не сохранено</value></data>
+  <data name="Update_WaitingSafe" xml:space="preserve"><value>Жду, пока ты закроешь сейф</value></data>
+  <data name="Update_SafeOpenStop" xml:space="preserve"><value>Сейф открыт. Закрой его и нажми «Повторить».</value></data>
+  <data name="Setup_Block" xml:space="preserve"><value>Pawsoff устанавливается. Подожди несколько секунд.</value></data>
+  <data name="Update_Block" xml:space="preserve"><value>Pawsoff обновляется. Подожди несколько секунд.</value></data>
 </root>

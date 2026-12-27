@@ -105,8 +105,6 @@ public sealed class UpdateTests : IDisposable
     [Theory]
     [InlineData("устанОвщик")] // тот же размер
     [InlineData("установщик и ещё кое-что")]
-    [InlineData("обрыв")]
-    [InlineData("")]
     public async Task Other_installer_is_never_run(string served)
     {
         Publish("0.2.0", served: served);
@@ -115,6 +113,55 @@ public sealed class UpdateTests : IDisposable
         await Assert.ThrowsAsync<ForgedReleaseException>(() => client.InstallAsync(release, new Share(), () => { }, default));
         Assert.Empty(_run);
         Assert.False(Directory.Exists(_folder));
+    }
+
+    [Theory]
+    [InlineData("обрыв")]
+    [InlineData("")]
+    public async Task Cut_download_is_not_called_a_forgery(string served)
+    {
+        Publish("0.2.0", served: served);
+        var client = Client();
+        var release = await client.LatestAsync(default);
+        await Assert.ThrowsAsync<IOException>(() => client.InstallAsync(release, new Share(), () => { }, default));
+        Assert.Empty(_run);
+    }
+
+    [Fact]
+    public async Task Release_published_between_two_requests_is_read_again()
+    {
+        Publish("0.2.0");
+        var old = _files["latest/download/release.txt.sig"];
+        Publish("0.3.0");
+        var fresh = _files["latest/download/release.txt.sig"];
+        _files["latest/download/release.txt.sig"] = old;
+        var asking = Client().LatestAsync(default);
+        await Task.Delay(500);
+        _files["latest/download/release.txt.sig"] = fresh;
+        Assert.Equal(new(0, 3, 0), (await asking).Version);
+    }
+
+    /// <summary>Пустой адрес однажды чуть не ушёл в выпуск, и обновления не работали бы ни у кого.</summary>
+    [Fact]
+    public void Release_address_is_built_in() =>
+        Assert.Equal("https://github.com/erneywhite/PawsOff/releases/latest", new Releases().Page);
+
+    [Fact]
+    public async Task Unexpected_error_does_not_kill_the_button()
+    {
+        var fake = new Fake { Latest = () => throw new InvalidOperationException() };
+        var model = new UpdateViewModel(fake, new(0, 1, 0), () => true, () => null, _ => { });
+        await model.PressAsync();
+        Assert.True(model.CanPress);
+        fake.Latest = () => new(new(0, 2, 0), default, 1, "");
+        await model.PressAsync();
+        fake.Fails = new InvalidOperationException();
+        await model.PressAsync();
+        Assert.Equal("Обновить", model.Button);
+        // Отказ на вопрос Windows о правах: это не ошибка.
+        fake.Fails = new System.ComponentModel.Win32Exception(1223);
+        await model.PressAsync();
+        Assert.Contains("0.2.0", model.Note);
     }
 
     [Fact]
@@ -137,7 +184,6 @@ public sealed class UpdateTests : IDisposable
         public int Asked, Installed, Cleaned;
         public Action During = () => { };
         public void Clean() => Cleaned++;
-        public bool CanInstall { get; set; } = true;
         public string Page => "страница";
         public Task<Release> LatestAsync(CancellationToken stop) => Task.FromResult(Interlocked.Increment(ref Asked) > 0 ? Latest() : null!);
 
@@ -220,7 +266,7 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
-    public async Task Failure_leaves_the_button_and_without_rights_a_page_opens()
+    public async Task Failure_leaves_the_button_and_the_news_open_the_page()
     {
         var fake = new Fake();
         var model = new UpdateViewModel(fake, new(0, 1, 0), () => true, () => null, _ => { });
@@ -240,8 +286,7 @@ public sealed class UpdateTests : IDisposable
         var pages = new List<string>();
         model.PageAsked += pages.Add;
         var before = fake.Installed;
-        fake.CanInstall = false;
-        await model.PressAsync();
+        model.OpenPage();
         Assert.Equal(["страница"], pages);
         Assert.Equal(before, fake.Installed);
     }

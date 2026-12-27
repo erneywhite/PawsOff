@@ -785,6 +785,12 @@ public partial class App : Application
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
+        if (Windows.OfType<SetupWindow>().Any(w => w.IsBusy))
+        {
+            e.Cancel = true;
+            return;
+        }
+
         _safeMove?.Halt();
         _safeLeave?.Halt();
         _alertWindow?.ForceClose();

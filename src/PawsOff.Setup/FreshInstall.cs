@@ -124,6 +124,9 @@ public sealed class FreshInstall(string source)
         if (context.NeedsReboot)
             return;
         WaitForWindow(context);
+        // Служба могла доложить, что работает, и сразу упасть.
+        if (!UpdateInstall.IsHealthy || !UpdateInstall.Finish(null, context.Log))
+            throw new SetupException(SetupProblem.Service, "службы запустились, но не отвечают");
     }
 
     /// <summary>Окно открывает служба. Не дождались: программа всё равно стоит и работает, отменять незачем.</summary>

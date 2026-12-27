@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using PawsOff.Core.Updates;
 
@@ -18,9 +19,6 @@ public interface IReleases
     /// <summary>Скачать установщик, сверить и открыть его. Возвращается, когда его закрыли.</summary>
     Task InstallAsync(Release release, IProgress<double> progress, Action started, CancellationToken stop);
 
-    /// <summary>Хватит ли прав поставить самому.</summary>
-    bool CanInstall { get; }
-
     string Page { get; }
 
     /// <summary>Убрать скачанное. Пока установщик открыт, его файл занят, и папка останется до следующего раза.</summary>
@@ -31,7 +29,7 @@ public interface IReleases
 /// Выпуски на GitHub. Ответу сервера не верим ни в чём: и номер версии, и хеш установщика берём из подписанного файла.
 /// </summary>
 /// <param name="folder">
-/// Куда качать. Лежит в Program Files: программа без прав администратора не подменит файл между проверкой и запуском.
+/// Куда качать. Обычно это Program Files: программа без прав администратора не подменит файл между проверкой и запуском.
 /// </param>
 public sealed class Releases(string? root = null, string? folder = null, IReadOnlyList<string>? keys = null, Func<string, Process?>? run = null) : IReleases
 {
@@ -45,19 +43,29 @@ public sealed class Releases(string? root = null, string? folder = null, IReadOn
         DefaultRequestHeaders = { { "User-Agent", "Pawsoff" } },
     };
 
-    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawsOff.Update");
+    // Без прав администратора в Program Files не положить. Тогда спросит их сама Windows, когда откроем установщик.
+    public static string Folder { get; } = Environment.IsPrivilegedProcess
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawsOff.Update")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PawsOff", "Update");
     private readonly string _folder = folder ?? Folder;
 
-    public bool CanInstall => Environment.IsPrivilegedProcess;
     public string Page => _root + "latest";
 
     public async Task<Release> LatestAsync(CancellationToken stop)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
-        var file = await ReadAsync("latest/download/" + Release.FileName, limit.Token).ConfigureAwait(false);
-        var signature = await ReadAsync("latest/download/" + Release.SignatureName, limit.Token).ConfigureAwait(false);
-        return Release.Open(file, System.Text.Encoding.ASCII.GetString(signature), keys) ?? throw new ForgedReleaseException("подпись выпуска не сошлась");
+        for (var again = false; ; again = true)
+        {
+            var file = await ReadAsync("latest/download/" + Release.FileName, limit.Token).ConfigureAwait(false);
+            var signature = await ReadAsync("latest/download/" + Release.SignatureName, limit.Token).ConfigureAwait(false);
+            if (Release.Open(file, System.Text.Encoding.ASCII.GetString(signature), keys) is { } release)
+                return release;
+            // Между двумя запросами мог выйти новый выпуск, и подпись досталась от другого файла.
+            if (again)
+                throw new ForgedReleaseException("подпись выпуска не сошлась");
+            await Task.Delay(TimeSpan.FromSeconds(1), limit.Token).ConfigureAwait(false);
+        }
     }
 
     private async Task<byte[]> ReadAsync(string path, CancellationToken stop)
@@ -73,7 +81,15 @@ public sealed class Releases(string? root = null, string? folder = null, IReadOn
     public async Task InstallAsync(Release release, IProgress<double> progress, Action started, CancellationToken stop)
     {
         Clean();
-        Directory.CreateDirectory(_folder);
+        if (Environment.IsPrivilegedProcess)
+        {
+            // Читать тоже незачем: открытый кем-то файл мы бы не убрали, и следующее обновление некуда было бы скачать.
+            var security = new DirectorySecurity();
+            security.SetSecurityDescriptorSddlForm("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
+            new DirectoryInfo(_folder).Create(security);
+        }
+        else
+            Directory.CreateDirectory(_folder);
         var exe = Path.Combine(_folder, Release.SetupName);
         try
         {
@@ -82,7 +98,9 @@ public sealed class Releases(string? root = null, string? folder = null, IReadOn
             // Пока файл открыт, его не подменить и не удалить, а запустить можно.
             await using (var held = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                if (held.Length != release.Size || !Convert.ToHexString(await SHA256.HashDataAsync(held, stop).ConfigureAwait(false)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+                if (held.Length < release.Size)
+                    throw new IOException("установщик скачался не целиком");
+                if (!Convert.ToHexString(await SHA256.HashDataAsync(held, stop).ConfigureAwait(false)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new ForgedReleaseException("установщик не тот, что подписан");
                 setup = (run ?? Run)(exe);
             }
@@ -138,6 +156,8 @@ public sealed class Releases(string? root = null, string? folder = null, IReadOn
 
     private static Process? Run(string exe)
     {
+        if (!Environment.IsPrivilegedProcess)
+            return Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Environment.SystemDirectory });
         var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory };
         // Мы с полными правами, а переменные пользователя может поменять любая его программа.
         var system = Environment.GetFolderPath(Environment.SpecialFolder.Windows);

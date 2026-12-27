@@ -78,7 +78,17 @@ public sealed class ProgramUpdate(string source) : IProgramUpdate, IDisposable
     public SetupResult Run(IReadOnlyList<OpenProgram> open, Action<SetupPart, double> progress, CancellationToken stop)
     {
         var exit = new ProgramExit(open);
-        var result = new UpdateInstall(source, _link, exit.Quit, exit.Restart).Run(progress, stop);
+        void Recheck(SetupContext context)
+        {
+            if (_link?.AskAsync().GetAwaiter().GetResult() is not { } now)
+                return;
+            if (now.SafeOpen)
+                throw new SetupException(SetupProblem.SafeOpen, "сейф открыт");
+            // Программа запустилась снова, пока мы копировали файлы: Discord и Steam так умеют.
+            exit.Quit(context, now.Open);
+        }
+
+        var result = new UpdateInstall(source, _link, exit.Quit, Recheck, exit.Restart).Run(progress, stop);
         Restarted = exit.Restarted;
         Drop();
         return result;

@@ -4,7 +4,7 @@ namespace PawsOff.Setup;
 public enum SetupPart { Files, CheckDriver, Driver, Guard, Service, Open }
 
 /// <summary>Чем кончился шаг, который не обязан был удаться.</summary>
-public enum SetupProblem { Other, NoSpace, Busy, Driver, FileInUse, Service, ProgramOpen }
+public enum SetupProblem { Other, NoSpace, Busy, Driver, FileInUse, Service, ProgramOpen, SafeOpen }
 
 /// <summary>Шаг не вышел, и мы знаем почему.</summary>
 public sealed class SetupException(SetupProblem problem, string message, int code = 0) : Exception(message)

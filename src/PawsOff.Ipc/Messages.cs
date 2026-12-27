@@ -143,7 +143,8 @@ public sealed record FinishUpdate(int RequestId) : IpcMessage;
 
 /// <param name="NeedsPin">Настройка пройдена, и без PIN файлы не заменить.</param>
 /// <param name="Open">Программы под охраной, которые сейчас запущены.</param>
-public sealed record UpdateInfo(int RequestId, bool NeedsPin, IReadOnlyList<OpenProgram> Open) : IpcMessage;
+/// <param name="SafeOpen">Сейф открыт: файлы в нём могут как раз писать.</param>
+public sealed record UpdateInfo(int RequestId, bool NeedsPin, IReadOnlyList<OpenProgram> Open, bool SafeOpen = false) : IpcMessage;
 
 // Служба → приложение.
 public sealed record Welcome : IpcMessage;
