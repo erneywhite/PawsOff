@@ -117,9 +117,6 @@ public partial class App : Application
                 if (!_main.NeedsSetup)
                     _ = _main.Updates!.TickAsync();
             };
-            // Остаток прошлого обновления: установщик закрыл нас раньше, чем вышел сам.
-            if (options.FromService)
-                Task.Delay(TimeSpan.FromSeconds(30)).ContinueWith(_ => _releases.Clean(), TaskScheduler.Default);
             check.Start();
         }
 

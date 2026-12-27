@@ -134,7 +134,9 @@ public sealed class UpdateTests : IDisposable
     {
         public Func<Release> Latest = () => new(new(0, 2, 0), new(2026, 12, 27), 1, "");
         public Exception? Fails;
-        public int Asked, Installed;
+        public int Asked, Installed, Cleaned;
+        public Action During = () => { };
+        public void Clean() => Cleaned++;
         public bool CanInstall { get; set; } = true;
         public string Page => "страница";
         public Task<Release> LatestAsync(CancellationToken stop) => Task.FromResult(Interlocked.Increment(ref Asked) > 0 ? Latest() : null!);
@@ -143,6 +145,7 @@ public sealed class UpdateTests : IDisposable
         {
             Installed++;
             progress.Report(0.5);
+            During();
             return Fails is null ? Task.CompletedTask : Task.FromException(Fails);
         }
     }
@@ -201,6 +204,19 @@ public sealed class UpdateTests : IDisposable
         await model.TickAsync();
         Assert.StartsWith("Подпись не сошлась", model.Note);
         Assert.True(model.CanPress);
+    }
+
+    [Fact]
+    public async Task Leftovers_are_removed_but_never_during_the_download()
+    {
+        var fake = new Fake();
+        var model = new UpdateViewModel(fake, new(0, 1, 0), () => false, () => null, _ => { });
+        await model.TickAsync();
+        Assert.Equal(1, fake.Cleaned);
+        await model.PressAsync();
+        fake.During = () => model.TickAsync().GetAwaiter().GetResult();
+        await model.PressAsync();
+        Assert.Equal((1, 1), (fake.Installed, fake.Cleaned));
     }
 
     [Fact]

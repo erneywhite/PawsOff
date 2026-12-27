@@ -35,7 +35,7 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
     {
         Step.Checking => Loc.T("Release_Checking"),
         Step.Latest => Loc.F("Release_Latest", current, _checkedAt.LocalDateTime.ToString("t", Loc.Culture)),
-        Step.Found => Loc.F(releases.CanInstall ? "Release_Found" : "Release_FoundPage", _found!.Version, _found.Date.ToString("d MMMM", Loc.Culture), current),
+        Step.Found => Loc.F(releases.CanInstall ? "Release_Found" : "Release_FoundPage", _found!.Version, _found.Date.ToString(Loc.Culture.DateTimeFormat.MonthDayPattern, Loc.Culture), current),
         Step.Loading => Loc.F("Release_Loading", _found!.Version, _percent),
         Step.Installing => Loc.T("Release_Installing"),
         _ => Loc.F("Release_Idle", current),
@@ -60,6 +60,9 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
     /// <summary>Звать время от времени: сама решает, пора ли.</summary>
     public async Task TickAsync()
     {
+        // Установщик закрыл прошлое окно раньше, чем закрыли его самого: скачанное убираем мы.
+        if (_step is not (Step.Loading or Step.Installing))
+            releases.Clean();
         // Первую минуту после запуска не мешаем: в это время поднимаются служба и программы.
         _next ??= _now() + TimeSpan.FromMinutes(1);
         if (!isOn() || _now() < _next && _next - _now() <= Every || _step is Step.Checking or Step.Loading or Step.Installing)

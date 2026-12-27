@@ -22,6 +22,9 @@ public interface IReleases
     bool CanInstall { get; }
 
     string Page { get; }
+
+    /// <summary>Убрать скачанное. Пока установщик открыт, его файл занят, и папка останется до следующего раза.</summary>
+    void Clean();
 }
 
 /// <summary>
@@ -121,7 +124,6 @@ public sealed class Releases(string? root = null, string? folder = null, IReadOn
         }
     }
 
-    /// <summary>Убрать скачанное. Пока установщик работает, его файл занят: уберём при следующем запуске.</summary>
     public void Clean()
     {
         try
