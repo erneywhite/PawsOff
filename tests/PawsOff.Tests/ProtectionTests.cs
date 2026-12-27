@@ -240,6 +240,33 @@ public sealed class ProtectionTests : IDisposable
         Assert.NotNull(Processes.Connections(Environment.ProcessId));
     }
 
+    [Fact]
+    public void Data_goes_home_by_its_link_when_settings_are_lost()
+    {
+        string At(string name) => Path.Combine(_dir, name);
+        var (store, mounts) = (At("vaults"), At("mounts"));
+        foreach (var id in new[] { "edge", "fork", "twin", "twin-2", "told", "empty" })
+            Directory.CreateDirectory(Path.Combine(store, id));
+        foreach (var id in new[] { "edge", "fork", "twin", "twin-2", "told" })
+            File.WriteAllText(Path.Combine(store, id, "login"), id);
+        foreach (var id in new[] { "edge", "twin" })
+            SystemFolders.CreateLink(At(id), Path.Combine(mounts, id));
+        SystemFolders.CreateLink(At("other"), At("elsewhere"));
+
+        RecoveryProblem[] told = [new(RecoveryTrouble.Kept, At("told"), Path.Combine(store, "told"))];
+        var left = LostVaults.Return([store, At("no disk")], mounts, () => [At("other"), At("edge"), At("twin")], told);
+
+        Assert.Equal("edge", File.ReadAllText(Path.Combine(At("edge"), "login")));
+        Assert.Null(SystemFolders.LinkTarget(At("edge")));
+        Assert.False(Directory.Exists(Path.Combine(store, "edge")));
+        // Чьи остальные, не понять: лежат, где лежали.
+        Assert.Equal(["fork", "twin", "twin-2"], left.Select(p => Path.GetFileName(p.Subject)).Order());
+        Assert.All(left, p => Assert.True(p is { Kind: RecoveryTrouble.Unplaced, Again: false } && File.Exists(Path.Combine(p.Subject, "login"))));
+        // Ссылки в никуда общая уборка не удалит.
+        Directory.Delete(At("other"));
+        Directory.Delete(At("twin"));
+    }
+
     // Ссылка со значком помечена «только чтение», такую Windows сама удалять не даёт.
     [Fact]
     public void RestoreRemovesMarkedLinkAndLeavesPlainFolder()

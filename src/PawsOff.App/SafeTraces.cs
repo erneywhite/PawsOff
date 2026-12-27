@@ -125,7 +125,7 @@ public sealed class SafeTraces(IReadOnlyList<string> roots, IReadOnlyList<string
                 ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Load(file, 0);
                 var path = new StringBuilder(1024);
                 if (link.GetPath(path, path.Capacity, IntPtr.Zero, 4) >= 0 && Ours(path.ToString()))
-                    File.Delete(file);
+                    PlainRights.Run(() => File.Delete(file)); // «Недавние» могли подменить ссылкой в чужую папку
             });
         }
     }

@@ -51,11 +51,15 @@ public static class ServiceRecovery
 
     public const string RecoverArgument = "recover";
 
+    /// <summary>Стоит ли служба в автозапуске. После аварийного выхода нет.</summary>
+    public static bool StartsItself(string service) =>
+        Microsoft.Win32.Registry.GetValue($@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{service}", "Start", null) is 2;
+
     /// <summary>Запустить службу, если она стоит, хотя должна работать. Снятую с автозапуска не трогаем: её выключил человек.</summary>
     /// <returns>true, если пришлось запускать.</returns>
     public static bool StartIfStopped(string service)
     {
-        if (Microsoft.Win32.Registry.GetValue($@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{service}", "Start", null) is not 2)
+        if (!StartsItself(service))
             return false;
         var manager = OpenSCManager(null, null, Connect);
         var handle = OpenService(manager, service, StartAccess);

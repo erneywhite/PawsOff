@@ -177,7 +177,7 @@
   <data name="Theme_Light" xml:space="preserve"><value>Светлая</value></data>
   <data name="Settings_LanguageTitle" xml:space="preserve"><value>Язык</value></data>
   <data name="Settings_LanguageNote" xml:space="preserve"><value>Поменяется после перезапуска программы</value></data>
-  <data name="Settings_BalloonsNote" xml:space="preserve"><value>О заморозке, сбое охраны и попытках меня убрать скажу в любом случае</value></data>
+  <data name="Settings_BalloonsNote" xml:space="preserve"><value>О заморозке, скриптах, программах без подписи, сбое охраны и попытках меня убрать скажу в любом случае</value></data>
   <data name="Settings_GuardNote" xml:space="preserve"><value>Настройки охраны пока можно только посмотреть</value></data>
   <data name="Window_Minimize" xml:space="preserve"><value>Свернуть</value></data>
   <data name="Window_Maximize" xml:space="preserve"><value>Развернуть</value></data>
@@ -454,7 +454,7 @@
   <data name="Wiz_LookKeys" xml:space="preserve"><value>Первые 128 байт файлов, похожих на ключи</value></data>
   <data name="Wiz_LookKeysNote" xml:space="preserve"><value>узнаю, ключ ли это и есть ли на нём пароль</value></data>
   <data name="Wiz_Private" xml:space="preserve"><value>Наружу ничего не уходит.</value></data>
-  <data name="Wiz_PrivateNote" xml:space="preserve"><value>Файлы из облака не скачиваю. Папки программ закрою только после твоего выбора.</value></data>
+  <data name="Wiz_PrivateNote" xml:space="preserve"><value>Файлы из облака не скачиваю. Папки программ закрою только после твоего выбора. Для этого перенесу их в своё место на том же диске, и обычный бэкап твоего профиля их не захватит.</value></data>
   <data name="Wiz_Search" xml:space="preserve"><value>Ищу, что охранять</value></data>
   <data name="Wiz_Found" xml:space="preserve"><value>Поиск закончен</value></data>
   <data name="Wiz_Looking" xml:space="preserve"><value>Сейчас смотрю </value></data>
@@ -932,6 +932,7 @@
   <data name="Toast_SafeDamaged" xml:space="preserve"><value>В сейфе не дописались файлы: {0}</value></data>
   <data name="Toast_SafeDamagedNote" xml:space="preserve"><value>Сейф не успел закрыться: пропало питание или меня закрыли силой. Открой его, и я покажу, какие файлы не читаются.</value></data>
   <data name="Toast_SafeDamagedListNote" xml:space="preserve"><value>Эти файлы не читаются. Если остались оригиналы, положи их в сейф заново.</value></data>
+  <data name="Pin_MarkHidden" xml:space="preserve"><value>Щёлкни по этому окну, и я покажу твою метку. Пока её не видно, не вводи PIN.</value></data>
   <data name="Pin_Mark" xml:space="preserve"><value>Твоя метка: {0}. Если её нет или она другая, не вводи PIN.</value></data>
   <data name="Pin_MarkFirst" xml:space="preserve"><value>Запомни свою метку: {0}. Она есть в каждом моём окне, где нужен PIN. Если её нет или она другая, окно не моё.</value></data>
   <data name="Wiz_Safe" xml:space="preserve"><value>Свои файлы можно убрать в сейф: он на вкладке «Охрана».</value></data>
@@ -1121,4 +1122,5 @@
   <data name="Remove_Frozen" xml:space="preserve"><value>{0} остался замороженным, заверши его в диспетчере задач</value></data>
   <data name="Remove_SafeCut" xml:space="preserve"><value>Сейф закрылся раньше, чем дописался файл {0}. Проверь его</value></data>
   <data name="Remove_DriverKept" xml:space="preserve"><value>Остался: он занят другой программой или не удалился сам</value></data>
+  <data name="Remove_Unplaced" xml:space="preserve"><value>Не знаю, откуда эта папка: {0}. Данные целы, я их не стираю</value></data>
 </root>

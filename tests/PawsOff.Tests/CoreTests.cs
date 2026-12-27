@@ -136,6 +136,64 @@ public class JournalTests
         Assert.Equal(UserDecision.Quarantine, Assert.Single(journal.Read()).Decision);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Full_journal_keeps_the_newest_half_and_the_old_file(bool hold)
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("journal.jsonl");
+        const long limit = 20_000;
+        var last = Samples.Event();
+        using (var journal = new Journal(path, hold, limit))
+        {
+            for (var i = 0; i < 200; i++)
+            {
+                last = Samples.Event(pid: i + 1) with { Time = DateTimeOffset.UnixEpoch.AddMinutes(i) };
+                journal.Append(last);
+                Assert.True(new FileInfo(path).Length <= limit);
+            }
+
+            var left = journal.Read();
+            Assert.Equal(last.Id, left[^1].Id);
+            Assert.InRange(left.Count, 5, 199);
+            // Подряд, без дыр: выпало только старое.
+            Assert.All(left.Zip(left.Skip(1)), p => Assert.Equal(TimeSpan.FromMinutes(1), p.Second.Time - p.First.Time));
+        }
+
+        Assert.True(File.Exists(path + ".old"));
+        Assert.False(File.Exists(path + ".tmp"));
+        using var again = new Journal(path, hold, limit);
+        Assert.Equal(last.Id, again.Read()[^1].Id);
+    }
+
+    [Fact]
+    public void Journal_that_cannot_be_trimmed_still_takes_events()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("journal.jsonl");
+        Directory.CreateDirectory(path + ".tmp"); // на месте временного файла папка
+        using var journal = new Journal(path, hold: true, limit: 2_000);
+        for (var i = 0; i < 20; i++)
+            journal.Append(Samples.Event(pid: i + 1));
+        Assert.Equal(20, journal.Read().Count);
+    }
+
+    [Fact]
+    public void Window_survives_a_few_failures_but_not_a_stream_of_them()
+    {
+        using var folder = new TempFolder();
+        var (now, log) = (DateTime.UtcNow, folder.File("errors.log"));
+        var failures = new PawsOff.App.WindowFailures(() => now);
+        for (var i = 0; i < 5; i++)
+            Assert.True(failures.Survive(new InvalidOperationException("беда " + i), log));
+        Assert.False(failures.Survive(new InvalidOperationException(), log));
+        now += TimeSpan.FromMinutes(2);
+        Assert.True(failures.Survive(new InvalidOperationException(), log));
+        Assert.False(failures.Survive(new OutOfMemoryException(), log));
+        Assert.Contains("беда 4", File.ReadAllText(log));
+    }
+
     [Fact]
     public void Broken_settings_give_defaults()
     {
@@ -146,6 +204,13 @@ public class JournalTests
 
         SettingsFile.Save(path, new AppSettings { Language = "en" });
         Assert.Equal("en", SettingsFile.Load<AppSettings>(path).Language);
+        Assert.Equal("auto", SettingsFile.Load<AppSettings>(path, most: 10).Language);
+
+        File.WriteAllText(path, """{ "Language": null, "Theme": null, "Muted": [ null, { "Path": null }, { "Path": "a", "Publisher": "b" } ] }""");
+        var odd = SettingsFile.Load<AppSettings>(path);
+        Assert.Equal(("auto", "dark", new MutedProgram("a", "b")), (odd.Language, odd.Theme, Assert.Single(odd.Muted)));
+        File.WriteAllText(path, """{ "Muted": null }""");
+        Assert.Empty(SettingsFile.Load<AppSettings>(path).Muted);
     }
 }
 

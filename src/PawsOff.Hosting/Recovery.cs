@@ -136,6 +136,9 @@ public static class RecoveryCommand
             $"Сейф закрылся раньше, чем программа дописала файл: {p.Subject}\n  Он мог сохраниться не целиком. Если есть оригинал, скопируй его в сейф заново.",
             $"The safe locked before a program finished writing this file: {p.Subject}\n  It may be incomplete. If you have the original, copy it to the safe again."),
         RecoveryTrouble.SafeRights => T($"Права на папку сейфа не вернулись: {p.Subject}", $"Permissions on the safe folder are not back: {p.Subject}"),
+        RecoveryTrouble.Unplaced => T(
+            $"Настройки охраны испорчены, и я не знаю, откуда эта папка: {p.Subject}\n  Данные целы. Как забрать их вручную, написано в README проекта, раздел «Аварийный выход».",
+            $"Protection settings are damaged and I don't know where this folder belongs: {p.Subject}\n  The data is intact. The project README explains how to take it out by hand, see \"Emergency exit\"."),
         _ => p.ToString(),
     };
 

@@ -434,7 +434,8 @@ public sealed class SafeMover(string target)
     /// </summary>
     public static SafeMoveTrouble? Refusal(string path, IReadOnlyList<string?> own)
     {
-        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal)
+        // Длиннее Windows не умеет, и разбор такого пути упал бы.
+        if (path.Length > short.MaxValue || path.Contains('\0') || !Path.IsPathFullyQualified(path) || path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal)
             || !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)), Path.TrimEndingDirectorySeparator(path), StringComparison.OrdinalIgnoreCase))
             return SafeMoveTrouble.System;
         return IsVital(path, own) || RealPath(path) is { } real && IsVital(real, own) ? SafeMoveTrouble.System : null;

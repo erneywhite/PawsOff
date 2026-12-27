@@ -44,7 +44,18 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         }
 
         var configPath = Path.Combine(data, "guard.json");
-        var config = GuardConfig.Load(configPath);
+        GuardConfig config;
+        try
+        {
+            config = GuardConfig.Load(configPath);
+        }
+        // Обычной работе без настроек лучше не начинаться: папки останутся закрытыми. А аварийный выход нужен как раз сейчас.
+        catch (Exception ex) when (arguments.Contains(ServiceRecovery.RecoverArgument) && ex is System.Text.Json.JsonException or InvalidDataException or IOException)
+        {
+            log.Write("настройки охраны не читаются, данные ищу по ссылкам: " + ex.Message);
+            config = new();
+        }
+
         using var access = new AccessGate(Path.Combine(data, "access.json"), hold: true);
         // Раньше всего долгого: до этой строки службу можно остановить.
         var permit = new UpdatePermit(Path.Combine(data, "update.txt"));
@@ -104,7 +115,21 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             OpenMain();
             // Своя папка внутри той, поэтому второй.
             defense.Apply();
-            return [.. Dismantle(guard, configPath), .. StopForGood(), .. guard.StillFrozen.Select(p => new RecoveryProblem(RecoveryTrouble.Frozen, p))];
+            var problems = Dismantle(guard, configPath);
+            return [.. problems, .. FindLost(problems), .. StopForGood(), .. guard.StillFrozen.Select(p => new RecoveryProblem(RecoveryTrouble.Frozen, p))];
+        }
+
+        IReadOnlyList<RecoveryProblem> FindLost(IReadOnlyList<RecoveryProblem> known)
+        {
+            try
+            {
+                return LostVaults.Return(data, mounts, known);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log.Write("потерянные папки не проверены: " + ex.Message);
+                return [];
+            }
         }
 
         // Не вышло с первого раза, просят снова: стража после этого останавливает сам удаляющий.
@@ -132,6 +157,10 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             // Выход с ошибкой: Windows поднимет службу заново, уже с охраной.
             if (!await recovery.RunAsync(limit.Token) && !ct.IsCancellationRequested)
                 throw new TimeoutException("ключ не ввели, возвращаюсь к обычной работе");
+            // Стража, который до этого падал, Windows уже собралась поднять снова, самое долгое через пять секунд. Пока мы
+            // работаем, ей поднимать нечего.
+            if (!ct.IsCancellationRequested)
+                await Task.WhenAny(Task.Delay(TimeSpan.FromSeconds(7), ct));
             return;
         }
 

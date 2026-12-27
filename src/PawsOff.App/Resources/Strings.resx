@@ -177,7 +177,7 @@
   <data name="Theme_Light" xml:space="preserve"><value>Light</value></data>
   <data name="Settings_LanguageTitle" xml:space="preserve"><value>Language</value></data>
   <data name="Settings_LanguageNote" xml:space="preserve"><value>Changes after you restart the app</value></data>
-  <data name="Settings_BalloonsNote" xml:space="preserve"><value>I always tell you about freezes, protection failures and attempts to remove me</value></data>
+  <data name="Settings_BalloonsNote" xml:space="preserve"><value>I always tell you about freezes, scripts, unsigned programs, protection failures and attempts to remove me</value></data>
   <data name="Settings_GuardNote" xml:space="preserve"><value>Protection settings are view-only for now</value></data>
   <data name="Window_Minimize" xml:space="preserve"><value>Minimize</value></data>
   <data name="Window_Maximize" xml:space="preserve"><value>Maximize</value></data>
@@ -454,7 +454,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Wiz_LookKeys" xml:space="preserve"><value>The first 128 bytes of files that look like keys</value></data>
   <data name="Wiz_LookKeysNote" xml:space="preserve"><value>to tell if it's a key and if it has a password</value></data>
   <data name="Wiz_Private" xml:space="preserve"><value>Nothing leaves this computer.</value></data>
-  <data name="Wiz_PrivateNote" xml:space="preserve"><value>I don't download cloud files. I'll lock program folders only after you choose.</value></data>
+  <data name="Wiz_PrivateNote" xml:space="preserve"><value>I don't download cloud files. I'll lock program folders only after you choose. To do that I'll move them to my own place on the same disk, so an ordinary backup of your profile won't include them.</value></data>
   <data name="Wiz_Search" xml:space="preserve"><value>Looking for what to guard</value></data>
   <data name="Wiz_Found" xml:space="preserve"><value>Search finished</value></data>
   <data name="Wiz_Looking" xml:space="preserve"><value>Looking at </value></data>
@@ -932,6 +932,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Toast_SafeDamaged" xml:space="preserve"><value>Files in the safe that were not fully saved: {0}</value></data>
   <data name="Toast_SafeDamagedNote" xml:space="preserve"><value>The safe had no chance to lock: the power went out or I was shut down by force. Open it and I will show which files cannot be read.</value></data>
   <data name="Toast_SafeDamagedListNote" xml:space="preserve"><value>These files cannot be read. If you still have the originals, put them in the safe again.</value></data>
+  <data name="Pin_MarkHidden" xml:space="preserve"><value>Click this window and I will show your mark. Do not type your PIN until you see it.</value></data>
   <data name="Pin_Mark" xml:space="preserve"><value>Your mark: {0}. If it is missing or different, do not type your PIN.</value></data>
   <data name="Pin_MarkFirst" xml:space="preserve"><value>Remember your mark: {0}. I show it in every window that asks for the PIN. If it is missing or different, the window is not mine.</value></data>
   <data name="Wiz_Safe" xml:space="preserve"><value>Your own files can go in the safe, on the Guard tab.</value></data>
@@ -1121,4 +1122,5 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Remove_Frozen" xml:space="preserve"><value>{0} is still frozen, end it in Task Manager</value></data>
   <data name="Remove_SafeCut" xml:space="preserve"><value>The safe locked before {0} was fully written. Check that file</value></data>
   <data name="Remove_DriverKept" xml:space="preserve"><value>Still here: another program uses it, or it did not uninstall</value></data>
+  <data name="Remove_Unplaced" xml:space="preserve"><value>I don't know where this folder belongs: {0}. The data is intact, I won't delete it</value></data>
 </root>

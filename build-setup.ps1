@@ -9,6 +9,9 @@ $msi = "$PSScriptRoot\dist\winfsp\winfsp-2.2.26323.msi"
 $hash = '36CE01F9EEDBBE6842B7FB4BEDC79D7D4F71983E8ACEB6877B46A07B331C7E19'
 $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
 
+if (-not $Releases -and (Select-String -Path src\PawsOff.Core\Updates\Release.cs -Pattern '// TEST' -Quiet)) {
+    throw 'Ключ подписи тестовый: выпускать такую сборку нельзя. Вставь свой открытый ключ в src\PawsOff.Core\Updates\Release.cs или собери проверочную с -Releases'
+}
 if (-not (Test-Path $msi) -or (Get-FileHash $msi -Algorithm SHA256).Hash -ne $hash) {
     throw "Положи в dist\winfsp файл winfsp-2.2.26323.msi с https://github.com/winfsp/winfsp/releases/tag/v2.2"
 }

@@ -104,9 +104,21 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var ended = false;
+        void End()
+        {
+            log.Write("аварийный выход: останавливаюсь");
+            defense.Locked = false;
+            defense.Apply();
+            ended = true;
+            stop.Cancel();
+        }
+
         var guard = new RemoteGuard(log: log.Write, missing: () =>
         {
-            if (ServiceRecovery.StartIfStopped(ServiceNames.Guard))
+            // Страж, запущенный аварийной командой, канал к нам не открывает и об уходе не скажет.
+            if (!ended && !ServiceRecovery.StartsItself(ServiceNames.Guard) && !ServiceRecovery.StartsItself(ServiceNames.Main))
+                End();
+            else if (ServiceRecovery.StartIfStopped(ServiceNames.Guard))
                 log.Write("страж не работал, запускаю");
         });
         var inquest = new Inquest(kills.WhoKilled, guard, self, OwnExes.In(AppContext.BaseDirectory), log.Write, stop.Token);
@@ -117,14 +129,7 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
             Background.Start(() => inquest.ServiceKilled(previousPid, previousSince.UtcDateTime), log.Write);
         guard.Lost += (pid, since) => Background.Start(() => inquest.GuardLost(pid, since), log.Write);
         guard.Broken += (kind, pid, since) => Background.Start(() => inquest.GuardBroken(kind, pid, since), log.Write);
-        guard.Ended += () =>
-        {
-            log.Write("аварийный выход: останавливаюсь");
-            defense.Locked = false;
-            defense.Apply();
-            ended = true;
-            stop.Cancel();
-        };
+        guard.Ended += End;
         await RunAsync(guard, options, stop.Token, log.Write, guard, () => ended, self, defense, window => kills.WhoKilled(window.Pid, window.StartTime.UtcDateTime)?.By);
         marker.Clear();
         log.Write("служба остановлена");

@@ -178,6 +178,7 @@ public partial class SetupWindow
         RecoveryTrouble.Kept => Loc.T("Remove_Kept"),
         RecoveryTrouble.OtherDisk => Loc.F("Remove_OtherDisk", problem.Place),
         RecoveryTrouble.Rights or RecoveryTrouble.SafeRights => Loc.T("Remove_Rights"),
+        RecoveryTrouble.Unplaced => Loc.F("Remove_Unplaced", problem.Subject),
         RecoveryTrouble.Missing => Loc.F("Remove_Missing", problem.Subject),
         RecoveryTrouble.Frozen => Loc.F("Remove_Frozen", problem.Subject),
         RecoveryTrouble.SafeCut => Loc.F("Remove_SafeCut", problem.Subject),

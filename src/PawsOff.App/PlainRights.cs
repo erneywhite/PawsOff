@@ -11,6 +11,33 @@ namespace PawsOff.App;
 /// </summary>
 public static class PlainRights
 {
+    public static void Run(Action act) => Run(() =>
+    {
+        act();
+        return true;
+    });
+
+    /// <summary>То же для объектов оболочки Windows: в чужом потоке они работали бы с полными правами.</summary>
+    public static void RunShell(Action act)
+    {
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? failed = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Run(act);
+            }
+            catch (Exception ex)
+            {
+                failed = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+            }
+        }) { IsBackground = true, Name = "PlainShell" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        failed?.Throw();
+    }
+
     /// <exception cref="Win32Exception">Урезать права не вышло. С полными не работаем.</exception>
     public static T Run<T>(Func<T> act)
     {

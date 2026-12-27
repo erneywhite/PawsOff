@@ -179,6 +179,18 @@ public class ToastTests
         Assert.Empty(_changes);
     }
 
+    // Эти настройки лежат в файле, который может поправить и вор.
+    [Theory]
+    [InlineData(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", "Microsoft Windows")]
+    [InlineData(@"C:\Users\a\Downloads\x.exe", null)]
+    public void Settings_file_cannot_silence_scripts_and_unsigned_programs(string path, string? publisher)
+    {
+        _queue.TellDenied = false;
+        _queue.Muted = [new(path, publisher)];
+        _queue.Denied(Denial(path, publisher: publisher), "Telegram", true);
+        Assert.IsType<DeniedToast>(_queue.Current);
+    }
+
     [Fact]
     public void Muting_goes_by_path_and_signature_and_can_be_undone()
     {

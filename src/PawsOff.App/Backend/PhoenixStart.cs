@@ -68,7 +68,7 @@ public sealed partial class PhoenixStart(Func<IReadOnlyList<LaunchLine>> find, F
                 if (line.Read() is { } old && change(old) is var now && now != old)
                     line.Write(now);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
             {
                 failed.Add(line);
             }
@@ -124,12 +124,12 @@ public sealed partial class PhoenixStart(Func<IReadOnlyList<LaunchLine>> find, F
             {
                 if (IsDiscord(Shortcut(file, s => (string?)s.TargetPath)))
                 {
-                    lines.Add(new(LaunchKind.Shortcut, file, () => File.Exists(file) ? Shortcut(file, s => (string?)s.Arguments) : null, line => Shortcut(file, s =>
+                    lines.Add(new(LaunchKind.Shortcut, file, () => File.Exists(file) ? Shortcut(file, s => (string?)s.Arguments) : null, line => PlainRights.RunShell(() => Shortcut(file, s =>
                     {
                         s.Arguments = line;
                         s.Save();
                         return null;
-                    })));
+                    }))));
                 }
             }
         }

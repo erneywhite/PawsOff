@@ -220,6 +220,7 @@ public partial class PinWindow : Window
                 switch ((await _client.ConfirmRecoveryKeyAsync(Group.Text)).Outcome)
                 {
                     case PinOutcome.Ok:
+                        SecretClipboard.Forget();
                         Done = true;
                         Close();
                         break;

@@ -112,7 +112,7 @@ public partial class SetupWindow : Window
         Steps.Visibility = Remains.Visibility = If(step == Step.Run);
         Cross.IsEnabled = true;
         if (IsLoaded)
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => Ok.Focus());
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => (step == Step.Reboot ? No : Ok).Focus()); // случайный Enter не должен перезагрузить компьютер
     }
 
     private void ShowStart(Version? driver, bool installed)

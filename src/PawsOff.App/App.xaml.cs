@@ -24,6 +24,7 @@ public partial class App : Application
     private MoveWindow? _moveWindow;
     private TrayIcon? _tray;
     private readonly Releases _releases = new();
+    private readonly WindowFailures _failures = new();
     private PinWindow? _pinWindow;
     private WizardViewModel? _wizard;
     private bool _wizardShown;
@@ -80,7 +81,7 @@ public partial class App : Application
             ? Path.Combine(Path.GetTempPath(), "PawsOff-demo")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PawsOff");
         var settingsPath = Path.Combine(directory, "app.json");
-        var settings = SettingsFile.Load<AppSettings>(settingsPath);
+        var settings = SettingsFile.Load<AppSettings>(settingsPath, most: 1 << 20);
         Loc.Use(settings.Language);
         UseTheme(settings.Theme);
 
@@ -91,7 +92,7 @@ public partial class App : Application
         _main = new MainViewModel(
             options.Demo,
             settings,
-            s => SettingsFile.Save(settingsPath, s),
+            s => PlainRights.Run(() => SettingsFile.Save(settingsPath, s)),
             entry => _alerts!.Reopen(entry),
             Environment.UserName, Environment.MachineName)
         {
@@ -143,6 +144,8 @@ public partial class App : Application
         // Значок у часов краснеет вместе с уведомлением об ошибке, а не на каждую заминку.
         _toasts.Changed += _ => UpdateTray();
 
+        // До этого места падаем как обычно: без окна и значка держаться не за что.
+        DispatcherUnhandledException += (_, args) => args.Handled = _failures.Survive(args.Exception, Path.Combine(directory, "errors.log"));
         _tray = new TrayIcon(
             ShowMainWindow,
             _client is LocalGuardClient demo ? () => Task.Run(demo.Emit) : null,

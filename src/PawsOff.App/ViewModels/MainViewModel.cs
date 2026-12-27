@@ -566,7 +566,7 @@ public sealed class MainViewModel : ViewModelBase
             _saveSettings(settings);
             Message = "";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             Message = Loc.T("Settings_SaveFailed");
         }

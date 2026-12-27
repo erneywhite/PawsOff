@@ -4,29 +4,48 @@
 
 **English** · [Русский](README.ru.md)
 
-Pawsoff is a free Windows 11 utility that guards the files people use to get into your accounts: Telegram and Discord sessions, browser profiles, OBS settings. When another program reaches into one of these folders, it is refused. If it looks suspicious, it is also frozen, and you get an alert and decide what happens to it.
+Pawsoff is a free utility for Windows 10 and 11 that guards the files people use to get into your accounts: Telegram and Discord sessions, browser profiles, OBS settings. When another program reaches into one of these folders, it is refused. If it looks suspicious, it is also frozen, and you get an alert and decide what happens to it.
 
-> **The project is in development.** There is no installer and there are no releases. It is too early to run the guard on a computer you work on. To look around, use the [demo mode](#demo-mode), which runs on made-up data.
+> This is the first release, and it has been tested mostly in virtual machines. You need Windows 11, or Windows 10 version 2004 or later, x64. [How to install](#install). To see the windows without installing, use the [demo mode](#demo-mode), which runs on made-up data.
 
 <img src="assets/readme/alert-en.png" width="620" alt="Alert: an unsigned program from Downloads went for Discord and was frozen">
 
 ## Why
 
-Some malware steals no passwords at all. It copies the folder where a messenger or a browser keeps your sign-in, and whoever gets the copy is in your account, often without a code or password. Any program running under your Windows account can normally read that folder. With Pawsoff guarding it, only the program the folder belongs to gets in.
+Some malware steals no passwords at all. It copies the folder where a messenger or a browser keeps your sign-in, and whoever gets the copy is in your account, often without a code or password. Any program running under your Windows account can normally read that folder. With Pawsoff guarding it, the only program that can open the folder is the one it belongs to. This does not protect the memory of a running program; see [What it does not do](#what-it-does-not-do).
 
 ## What it does
 
 - Refuses strangers access to guarded folders. A program without a signature, running from a folder where it could have been dropped without administrator rights, is frozen along with the programs it started.
 - Shows an alert with the program's path, signature, who started it, which files it wanted and its network connections. You can **Terminate and quarantine** it, **Release without access** or **Keep frozen**.
+- Gives you a safe: one encrypted folder for your own files. It opens with the PIN for as long as you choose and shows up in Explorer, and the file menu has a "Move to the safe" item. The format is compatible with [Cryptomator](https://cryptomator.org), so it can open the files too if you have the recovery key, also after you reinstall Windows.
 - Keeps a journal of denials, and of attempts to stop or switch off the guard itself.
 - Asks for a PIN before protection is turned off or a program is taken off guard. If you forget the PIN, there is a recovery key and an emergency command.
 - Sets up decoys: fake folders of programs you don't have. Ordinary programs have nothing to read there. An unsigned program or a script that reads a file in one is frozen, and signed installed programs are simply refused. When you install the real program, its decoy goes away. A script or an unsigned tool that walks through all of `AppData`, such as a home-made backup, gets frozen too, so exclude the decoy folders there: Settings lists them. Decoys can be turned off with the PIN.
 
 <img src="assets/readme/journal-en.png" width="820" alt="Journal: denials and the details of one of them">
 
-The interface is in English and Russian. Once a day Pawsoff asks GitHub whether a new version is out. It sends nothing about you or your computer, and you can turn this off in the settings. It installs an update only when you press the button, and only if the author's signature matches.
+The interface is in English and Russian.
 
 The name is written Pawsoff. In folders, services and the repository it is spelled `PawsOff`.
+
+## Install
+
+Download `PawsoffSetup.exe` from the [releases page](https://github.com/erneywhite/PawsOff/releases) and run it. You need administrator rights. The installer has no paid certificate, so SmartScreen may show a warning. The `release.txt` file next to the installer holds its SHA-256, and you can compare it:
+
+```
+Get-FileHash .\PawsoffSetup.exe
+```
+
+Pawsoff is installed to `C:\Program Files\PawsOff`. You can't pick another folder: nobody can drop a file into this one without administrator rights. The [WinFsp](https://github.com/winfsp/winfsp) driver is installed along with it and has its own entry in the Windows list of programs. Don't uninstall it while Pawsoff is installed, or the guarded folders won't open.
+
+After installing, a setup wizard helps you pick the programs, set a PIN and save the recovery key.
+
+## Update and uninstall
+
+Once a day Pawsoff asks GitHub whether a new version is out. It sends nothing about you or your computer, and you can turn this off in the settings. An update is installed when you press the button, if the author's signature matches, and asks for the PIN. If something goes wrong, the previous version comes back.
+
+Uninstall Pawsoff from "Installed apps" in Windows. It asks for the PIN and puts the program folders back. If you have a safe, it asks whether to decrypt the files or leave them encrypted. You can keep or erase the settings, journal and quarantine. WinFsp is removed too if Pawsoff installed it and nothing else needs it.
 
 ## How it works
 
@@ -53,32 +72,50 @@ The program list in the app also contains entries marked "coming soon", such as 
 ## What it does not do
 
 - It is not an antivirus. It does not scan the computer and does not block network traffic.
+- A program running under your Windows account can get into the memory of a Telegram or browser that is already running and read the files through it. Ordinary stealers copy folders, and Pawsoff stops those. It won't save you from malware written specifically against Pawsoff. This can't be fixed without Pawsoff having a driver of its own.
 - It does not stop malware that has administrator rights and is built to get rid of Pawsoff.
 - It guards only the folders of the programs listed above. Your other files stay as they were, but decoys add a few fake folders to `AppData`.
 - It does not encrypt program folders, only closes them to others. Files in the safe are encrypted.
-- It guards files on disk. It does not protect the memory of a running program.
+- The safe's key is also stored on this computer, protected by the Windows system account. The safe protects your files from ordinary programs and from someone who only got the safe's folder (from a cloud, a USB stick, a backup). It does not protect them from a person or malware with administrator rights, or from a thief who takes a computer without BitLocker. Turn BitLocker on.
 - It trusts the guarded program. Checks on what runs inside that program can't catch everything.
 - A quarantined file can't be restored yet.
 - If the guard is restarted while a guarded program is open, that program has to be restarted too. Some programs close by themselves, others may not save new sign-ins and settings until then.
 - A network sandbox that Chromium-based browsers can turn on does not work with WinFsp disk volumes yet, and site sign-ins may be lost. Pawsoff warns you when it sees this.
+- If the certificate of a program's publisher is revoked, Pawsoff learns about it only once Windows itself already knows.
+- It works best under an administrator account with User Account Control (UAC) on. Under an account without administrator rights, the PIN is typed into a window with ordinary rights, and another program can spy on it. With UAC off, every program of an administrator already has full rights, so protection is weaker.
+- The PIN and the journal are shared by everyone who signs in to this computer.
+
+## Where your data is, and backups
+
+When you put a program under guard, its data moves from your profile to `C:\ProgramData\PawsOff\vaults`, or, on other drives, to a `PawsOffVaults` folder in the root of the same drive. An ordinary backup of your user folder won't include it, even though it finishes with no visible error. Before moving to a new computer, or resetting or reinstalling Windows, take the programs off guard or uninstall Pawsoff, and the folders will go back. The folder with the safe's encrypted files can be copied as it is.
 
 ## Project status
 
-Protection has been tested in a Windows 11 virtual machine. On Windows 10 22H2 only the basics have been checked: setup, Edge under guard, the safe and a restart. Signing in to real accounts under guard has not been checked for browsers, the regular Discord client or OBS. Updates of guarded programs are mostly untested.
+Install, update, uninstall and the safe have been tested in a Windows 10 22H2 virtual machine, program protection mostly on Windows 11. Signing in to a real account under guard has been checked for Telegram, Discord Phoenix and Steam, but not for browsers, the regular Discord client or OBS. Updates of guarded programs are mostly untested.
 
 ## Emergency exit
 
-If you forget the PIN or Pawsoff breaks, run this in a terminal as administrator, on the computer itself:
+If you forget the PIN or Pawsoff breaks, open a terminal as administrator on the computer itself and run:
 
 ```
-PawsOff.Service.exe --recover
+cmd /c "C:\Program Files\PawsOff\PawsOff.Service.exe" --recover
 ```
 
 The command asks for the recovery key, puts program data back where it was and turns off protection and autostart. It does not work over SSH or remote PowerShell.
 
+If the command does not help either, you can take the data out by hand. Restart Windows in safe mode, where Pawsoff does not run, and open PowerShell as administrator:
+
+```
+robocopy C:\ProgramData\PawsOff\vaults "$env:USERPROFILE\PawsoffBack" /e /b /xj
+```
+
+The command only copies, the originals stay where they are. `PawsoffBack` will contain folders named after the programs, such as `edge` or `telegram`. Where the program folder used to be (for Edge it is `%LocalAppData%\Microsoft\Edge\User Data`) there is now a link. Rename the link, then move the copied folder to its place and give it the old name. If the program kept its data on another disk, replace the first path with `D:\PawsOffVaults`, using your drive letter.
+
+If you lose both the PIN and the recovery key, there is no ordinary way to turn off protection, and the files in the safe can't be recovered after Windows breaks. So keep the key somewhere other than this computer.
+
 ## Demo mode
 
-Needs Windows 11 x64 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+Needs Windows 10 (2004 or later) or 11, x64, and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```
 dotnet run --project src/PawsOff.App -- --demo
@@ -99,9 +136,7 @@ The safe's item in the new Windows 11 menu is built separately, before the main 
 src\PawsOff.Menu\build.cmd dist\menu
 ```
 
-`build-setup.ps1` puts everything into one file, `dist\setup\PawsoffSetup.exe`. It needs [winfsp-2.2.26323.msi](https://github.com/winfsp/winfsp/releases/tag/v2.2) in `dist\winfsp` and the menu item built as above. Run over an older version, it asks for the PIN, updates Pawsoff and puts the old version back if something fails. It cannot remove Pawsoff yet.
-
-The WinFsp volume, freezing and quarantine are checked separately in a virtual machine by `tests/PawsOff.VmProbe` (`run.ps1`). Do not run it on your own computer.
+`build-setup.ps1` puts everything into one file, `dist\setup\PawsoffSetup.exe`. It needs [winfsp-2.2.26323.msi](https://github.com/winfsp/winfsp/releases/tag/v2.2) in `dist\winfsp` and the menu item built as above. Without a real signing key the script only produces a test build, with the `-Releases` parameter (your own releases address). For a build of your own, put your own key into `src/PawsOff.Core/Updates/Release.cs`.
 
 ## Repository layout
 
@@ -114,7 +149,10 @@ The WinFsp volume, freezing and quarantine are checked separately in a virtual m
 | `src/PawsOff.Protection` | the WinFsp volume, program checks, freezing, quarantine, decoys |
 | `src/PawsOff.Ipc` | the pipes between the services and the window |
 | `src/PawsOff.Hosting` | common code of the two services |
-| `tests` | unit tests and the virtual machine probe |
+| `src/PawsOff.Setup` | the steps of install, update and uninstall |
+| `src/PawsOff.Bootstrap` | the installer's C++ launcher and packer |
+| `src/PawsOff.Menu` | the "Move to the safe" item in the new Windows 11 menu |
+| `tests` | unit tests |
 | `prototype` | early experiments with the guard |
 | `design` | design mockups |
 

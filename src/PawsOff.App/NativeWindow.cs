@@ -44,6 +44,12 @@ public static class NativeWindow
         _ = DwmSetWindowAttribute(window, 33, ref round, sizeof(int));
     }
 
+    /// <summary>Клавиши сейчас идут этому окну.</summary>
+    public static bool IsInFront(IntPtr window) => GetForegroundWindow() == window;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
     /// <summary>
     /// Есть ли поверх окна чужое видимое окно.
     /// shortcut: прозрачные для мыши оверлеи (видеокарты, игр) не считаются, иначе кнопка не

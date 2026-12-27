@@ -179,6 +179,7 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
     public event Action<IReadOnlyList<MutedProgram>>? MutedChanged;
 
     public static bool CanMute(MutedProgram program) =>
+        // Настройки может править любая программа человека, поэтому проверяем и здесь, и при показе.
         // Неподписанный файл по тому же пути может подменить кто угодно.
         program.Publisher is not null && !Loud.Contains(EventText.FileName(program.Path));
 
@@ -192,7 +193,7 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
         _seen[e.Id] = e.Attempts;
         var count = e.Attempts - before;
         var program = new MutedProgram(e.Process.ImagePath, e.Process.Publisher);
-        if (!fresh || e.Frozen || count <= 0 || !TellDenied || Muted.Any(m => m.Same(program)) || IsPlugin(e) || e.Reason == DenialReason.WrongStart
+        if (!fresh || e.Frozen || count <= 0 || CanMute(program) && (!TellDenied || Muted.Any(m => m.Same(program))) || IsPlugin(e) || e.Reason == DenialReason.WrongStart
             // Инструменты Windows заглядывают в приманки, обходя все папки подряд: хватит строки в журнале.
             || e is { Reason: DenialReason.Decoy, Process.Publisher: { } publisher } && publisher.StartsWith("Microsoft ", StringComparison.Ordinal))
             return;

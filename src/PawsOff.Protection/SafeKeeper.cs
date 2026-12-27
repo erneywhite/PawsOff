@@ -516,13 +516,15 @@ public sealed class SafeKeeper : ISafe, IDisposable
         Открыть его можно двумя способами.
         1. Поставь Pawsoff, выбери «У меня уже есть сейф», покажи эту папку и введи ключ восстановления.
         2. Без Pawsoff: программа Cryptomator (cryptomator.org). Скопируй папку, добавь копию как существующее хранилище. Пароль: ключ восстановления, с дефисами.
-        Без PIN и без ключа восстановления эти файлы не вернёт никто.
+        Потеряешь ключ восстановления и переустановишь Windows, файлы не вернёт никто.
+        Пока Pawsoff установлен, ключ сейфа хранится и на этом компьютере, его бережёт Windows. От программ с правами администратора и от того, кто унёс компьютер, сейф не защищает: от кражи поможет BitLocker.
 
         This folder is a Pawsoff safe. The files are encrypted. Do not delete or rename them: the safe will lose its contents.
         There are two ways to open it.
         1. Install Pawsoff, choose "I already have a safe", point to this folder and enter the recovery key.
         2. Without Pawsoff: use Cryptomator (cryptomator.org). Copy the folder and add the copy as an existing vault. The password is the recovery key, with the dashes.
-        Without the PIN and the recovery key nobody can get these files back.
+        If you lose the recovery key and reinstall Windows, nobody can get these files back.
+        While Pawsoff is installed, the safe key is also kept on this computer, protected by Windows. The safe does not protect the files from programs with administrator rights or from someone who took the computer: BitLocker helps against theft.
         """;
 
     // Под _gate. Сбой сейфа не должен задеть охрану программ, поэтому наружу ничего не бросаем.

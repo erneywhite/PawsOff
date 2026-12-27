@@ -18,19 +18,19 @@ public sealed record GuardSettings
     public IReadOnlyList<string> SilentDeny { get; init; } = [];
 }
 
-/// <summary>Настройки приложения текущего пользователя.</summary>
+/// <summary>Настройки приложения текущего пользователя. Файл может править любая его программа, поэтому null в нём не беда.</summary>
 public sealed record AppSettings
 {
     /// <summary>"auto", "ru" или "en".</summary>
-    public string Language { get; init; } = "auto";
+    public string Language { get; init => field = value ?? "auto"; } = "auto";
 
     /// <summary>"dark", "light" или "auto".</summary>
-    public string Theme { get; init; } = "dark";
+    public string Theme { get; init => field = value ?? "dark"; } = "dark";
 
     public bool TrayBalloons { get; init; } = true;
 
     /// <summary>О чьих отказах не сообщать. На сам отказ и на журнал не влияет.</summary>
-    public IReadOnlyList<MutedProgram> Muted { get; init; } = [];
+    public IReadOnlyList<MutedProgram> Muted { get; init => field = [.. (value ?? []).Where(m => m?.Path is not null)]; } = [];
 
     /// <summary>В ярлыках Discord стоит мой параметр. Снимут охрану без окна, уберу его при следующем запуске.</summary>
     public bool PhoenixKey { get; init; }
@@ -64,11 +64,12 @@ public static class SettingsFile
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static T Load<T>(string path) where T : new()
+    /// <param name="most">Больше этого не читаем: так много своих настроек не бывает.</param>
+    public static T Load<T>(string path, long most = long.MaxValue) where T : new()
     {
         try
         {
-            return File.Exists(path)
+            return new FileInfo(path) is { Exists: true } file && file.Length <= most
                 ? JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), Options) ?? new T()
                 : new T();
         }

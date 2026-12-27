@@ -580,6 +580,7 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
         {
             case PinOutcome.Ok:
                 RecoveryKey = null;
+                SecretClipboard.Forget();
                 await GuardAsync();
                 break;
             case PinOutcome.Wrong:

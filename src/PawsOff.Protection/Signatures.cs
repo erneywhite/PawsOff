@@ -12,14 +12,23 @@ internal static class Signatures
     /// </summary>
     public static uint Embedded(SafeFileHandle file, string path, out string? organization)
     {
+        const uint revocationUnknown = 0x800B010E, noRevocationCheck = 0x80092012, revocationOffline = 0x80092013;
+        // Спрашиваем только то, что Windows уже знает: в сеть отсюда не ходим, иначе программа ждала бы ответа чужого сервера.
+        var result = Verify(file, path, wholeChain: true, out organization);
+        // Не знает, это не отказ: иначе без интернета закрылось бы всё.
+        return result is revocationUnknown or noRevocationCheck or revocationOffline ? Verify(file, path, wholeChain: false, out organization) : result;
+    }
+
+    private static uint Verify(SafeFileHandle file, string path, bool wholeChain, out string? organization)
+    {
         organization = null;
         var info = new Native.TrustFile { Size = Marshal.SizeOf<Native.TrustFile>(), Path = path, File = file.DangerousGetHandle() };
         var pointer = Marshal.AllocHGlobal(info.Size);
         Marshal.StructureToPtr(info, pointer, false);
-        // Без окон и без сети. shortcut: отозванный сертификат не заметим, решить до выпуска.
+        // Без окон и без сети.
         var data = new Native.TrustData
         {
-            Size = Marshal.SizeOf<Native.TrustData>(), Ui = 2, Choice = 1, Info = pointer, State = 1, Flags = 0x1000,
+            Size = Marshal.SizeOf<Native.TrustData>(), Ui = 2, Revocation = wholeChain ? 1 : 0, Choice = 1, Info = pointer, State = 1, Flags = 0x1000,
         };
         var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
         try
