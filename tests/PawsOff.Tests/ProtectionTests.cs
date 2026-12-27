@@ -168,6 +168,17 @@ public sealed class ProtectionTests : IDisposable
         Assert.True(File.Exists(Path.Combine(target, "x")));
     }
 
+    [Theory]
+    [InlineData("O:SYG:SYD:P(A;;FA;;;SY)(A;;0x1200a9;;;S-1-5-21-1-2-3-1001)", true)]
+    [InlineData("O:S-1-5-21-1-2-3-1001G:SYD:P(A;;FA;;;SY)(A;;0x1200a9;;;S-1-5-21-1-2-3-1001)", false)]
+    [InlineData("O:SYG:SYD:(A;;FA;;;SY)(A;;0x1200a9;;;S-1-5-21-1-2-3-1001)", false)]
+    [InlineData("O:SYG:SYD:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;S-1-5-21-1-2-3-1001)", false)]
+    [InlineData("O:SYG:SYD:P(A;;FA;;;SY)(A;;FA;;;S-1-5-21-1-2-3-1001)", false)]
+    [InlineData("O:SYG:SYD:P(A;;FA;;;SY)(A;;0x1200a9;;;S-1-5-21-1-2-3-1002)", false)]
+    [InlineData("O:SYG:SY", false)]
+    public void Link_the_user_can_redirect_is_not_ours(string rights, bool ours) =>
+        Assert.Equal(ours, SystemFolders.HasOwnLinkRights(new System.Security.AccessControl.RawSecurityDescriptor(rights), "S-1-5-21-1-2-3-1001"));
+
     [Fact]
     public void Folder_made_by_ordinary_user_is_not_trusted()
     {

@@ -68,17 +68,11 @@ internal sealed class CodeVault(string home, string folder, string? staging, str
     {
         SystemFolders.CreateFolder(Path.GetDirectoryName(path)!);
         using var parent = SystemFolders.HoldParent(path);
-        if (!Leads(path, target))
-        {
-            if (Native.GetFileAttributes(path) != Native.InvalidAttributes)
-                Directory.Move(path, $"{path}.foreign-{DateTime.Now:yyyyMMdd-HHmmss}");
-            SystemFolders.CreateLink(path, Path.Combine(mount, target));
-        }
+        if (!Leads(path, target) && Native.GetFileAttributes(path) != Native.InvalidAttributes)
+            Directory.Move(path, $"{path}.foreign-{DateTime.Now:yyyyMMdd-HHmmss}");
 
-        // Программа чистит временную папку за собой и снесла бы ссылку.
-        _links.Add(SystemFolders.HoldLink(path));
-        if (!Leads(path, target))
-            throw new IOException($"Ссылка ведёт не туда: {path}");
+        // Держим: программа чистит временную папку за собой и снесла бы ссылку. Ходить сквозь неё можно всем, решает том.
+        _links.Add(SystemFolders.PlaceOwnLink(path, Path.Combine(mount, target), "S-1-5-32-545"));
     }
 
     public void Lower()

@@ -657,12 +657,8 @@ public sealed class WinFspGuard : IVaultGuard
         var status = vault.Host.Mount(mount, null, false, 0);
         if (status < 0)
             throw new IOException($"Том не поднялся, 0x{status:X8}");
-        if (!Linked(vault))
-            SystemFolders.CreateLink(config.ViewPath, mount);
         ModuleCheck.Volumes[config.Id] = new(SystemFolders.DevicePath(mount), config.RealPath, config.ViewPath);
-        vault.Link = SystemFolders.HoldLink(config.ViewPath);
-        if (!Linked(vault))
-            throw new IOException($"Ссылка ведёт не туда: {config.ViewPath}");
+        vault.Link = SystemFolders.PlaceOwnLink(config.ViewPath, mount, config.UserSid);
         SystemFolders.MarkLink(config.ViewPath, custom: _badge is not null);
         vault.Identity.GuardedFrom(DateTimeOffset.Now);
         (vault.Survivors, vault.SurvivorsAt) = (vault.Identity.Survivors(), Environment.TickCount64);

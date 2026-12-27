@@ -86,9 +86,64 @@ public static class SystemFolders
     internal static void CreateOwnLink(string path, string target, string userSid)
     {
         var security = new DirectorySecurity();
-        security.SetSecurityDescriptorSddlForm($"O:SYG:SYD:P(A;;FA;;;SY)(A;;0x1200a9;;;{userSid})");
+        security.SetSecurityDescriptorSddlForm(OwnLinkRights(userSid));
         FileSystemAclExtensions.CreateDirectory(security, path);
         SetLink(path, target);
+    }
+
+    private static string OwnLinkRights(string userSid) => $"O:SYG:SYD:P(A;;FA;;;SY)(A;;0x1200a9;;;{userSid})";
+
+    /// <summary>
+    /// Поставить такую ссылку и держать её. Ту, что ведёт куда надо, но открыта для перенаправления, меняем: её могла
+    /// поставить программа человека, пока нас не было.
+    /// </summary>
+    internal static SafeFileHandle PlaceOwnLink(string path, string target, string userSid)
+    {
+        bool Leads() => string.Equals(LinkTarget(path), target, StringComparison.OrdinalIgnoreCase);
+        if (Leads() && !IsOwnLink(path, userSid))
+        {
+            MarkLink(path, custom: false); // с отметкой Windows ссылку не удалит
+            if (!RemoveLink(path, target))
+                throw new IOException($"Ссылку держит другая программа: {path}");
+        }
+
+        if (!Leads())
+            CreateOwnLink(path, target, userSid);
+        var link = HoldLink(path, Native.ReadControl);
+        // Между удалением и созданием на этом месте могли завести свою папку, и ссылкой стала бы она.
+        if (string.Equals(LinkTarget(link), target, StringComparison.OrdinalIgnoreCase) && IsOwnLink(link, userSid))
+            return link;
+        link.Dispose();
+        throw new IOException($"Ссылка ведёт не туда: {path}");
+    }
+
+    private static bool IsOwnLink(string path, string userSid)
+    {
+        using var link = HoldLink(path, Native.ReadControl);
+        return IsOwnLink(link, userSid);
+    }
+
+    private static bool IsOwnLink(SafeFileHandle link, string userSid)
+    {
+        const uint ownerAndRights = 1 | 4;
+        var bytes = new byte[65536];
+        if (!Native.GetKernelObjectSecurity(link, ownerAndRights, bytes, bytes.Length, out _))
+            throw new IOException("Не вижу прав ссылки", Native.LastError());
+        return HasOwnLinkRights(new RawSecurityDescriptor(bytes, 0), userSid);
+    }
+
+    /// <summary>Одного владельца мало: ссылку с правами профиля тоже могла создать служба.</summary>
+    internal static bool HasOwnLinkRights(RawSecurityDescriptor actual, string userSid)
+    {
+        static byte[] Rules(RawSecurityDescriptor d)
+        {
+            var bytes = new byte[d.DiscretionaryAcl?.BinaryLength ?? 0];
+            d.DiscretionaryAcl?.GetBinaryForm(bytes, 0);
+            return bytes;
+        }
+
+        var wanted = new RawSecurityDescriptor(OwnLinkRights(userSid));
+        return actual.Owner == wanted.Owner && actual.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclProtected) && Rules(actual).AsSpan().SequenceEqual(Rules(wanted));
     }
 
     /// <summary>Ссылка только на пустом месте: занять чужую папку, даже пустую, нельзя.</summary>
