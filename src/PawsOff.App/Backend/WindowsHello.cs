@@ -133,7 +133,7 @@ public sealed class WindowsHello : IHello
     {
         using var info = As(asking, AsyncInfo);
         // Чужой запрос, открытый раньше нашего, не трогаем.
-        var (other, dialog, shown) = (FindWindow(DialogClass, null), (nint)0, false);
+        var (other, dialog, shown) = (Dialog(), (nint)0, false);
         while (true)
         {
             switch (Number(info, 7))
@@ -148,8 +148,15 @@ public sealed class WindowsHello : IHello
             }
 
             // Запрос принадлежит системному процессу и может открыться позади нашего окна.
-            if (stop is not null && !shown && FindWindow(DialogClass, null) is var found && found != 0 && found != other && IsWindowVisible(found))
-                (dialog, shown) = (found, SetForegroundWindow(found));
+            if (stop is not null && !shown && Dialog() is var found)
+            {
+                // Прежнее окно ушло. Следующее может получить тот же номер, и это уже наше.
+                if (found != other)
+                    other = 0;
+                if (found != 0 && found != other)
+                    (dialog, shown) = (found, SetForegroundWindow(found));
+            }
+
             if (stop?.IsCancellationRequested == true)
             {
                 Do(info, 9);
@@ -162,6 +169,8 @@ public sealed class WindowsHello : IHello
             await Task.Delay(Tick);
         }
     }
+
+    private static nint Dialog() => FindWindow(DialogClass, null) is var found && found != 0 && IsWindowVisible(found) ? found : 0;
 
     private sealed class Ref(nint handle) : IDisposable
     {
