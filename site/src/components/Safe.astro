@@ -1,0 +1,49 @@
+---
+import type { Strings } from '../i18n/strings';
+const { t } = Astro.props as { t: Strings };
+const s = t.safe;
+---
+
+<section class="safe" id="safe" data-safe data-closed={s.closed} data-until={s.until} data-lock={s.lock}>
+  <div class="safe-in">
+    <div class="safe-copy">
+      <h2>{s.title}</h2>
+      <p class="lead">{s.lead}</p>
+      <p>{s.compat[0]}<a class="link" href="https://cryptomator.org">{s.compat[1]}</a>{s.compat[2]}</p>
+      <p class="warn">{s.warn}</p>
+    </div>
+    <div class="safe-try">
+      <!-- Иконка сейфа из design/safe-icon/variant-1.svg, штурвал отдельной группой, чтобы крутился -->
+      <svg viewBox="0 0 256 256" aria-hidden="true">
+        <g fill="#FFC31A">
+          <rect x="44" y="216" width="44" height="32" rx="8" /><rect x="168" y="216" width="44" height="32" rx="8" />
+          <rect x="16" y="8" width="224" height="220" rx="36" />
+        </g>
+        <rect x="36" y="28" width="184" height="180" rx="18" fill="#242326" />
+        <g fill="#FFC31A"><rect x="36" y="58" width="14" height="34" /><rect x="36" y="144" width="14" height="34" /></g>
+        <g class="wheel">
+          <path fill="none" stroke="#FFC31A" stroke-width="15" d="M78.85 62.85 189.15 173.15M78.85 173.15 189.15 62.85" />
+          <g fill="#FFC31A">
+            <circle cx="190.57" cy="174.57" r="12" /><circle cx="77.43" cy="174.57" r="12" />
+            <circle cx="77.43" cy="61.43" r="12" /><circle cx="190.57" cy="61.43" r="12" />
+          </g>
+        </g>
+        <!-- Ступица стоит на месте, иначе скважина переворачивается -->
+        <g>
+          <circle cx="134" cy="118" r="60" fill="#FFC31A" /><circle cx="134" cy="118" r="45" fill="#242326" /><circle cx="134" cy="118" r="32" fill="#FFC31A" />
+          <path fill="#242326" transform="translate(134 109.94) scale(.62)" d="M-11 24 A27.5 27.5 0 1 1 11 24 L24.5 64 Q25.5 67 22 67 H-22 Q-25.5 67 -24.5 64 Z" />
+        </g>
+      </svg>
+      <div class="safe-ctl">
+        <p class="safe-state"><b>{s.name}</b> <span role="status" data-state>{s.closed}</span></p>
+        <fieldset>
+          <legend>{s.pick}</legend>
+          <div class="seg">
+            {s.times.map((x, i) => <label><input type="radio" name="safe" value={['15', '60', 'lock'][i]} autocomplete="off" /><span>{x}</span></label>)}
+          </div>
+        </fieldset>
+        <button type="button" class="btn btn-pane" data-close disabled>{s.close}</button>
+      </div>
+    </div>
+  </div>
+</section>

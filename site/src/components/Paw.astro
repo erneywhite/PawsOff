@@ -1,0 +1,22 @@
+---
+import { FINGERS, PALM } from '../lib/paw';
+
+interface Props {
+  class?: string;
+  /** Второй слой поверх тёмного контура: им лапа «наливается» жёлтым. */
+  pour?: boolean;
+}
+const { class: cls, pour } = Astro.props;
+const parts = [...FINGERS, [PALM, 0, 0] as const];
+---
+
+<svg class:list={['paw', cls]} viewBox="45 38 356 360" aria-hidden="true">
+  {
+    parts.map(([d, x, y], i) => (
+      <g transform={`translate(${x} ${y})`} class={i < 5 ? 'finger' : 'palm'} style={`--k:${i}`}>
+        <path fill-rule="evenodd" d={d} />
+        {pour && <path class="fill" fill-rule="evenodd" d={d} />}
+      </g>
+    ))
+  }
+</svg>

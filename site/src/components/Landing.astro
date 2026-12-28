@@ -1,0 +1,237 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import Paw from './Paw.astro';
+import Get from './Get.astro';
+import Safe from './Safe.astro';
+import { strings, type Lang } from '../i18n/strings';
+import { GITHUB, KOFI, RELEASED, REPO, SETUP, buildStats } from '../lib/release';
+import { DOWNLOADS_MIN, STARS_MIN } from '../lib/stats';
+import alertRu from '../../../assets/readme/alert-ru.png';
+import alertEn from '../../../assets/readme/alert-en.png';
+import journalRu from '../../../assets/readme/journal-ru.png';
+import journalEn from '../../../assets/readme/journal-en.png';
+
+const { lang } = Astro.props as { lang: Lang };
+const t = strings[lang];
+const [alert, journal] = lang === 'ru' ? [alertRu, journalRu] : [alertEn, journalEn];
+const stats = await buildStats();
+const nf = new Intl.NumberFormat(lang);
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'SoftwareApplication',
+      name: 'Pawsoff',
+      description: t.description,
+      applicationCategory: 'SecurityApplication',
+      operatingSystem: 'Windows 10 2004+, Windows 11 (x64)',
+      isAccessibleForFree: true,
+      inLanguage: ['en', 'ru'],
+      url: Astro.site && new URL(lang === 'ru' ? '/ru/' : '/', Astro.site).href,
+      author: { '@type': 'Person', name: 'Erney White' },
+      ...(RELEASED && {
+        license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+        downloadUrl: SETUP,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+      }),
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: t.faq.items.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })),
+    },
+  ],
+});
+---
+
+<Base t={t}>
+  <script type="application/ld+json" slot="head" set:html={jsonLd} />
+  <a class="skip" href="#main">{t.skip}</a>
+
+  <header class="top" id="top">
+    <a class="brand" data-home href={lang === 'ru' ? '/ru/' : '/'}><span class="logo"><Paw /></span>Pawsoff</a>
+    <nav class="links" aria-label="Pawsoff">
+      {t.nav.map(([href, label]) => <a href={href}>{label}</a>)}
+    </nav>
+    {RELEASED && (
+      <a class="gh" href={GITHUB}>
+        GitHub
+        <span data-stat="stars" hidden={(stats.stars ?? 0) < STARS_MIN} aria-label={t.stars}>{nf.format(stats.stars ?? 0)}</span>
+      </a>
+    )}
+    <a class="lang" href={t.lang.href} hreflang={t.lang.code} lang={t.lang.code} aria-label={t.lang.label}>{t.lang.short}</a>
+    <details class="menu" data-menu>
+      <summary>{t.menu}</summary>
+      <nav aria-label={t.menu}>
+        {t.nav.map(([href, label]) => <a href={href}>{label}</a>)}
+        {RELEASED && <a class="menu-gh" href={GITHUB}>GitHub</a>}
+      </nav>
+    </details>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>{t.hero.title}</h1>
+        <p class="lead">{t.hero.lead}</p>
+        <div class="cta">
+          <Get t={t} />
+          <a class="link" href="#catch">{t.hero.more}</a>
+        </div>
+        <p class="small">
+          {t.get.req}
+          {RELEASED && (
+            <span class="dl" data-stat="downloads" hidden={(stats.downloads ?? 0) < DOWNLOADS_MIN}>
+              {t.get.downloads}: <b>{nf.format(stats.downloads ?? 0)}</b>
+            </span>
+          )}
+        </p>
+      </div>
+      <Paw class="hero-paw" pour />
+    </section>
+
+    <section class="why"><div class="why-in">
+      <div>
+        <h2>{t.why.title}</h2>
+        {t.why.body.map((p) => <p class="lead">{p}</p>)}
+      </div>
+      <div class="folder">
+        <p>{t.why.who}</p>
+        <code class="path"><span>{t.why.path[0]}</span><wbr /><mark>{t.why.path[1]}</mark></code>
+        <dl>
+          <div><dt>{t.why.before[0]}</dt><dd>{t.why.before[1]}</dd></div>
+          <div class="with"><dt>{t.why.after[0]}</dt><dd>{t.why.after[1]}</dd></div>
+        </dl>
+      </div>
+    </div></section>
+
+    <!-- Без скрипта и без анимации сцена сразу стоит в конечном виде: 4 признака, программа заморожена. -->
+    <section class="catch" id="catch" data-catch data-step="4" data-done>
+      <div class="stage">
+        <div class="alarm"></div>
+        <div class="catch-in">
+          <div class="catch-copy">
+            <h2>{t.catch.title[0]} <span>{t.catch.title[1]}</span></h2>
+            <p class="count"><b><span data-n>4</span> {t.catch.of}</b> {t.catch.signsLabel}</p>
+            <ol>
+              {t.catch.signs.map((s, i) => <li style={`--i:${i}`} class={i < 4 ? 'on' : ''}>{s}{i === 4 && <small>{t.catch.unlit}</small>}</li>)}
+            </ol>
+            <p class="done">{t.catch.done}</p>
+          </div>
+          <Paw class="meter" />
+        </div>
+        <p class="note">{t.catch.note}</p>
+      </div>
+    </section>
+
+    <section class="decide wrap">
+      <Image class="alert-shot" src={alert} alt={t.decide.shot} widths={[640, 960, 1280]} sizes="(max-width: 900px) 92vw, 560px" loading="lazy" />
+      <div>
+        <h2>{t.decide.title}</h2>
+        <p class="lead">{t.decide.lead}</p>
+        <dl class="options">
+          {t.decide.options.map(([a, b]) => <div><dt>{a}</dt><dd>{b}</dd></div>)}
+        </dl>
+      </div>
+    </section>
+
+    <section class="refuse wrap">
+      <div>
+        <h3>{t.decide.toastTitle}</h3>
+        <p>{t.decide.toastBody}</p>
+      </div>
+      <div class="toast" data-toast>
+        <div class="peek"><Paw /></div>
+        <div class="toast-in">
+          <b>{t.decide.toast.title}</b>
+          <code>{t.decide.toast.exe}</code>
+          <span>{t.decide.toast.note}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="programs wrap" id="programs">
+      <h2>{t.programs.title}</h2>
+      <ul class="names">{t.programs.names.map((n) => <li>{n}</li>)}</ul>
+      <p class="lead">{t.programs.how}</p>
+      <dl class="notes">
+        {t.programs.notes.map(([a, b]) => <div><dt>{a}</dt><dd>{b}</dd></div>)}
+      </dl>
+    </section>
+
+    <Safe t={t} />
+
+    <section class="journal wrap">
+      <h2>{t.journal.title}</h2>
+      <div class="journal-shot" tabindex="0" role="group" aria-label={t.journal.title} data-lenis-prevent-horizontal>
+        <Image src={journal} alt={t.journal.shot} widths={[960, 1440, 1920]} sizes="(max-width: 760px) 720px, (max-width: 1440px) 90vw, 1312px" loading="lazy" />
+      </div>
+      <div class="facts">
+        {t.journal.facts.map(([a, b]) => <div><h3>{a}</h3><p>{b}</p></div>)}
+      </div>
+    </section>
+
+    <section class="limits wrap" id="limits">
+      <div class="limits-head">
+        <h2>{t.limits.title}</h2>
+        <p class="lead">{t.limits.lead}</p>
+      </div>
+      <div>
+        {t.limits.main.map(([a, b]) => <div class="limit"><h3>{a}</h3><p>{b}</p></div>)}
+        <details class="fold">
+          <summary>{t.limits.moreTitle}</summary>
+          <div class="fold-body"><ul>{t.limits.more.map((x) => <li>{x}</li>)}</ul></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="install wrap">
+      <div>
+        <h2>{t.install.title}</h2>
+        <ol class="steps">
+          {t.install.steps.map(([a, b], i) => (
+            <li>
+              <h3>{a}</h3>
+              <p>{b}</p>
+              {i === 1 && (
+                <div class="cmd">
+                  <code>{t.install.cmd}</code>
+                  <button type="button" data-copy={t.install.cmd} data-ok={t.install.copied} data-fail={t.install.copyFail}><span aria-live="polite">{t.install.copy}</span></button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div class="faq">
+        <h2>{t.faq.title}</h2>
+        {t.faq.items.map(([q, a]) => <details class="fold"><summary>{q}</summary><div class="fold-body"><p>{a}</p></div></details>)}
+      </div>
+    </section>
+
+    <section class="end">
+      <div class="end-in">
+        <h2>{RELEASED ? t.end.nowTitle : t.end.soonTitle}</h2>
+        <p class="lead">{RELEASED ? t.end.nowBody : t.end.soonBody}</p>
+        <div class="cta">
+          {RELEASED && <Get t={t} />}
+          <a class="btn btn-main" href={KOFI}>{t.end.coffee}</a>
+          {RELEASED && <a class="link" href={GITHUB}>{t.end.source}</a>}
+        </div>
+      </div>
+      <Paw class="end-paw" />
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>{t.foot.author} Erney White, 2026</p>
+    <p>{RELEASED ? <a href={`${GITHUB}/blob/main/LICENSE`}>{t.foot.license}</a> : t.foot.license}</p>
+    <p class="fsp">{t.foot.winfsp}</p>
+  </footer>
+
+  {RELEASED && <script type="application/json" id="stats" set:html={JSON.stringify({ repo: REPO, stats })} />}
+  <script>
+    import '../scripts/main.ts';
+  </script>
+</Base>
