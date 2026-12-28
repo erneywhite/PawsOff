@@ -71,11 +71,11 @@ When you put a program under guard, its data moves from your profile to `C:\Prog
 - A network sandbox that Chromium-based browsers can turn on does not work with WinFsp disk volumes yet, and site sign-ins may be lost. Pawsoff warns you when it sees this.
 - If the certificate of a program's publisher is revoked, Pawsoff learns about it only once Windows itself already knows.
 - It works best under an administrator account with User Account Control (UAC) on. Under an account without administrator rights, the PIN is typed into a window with ordinary rights, and another program can spy on it. If you confirm with your face or finger through Windows Hello, there is nothing to type. With UAC off, every program of an administrator already has full rights, so protection is weaker.
-- The PIN and the journal are shared by everyone who signs in to this computer.
+- The PIN, the journal and the quarantine are shared by everyone who signs in to this computer.
 
 ## Project status
 
-Install, update, uninstall and the safe have been tested in a Windows 10 22H2 virtual machine, program protection mostly on Windows 11. Signing in to a real account under guard has been checked for Telegram, Discord Phoenix and Steam, but not for browsers, the regular Discord client or OBS. Updates of guarded programs are mostly untested. Windows Hello has been tested with a Windows PIN, but not yet with a face or a fingerprint.
+Install, update, uninstall and the safe have been tested in a Windows 10 22H2 virtual machine, program protection mostly on Windows 11. Signing in to a real account under guard has been checked for Telegram, Discord Phoenix and Steam, but not for browsers, the other Discord clients or OBS. Updates of guarded programs are mostly untested. Windows Hello has been tested with a Windows PIN, but not yet with a face or a fingerprint.
 
 ## Emergency exit
 

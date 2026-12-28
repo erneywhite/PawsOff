@@ -68,10 +68,10 @@ const ru = {
   },
   programs: {
     title: 'Кого сторожу',
-    names: ['Telegram', 'Discord', 'Discord Phoenix', 'Chrome', 'Edge', 'Firefox', 'Brave', 'Opera', 'Vivaldi', 'Steam', 'OBS Studio'],
+    names: ['Telegram', 'Discord', 'Discord PTB', 'Discord Canary', 'Discord Phoenix', 'Chrome', 'Edge', 'Firefox', 'Brave', 'Opera', 'Vivaldi', 'Steam', 'OBS Studio'],
     notes: [
       ['Telegram', 'Вместе с лишними копиями данных, если найду их на дисках.'],
-      ['Discord', 'Защищён слабее остальных: его скрипты может подменить любая программа, и я этого не замечу.'],
+      ['Discord', 'Вместе с PTB и Canary. Защищены слабее остальных: их скрипты может подменить любая программа, и я этого не замечу.'],
       ['Discord Phoenix', 'Нужен дополнительный параметр запуска. Объясню, что поменяю, и спрошу согласие. В аккаунт придётся войти ещё раз.'],
       ['Steam', 'Охраняю и вход, и скрипты интерфейса: менять их может только сам Steam.'],
       ['OBS Studio', 'Новый плагин без подписи нужно подтвердить PIN.'],
@@ -117,7 +117,7 @@ const ru = {
       'Steam с включённой отладкой встроенного браузера под охраной не работает.',
       'Если сертификат издателя программы отозвали, я узнаю об этом только после самой Windows.',
       'Лучше всего работаю под учётной записью администратора с включённым контролем учётных записей (UAC). Без прав администратора PIN может подсмотреть другая программа, а при выключенном UAC защита слабее.',
-      'PIN и журнал общие для всех, кто входит в этот компьютер.',
+      'PIN, журнал и карантин общие для всех, кто входит в этот компьютер.',
     ],
   },
   install: {
@@ -135,7 +135,7 @@ const ru = {
   faq: {
     title: 'Вопросы',
     items: [
-      ['На чём тебя проверяли?', 'Установку, обновление, удаление и сейф в виртуальной машине с Windows 10 22H2, охрану программ в основном на Windows 11. Вход в настоящий аккаунт под охраной проверен для Telegram, Discord Phoenix и Steam, а для браузеров, обычного Discord и OBS нет. Обновления охраняемых программ по большей части не проверялись.'],
+      ['На чём тебя проверяли?', 'Установку, обновление, удаление и сейф в виртуальной машине с Windows 10 22H2, охрану программ в основном на Windows 11. Вход в настоящий аккаунт под охраной проверен для Telegram, Discord Phoenix и Steam, а для браузеров, остальных клиентов Discord и OBS нет. Обновления охраняемых программ по большей части не проверялись.'],
       ['Что делать, если PIN забыт?', 'Есть аварийная команда. Она спросит ключ восстановления, вернёт данные программ на прежние места и выключит охрану. Если потеряны и PIN, и ключ, обычным способом охрану не снять, а файлы сейфа после поломки Windows не вернуть.'],
       ['Попадут ли данные программ в бэкап?', 'В обычный бэкап папки пользователя не попадут, хотя он пройдёт без видимой ошибки: пока программа под охраной, её данные лежат в другом месте. Перед переездом на новый компьютер или переустановкой Windows сними охрану или удали меня, и папки вернутся. Папку с зашифрованными файлами сейфа можно копировать как есть.'],
       ['Как ты обновляешься?', 'Раз в день спрашиваю у GitHub, вышла ли новая версия. О тебе и компьютере при этом ничего не сообщаю, проверку можно выключить. Обновление ставится по кнопке, если сошлась подпись автора, и просит PIN.'],
@@ -227,10 +227,10 @@ const en: Strings = {
   },
   programs: {
     title: 'What I guard',
-    names: ['Telegram', 'Discord', 'Discord Phoenix', 'Chrome', 'Edge', 'Firefox', 'Brave', 'Opera', 'Vivaldi', 'Steam', 'OBS Studio'],
+    names: ['Telegram', 'Discord', 'Discord PTB', 'Discord Canary', 'Discord Phoenix', 'Chrome', 'Edge', 'Firefox', 'Brave', 'Opera', 'Vivaldi', 'Steam', 'OBS Studio'],
     notes: [
       ['Telegram', 'Including extra copies of its data, if I find them on your drives.'],
-      ['Discord', 'Protected less than the others: any program can swap its scripts, and I won’t notice.'],
+      ['Discord', 'PTB and Canary too. Protected less than the others: any program can swap their scripts, and I won’t notice.'],
       ['Discord Phoenix', 'Needs an extra start option. I explain the change and ask first. You will have to sign in once more.'],
       ['Steam', 'I guard both the login and the interface scripts: only Steam itself can change them.'],
       ['OBS Studio', 'A new unsigned plugin has to be confirmed with the PIN.'],
@@ -276,7 +276,7 @@ const en: Strings = {
       'Steam does not work under guard with debugging of its built-in browser turned on.',
       'If the certificate of a program’s publisher is revoked, I learn about it only after Windows does.',
       'I work best under an administrator account with User Account Control (UAC) on. Without administrator rights another program can spy on the PIN, and with UAC off protection is weaker.',
-      'The PIN and the journal are shared by everyone who signs in to this computer.',
+      'The PIN, the journal and the quarantine are shared by everyone who signs in to this computer.',
     ],
   },
   install: {
@@ -294,7 +294,7 @@ const en: Strings = {
   faq: {
     title: 'Questions',
     items: [
-      ['What have you been tested on?', 'Install, update, uninstall and the safe in a Windows 10 22H2 virtual machine, program protection mostly on Windows 11. Signing in to a real account under guard has been checked for Telegram, Discord Phoenix and Steam, but not for browsers, the regular Discord client or OBS. Updates of guarded programs are mostly untested.'],
+      ['What have you been tested on?', 'Install, update, uninstall and the safe in a Windows 10 22H2 virtual machine, program protection mostly on Windows 11. Signing in to a real account under guard has been checked for Telegram, Discord Phoenix and Steam, but not for browsers, the other Discord clients or OBS. Updates of guarded programs are mostly untested.'],
       ['What if I forget the PIN?', 'There is an emergency command. It asks for the recovery key, puts program data back where it was and turns protection off. If you lose both the PIN and the key, there is no ordinary way to turn protection off, and the files in the safe can’t be recovered after Windows breaks.'],
       ['Will my backup include the program data?', 'An ordinary backup of your user folder won’t, even though it finishes with no visible error: while a program is guarded, its data lives elsewhere. Before moving to a new computer or reinstalling Windows, take the programs off guard or uninstall me, and the folders go back. The folder with the safe’s encrypted files can be copied as it is.'],
       ['How do you update?', 'Once a day I ask GitHub whether a new version is out. That tells GitHub nothing about you or your computer, and you can turn it off. An update is installed when you press the button, if the author’s signature matches, and asks for the PIN.'],
