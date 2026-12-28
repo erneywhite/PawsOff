@@ -9,7 +9,7 @@ const { t } = Astro.props as { t: Strings };
 
 <a class="btn btn-main btn-fill" href={KOFI}>
   <span>{t.end.coffee}</span>
-  <span class="fill fill-kofi" aria-hidden="true">
+  <span class="btn-over fill-kofi" aria-hidden="true">
     <Image src={cup} alt="" width={35} height={28} densities={[1, 2, 3]} loading="eager" />
     {KOFI.replace('https://', '')}
   </span>

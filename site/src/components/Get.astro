@@ -9,6 +9,6 @@ const { t } = Astro.props as { t: Strings };
 {RELEASED ? (
   <a class="btn btn-main btn-fill" href={SETUP}>
     <span>{t.get.now}</span>
-    <span class="fill fill-file" aria-hidden="true">{SETUP.split('/').pop()}</span>
+    <span class="btn-over fill-file" aria-hidden="true">{SETUP.split('/').pop()}</span>
   </a>
 ) : <span class="btn btn-soon">{t.get.soon}</span>}

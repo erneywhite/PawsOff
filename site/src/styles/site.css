@@ -72,14 +72,14 @@ a.btn, button.btn { cursor: pointer; }
    Ширина кнопки считается по самой длинной из двух надписей, при наведении она не прыгает. */
 .btn-fill { display: inline-grid; align-items: stretch; justify-content: stretch; padding: 0; }
 .btn-fill > span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 28px; border-radius: inherit; }
-.fill { clip-path: inset(100% 0 0); transition: clip-path 0.36s var(--out); }
+.btn-over { clip-path: inset(100% 0 0); transition: clip-path 0.36s var(--out); }
 .fill-file { background: var(--mark); color: var(--ink); font: 400 16px/24px var(--mono); }
 .btn-fill > .fill-kofi { padding: 8px 18px; background: #794bc4; color: #fff; }
-.btn-fill:focus-visible .fill { clip-path: inset(0); }
+.btn-fill:focus-visible .btn-over { clip-path: inset(0); }
 @media (hover: hover) {
-  .btn-fill:hover .fill { clip-path: inset(0); }
+  .btn-fill:hover .btn-over { clip-path: inset(0); }
 }
-.btn-fill:active .fill { filter: brightness(0.92); }
+.btn-fill:active .btn-over { filter: brightness(0.92); }
 .now { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 15px; line-height: 26px; font-variant-numeric: tabular-nums; }
 .now a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; text-decoration-color: var(--muted); }
