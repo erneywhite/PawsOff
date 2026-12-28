@@ -397,7 +397,15 @@
                             </Grid>
                             <TextBlock Margin="16,0" FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Wiz_PinHint}" />
                             <v:PinMarkLine Margin="16,16,16,0" MaxWidth="608" HorizontalAlignment="Left" IsFirst="True" />
-                            <TextBlock Margin="16,4,16,16" Style="{StaticResource Text}" Foreground="{DynamicResource Look.Refused}" Text="{Binding Problem, Mode=OneWay}" AutomationProperties.LiveSetting="Assertive" />
+                            <TextBlock Margin="16,4,16,0" Style="{StaticResource Text}" Foreground="{DynamicResource Look.Refused}" Text="{Binding Problem, Mode=OneWay}" AutomationProperties.LiveSetting="Assertive" />
+                            <DockPanel Margin="16,8,16,16" MaxWidth="608" HorizontalAlignment="Left" Visibility="{Binding CanHello, Mode=OneWay, Converter={StaticResource Visible}}">
+                                <CheckBox x:Name="UseHello" DockPanel.Dock="Right" Margin="24,0,0,0" VerticalAlignment="Center" Style="{StaticResource Look.Switch}" IsChecked="{Binding UseHello}"
+                                          AutomationProperties.Name="Windows Hello" AutomationProperties.HelpText="{app:T Wiz_HelloNote}" />
+                                <StackPanel Width="528">
+                                    <TextBlock FontWeight="Medium" LineHeight="20" Text="Windows Hello" />
+                                    <TextBlock FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Wiz_HelloNote}" />
+                                </StackPanel>
+                            </DockPanel>
                         </StackPanel>
                     </ScrollViewer>
 
@@ -454,6 +462,9 @@
                                     <Border Background="{DynamicResource Look.Sheet}" Opacity="0.8" />
                                     <StackPanel>
                                         <ItemsControl x:Name="GuardRows" Style="{StaticResource Rows}" ItemsSource="{Binding Rows, Mode=OneWay}" />
+                                        <Border x:Name="HelloSaid" Style="{StaticResource Line}" Padding="16,8">
+                                            <TextBlock FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding HelloText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                                        </Border>
                                         <Border x:Name="Refused" Style="{StaticResource Line}" Padding="16,8">
                                             <TextBlock FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding RefusedText, Mode=OneWay}" />
                                         </Border>

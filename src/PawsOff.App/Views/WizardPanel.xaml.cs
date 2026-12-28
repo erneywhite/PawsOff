@@ -109,6 +109,7 @@ public partial class WizardPanel : UserControl
         Top.Visibility = Show(m.Step != WizardStep.Hello);
         FoundLine.Visibility = Show(m.Step == WizardStep.Found);
         LookingLine.Visibility = Show(m.Step == WizardStep.Search);
+        HelloSaid.Visibility = Show(m.HelloText.Length > 0);
         Refused.Visibility = Show(m.RefusedText.Length > 0);
         Undecided.Visibility = Show(m.UndecidedText.Length > 0);
         Stamp.Visibility = Show(m.HasStamp);

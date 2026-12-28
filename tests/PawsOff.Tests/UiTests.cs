@@ -744,7 +744,7 @@ public class WindowTests
                     return Task.FromResult(GuardActionResult.Ok);
                 },
                 (_, _) => Task.FromResult(new PinResult(PinOutcome.Ok)),
-                new Stubborn()), new Still()) { Pace = TimeSpan.Zero };
+                new Stubborn(), new Face()), new Still()) { Pace = TimeSpan.Zero };
             return (model, sweep);
         }
 
@@ -789,6 +789,8 @@ public class WindowTests
         _ = wizard.NextAsync();
         yield return ("4-copies", wizard);
         _ = wizard.NextAsync();
+        Wait(() => wizard.CanHello);
+        wizard.UseHello = true;
         _ = wizard.NextAsync("1234", "1234");
         yield return ("5-pin", wizard);
         _ = wizard.NextAsync("4826", "4826");
@@ -799,6 +801,7 @@ public class WindowTests
         yield return ("6-check", wizard);
         _ = wizard.NextAsync("key");
         Wait(() => wizard.HasStamp);
+        Wait(() => wizard.HelloText == Loc.T("Wiz_HelloOn"));
         yield return ("7-on", wizard);
 
         var ids = list.Programs.Where(p => p.CanChoose && !p.Copy).Select(p => p.Id).ToArray();
@@ -831,6 +834,12 @@ public class WindowTests
         _ = wizard.NextAsync("key");
         Wait(() => wizard.Step == WizardStep.Guard);
         yield return ("7-none", wizard);
+    }
+
+    private sealed class Face : PawsOff.App.Backend.IHelloClient
+    {
+        public Task<bool> CanHelloAsync() => Task.FromResult(true);
+        public Task<PinResult> TurnHelloOnAsync(string pin) => Task.FromResult(new PinResult(PinOutcome.Ok));
     }
 
     private sealed class Stubborn : PawsOff.App.Backend.IProgramRestart

@@ -1188,4 +1188,8 @@
   <data name="Restart_SayHidden" xml:space="preserve"><value>Закрою папку сам: для этого выключу программу и снова запущу её в фоне.</value></data>
   <data name="Restart_Say" xml:space="preserve"><value>Закрою папку сам: для этого выключу программу и запущу её снова. Несохранённое сначала сохрани.</value></data>
   <data name="Restart_Failed" xml:space="preserve"><value>Программа не вышла, папка пока открыта. Попробуй ещё раз или перезагрузи компьютер.</value></data>
+  <data name="Wiz_HelloNote" xml:space="preserve"><value>Подтверждать лицом, пальцем или PIN от Windows. Мой PIN останется запасным. Windows спросит в конце настройки, два раза подряд.</value></data>
+  <data name="Wiz_HelloAsk" xml:space="preserve"><value>Включаю Windows Hello: подтверди в окне Windows, оно появится два раза.</value></data>
+  <data name="Wiz_HelloOn" xml:space="preserve"><value>Windows Hello включён, PIN остался запасным.</value></data>
+  <data name="Wiz_HelloFailed" xml:space="preserve"><value>Windows Hello не включился. Включить его можно в настройках, а пока подтверждай PIN.</value></data>
 </root>

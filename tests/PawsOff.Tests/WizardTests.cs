@@ -12,7 +12,7 @@ public sealed class WizardTests
     private const string Pin = "4826", Key = "7K2M-9XQ4-C0TW-H8VN-3JRA-E5ZD-1BGS";
 
     /// <summary>Служба и компьютер понарошку.</summary>
-    private sealed class World : IProgramRestart
+    private sealed class World : IProgramRestart, PawsOff.App.Backend.IHelloClient
     {
         public WizardViewModel Wizard { get; }
         public List<string> Calls { get; } = [];
@@ -52,13 +52,23 @@ public sealed class WizardTests
                 Calls.Add($"skip {string.Join(",", ids)} {pin}");
                 return Task.FromResult(new PinResult(PinOutcome.Ok));
             },
-            this)) { Pace = TimeSpan.Zero, CloseTimeout = TimeSpan.FromMilliseconds(200) };
+            this, this)) { Pace = TimeSpan.Zero, CloseTimeout = TimeSpan.FromMilliseconds(200) };
 
         public static ProgramCard Card(string id, string place, ProtectionLevel level = ProtectionLevel.Must) =>
             new(id, id, ProgramKind.Telegram, level, true, false, "P", @"C:\x.exe", [place], null, ProgramChoice.Undecided, null);
 
         public void Tell(string id, ProtectionStatus status, string? problem = null) =>
             Wizard.UpdateProgram(new(id, id, ProgramKind.Telegram, status, "", null, problem));
+
+        public bool Hello { get; set; }
+        public PinOutcome HelloAnswer { get; set; } = PinOutcome.Ok;
+        public Task<bool> CanHelloAsync() => Task.FromResult(Hello);
+
+        public Task<PinResult> TurnHelloOnAsync(string pin)
+        {
+            Calls.Add("hello " + pin);
+            return Task.FromResult(new PinResult(HelloAnswer));
+        }
 
         public bool Knows(ProgramCard card) => true;
 
@@ -103,6 +113,25 @@ public sealed class WizardTests
         Assert.Equal("Не решено: epic", world.Wizard.UndecidedText);
         Assert.True(world.Wizard is { HasStamp: true, IsAllGuarded: true, IsAsking: false, StampTime.Length: > 0 });
         Assert.Null(world.Wizard.RecoveryKey);
+    }
+
+    [Theory]
+    [InlineData(true, true, PinOutcome.Ok, "Wiz_HelloOn")]
+    [InlineData(true, true, PinOutcome.HelloRefused, "Wiz_HelloFailed")]
+    [InlineData(true, false, PinOutcome.Ok, null)]
+    [InlineData(false, true, PinOutcome.Ok, null)]
+    public async Task Hello_is_turned_on_after_the_programs_are_guarded(bool can, bool use, PinOutcome answer, string? said)
+    {
+        var world = new World { Hello = can, HelloAnswer = answer };
+        await world.GoTo(WizardStep.Pin);
+        Assert.Equal(can, world.Wizard.CanHello);
+        world.Wizard.UseHello = use;
+        await world.GoTo(WizardStep.Guard);
+
+        Assert.Equal(said is null ? ["guard telegram"] : ["guard telegram", "hello " + Pin], world.Calls.Skip(1));
+        Assert.Equal(said is null ? "" : App.Loc.T(said), world.Wizard.HelloText);
+        // Отказ от Hello охране не мешает.
+        Assert.True(world.Wizard.IsAllGuarded);
     }
 
     [Fact]

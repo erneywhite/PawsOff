@@ -383,7 +383,8 @@ public partial class App : Application
             client.ConfirmRecoveryKeyAsync,
             GuardAsync,
             client.SkipProgramsAsync,
-            client as IProgramRestart ?? new ProgramRestart()));
+            client as IProgramRestart ?? new ProgramRestart(),
+            client.Safe));
         _wizard.Closed += () =>
         {
             _wizardShown = false;

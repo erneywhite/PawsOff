@@ -114,7 +114,8 @@ public sealed record WizardActions(
     Func<string, Task<PinResult>> ConfirmKeyAsync,
     Func<string, Task<GuardActionResult>> GuardAsync,
     Func<IReadOnlyList<string>, string, Task<PinResult>> SkipAsync,
-    IProgramRestart Restart);
+    IProgramRestart Restart,
+    IHelloClient? Hello = null);
 
 /// <summary>Мастер первого запуска: что нашёл, что выбрали, PIN, ключ и включение охраны. Про окно ничего не знает.</summary>
 public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = null) : ViewModelBase
@@ -319,6 +320,12 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
     public string? RecoveryKey { get; private set; }
     public string KeyLines => RecoveryKey?.Split('-') is { Length: 7 } groups ? string.Join(" ", groups[..4]) + "\n" + string.Join(" ", groups[4..]) : "";
 
+    /// <summary>Hello настроен в самой Windows: есть что предложить.</summary>
+    public bool CanHello { get; private set; }
+    /// <summary>Выбор на шаге PIN. Включаем в самом конце: до проверки ключа PIN ещё не действует.</summary>
+    public bool UseHello { get; set; }
+    public string HelloText { get; private set; } = "";
+
     // ---- Охрана ----
 
     public IReadOnlyList<OpRow> Rows { get; private set; } = [];
@@ -513,6 +520,31 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
         (Problem, Told) = ("", "");
         Raise();
         Moved?.Invoke(forward);
+        if (step == WizardStep.Pin)
+            _ = LookHelloAsync();
+    }
+
+    /// <summary>Не появился ли Hello в параметрах Windows.</summary>
+    public async Task LookHelloAsync()
+    {
+        if (Step != WizardStep.Pin || actions.Hello is not { } hello)
+            return;
+        CanHello = await hello.CanHelloAsync();
+        Raise();
+    }
+
+    private async Task TurnHelloOnAsync(string pin)
+    {
+        if (!CanHello || !UseHello || actions.Hello is not { } hello)
+            return;
+        void Tell(string key)
+        {
+            HelloText = Loc.T(key);
+            Raise();
+        }
+
+        Tell("Wiz_HelloAsk");
+        Tell((await hello.TurnHelloOnAsync(pin)).Outcome == PinOutcome.Ok ? "Wiz_HelloOn" : "Wiz_HelloFailed");
     }
 
     private async Task SearchAsync()
@@ -630,6 +662,7 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
         var fresh = skip.Where(c => c.Choice != ProgramChoice.Skip).Select(c => c.Id).ToArray();
         if (fresh.Length > 0)
             _skipFailed = (await actions.SkipAsync(fresh, _pin)).Outcome != PinOutcome.Ok;
+        var pin = _pin;
         _pin = "";
         if (_skipFailed)
         {
@@ -652,6 +685,9 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
             Stamp();
             Raise();
         }
+
+        // Сначала охрана: окно Windows может ждать человека долго.
+        await TurnHelloOnAsync(pin);
     }
 
     private static Task Pause(TimeSpan time) => time > TimeSpan.Zero ? Task.Delay(time) : Task.CompletedTask;
