@@ -27,17 +27,21 @@ npm run build           # результат в site/dist
 
 Содержимое `site/dist` (не саму папку) кладут в корень сайта, хватает nginx. Имена файлов в `_astro/`
 содержат хеш, их можно кешировать надолго. Страницы и счётчики браузер должен каждый раз сверять
-с сервером, иначе после обновления старая страница попросит уже удалённые стили:
+с сервером, иначе после обновления старая страница попросит уже удалённые стили. HSTS повторён в каждом
+блоке: nginx не передаёт заголовки сервера туда, где есть свой `add_header`.
 
 ```nginx
 location ^~ /_astro/ {
     add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header Strict-Transport-Security "max-age=31536000";
 }
 location ~ \.html$ {
     add_header Cache-Control "no-cache";
+    add_header Strict-Transport-Security "max-age=31536000";
 }
 location = /stats.json {
     add_header Cache-Control "no-cache";
+    add_header Strict-Transport-Security "max-age=31536000";
 }
 ```
 
