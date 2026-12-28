@@ -80,7 +80,7 @@ const ru = {
   },
   safe: {
     title: 'Сейф для твоих файлов',
-    lead: 'Одна зашифрованная папка. Открывается по PIN на выбранное время и видна в Проводнике, а в меню файла есть пункт «Убрать в сейф».',
+    lead: 'Одна зашифрованная папка. Открывается по PIN или через Windows Hello на выбранное время и видна в Проводнике, а в меню файла есть пункт «Убрать в сейф».',
     pick: 'На сколько открыть',
     times: ['15 мин', '1 час', 'До блокировки'],
     closed: 'закрыт',
@@ -96,7 +96,7 @@ const ru = {
     shot: 'Журнал Pawsoff: три отказа и подробности одного из них. События выдуманы.',
     facts: [
       ['Приманки', 'Расставляю поддельные папки программ, которых у тебя нет. Обычным программам читать в них нечего. Программу без подписи или скрипт, которые прочитали там файл, замораживаю. Самодельный бэкап, который обходит AppData целиком, тоже замёрзнет, поэтому исключи в нём эти папки.'],
-      ['PIN', 'Спрашиваю его, когда кто-то хочет выключить охрану или снять с неё программу. Попытки завершить меня силой тоже попадают в журнал.'],
+      ['PIN или Windows Hello', 'Спрашиваю PIN, когда кто-то хочет выключить охрану или снять с неё программу. Если включить Windows Hello, хватит лица, пальца или PIN от Windows, а мой PIN останется запасным. Попытки завершить меня силой тоже попадают в журнал.'],
     ],
   },
   limits: {
@@ -124,7 +124,7 @@ const ru = {
     steps: [
       ['Запусти PawsoffSetup.exe', 'Нужны права администратора. Платного сертификата у установщика нет, поэтому SmartScreen может показать предупреждение.'],
       ['Сверь файл, если хочешь', 'SHA-256 записан в файле release.txt рядом с установщиком. Свой посчитает эта команда в PowerShell:'],
-      ['Пройди настройку', 'Помогу выбрать программы, задать PIN и сохранить ключ восстановления. Храни его не на этом компьютере.'],
+      ['Пройди настройку', 'Помогу выбрать программы, задать PIN, включить Windows Hello и сохранить ключ восстановления. Храни его не на этом компьютере.'],
     ],
     cmd: 'Get-FileHash .\\PawsoffSetup.exe',
     copy: 'Скопировать',
@@ -146,7 +146,7 @@ const ru = {
     soonTitle: 'Скоро для Windows',
     soonBody: 'Я почти готов, впереди первый выпуск. Перед ним откроется код под лицензией GPLv3.',
     nowTitle: 'Поставь сторожа',
-    nowBody: 'Бесплатно, код открыт под лицензией GPLv3. Это первый выпуск, проверяли его в основном в виртуальных машинах.',
+    nowBody: 'Бесплатно, код открыт под лицензией GPLv3. Это ранняя версия, проверяли её в основном в виртуальных машинах.',
     coffee: 'Угостить автора кофе',
     source: 'Код на GitHub',
   },
@@ -238,7 +238,7 @@ const en: Strings = {
   },
   safe: {
     title: 'A safe for your files',
-    lead: 'One encrypted folder. It opens with the PIN for as long as you choose and shows up in Explorer, and the file menu has a “Move to the safe” item.',
+    lead: 'One encrypted folder. It opens with the PIN or Windows Hello for as long as you choose and shows up in Explorer, and the file menu has a “Move to the safe” item.',
     pick: 'Keep it open for',
     times: ['15 min', '1 hour', 'Until screen lock'],
     closed: 'locked',
@@ -254,7 +254,7 @@ const en: Strings = {
     shot: 'Pawsoff journal: three denials and the details of one of them. The events are made up.',
     facts: [
       ['Decoys', 'I set up fake folders of programs you don’t have. Ordinary programs have nothing to read there. An unsigned program or a script that reads a file in one gets frozen. So does a home-made backup that walks through all of AppData, so exclude these folders in it.'],
-      ['PIN', 'I ask for it when someone wants to turn protection off or take a program off guard. Attempts to kill me are logged too.'],
+      ['PIN or Windows Hello', 'I ask for the PIN when someone wants to turn protection off or take a program off guard. With Windows Hello on, your face, finger or Windows PIN is enough, and my PIN stays as a backup. Attempts to kill me are logged too.'],
     ],
   },
   limits: {
@@ -282,7 +282,7 @@ const en: Strings = {
     steps: [
       ['Run PawsoffSetup.exe', 'You need administrator rights. The installer has no paid certificate, so SmartScreen may show a warning.'],
       ['Check the file if you like', 'Its SHA-256 is in the release.txt file next to the installer. This PowerShell command shows yours:'],
-      ['Go through the setup', 'I help you pick the programs, set a PIN and save the recovery key. Keep the key somewhere other than this computer.'],
+      ['Go through the setup', 'I help you pick the programs, set a PIN, turn on Windows Hello and save the recovery key. Keep the key somewhere other than this computer.'],
     ],
     cmd: 'Get-FileHash .\\PawsoffSetup.exe',
     copy: 'Copy',
@@ -304,7 +304,7 @@ const en: Strings = {
     soonTitle: 'Coming soon for Windows',
     soonBody: 'I’m almost ready, the first release is next. The code will be opened under GPLv3 before it.',
     nowTitle: 'Put a guard on it',
-    nowBody: 'Free, with the code open under GPLv3. This is the first release, tested mostly in virtual machines.',
+    nowBody: 'Free, with the code open under GPLv3. This is an early version, tested mostly in virtual machines.',
     coffee: 'Buy the author a coffee',
     source: 'Code on GitHub',
   },

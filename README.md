@@ -10,7 +10,7 @@
 
 Pawsoff is a free utility for Windows 10 and 11 that guards the files people use to get into your accounts: Telegram and Discord sessions, browser profiles, OBS settings, the Steam login. When another program reaches into one of these folders, it is refused. If it looks suspicious, it is also frozen, and you get an alert and decide what happens to it.
 
-> This is the first release, and it has been tested mostly in virtual machines. You need Windows 11, or Windows 10 version 2004 or later, x64.
+> This is an early version, and it has been tested mostly in virtual machines. You need Windows 11, or Windows 10 version 2004 or later, x64.
 
 <p align="center">
   <img src="assets/readme/alert-en.png" width="620" alt="Alert: an unsigned program from Downloads went for Discord and was frozen">
@@ -27,7 +27,7 @@ Some malware steals no passwords at all. It copies the folder where a messenger 
 - Keeps your own files in a safe: an encrypted folder that opens with the PIN for as long as you choose. The format is compatible with [Cryptomator](https://cryptomator.org).
 - Sets up [decoys](docs/guide.md#decoys): fake folders of programs you don't have. An unsigned program that reaches into one is frozen.
 - Keeps a journal of denials, and of attempts to stop or switch off the guard itself.
-- Asks for a PIN before protection is turned off or a program is taken off guard. If you forget the PIN, there is a recovery key and an emergency command.
+- Asks for a PIN before protection is turned off or a program is taken off guard. You can confirm with [Windows Hello](docs/guide.md#pin-and-windows-hello) instead: your face, finger or Windows PIN. If you forget the PIN, there is a recovery key and an emergency command.
 
 <p align="center">
   <img src="assets/readme/journal-en.png" width="820" alt="Journal: denials and the details of one of them">
@@ -60,7 +60,7 @@ Get-FileHash .\PawsoffSetup.exe
 
 Pawsoff is installed to `C:\Program Files\PawsOff`. You can't pick another folder: nobody can drop a file into this one without administrator rights. The [WinFsp](https://github.com/winfsp/winfsp) driver is installed along with it and has its own entry in the Windows list of programs. Don't uninstall it while Pawsoff is installed, or the guarded folders won't open.
 
-After installing, a setup wizard helps you pick the programs, set a PIN and save the recovery key.
+After installing, a setup wizard helps you pick the programs, set a PIN, turn on Windows Hello and save the recovery key.
 
 To see the windows without installing, use the [demo mode](docs/build.md#demo-mode), which runs on made-up data.
 
