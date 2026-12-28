@@ -9,9 +9,6 @@ $msi = "$PSScriptRoot\dist\winfsp\winfsp-2.2.26323.msi"
 $hash = '36CE01F9EEDBBE6842B7FB4BEDC79D7D4F71983E8ACEB6877B46A07B331C7E19'
 $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
 
-if (-not $Releases -and (Select-String -Path src\PawsOff.Core\Updates\Release.cs -Pattern '// TEST' -Quiet)) {
-    throw 'Ключ подписи тестовый: выпускать такую сборку нельзя. Вставь свой открытый ключ в src\PawsOff.Core\Updates\Release.cs или собери проверочную с -Releases'
-}
 if (-not (Test-Path $msi) -or (Get-FileHash $msi -Algorithm SHA256).Hash -ne $hash) {
     throw "Положи в dist\winfsp файл winfsp-2.2.26323.msi с https://github.com/winfsp/winfsp/releases/tag/v2.2"
 }
@@ -27,6 +24,11 @@ foreach ($part in @(@('Service', $files), @('Guard', "$files\Guard"), @('App', $
 }
 $expected = if ($Releases) { $Releases } else { 'https://github.com/erneywhite/PawsOff/releases/' }
 if (-not [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes("$files\PawsOff.App.dll")).Contains($expected)) { throw 'В программу не попал адрес выпусков' }
+# Тестовому ключу верит только проверочная сборка (TEST_RELEASES).
+$test = 'AAAAB3NzaC1yc2EAAAADAQABAAACAQDS87cpD0I49WU7'
+foreach ($dll in Get-ChildItem $files -Recurse -Filter PawsOff.Core.dll) {
+    if ([Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($dll)).Contains([Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes($test))) -ne [bool]$Releases) { throw "Тестовый ключ подписи: в $($dll.FullName) не то, что должно быть" }
+}
 New-Item -ItemType Directory "$files\WinFsp" | Out-Null
 Copy-Item $msi "$files\WinFsp"
 Copy-Item LICENSE $files
@@ -37,4 +39,3 @@ $setup = Get-Item "$out\PawsoffSetup.exe"
 $sum = (Get-FileHash $setup -Algorithm SHA256).Hash
 [IO.File]::WriteAllText("$out\release.txt", "pawsoff 1`nversion $version`ndate $(Get-Date -Format 'yyyy-MM-dd')`nsize $($setup.Length)`nsha256 $sum`n")
 $sum
-if (Select-String -Path src\PawsOff.Core\Updates\Release.cs -Pattern '// TEST' -Quiet) { Write-Warning 'Ключ подписи тестовый: выпускать такую сборку нельзя' }

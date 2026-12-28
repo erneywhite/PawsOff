@@ -50,6 +50,16 @@ public sealed class ReleaseTests : IDisposable
     }
 
     [Fact]
+    public void Program_trusts_two_strong_keys_and_not_the_test_one()
+    {
+        Assert.Equal(2, Release.Keys.Distinct().Count());
+        // 4096 бит: 535 байт вместе с заголовком.
+        Assert.All(Release.Keys, k => Assert.Equal(535, Convert.FromBase64String(k).Length));
+        Assert.DoesNotContain(TestKey, Release.Keys);
+        Assert.Null(Release.Open(Encoding.UTF8.GetBytes(Real), RealSignature));
+    }
+
+    [Fact]
     public void Only_our_key_for_this_very_purpose_counts()
     {
         Assert.NotNull(Open(Real, Sign(Real)));

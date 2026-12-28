@@ -14,12 +14,17 @@ public sealed record Release(Version Version, DateOnly Date, long Size, string S
     public const string FileName = "release.txt", SignatureName = FileName + ".sig", SetupName = "PawsoffSetup.exe";
 
     /// <summary>
-    /// Открытые ключи автора: рабочий и запасной.
-    /// shortcut: ключ тестовый, до первого выпуска заменить настоящими. build-setup.ps1 об этом напоминает.
+    /// Открытые ключи автора: рабочий и запасной. Убрать отсюда ключ можно только выпуском,
+    /// подписанным вторым.
     /// </summary>
     public static readonly IReadOnlyList<string> Keys =
     [
-        "AAAAB3NzaC1yc2EAAAADAQABAAACAQDS87cpD0I49WU7mPwt3gNlJuoSP5yMGXYQ9AGTnIBZZuNLi6zn7uvFZWp2Xj0G0DQ2b3JjDKadnTuhy2KYc1AH2/9rn49uPkMIWc65Kw3Jc4+HDEOCP/4ivNNDxsLpBMYCNTulSfb/ldOzO6YfxByY3Q7SxiAscR3DVpWNYMF4rmF4AnIbPGmi3v52pOuacgjAuR50ucevkqEva1IIOQHCqgGKTOznqI1yGu1x9vLyQcwEm7IO0SmX2ySoEmYZ0H03eQRbSp86i120rs9fFJ0mdGfgqyuUkJebGx5H5b5BLN2Adgv4RkjtEhfTv92ayxSz+Gq16TeGoKluoXQOL9CRQSsanzIWTBJeN7ABoXBRtYKJ2MlUCw4cjIjstnAbI4HwFWyKnho81hP82zsjk9PcxxLV4VDENzUIVUpC/FBcRth+kwZvjh3S110mBu/MGV6y8ge7chP6O1vV4MCJRKwICm286BaPNwFhjLT5HMVE0v6rWvWD1NX/PZX2BN5l3L0f3Lfw/dq7pj5DJB616XvyWRoURHRn5pCtrdxiu+ubXQU2f3cf8XAsHnuKQvrcD/5cDXt2YmTEEk7PaQrtR5HGjeflamzsPvNGTxGKW4qMPTyWTiUhNGOEsvrN+b2PFuq0IYoo3GZ/TX2D34Z8bYsDtMRuPYjo8P0wRhAIJURmUw==", // TEST
+        "AAAAB3NzaC1yc2EAAAADAQABAAACAQCfLkLLvNRSv+3nzwNSpz8xyXDvVE76qOahdmqOUwR3f1nxunIq/EZLzWvH/5apvFl8eCbNO5umfSnwRZm+TkTafHUES2jWu49n172jtN/nLmgWuvAuPxANk8ETHxFC/k4WI3iwcvGuzNHwUqNH4FMBFrNYZMqUujxm+naqrbhmQ6WScY3H/WIjqRIBvqxM7W13j5u89WakXyEqa+jMA+iP4kSOsbvyfUGXVBUXvb/TMYwQDZfrK82DzexYdT9f4y2Su0JmIoD0zeAR1GU4cV+D95D8gZk+pF5GekUo1qyMNUejrgHiKcT5+4+olQ84wQ8YsmP11w5XZKWtv8fT7zBVRf+In5VVRpICe7bcBbzgL30/Me4k4MkshluSjpvB3NtPBRwFMTOZjDjwaQM0gOHBS32ChhA8o8mL6zZYeVicMc+8VcpHN4hD2fhBYCamH4y40ZtsocJIgz7OADAIbHe4MqybDNdyDdbKd/QisXNKChvOWac9YrvffjqlkNVy4jpgJqHmSCLBOut9EgsDTQCH5PzGGp0KKT/s8IM4Zj+hSrzvbXIbnJD3Wes4fpgJxgvTMy5bkrE/A9qSG7kyUx2K0j3cqCpyjl5V2CocOE876SRyfdik8ZiD3QW5n+GphpYHHNamA5ywwLthy6CEdRTCIt11IJ0GvWj92Jdoq0UngQ==",
+        "AAAAB3NzaC1yc2EAAAADAQABAAACAQDhETG1LzbtRJdkzeuGEPb97qTiD5MAfvoj1xhlc/pVBnyhr+24cpHPC6eOzFOyJevNk1KcNxvt+IGDsxAYl2OYr8DK/tY3AqRSkNBNgfboThj6X3csAYu050v4tTTxAbhK/jdjAO32suXUxYV2r8BALIo+3D2U8bY35Vj74oejhnT1mO66d3lHDIHOX0rtzHuQOEYtf1uaczmFKm/v5x44NnICnAVkm4o4VUbmQPa/1FpnaTiRXpqM5aw5+gFSqMxr0aACxYJqfSgNoBxRZa8VSOhS7SC51btrbCD36rR4joBs15ztO+t4Y+u2k3WxVMukY+RNO9mwTcPFs4SZeCM95tNASs9va82NHF/2BXeDrPQJzi4yWNl+yKSd5Om46JUyN7not/ikp9VZ0gUunvbBZgHXABvjQ1p1gD4geWcQ3IPkzPueSOgZslAusQsbF5z4svUv0oTU9ErvTS+bRuVTqpDrp591AOjKdDlMW7kCXORcRw61ilGQknUQEU6F+S4TbHH3ZYNaHcFCiFzapjcrmL9WSfqfcZs8a+BJk5vUWX+LWJYcDRW76VzKSndg8SWPTkxe18wjndyUlzNkuStCvqxr0n+U/7LasmkB1zJIUG3Jdqjjnx6l9hCmhx1lnXtmjQXOfYCx/Gb8lkpW/RmnbT7bdlxXrOBubrTqWLIR5w==",
+#if TEST_RELEASES
+        // Проверочная сборка со своим сервером выпусков: подписывать её настоящим ключом незачем.
+        "AAAAB3NzaC1yc2EAAAADAQABAAACAQDS87cpD0I49WU7mPwt3gNlJuoSP5yMGXYQ9AGTnIBZZuNLi6zn7uvFZWp2Xj0G0DQ2b3JjDKadnTuhy2KYc1AH2/9rn49uPkMIWc65Kw3Jc4+HDEOCP/4ivNNDxsLpBMYCNTulSfb/ldOzO6YfxByY3Q7SxiAscR3DVpWNYMF4rmF4AnIbPGmi3v52pOuacgjAuR50ucevkqEva1IIOQHCqgGKTOznqI1yGu1x9vLyQcwEm7IO0SmX2ySoEmYZ0H03eQRbSp86i120rs9fFJ0mdGfgqyuUkJebGx5H5b5BLN2Adgv4RkjtEhfTv92ayxSz+Gq16TeGoKluoXQOL9CRQSsanzIWTBJeN7ABoXBRtYKJ2MlUCw4cjIjstnAbI4HwFWyKnho81hP82zsjk9PcxxLV4VDENzUIVUpC/FBcRth+kwZvjh3S110mBu/MGV6y8ge7chP6O1vV4MCJRKwICm286BaPNwFhjLT5HMVE0v6rWvWD1NX/PZX2BN5l3L0f3Lfw/dq7pj5DJB616XvyWRoURHRn5pCtrdxiu+ubXQU2f3cf8XAsHnuKQvrcD/5cDXt2YmTEEk7PaQrtR5HGjeflamzsPvNGTxGKW4qMPTyWTiUhNGOEsvrN+b2PFuq0IYoo3GZ/TX2D34Z8bYsDtMRuPYjo8P0wRhAIJURmUw==",
+#endif
     ];
 
     /// <returns>null, если подпись не наша или в файле не то.</returns>
