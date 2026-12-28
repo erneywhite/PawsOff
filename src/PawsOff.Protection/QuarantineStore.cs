@@ -10,27 +10,38 @@ using PawsOff.Core;
 namespace PawsOff.Protection;
 
 /// <summary>Папка карантина, доступная только SYSTEM: на каждый файл id.bin с содержимым и id.json со сведениями.</summary>
-internal sealed class QuarantineStore(string folder, Action<string>? log = null, Func<SafeOwner, SafeAccessTokenHandle?>? token = null) : IQuarantine
+internal sealed class QuarantineStore(string folder, Action<string>? log = null, Func<SafeOwner, SafeAccessTokenHandle?>? token = null,
+    Func<string, bool>? exists = null) : IQuarantine
 {
     // Больше окну не показываем: список идёт одним сообщением.
     private const int MostFiles = 300, MostNames = 100;
     private const int FileExists = 80, AlreadyExists = 183, Virus = 225, VirusDeleted = 226;
 
     /// <summary>Вид записи на диске. Файлы 0.1.0 и 0.2.0 без <paramref name="Calm"/>, читать их надо тоже.</summary>
-    private sealed record Entry(string ImagePath, string Sha256, DateTimeOffset Time, long Size, bool Calm = false);
+    /// <param name="Owner">
+    /// SID того, у кого работала программа. null у записей прошлых версий и у программ, запущенных не человеком: они общие.
+    /// </param>
+    private sealed record Entry(string ImagePath, string Sha256, DateTimeOffset Time, long Size, bool Calm = false, string? Owner = null);
+
+    private sealed record Kept(QuarantinedFile File, string? Owner);
 
     private readonly Lock _gate = new();
-    private volatile IReadOnlyList<QuarantinedFile>? _files;
+    private volatile IReadOnlyList<Kept>? _files;
 
     public event Action? Changed;
 
-    public IReadOnlyList<QuarantinedFile> Files => _files ?? Load();
+    public IReadOnlyList<QuarantinedFile> FilesOf(string? sid) =>
+        [.. (_files ?? Load()).Where(f => IsFor(f.Owner, sid)).Take(MostFiles).Select(f => f.File)];
+
+    // Файлы удалённой учётной записи показываем всем: иначе они остались бы на диске навсегда.
+    private bool IsFor(string? owner, string? sid) => owner is null || owner == sid || !(exists ?? Processes.HasProfile)(owner);
 
     private string Body(string id) => Path.Combine(folder, id + ".bin");
     private string Card(string id) => Path.Combine(folder, id + ".json");
 
     /// <summary>Скопировать содержимое. Сам файл убирает <see cref="Quarantine.Take"/>.</summary>
-    public void Put(Stream source, string path)
+    /// <param name="owner">Чей файл: SID или null, если ничей.</param>
+    public void Put(Stream source, string path, string? owner)
     {
         var id = Guid.NewGuid().ToString("N");
         source.Position = 0;
@@ -48,10 +59,10 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
             var hash = Convert.ToHexString(SHA256.HashData(source));
             lock (_gate)
             {
-                Write(id, new(path, hash, DateTimeOffset.Now, source.Length));
+                Write(id, new(path, hash, DateTimeOffset.Now, source.Length, Owner: owner));
                 // Просили не замораживать, а он снова в карантине: человек передумал.
-                foreach (var old in Load().Where(f => f.Returned && f.Sha256 == hash))
-                    Erase(old.Id);
+                foreach (var old in Load().Where(f => f.File.Returned && f.File.Sha256 == hash && (f.Owner is null || f.Owner == owner)))
+                    Erase(old.File.Id);
             }
         }
         catch
@@ -143,9 +154,9 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
         }
     }
 
-    private IReadOnlyList<QuarantinedFile> Load()
+    private IReadOnlyList<Kept> Load()
     {
-        var files = new List<QuarantinedFile>();
+        var files = new List<Kept>();
         try
         {
             foreach (var card in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json") : [])
@@ -153,7 +164,7 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
                 var id = Path.GetFileNameWithoutExtension(card);
                 // Нет ни содержимого, ни просьбы: осталось от оборванного удаления.
                 if (Read(id) is { } entry && (File.Exists(Body(id)) || entry.Calm))
-                    files.Add(new(id, entry.ImagePath, entry.Sha256, entry.Time, entry.Size, entry.Calm || !File.Exists(Body(id))));
+                    files.Add(new(new(id, entry.ImagePath, entry.Sha256, entry.Time, entry.Size, entry.Calm || !File.Exists(Body(id))), entry.Owner));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -161,7 +172,7 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
             log?.Invoke("карантин не читается: " + ex.Message);
         }
 
-        return _files = [.. files.OrderByDescending(f => f.Time).Take(MostFiles)];
+        return _files = [.. files.OrderByDescending(f => f.File.Time)];
     }
 
     private void Refresh()
@@ -174,10 +185,15 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
     /// Просил ли человек не замораживать программу с таким содержимым. Обманывать нас тут почти незачем:
     /// к файлам под охраной она всё равно не попадёт, только продолжит работать.
     /// </summary>
-    public bool IsCalm(string path, SafeProcessHandle? process)
+    public bool IsCalm(string path, int pid, SafeProcessHandle? process)
     {
-        var calm = Files.Where(f => f.Returned).ToArray();
-        if (calm.Length == 0 || process is null)
+        var wishes = (_files ?? Load()).Where(f => f.File.Returned).ToArray();
+        if (wishes.Length == 0 || process is null)
+            return false;
+        // Просьба одного человека не касается остальных.
+        var person = Processes.PersonOf(pid, process);
+        var calm = wishes.Where(f => f.Owner is null || f.Owner == person).Select(f => f.File).ToArray();
+        if (calm.Length == 0)
             return false;
         using var file = Native.CreateFile(path, Native.GenericRead | Native.Execute | Native.Synchronize,
             Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
@@ -204,7 +220,7 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
 
     private QuarantineOutcome Give(SafeOwner owner, string id, string? place, bool calm)
     {
-        if (Read(id) is not { Calm: false } entry || !File.Exists(Body(id)))
+        if (Read(id) is not { Calm: false } entry || !IsFor(entry.Owner, owner.Sid) || !File.Exists(Body(id)))
             return new(QuarantineProblem.Gone);
         place ??= Path.GetDirectoryName(entry.ImagePath);
         var name = Path.GetFileName(entry.ImagePath);
@@ -228,7 +244,9 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
             }
 
             log?.Invoke($"из карантина вернулся {path}{(calm ? ", больше не замораживаю" : "")}");
-            return new(null, path, Forgot: !TidyUp(id, calm ? entry with { ImagePath = path, Calm = true } : null));
+            // Файл мог остаться от удалённой учётной записи: просьба теперь того, кто его вернул.
+            var wish = entry with { ImagePath = path, Calm = true, Owner = entry.Owner is null ? null : owner.Sid };
+            return new(null, path, Forgot: !TidyUp(id, calm ? wish : null));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -331,11 +349,11 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
         return null;
     }
 
-    public QuarantineOutcome Delete(string id)
+    public QuarantineOutcome Delete(string? sid, string id)
     {
         lock (_gate)
         {
-            if (Read(id) is not { } entry)
+            if (Read(id) is not { } entry || !IsFor(entry.Owner, sid))
                 return new(QuarantineProblem.Gone);
             try
             {

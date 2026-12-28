@@ -40,6 +40,39 @@ internal static class Processes
             return identity.User?.Value;
     }
 
+    /// <summary>
+    /// У кого работает программа: чей это сеанс. От чьего она имени, говорит меньше: запущенная с правами другого
+    /// администратора всё равно пришла к тому, кто сидит за экраном.
+    /// </summary>
+    /// <param name="process">Держит номер занятым, поэтому <paramref name="pid"/> не достанется другому.</param>
+    /// <returns>SID; null, если её запустил не человек.</returns>
+    public static string? PersonOf(int pid, SafeProcessHandle process)
+    {
+        if (Native.ProcessIdToSessionId(pid, out var session) && session != 0 && Native.WTSQueryUserToken(session, out var token))
+        {
+            using (token)
+            using (var identity = new WindowsIdentity(token.DangerousGetHandle()))
+                return identity.User?.Value;
+        }
+
+        // Сеанс служб: там бывают и задания планировщика от имени человека. Второй вид SID у учётных записей Entra.
+        return UserOf(process) is { } sid && (sid.StartsWith("S-1-5-21-", StringComparison.Ordinal) || sid.StartsWith("S-1-12-1-", StringComparison.Ordinal)) ? sid : null;
+    }
+
+    /// <summary>Есть ли ещё на компьютере такая учётная запись.</summary>
+    public static bool HasProfile(string sid)
+    {
+        try
+        {
+            using var profile = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" + sid);
+            return profile is not null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return true;
+        }
+    }
+
     /// <summary>С какими переменными окружения запущен процесс; null, если память прочитать не дали.</summary>
     /// <param name="process">Нужны права ProcessQuery и ProcessVmRead.</param>
     public static string[]? Environment(SafeProcessHandle process)

@@ -19,7 +19,8 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
     /// <summary>Канал для службы, запущенной в консоли: стража там нет.</summary>
     public static string NameFor(string servicePipe) => servicePipe == PipeNames.Default ? PipeName : servicePipe + ".pin";
 
-    private readonly ConcurrentDictionary<Channel<IpcMessage>, byte> _clients = new();
+    // Окно и SID того, кто его открыл.
+    private readonly ConcurrentDictionary<Channel<IpcMessage>, string?> _clients = new();
     private int _alarmWaits;
     private PipeAddress? _address;
 
@@ -87,7 +88,12 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             safe.Knocked += OnKnock;
         }
 
-        void OnQuarantine() => Tell(new QuarantineNow(Quarantine!.Files));
+        void OnQuarantine()
+        {
+            foreach (var (queue, sid) in _clients)
+                queue.Writer.TryWrite(new QuarantineNow(Quarantine!.FilesOf(sid)));
+        }
+
         if (Quarantine is not null)
             Quarantine.Changed += OnQuarantine;
 
@@ -162,15 +168,15 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
 
             queue.Writer.TryWrite(new Welcome());
             writer = PumpAsync(pipe, queue.Reader, stop.Token);
-            _clients[queue] = 0;
+            var person = ClientUser.Sid(pipe);
+            _clients[queue] = person;
             TellAlarm(queue);
             if (safe is not null)
                 queue.Writer.TryWrite(new SafeNow(safe.Info));
             if (Quarantine is not null)
-                queue.Writer.TryWrite(new QuarantineNow(Quarantine.Files));
+                queue.Writer.TryWrite(new QuarantineNow(Quarantine.FilesOf(person)));
             if (access.Mark is { } mark)
                 queue.Writer.TryWrite(new MarkNow(mark));
-            var person = ClientUser.Sid(pipe);
             var faces = new HelloSession(access, person);
             queue.Writer.TryWrite(new HelloNow(faces.IsOn));
             while (await Protocol.ReadAsync(pipe, Protocol.MaxRequestBytes, stop.Token).ConfigureAwait(false) is { } message)
@@ -391,7 +397,7 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
         switch (message)
         {
             case DeleteFile delete:
-                return new(delete.RequestId, Fine, Quarantine!.Delete(delete.Id));
+                return new(delete.RequestId, Fine, Quarantine!.Delete(ClientUser.Sid(pipe), delete.Id));
             case ReturnFile back:
                 var pin = confirmed ?? access.Check(back.Pin);
                 return new(back.RequestId, pin, pin.Outcome != PinOutcome.Ok ? null

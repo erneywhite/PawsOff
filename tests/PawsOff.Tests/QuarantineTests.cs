@@ -14,7 +14,7 @@ namespace PawsOff.Tests;
 [Collection("Loc")]
 public sealed class QuarantineTests : IDisposable
 {
-    private static readonly SafeOwner Someone = new("S-1-5-21-1", 1);
+    private static readonly SafeOwner Someone = new(WindowsIdentity.GetCurrent().User!.Value, 1), Other = new("S-1-5-21-2", 2);
     private readonly TempFolder _folder = new();
     private readonly List<Process> _started = [];
     private readonly string _store, _home;
@@ -45,12 +45,85 @@ public sealed class QuarantineTests : IDisposable
         _folder.Dispose();
     }
 
-    private QuarantineStore Store() => new(_store, token: _ => WindowsIdentity.GetCurrent().AccessToken);
+    private QuarantineStore Store() => new(_store, token: _ => WindowsIdentity.GetCurrent().AccessToken, exists: _ => true);
 
-    private QuarantinedFile Put(QuarantineStore store, string name = "tool.exe", string body = "body")
+    private QuarantinedFile Put(QuarantineStore store, string name = "tool.exe", string body = "body", SafeOwner? owner = null)
     {
-        store.Put(new MemoryStream(Encoding.ASCII.GetBytes(body)), Path.Combine(_home, name));
-        return store.Files[0];
+        store.Put(new MemoryStream(Encoding.ASCII.GetBytes(body)), Path.Combine(_home, name), (owner ?? Someone).Sid);
+        return store.FilesOf((owner ?? Someone).Sid)[0];
+    }
+
+    [Fact]
+    public void Everyone_sees_and_touches_only_their_own_files()
+    {
+        var store = Store();
+        var (mine, theirs) = (Put(store, "mine.exe", "a"), Put(store, "theirs.exe", "b", Other));
+        store.Put(new MemoryStream([1]), Path.Combine(_home, "service.exe"), null);
+        string[] Seen(string? sid) => [.. store.FilesOf(sid).Select(f => Path.GetFileName(f.Path)).Order()];
+        Assert.Equal(["mine.exe", "service.exe"], Seen(Someone.Sid));
+        Assert.Equal(["service.exe", "theirs.exe"], Seen(Other.Sid));
+        Assert.Equal(["service.exe"], Seen(null));
+
+        Assert.Equal(QuarantineProblem.Gone, store.Return(Someone, theirs.Id, null, false).Problem);
+        Assert.Equal(QuarantineProblem.Gone, store.Delete(Someone.Sid, theirs.Id).Problem);
+        Assert.Equal(QuarantineProblem.Gone, store.Delete(null, mine.Id).Problem);
+        Assert.Empty(Directory.GetFiles(_home));
+        // После перезапуска стража хозяин тот же.
+        Assert.Equal(2, Store().FilesOf(Someone.Sid).Count);
+
+        // Учётной записи больше нет: файл достаётся тем, кто остался.
+        var later = new QuarantineStore(_store, exists: sid => sid != Other.Sid);
+        Assert.Equal(3, later.FilesOf(Someone.Sid).Count);
+        Assert.Null(later.Delete(Someone.Sid, theirs.Id).Problem);
+    }
+
+    [Fact]
+    public void Wish_not_to_freeze_belongs_to_one_person()
+    {
+        var exe = Path.Combine(_home, "loader.exe");
+        File.WriteAllBytes(exe, [.. File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "cmd.exe")), 0]);
+        var store = Store();
+        void Take(string? owner)
+        {
+            using var file = File.OpenRead(exe);
+            store.Put(file, exe, owner);
+        }
+
+        void Wish(SafeOwner owner)
+        {
+            Take(owner.Sid);
+            Assert.Null(store.Return(owner, store.FilesOf(owner.Sid).Single(f => !f.Returned).Id, null, calm: true).Problem);
+        }
+
+        // Файл остался от удалённой учётной записи, а просьба уже моя.
+        Take(Other.Sid);
+        var left = new QuarantineStore(_store, token: _ => WindowsIdentity.GetCurrent().AccessToken, exists: sid => sid != Other.Sid);
+        Assert.Null(left.Return(Someone, left.FilesOf(Someone.Sid).Single().Id, null, calm: true).Problem);
+        Assert.Single(Store().FilesOf(Someone.Sid));
+        Assert.Null(store.Delete(Someone.Sid, Store().FilesOf(Someone.Sid).Single().Id).Problem);
+
+        var process = Run(exe);
+        bool Calm() => store.IsCalm(exe, process.Id, process.SafeHandle);
+        Wish(Other);
+        Assert.False(Calm());
+        Wish(Someone);
+        Assert.True(Calm());
+
+        // У другого файл снова в карантине: моей просьбы это не отменяет.
+        Take(Other.Sid);
+        Assert.True(Calm());
+        Assert.False(Assert.Single(store.FilesOf(Other.Sid)).Returned);
+        Take(Someone.Sid);
+        Assert.False(Calm());
+    }
+
+    [Fact]
+    public void Owner_of_a_program_is_who_runs_it()
+    {
+        var process = Run(Path.Combine(Environment.SystemDirectory, "cmd.exe"));
+        Assert.Equal(Someone.Sid, Processes.PersonOf(process.Id, process.SafeHandle));
+        Assert.True(Processes.HasProfile(Someone.Sid));
+        Assert.False(Processes.HasProfile(Other.Sid));
     }
 
     [Fact]
@@ -68,7 +141,7 @@ public sealed class QuarantineTests : IDisposable
         Assert.Equal("body", File.ReadAllText(result.Path!));
         Assert.Contains("ZoneId=3", File.ReadAllText(result.Path + ":Zone.Identifier"));
         Assert.Equal("чужой", File.ReadAllText(place));
-        Assert.Empty(store.Files);
+        Assert.Empty(store.FilesOf(Someone.Sid));
         Assert.Empty(Directory.GetFiles(_store));
         Assert.Equal(2, changes);
         Assert.Equal(QuarantineProblem.Gone, store.Return(Someone, file.Id, null, false).Problem);
@@ -85,15 +158,15 @@ public sealed class QuarantineTests : IDisposable
         using (new FileStream(Path.Combine(_store, file.Id + ".bin"), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             Assert.Null(store.Return(Someone, file.Id, null, calm).Problem);
-            Assert.Equal(calm, store.Files is [{ Returned: true }]);
-            Assert.Equal(calm ? 1 : 0, store.Files.Count);
+            Assert.Equal(calm, store.FilesOf(Someone.Sid) is [{ Returned: true }]);
+            Assert.Equal(calm ? 1 : 0, store.FilesOf(Someone.Sid).Count);
             Assert.Equal(QuarantineProblem.Gone, store.Return(Someone, file.Id, null, calm).Problem);
         }
 
         Assert.Single(Directory.GetFiles(_home));
         // Снова в карантине: прежняя просьба уходит вместе с копией.
         Put(store);
-        Assert.False(Assert.Single(store.Files).Returned);
+        Assert.False(Assert.Single(store.FilesOf(Someone.Sid)).Returned);
         Assert.Equal(calm ? 2 : 3, Directory.GetFiles(_store).Length);
     }
 
@@ -110,8 +183,8 @@ public sealed class QuarantineTests : IDisposable
         File.WriteAllText(Path.Combine(_store, file.Id + ".bin"), "else");
         Assert.Equal(QuarantineProblem.Damaged, store.Return(Someone, file.Id, null, false).Problem);
         Assert.Empty(Directory.GetFiles(_home));
-        Assert.Single(store.Files);
-        Assert.Null(store.Delete(file.Id).Problem);
+        Assert.Single(store.FilesOf(Someone.Sid));
+        Assert.Null(store.Delete(Someone.Sid, file.Id).Problem);
         Assert.Empty(Directory.GetFiles(_store));
     }
 
@@ -121,7 +194,7 @@ public sealed class QuarantineTests : IDisposable
         var secret = _folder.File("secret");
         File.WriteAllText(secret + ".json", """{"ImagePath":"C:\\a.exe","Sha256":"","Size":0}""");
         File.WriteAllText(secret + ".bin", "");
-        Assert.Equal(QuarantineProblem.Gone, Store().Delete(@"..\secret").Problem);
+        Assert.Equal(QuarantineProblem.Gone, Store().Delete(Someone.Sid, @"..\secret").Problem);
         Assert.Equal(QuarantineProblem.Gone, Store().Return(Someone, @"..\secret", _home, false).Problem);
         Assert.True(File.Exists(secret + ".bin"));
     }
@@ -137,7 +210,7 @@ public sealed class QuarantineTests : IDisposable
         File.WriteAllText(Path.Combine(_store, "junk.json"), "{");
         File.WriteAllText(Path.Combine(_store, Guid.NewGuid().ToString("N") + ".bin"), "");
         var store = Store();
-        var file = Assert.Single(store.Files);
+        var file = Assert.Single(store.FilesOf(Someone.Sid));
         Assert.Equal((id, @"C:\Users\demo\Downloads\old.exe", 3L, false), (file.Id, file.Path, file.Size, file.Returned));
         Assert.Equal("abc", File.ReadAllText(store.Return(Someone, id, _home, false).Path!));
     }
@@ -170,8 +243,8 @@ public sealed class QuarantineTests : IDisposable
         Assert.Equal(GuardActionResult.Ok, incidents.Apply(incidents.Frozen.Single(f => f.Pid == first.Id), UserDecision.Quarantine));
         Assert.False(File.Exists(exe));
 
-        Assert.Equal(exe, store.Return(Someone, store.Files[0].Id, null, calm: true).Path);
-        Assert.True(Assert.Single(store.Files).Returned);
+        Assert.Equal(exe, store.Return(Someone, store.FilesOf(Someone.Sid)[0].Id, null, calm: true).Path);
+        Assert.True(Assert.Single(store.FilesOf(Someone.Sid)).Returned);
         var second = Run(exe);
         Reach(second);
         Reported(second, frozen: false);
@@ -189,7 +262,7 @@ public sealed class QuarantineTests : IDisposable
         Assert.True(IsFrozen(second));
         Assert.Equal(GuardActionResult.Ok, incidents.Apply(incidents.Frozen.Single(f => f.Pid == second.Id), UserDecision.Quarantine));
         // И забывается, раз он снова в карантине.
-        Assert.False(Assert.Single(store.Files).Returned);
+        Assert.False(Assert.Single(store.FilesOf(Someone.Sid)).Returned);
     }
 
     [Fact]
@@ -200,6 +273,7 @@ public sealed class QuarantineTests : IDisposable
         var key = access.SetPin(null, "4071").RecoveryKey!;
         access.ConfirmRecoveryKey(key);
         var store = Store();
+        var theirs = Put(store, "theirs.exe", owner: Other);
         var file = Put(store);
         var name = "PawsOff.test." + Guid.NewGuid().ToString("N");
         var serving = new PinServer(access, new Anyone(), name) { Quarantine = store }.RunAsync(stop.Token);
@@ -218,7 +292,11 @@ public sealed class QuarantineTests : IDisposable
 
         var second = Put(store, "second.exe");
         Assert.Null((await window.DeleteFileAsync(second.Id)).Outcome!.Problem);
-        Assert.Empty(store.Files);
+        Assert.Empty(store.FilesOf(Someone.Sid));
+        Assert.Equal(QuarantineProblem.Gone, (await window.DeleteFileAsync(theirs.Id)).Outcome!.Problem);
+        Assert.Equal(QuarantineProblem.Gone, (await window.ReturnFileAsync("4071", theirs.Id, null, false)).Outcome!.Problem);
+        Assert.Equal(theirs, Assert.Single(store.FilesOf(Other.Sid)));
+        Assert.DoesNotContain(lists, l => l is not null && l.Contains(theirs));
         await stop.CancelAsync();
         await serving;
     }
@@ -305,7 +383,7 @@ public sealed class QuarantineTests : IDisposable
         var result = store.Return(Someone, file.Id, null, calm: true);
         Assert.Equal((null, file.Path, true), (result.Problem, result.Path, result.Forgot));
         Assert.Equal("body", File.ReadAllText(file.Path));
-        Assert.Empty(store.Files);
+        Assert.Empty(store.FilesOf(Someone.Sid));
         draft.Delete();
         Assert.Empty(Directory.GetFiles(_store));
 
@@ -341,8 +419,8 @@ public sealed class QuarantineTests : IDisposable
     public void File_that_was_not_saved_is_not_listed()
     {
         var store = Store();
-        Assert.Throws<IOException>(() => store.Put(new Torn(), Path.Combine(_home, "torn.exe")));
-        Assert.Empty(store.Files);
+        Assert.Throws<IOException>(() => store.Put(new Torn(), Path.Combine(_home, "torn.exe"), null));
+        Assert.Empty(store.FilesOf(Someone.Sid));
         Assert.Empty(Directory.GetFiles(_store));
     }
 

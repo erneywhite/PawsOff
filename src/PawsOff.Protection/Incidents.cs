@@ -333,7 +333,7 @@ internal sealed class Incidents : IDisposable
         var unsigned = look.Unsigned && !_ours.Contains(path!, StringComparer.OrdinalIgnoreCase);
         // Не узнали: считаем, что может.
         var mayWrite = unsigned && incident.Cause.Reason is DenialReason.OtherProgram or DenialReason.Decoy or DenialReason.ChangedCode && (path!.StartsWith(@"\\", StringComparison.Ordinal)
-            || MayWrite(path, pid)) && !IsCalm(path, incident.Process);
+            || MayWrite(path, pid)) && !IsCalm(path, pid, incident.Process);
 
         // Сначала решаем, потом собираем подробности: его родители тоже могут не дать себя прочитать.
         lock (incident)
@@ -379,11 +379,11 @@ internal sealed class Incidents : IDisposable
     }
 
     // Человек вернул файл из карантина и просил больше не замораживать.
-    private bool IsCalm(string path, SafeProcessHandle? process)
+    private bool IsCalm(string path, int pid, SafeProcessHandle? process)
     {
         try
         {
-            return Limited.Run("calm " + path, _signatureLimit, () => _quarantine.IsCalm(path, process), out var calm) && calm;
+            return Limited.Run("calm " + path, _signatureLimit, () => _quarantine.IsCalm(path, pid, process), out var calm) && calm;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

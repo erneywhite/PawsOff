@@ -27,8 +27,9 @@ public sealed record QuarantineOutcome(string? Problem, string? Path = null, boo
 
 public interface IQuarantine
 {
-    /// <summary>Новые сверху.</summary>
-    IReadOnlyList<QuarantinedFile> Files { get; }
+    /// <summary>Что показать этому человеку: своё и общее, новые сверху.</summary>
+    /// <param name="sid">null, если не узнали, кто это: тогда только общее.</param>
+    IReadOnlyList<QuarantinedFile> FilesOf(string? sid);
     event Action? Changed;
 
     /// <summary>Вернуть файл на диск. Вызывать только после верного PIN.</summary>
@@ -37,5 +38,5 @@ public interface IQuarantine
     QuarantineOutcome Return(SafeOwner owner, string id, string? folder, bool calm);
 
     /// <summary>Стереть файл, а у возвращённого забыть просьбу не замораживать.</summary>
-    QuarantineOutcome Delete(string id);
+    QuarantineOutcome Delete(string? sid, string id);
 }

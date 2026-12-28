@@ -1203,7 +1203,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Quarantine_Now" xml:space="preserve"><value>Now</value></data>
   <data name="Quarantine_Here" xml:space="preserve"><value>in quarantine</value></data>
   <data name="Quarantine_Back" xml:space="preserve"><value>on disk</value></data>
-  <data name="Quarantine_Empty" xml:space="preserve"><value>Quarantine is empty. A program's file lands here when you press “Terminate and quarantine”.</value></data>
+  <data name="Quarantine_Empty" xml:space="preserve"><value>Quarantine is empty. A program's file lands here when you press “Terminate and quarantine”. Files from other Windows accounts are visible only in those accounts.</value></data>
   <data name="Quarantine_NoLink" xml:space="preserve"><value>No connection to the guard, so I don't know what is in quarantine.</value></data>
   <data name="Quarantine_Title" xml:space="preserve"><value>{0} is in quarantine</value></data>
   <data name="Quarantine_BackTitle" xml:space="preserve"><value>{0} is back on disk</value></data>

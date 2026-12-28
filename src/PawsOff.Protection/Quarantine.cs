@@ -19,6 +19,8 @@ internal static class Quarantine
         var error = file.IsInvalid ? Marshal.GetLastWin32Error() : 0;
         var ours = !file.IsInvalid && ProgramIdentity.RunsFrom(process, file);
 
+        // Пока программа жива: потом спросить будет не у кого.
+        var owner = Processes.PersonOf(info.Pid, process);
         var killed = true;
         foreach (var handle in tree)
             killed &= Native.TerminateProcess(handle, 1);
@@ -36,7 +38,7 @@ internal static class Quarantine
         {
             using (var source = new FileStream(file, FileAccess.Read, 0))
             {
-                store.Put(source, info.ImagePath);
+                store.Put(source, info.ImagePath, owner);
                 // Образ освобождается не сразу после завершения процесса.
                 for (var i = 0; i < 40; i++)
                 {
