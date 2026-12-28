@@ -77,6 +77,7 @@ public partial class App : Application
         }
 
         // Демонстрация ничего не оставляет в профиле пользователя.
+        ViewModels.EventText.Home = options.Demo ? null : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var directory = options.Demo
             ? Path.Combine(Path.GetTempPath(), "PawsOff-demo")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PawsOff");

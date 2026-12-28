@@ -1342,6 +1342,16 @@ public class JournalTextTests
     public void Folder_is_shown_without_the_user_name(string path, string expected) =>
         Assert.Equal(expected, PawsOff.App.ViewModels.EventText.ShortFolder(path));
 
+    [Theory]
+    [InlineData(@"C:\Users\demo\AppData\Local\X", @"%LocalAppData%\X")]
+    [InlineData(@"c:\users\DEMO\AppData\Local\X", @"%LocalAppData%\X")]
+    [InlineData(@"C:\Users\kate\AppData\Local\X", @"kate: %LocalAppData%\X")]
+    [InlineData(@"C:\Users\demo2\.ssh", @"demo2: %UserProfile%\.ssh")]
+    [InlineData(@"C:\Users\Public\X", @"C:\Users\Public\X")]
+    [InlineData(@"D:\Games\Steam", @"D:\Games\Steam")]
+    public void Folder_of_another_account_is_shown_with_its_name(string path, string expected) =>
+        Assert.Equal(expected, PawsOff.App.ViewModels.EventText.ShortFolder(path, @"C:\Users\demo"));
+
     [Fact]
     public void Scale_appears_from_three_signs()
     {

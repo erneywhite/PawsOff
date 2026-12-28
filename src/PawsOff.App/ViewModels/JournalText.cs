@@ -141,8 +141,26 @@ public sealed partial class EventText
         };
     }
 
-    /// <summary>Путь без имени пользователя: так короче, и его не видно на снимке экрана.</summary>
-    public static string ShortFolder(string path)
+    /// <summary>Папка профиля того, кто смотрит. null: не различать, чьи папки (демонстрация).</summary>
+    public static string? Home { get; set; }
+
+    /// <summary>
+    /// Путь без имени пользователя: так короче, и его не видно на снимке экрана. Перед чужой папкой имя есть,
+    /// иначе у двух учётных записей они выглядели бы одинаково.
+    /// </summary>
+    public static string ShortFolder(string path) => ShortFolder(path, Home);
+
+    public static string ShortFolder(string path, string? home)
+    {
+        var profile = ProfileFolder().Match(path).Value;
+        var name = Path.GetFileName(profile);
+        // Общая папка, ничья.
+        if (name.Equals("Public", StringComparison.OrdinalIgnoreCase))
+            return Visible(path);
+        return (home is null || profile.Length == 0 || profile.Equals(home, StringComparison.OrdinalIgnoreCase) ? "" : Visible(name) + ": ") + Shorten(path);
+    }
+
+    private static string Shorten(string path)
     {
         var text = ProfileFolder().Replace(path, "%UserProfile%");
         text = text.Replace(@"%UserProfile%\AppData\Roaming", "%AppData%", StringComparison.OrdinalIgnoreCase);
