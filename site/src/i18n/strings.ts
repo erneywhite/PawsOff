@@ -54,7 +54,7 @@ const ru = {
     lead: 'Замораживаю программу без подписи, если она запущена из папки, куда её могли положить без прав администратора. Всё, что она запустила, замораживаю вместе с ней.',
     shot: 'Алерт Pawsoff: crack_setup.exe из Загрузок, без подписи, хотел прочитать файлы Discord. Три кнопки с решениями.',
     options: [
-      ['Завершить и в карантин', 'Завершу программу и всё, что она запустила, а её файл уберу в карантин. Если это была ошибка, его можно вернуть по PIN.'],
+      ['Завершить и в карантин', 'Завершу программу и всё, что она запустила, а её файл уберу в карантин. Если это была ошибка, его можно вернуть по PIN или через Windows Hello.'],
       ['Отпустить без доступа', 'Программа продолжит работать, но охраняемые файлы не откроет. Всё остальное ей доступно.'],
       ['Оставить замороженной', 'Решить можно позже, в журнале.'],
     ],
@@ -213,7 +213,7 @@ const en: Strings = {
     lead: 'I freeze a program that isn’t signed and runs from a folder where it could have been dropped without administrator rights. Everything it started is frozen with it.',
     shot: 'Pawsoff alert: crack_setup.exe from Downloads, not signed, wanted to read Discord files. Three buttons to decide.',
     options: [
-      ['Terminate and quarantine', 'I close the program and everything it started, and move its file to quarantine. If that was a mistake, you can restore it with your PIN.'],
+      ['Terminate and quarantine', 'I close the program and everything it started, and move its file to quarantine. If that was a mistake, you can restore it with your PIN or Windows Hello.'],
       ['Release without access', 'The program keeps running but can’t open guarded files. It can reach everything else.'],
       ['Keep frozen', 'You can decide later, in the journal.'],
     ],
