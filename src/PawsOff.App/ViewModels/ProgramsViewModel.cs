@@ -448,7 +448,10 @@ public sealed class ProgramsViewModel(
             facts.Add(new(Loc.T("Detail_Problem"), stuck && _stubborn == card.Id && !restarting ? Loc.T("Restart_Failed") : hidden ? Loc.T("Problem_Hidden") : ProblemText(problem, state?.OpenAs)));
         if (state is { Stale: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), StaleText(state)));
-        var client = card.Kind == ProgramKind.Discord ? discord?.Invoke() : null;
+        var client = card.Id is Backend.DiscordClient.Id or Backend.PhoenixStart.Id ? discord?.Invoke() : null;
+        // PTB и Canary ставятся отдельно, и что с обычным клиентом, им неважно.
+        if (card.Kind == ProgramKind.Discord && card.Id is not (Backend.DiscordClient.Id or Backend.PhoenixStart.Id))
+            facts.Add(new(Loc.T("Detail_Loose"), Loc.T("Client_LooseScripts")));
         if (client is not null)
             facts.AddRange(client.Facts(card.Id, empty: state is { Leftovers: false, Status: ProtectionStatus.Protected }));
         if (state is { LosesLogins: true, Status: ProtectionStatus.Protected })

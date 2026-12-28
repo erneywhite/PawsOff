@@ -1231,4 +1231,5 @@
   <data name="Pin_ReturnNote" xml:space="preserve"><value>Положу файл на диск, но запускать не стану. Полезет к охраняемым файлам, снова заморожу.</value></data>
   <data name="Pin_ReturnNoteCalm" xml:space="preserve"><value>Положу файл на диск, но запускать не стану. Замораживать его больше не буду, только не пускать к охраняемым файлам.</value></data>
   <data name="Pin_ReturnButton" xml:space="preserve"><value>Вернуть</value></data>
+  <data name="Client_LooseScripts" xml:space="preserve"><value>Скрипты этого клиента может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу.</value></data>
 </root>

@@ -1231,4 +1231,5 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Pin_ReturnNote" xml:space="preserve"><value>I will put the file back but won't run it. If it goes for guarded files, I will freeze it again.</value></data>
   <data name="Pin_ReturnNoteCalm" xml:space="preserve"><value>I will put the file back but won't run it. I won't freeze it anymore, only keep it away from guarded files.</value></data>
   <data name="Pin_ReturnButton" xml:space="preserve"><value>Restore</value></data>
+  <data name="Client_LooseScripts" xml:space="preserve"><value>Any program can swap this client's scripts. It would then give your sign-in away by itself, and I wouldn't notice.</value></data>
 </root>

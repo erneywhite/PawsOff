@@ -12,7 +12,8 @@ namespace PawsOff.App.Backend;
 /// <param name="HasPhoenix">Новый лежит на диске. Доступен он не всем.</param>
 public sealed record DiscordClient(bool IsPhoenix, string Version, bool IsOpen, bool HasOld, bool HasPhoenix)
 {
-    private const string Id = "discord", New = "phoenix-", Old = "app-";
+    public const string Id = "discord";
+    private const string New = "phoenix-", Old = "app-";
 
     private static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Discord");
 

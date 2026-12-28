@@ -243,16 +243,37 @@
       "%LOCALAPPDATA%\\DiscordPTB\\app-*\\DiscordPTB.exe"
     ],
     "data": [
-      "%APPDATA%\\discordptb\\Local Storage",
-      "%APPDATA%\\discordptb\\Local State"
+      "%APPDATA%\\discordptb\\Local Storage"
     ],
     "marks": [
       "leveldb"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "inspect",
+      "inspect-brk",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security",
+      "inspect-port",
+      "inspect-publish-uid",
+      "inspect-brk-node",
+      "remote-debugging-address"
+    ],
+    "forbidEnv": [
+      "ELECTRON_RUN_AS_NODE",
+      "SSLKEYLOGFILE",
+      "ELECTRON_LOG_FILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
+    "note": "Устроен как обычный Discord. Проверено в виртуалке на 1.0.1241 без входа в аккаунт. Phoenix у этого клиента не видели: появится, понадобится своя запись, как у discord-phoenix.",
     "source": "https://isc.sans.edu/diary/26384"
   },
   {
@@ -265,16 +286,37 @@
       "%LOCALAPPDATA%\\DiscordCanary\\app-*\\DiscordCanary.exe"
     ],
     "data": [
-      "%APPDATA%\\discordcanary\\Local Storage",
-      "%APPDATA%\\discordcanary\\Local State"
+      "%APPDATA%\\discordcanary\\Local Storage"
     ],
     "marks": [
       "leveldb"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "inspect",
+      "inspect-brk",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security",
+      "inspect-port",
+      "inspect-publish-uid",
+      "inspect-brk-node",
+      "remote-debugging-address"
+    ],
+    "forbidEnv": [
+      "ELECTRON_RUN_AS_NODE",
+      "SSLKEYLOGFILE",
+      "ELECTRON_LOG_FILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Обновления ставятся в новую папку app-<версия>: разрешать по подписи, а не по пути. Updater.exe и модули тоже ходят к данным.",
+    "note": "Устроен как обычный Discord. Проверено в виртуалке на 1.0.1445 без входа в аккаунт. Phoenix у этого клиента не видели: появится, понадобится своя запись, как у discord-phoenix.",
     "source": "https://isc.sans.edu/diary/26384"
   },
   {

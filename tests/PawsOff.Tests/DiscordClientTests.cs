@@ -71,6 +71,21 @@ public sealed class DiscordClientTests : IDisposable
         Assert.Equal(["Phoenix 2.0.1, running"], Say(phoenix, "discord-phoenix"));
     }
 
+    [Theory]
+    [InlineData("discord-ptb")]
+    [InlineData("discord-canary")]
+    public void Test_clients_say_nothing_about_the_usual_one(string id)
+    {
+        Loc.Use("en");
+        var model = new ProgramsViewModel(discord: () => new(true, "2.0.1", true, true, true));
+        ProgramCard card = new(id, id, ProgramKind.Discord, ProtectionLevel.Must, true, false, "Discord Inc.", @"C:\d\Discord.exe", [@"C:\d\" + id], null, ProgramChoice.Guard, null);
+        model.Load(new([card], [], []), new Dictionary<string, ProtectedProgramState>());
+        model.Select(id);
+        var facts = model.Page!.Facts;
+        Assert.Contains(facts, f => f.Value == Loc.T("Client_LooseScripts"));
+        Assert.DoesNotContain(facts, f => f.Value.Contains("Phoenix"));
+    }
+
     [Fact]
     public void Only_folders_of_the_old_client_are_removed()
     {
