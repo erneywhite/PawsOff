@@ -61,11 +61,13 @@ const jsonLd = JSON.stringify({
       </a>
     )}
     <a class="lang" href={t.lang.href} hreflang={t.lang.code} lang={t.lang.code} aria-label={t.lang.label}>{t.lang.short}</a>
+    {RELEASED && <a class="btn btn-main top-get" href="#download">{t.get.short}</a>}
     <details class="menu" data-menu>
       <summary>{t.menu}</summary>
       <nav aria-label={t.menu}>
+        {RELEASED && <a class="menu-extra" href="#download">{t.get.short}</a>}
         {t.nav.map(([href, label]) => <a href={href}>{label}</a>)}
-        {RELEASED && <a class="menu-gh" href={GITHUB}>GitHub</a>}
+        {RELEASED && <a class="menu-extra" href={GITHUB}>GitHub</a>}
       </nav>
     </details>
   </header>
@@ -210,7 +212,7 @@ const jsonLd = JSON.stringify({
       </div>
     </section>
 
-    <section class="end">
+    <section class="end" id="download">
       <div class="end-in">
         <h2>{RELEASED ? t.end.nowTitle : t.end.soonTitle}</h2>
         <p class="lead">{RELEASED ? t.end.nowBody : t.end.soonBody}</p>

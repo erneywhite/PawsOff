@@ -20,6 +20,7 @@ const ru = {
   get: {
     soon: 'Скоро для Windows',
     now: 'Скачать для Windows',
+    short: 'Скачать',
     downloads: 'Загрузок',
     req: 'Бесплатно. Windows 11 или Windows 10 версии 2004 и новее, x64.',
   },
@@ -177,6 +178,7 @@ const en: Strings = {
   get: {
     soon: 'Coming soon for Windows',
     now: 'Download for Windows',
+    short: 'Download',
     downloads: 'Downloads',
     req: 'Free. Windows 11, or Windows 10 version 2004 or later, x64.',
   },
