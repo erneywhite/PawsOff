@@ -248,6 +248,8 @@ public partial class MainWindow : Window
 
     private void OnUpdate(object sender, RoutedEventArgs e) => _ = _model.Updates?.PressAsync();
 
+    private void OnHealth(object sender, RoutedEventArgs e) => _ = _model.Health?.PressAsync();
+
     private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

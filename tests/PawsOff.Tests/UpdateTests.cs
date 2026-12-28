@@ -6,6 +6,7 @@ using PawsOff.App;
 using PawsOff.App.Backend;
 using PawsOff.App.ViewModels;
 using PawsOff.Core.Updates;
+using PawsOff.Setup;
 
 namespace PawsOff.Tests;
 
@@ -250,6 +251,34 @@ public sealed class UpdateTests : IDisposable
         await model.TickAsync();
         Assert.StartsWith("Подпись не сошлась", model.Note);
         Assert.True(model.CanPress);
+    }
+
+    [Fact]
+    public async Task Broken_program_is_repaired_by_the_same_version_which_is_not_offered_later()
+    {
+        var fake = new Fake { Latest = () => new(new(0, 1, 0), default, 1, "") };
+        var updates = new UpdateViewModel(fake, new(0, 1, 0), () => true, () => null, _ => Assert.Fail("не о чем говорить"));
+        IReadOnlyList<SetupFault> faults = [new(FaultKind.FileMissing, "a.dll"), new(FaultKind.FileMissing, "b.dll"), new(FaultKind.ServiceStopped, "PawsOff.Guard")];
+        var health = new HealthViewModel(() => faults, updates);
+        await health.PressAsync();
+        Assert.Contains("пропал a.dll и ещё 1; не работает служба PawsOff.Guard", health.Note);
+        Assert.Equal(0, fake.Asked);
+        fake.During = () => Assert.False(health.CanPress);
+        await health.PressAsync();
+        Assert.Equal(1, fake.Installed);
+        Assert.Equal("Проверить", updates.Button);
+        Assert.True(health.CanPress);
+
+        fake.Latest = () => new(new(0, 0, 9), default, 1, "");
+        await health.PressAsync();
+        Assert.Equal(1, fake.Installed);
+        Assert.StartsWith("На GitHub версия старше", updates.Note);
+
+        faults = [];
+        health = new(() => faults, updates);
+        await health.PressAsync();
+        Assert.StartsWith("Файлы, службы и WinFsp на месте", health.Note);
+        Assert.Equal("Проверить", health.Button);
     }
 
     [Fact]

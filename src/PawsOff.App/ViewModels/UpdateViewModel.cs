@@ -49,6 +49,9 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
 
     public bool CanPress => _step is not (Step.Checking or Step.Installing);
 
+    /// <summary>Не спрашиваем GitHub, не качаем и не ставим.</summary>
+    public bool IsFree => _step is Step.Idle or Step.Latest or Step.Found;
+
     private void Go(Step step, string? problem = null)
     {
         (_step, _problem) = (step, problem);
@@ -87,6 +90,32 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
     /// <summary>Поставить, если есть что. Из уведомления.</summary>
     public Task InstallNowAsync() => _step == Step.Found ? PressAsync() : Task.CompletedTask;
 
+    /// <summary>Скачать установщик и открыть его, даже если версия та же: он сверит файлы и починит.</summary>
+    public async Task RepairAsync()
+    {
+        if (!IsFree)
+            return;
+        Go(Step.Checking);
+        try
+        {
+            var latest = await releases.LatestAsync(CancellationToken.None);
+            if (latest.Version < current)
+            {
+                Go(Step.Idle, "Release_Older");
+                return;
+            }
+
+            _found = latest;
+        }
+        catch (Exception ex)
+        {
+            Go(Step.Idle, ex is ForgedReleaseException ? "Release_Forged" : "Release_NoLink");
+            return;
+        }
+
+        await InstallAsync();
+    }
+
     public void OpenPage() => PageAsked?.Invoke(releases.Page);
 
     private async Task CheckAsync(bool asked)
@@ -121,6 +150,8 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
     private async Task InstallAsync()
     {
         using var stop = _stop = new();
+        // При починке версия та же, и предлагать её потом как новую нельзя.
+        var after = _found!.Version > current ? Step.Found : Step.Idle;
         _percent = 0;
         Go(Step.Loading);
         var context = SynchronizationContext.Current;
@@ -136,16 +167,16 @@ public sealed class UpdateViewModel(IReleases releases, Version current, Func<bo
         {
             await releases.InstallAsync(_found!, new Steps(share => Post(() => Loaded(share))), () => Post(() => Go(Step.Installing)), stop.Token);
             // Мы всё ещё работаем: установщик закрыли, ничего не поставив.
-            Go(Step.Found);
+            Go(after);
         }
         // 1223: на вопрос Windows о правах администратора ответили «Нет».
         catch (Exception ex) when (ex is OperationCanceledException && stop.IsCancellationRequested || ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 })
         {
-            Go(Step.Found);
+            Go(after);
         }
         catch (Exception ex)
         {
-            Go(Step.Found, ex switch
+            Go(after, ex switch
             {
                 ForgedReleaseException => "Release_Forged",
                 IOException { HResult: var code } when (code & 0xFFFF) is 0x70 or 0x27 => "Release_NoSpace",

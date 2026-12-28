@@ -330,11 +330,11 @@ public sealed class GuardLinkTests : IDisposable
         Assert.Equal(new(true, true), state);
     }
 
-    private (Inquest Inquest, SelfJournal Self, List<string> Log) Investigate(RemoteGuard remote, Killing? found, TimeSpan? limit = null)
+    private (Inquest Inquest, SelfJournal Self, List<string> Log) Investigate(RemoteGuard remote, Killing? found, TimeSpan? limit = null, Func<string, bool>? isUpdate = null)
     {
         var log = new List<string>();
         var self = new SelfJournal(new JournalFile<SelfEvent>(_folder.File(Guid.NewGuid().ToString("N"))));
-        return (new((_, _) => found, remote, self, [], log.Add, _stop.Token, limit), self, log);
+        return (new((_, _) => found, remote, self, [], log.Add, _stop.Token, limit, isUpdate), self, log);
     }
 
     private static IReadOnlyList<SelfEvent> Events(SelfJournal self)
@@ -370,6 +370,25 @@ public sealed class GuardLinkTests : IDisposable
         inquest.GuardLost(500, DateTime.UtcNow);
         var e = Assert.Single(Events(self));
         Assert.Equal((SelfEventKind.Crashed, null), (e.Kind, e.By));
+    }
+
+    [Fact]
+    public void Installer_with_a_permit_may_kill_a_hung_guard()
+    {
+        using var setup = new KillerTests();
+        var process = setup.Unsigned();
+        Thread.Sleep(300);
+        var killing = new Killing(new("setup.exe", null, "User"), [KillerTests.Now(process)]);
+        var (inquest, self, log) = Investigate(Remote(), killing, isUpdate: path => path == "setup.exe");
+        inquest.GuardLost(1, DateTime.UtcNow);
+        Assert.Empty(Events(self));
+        Assert.DoesNotContain(log, l => l.StartsWith("приостановил", StringComparison.Ordinal));
+        Assert.False(KillerTests.IsFrozen(process));
+
+        (inquest, self, log) = Investigate(Remote(), killing, isUpdate: _ => false);
+        inquest.GuardLost(1, DateTime.UtcNow);
+        Assert.Single(Events(self));
+        Assert.Contains(log, l => l.StartsWith("приостановил", StringComparison.Ordinal));
     }
 
     [Fact]

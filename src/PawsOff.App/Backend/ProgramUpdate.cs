@@ -21,6 +21,9 @@ public interface IProgramUpdate
 
     Task<PinResult> AllowAsync(string pin);
 
+    /// <summary>Страж не запускается: открыть файлы ключом восстановления.</summary>
+    Task<KeyOutcome> UnlockAsync(string key);
+
     SetupResult Run(IReadOnlyList<OpenProgram> open, Action<SetupPart, double> progress, CancellationToken stop);
 
     /// <summary>Работают ли сейчас службы, прежние или новые.</summary>
@@ -75,6 +78,13 @@ public sealed class ProgramUpdate(string source) : IProgramUpdate, IDisposable
 
     public async Task<PinResult> AllowAsync(string pin) =>
         _link is null ? new(PinOutcome.Ok) : await _link.PrepareAsync(pin);
+
+    public Task<KeyOutcome> UnlockAsync(string key) => Task.Run(() =>
+    {
+        Directory.CreateDirectory(FreshInstall.LogFolder);
+        using var log = new ServiceLog(FreshInstall.LogFile);
+        return KeyUnlock.RunAsync(source, key, log.Write).GetAwaiter().GetResult();
+    });
 
     public SetupResult Run(IReadOnlyList<OpenProgram> open, Action<SetupPart, double> progress, CancellationToken stop)
     {

@@ -8,6 +8,12 @@ using PawsOff.Protection;
 // Страж: держит тома, решает, кого пустить, замораживает чужих и один проверяет PIN. Всё, без чего можно обойтись,
 // живёт в основной службе: чем меньше здесь кода, тем реже он падает и обновляется, а его падение видят программы.
 var here = AppContext.BaseDirectory;
+if (args is ["--unlock"])
+{
+    using var idle = new SelfDefense(ServiceNames.Repair, here);
+    return WindowsService.Run(ServiceNames.Repair, (_, ct) => UnlockAsync(ct), idle) ? 0 : 1;
+}
+
 using var defense = new SelfDefense(ServiceNames.Guard, here);
 Action<string>? returned = null;
 Action<int?, string>? left = null;
@@ -15,6 +21,49 @@ if (WindowsService.Run(ServiceNames.Guard, (arguments, ct) => GuardAsync(argumen
     return 0;
 Console.Error.WriteLine("Запуск не из диспетчера служб.");
 return 1;
+
+// Свой страж не запускается, и PIN проверить некому. Установщик заводит нас временной службой из своей папки: по ключу
+// восстановления открываем программу для замены файлов. Папки остаются закрытыми, настройки не трогаем.
+async Task UnlockAsync(CancellationToken ct)
+{
+    var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PawsOff");
+    SystemFolders.EnsurePrivate(data);
+    var log = new ServiceLog(Path.Combine(data, "guard.log"));
+    var program = Path.GetFullPath(Path.Combine(here, "..", "..", "PawsOff"));
+    log.Write("починка: жду ключ восстановления");
+    using var access = new AccessGate(Path.Combine(data, "access.json"));
+    IReadOnlyList<RecoveryProblem> Unlock()
+    {
+        var configPath = Path.Combine(data, "guard.json");
+        try
+        {
+            GuardConfig.Load(configPath);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidDataException or IOException)
+        {
+            // Дело в настройках: новый страж упадёт на них так же, как прежний.
+            return [new(RecoveryTrouble.Settings, configPath, Detail: ex.Message)];
+        }
+
+        // Прежний страж может подняться посреди починки: с разрешением он самозащиту не включит.
+        new UpdatePermit(Path.Combine(data, "update.txt")).Give();
+        // Основная служба без стража и автозапуска останавливается сама. Установщик автозапуск вернёт.
+        RecoveryProblem[] problems = [.. StopForGood()];
+        foreach (var problem in problems)
+            log.Write("починка: " + problem);
+        foreach (var (service, folder) in new[] { (ServiceNames.Main, program), (ServiceNames.Guard, Path.Combine(program, "Guard")) })
+        {
+            using var defense = new SelfDefense(service, folder) { Log = log.Write };
+            defense.Apply();
+        }
+
+        return [];
+    }
+
+    using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    limit.CancelAfter(TimeSpan.FromMinutes(2));
+    await new RecoveryServer(access, Unlock, log.Write, title: "починка").RunAsync(limit.Token);
+}
 
 async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken ct)
 {
@@ -68,6 +117,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         defense.Locked = access.State.HasRecoveryKey && !updating;
         defense.Hold([configPath]);
         var mounts = Path.Combine(common, "PawsOffMnt");
+        var lifted = false;
         using var guard = new WinFspGuard(config, data, mounts, log.Write, changed =>
         {
             // Мы сами держим файл открытым, чтобы его не подменили; на миг записи отпускаем.
@@ -78,7 +128,9 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             }
             finally
             {
-                defense.Hold([configPath]);
+                // Охрану снимают: уборка приманок тоже сохраняет настройки, а последнюю запись ещё делать.
+                if (!lifted)
+                    defense.Hold([configPath]);
             }
         });
         using var safe = new SafeKeeper(data, mounts, access.IsCurrentKey, () => guard.Vaults.All.SelectMany(v => new[] { v.View, v.Real }).Where(p => p.Length > 0), log.Write);
@@ -105,7 +157,6 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             main.Apply();
         }
 
-        var lifted = false;
         IReadOnlyList<RecoveryProblem> Lift()
         {
             lifted = true;

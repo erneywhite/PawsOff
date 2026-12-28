@@ -97,7 +97,8 @@ public sealed class RemovalInstall(string source, GuardLink? link, Action<SetupC
 
         // Пускач ждёт нас и сам работает из этой папки. Переименовать работающий файл Windows даёт, а удалить нет.
         var remover = Path.Combine(FreshInstall.Folder, InstallRecord.Remover);
-        if (File.Exists(remover))
+        // А если нас запустил установщик, она просто удалится.
+        if (File.Exists(remover) && !Try(() => File.Delete(remover), _ => { }))
             Try(() =>
             {
                 var aside = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp", $"pawsoff-{Guid.NewGuid():N}.exe");

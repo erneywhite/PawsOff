@@ -721,6 +721,10 @@
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Release_Auto}" Tag="{app:T Release_AutoNote}">
                                         <CheckBox Style="{StaticResource Look.Switch}" IsChecked="{Binding CheckUpdates}" AutomationProperties.Name="{app:T Release_Auto}" />
                                     </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Health_Title}" Tag="{Binding Health.Note, Mode=OneWay}">
+                                        <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding Health.Button, Mode=OneWay}"
+                                                IsEnabled="{Binding Health.CanPress, Mode=OneWay}" Click="OnHealth" AutomationProperties.HelpText="{Binding Health.Note, Mode=OneWay}" />
+                                    </HeaderedContentControl>
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_About}" Tag="{Binding AboutNote, Mode=OneWay}">
                                         <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Settings_AboutOpen}" Click="OnAbout" />
                                     </HeaderedContentControl>

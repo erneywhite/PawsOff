@@ -47,6 +47,8 @@ Once a day Pawsoff asks GitHub whether a new version is out. It sends nothing ab
 
 Uninstall Pawsoff from "Installed apps" in Windows. It asks for the PIN and puts the program folders back. If you have a safe, it asks whether to decrypt the files or leave them encrypted. You can keep or erase the settings, journal and quarantine. WinFsp is removed too if Pawsoff installed it and nothing else needs it.
 
+You can check the program in its settings, under "Check the program". If something is broken, it downloads the installer and repairs it. If the window itself does not open, run the installer of the same version again. It compares the files, the services and WinFsp with its own copy, shows what is wrong and offers to repair or remove the program. Your settings, PIN and safe stay. If the service that checks the PIN does not start at all, the installer asks for the recovery key instead.
+
 ## How it works
 
 1. When you put a program under guard, its data folder moves to a place that ordinary accounts, administrators included, can't open directly.

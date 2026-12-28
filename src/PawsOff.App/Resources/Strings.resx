@@ -965,7 +965,35 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Setup_LeftSeconds" xml:space="preserve"><value>A few seconds left</value></data>
   <data name="Setup_Cancelling" xml:space="preserve"><value>Cancelling and cleaning up</value></data>
   <data name="Setup_Installed" xml:space="preserve"><value>Pawsoff is already installed</value></data>
-  <data name="Setup_InstalledNote" xml:space="preserve"><value>Open it from the Start menu or from the icon next to the clock.</value></data>
+  <data name="Setup_Newer" xml:space="preserve"><value>A newer version is already installed</value></data>
+  <data name="Setup_NewerNote" xml:space="preserve"><value>{0} is installed, and this installer has {1}. I do not put an older version over a newer one. You can remove the program in Windows Settings, in the list of installed apps.</value></data>
+  <data name="Check_Running" xml:space="preserve"><value>Checking files, services and WinFsp. Sometimes it takes half a minute.</value></data>
+  <data name="Check_Fine" xml:space="preserve"><value>I checked the files, the services and WinFsp: everything is in place. Open Pawsoff from the Start menu or from the icon next to the clock.</value></data>
+  <data name="Check_Failed" xml:space="preserve"><value>The check did not work: {0}</value></data>
+  <data name="Check_Broken" xml:space="preserve"><value>Pawsoff is damaged</value></data>
+  <data name="Check_Off" xml:space="preserve"><value>Pawsoff is turned off</value></data>
+  <data name="Check_OffNote" xml:space="preserve"><value>Its services no longer start with Windows: this is what the emergency command does. I will install it again and turn it on. The PIN and the key stay the same, but you will have to put the programs under guard again.</value></data>
+  <data name="Check_BrokenNote" xml:space="preserve"><value>I will install it again. Your settings, PIN and safe stay.</value></data>
+  <data name="Check_Missing" xml:space="preserve"><value>Missing files</value></data>
+  <data name="Check_Changed" xml:space="preserve"><value>Changed files</value></data>
+  <data name="Check_Extra" xml:space="preserve"><value>Extra files</value></data>
+  <data name="Check_Services" xml:space="preserve"><value>Services</value></data>
+  <data name="Check_ServiceMissing" xml:space="preserve"><value>{0}: missing</value></data>
+  <data name="Check_ServiceStopped" xml:space="preserve"><value>{0}: not running</value></data>
+  <data name="Check_Driver" xml:space="preserve"><value>Missing or out of date</value></data>
+  <data name="Check_Repair" xml:space="preserve"><value>Repair</value></data>
+  <data name="Check_Reinstall" xml:space="preserve"><value>Reinstall</value></data>
+  <data name="Check_Remove" xml:space="preserve"><value>Remove Pawsoff</value></data>
+  <data name="Check_RepairTitle" xml:space="preserve"><value>Pawsoff Repair</value></data>
+  <data name="Update_Key" xml:space="preserve"><value>Recovery key</value></data>
+  <data name="Update_AskAgain" xml:space="preserve"><value>Ask the service again</value></data>
+  <data name="Update_KeyWrong" xml:space="preserve"><value>Wrong key. Use the latest one that was checked in Pawsoff.</value></data>
+  <data name="Update_KeyNone" xml:space="preserve"><value>No recovery key was ever created, so there is nothing to check it against.</value></data>
+  <data name="Update_KeyTypo" xml:space="preserve"><value>The key has a mistake. It is 7 groups of 4 characters.</value></data>
+  <data name="Update_KeyChecking" xml:space="preserve"><value>Checking the key</value></data>
+  <data name="Update_KeySilent" xml:space="preserve"><value>The key could not be checked. Restart the computer and try again. Details are in C:\Windows\Logs\PawsOff\setup.log.</value></data>
+  <data name="Update_BadSettings" xml:space="preserve"><value>Protection settings are damaged</value></data>
+  <data name="Update_BadSettingsNote" xml:space="preserve"><value>The key is right, but reinstalling will not help: the settings file is the problem. Run this command in Terminal as administrator. It puts the program folders back and turns protection off. Then install Pawsoff again.</value></data>
   <data name="Setup_Late" xml:space="preserve"><value>Pawsoff is installed</value></data>
   <data name="Setup_LateNote" xml:space="preserve"><value>Its window has not opened yet. Open it from the Start menu or from the icon next to the clock.</value></data>
   <data name="Setup_Reboot" xml:space="preserve"><value>One restart left</value></data>
@@ -1010,7 +1038,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Update_GoRepair" xml:space="preserve"><value>Reinstall</value></data>
   <data name="Update_QuitGoRepair" xml:space="preserve"><value>Quit them and reinstall</value></data>
   <data name="Update_Stuck" xml:space="preserve"><value>The Pawsoff service does not answer</value></data>
-  <data name="Update_StuckNote" xml:space="preserve"><value>Without it the PIN can't be checked, and without the PIN nobody can replace the files. Restart the computer and open the installer again. If that doesn't help, run the emergency command in Terminal as administrator: it asks for the recovery key and turns the guard off. Then open the installer again.</value></data>
+  <data name="Update_StuckNote" xml:space="preserve"><value>Without it the PIN can't be checked, and without the PIN nobody can replace the files. First restart the computer and open the installer again. If that doesn't help, enter your recovery key and I will install Pawsoff again. The folders stay locked all this time, your settings and PIN stay the same.</value></data>
   <data name="Update_Running2" xml:space="preserve"><value>Updating to {0}</value></data>
   <data name="Update_RunningRepair" xml:space="preserve"><value>Installing again</value></data>
   <data name="Update_Step_Files" xml:space="preserve"><value>Quit the programs</value></data>
@@ -1043,6 +1071,19 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Update_CheckGuard" xml:space="preserve"><value>Open Pawsoff and check what is guarded.</value></data>
   <data name="Update_SeeLog" xml:space="preserve"><value>Details are in the log</value></data>
   <data name="Update_NoteUnknown" xml:space="preserve"><value>The guard is off right now, so I can't see what is running. Quit the programs it protects.</value></data>
+  <data name="Health_Title" xml:space="preserve"><value>Check the program</value></data>
+  <data name="Health_Idle" xml:space="preserve"><value>I will check my files, services and WinFsp. If something is broken, I will download the installer and it will repair that.</value></data>
+  <data name="Health_Checking" xml:space="preserve"><value>Checking. Sometimes it takes half a minute.</value></data>
+  <data name="Health_Fine" xml:space="preserve"><value>The files, services and WinFsp are in place. Checked at {0}.</value></data>
+  <data name="Health_Broken" xml:space="preserve"><value>I found problems: {0}. I will download the installer and it will repair everything. Your PIN and settings stay.</value></data>
+  <data name="Health_Failed" xml:space="preserve"><value>The check did not work. Try again.</value></data>
+  <data name="Health_Missing" xml:space="preserve"><value>{0} is missing</value></data>
+  <data name="Health_Changed" xml:space="preserve"><value>{0} has changed</value></data>
+  <data name="Health_Extra" xml:space="preserve"><value>{0} should not be there</value></data>
+  <data name="Health_More" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="Health_Service" xml:space="preserve"><value>the {0} service is not running</value></data>
+  <data name="Health_Driver" xml:space="preserve"><value>WinFsp is missing or out of date</value></data>
+  <data name="Release_Older" xml:space="preserve"><value>The version on GitHub is older than this one, so it cannot be used for a repair</value></data>
   <data name="Release_Title" xml:space="preserve"><value>Updates</value></data>
   <data name="Release_Idle" xml:space="preserve"><value>This is version {0}</value></data>
   <data name="Release_Checking" xml:space="preserve"><value>Asking GitHub</value></data>
@@ -1088,7 +1129,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Remove_DataNote" xml:space="preserve"><value>If you keep them, a new installation will pick them up, with the same PIN</value></data>
   <data name="Remove_Go" xml:space="preserve"><value>Remove</value></data>
   <data name="Remove_QuitGo" xml:space="preserve"><value>Quit them and remove</value></data>
-  <data name="Remove_StuckNote" xml:space="preserve"><value>Without it I cannot check the PIN or put the folders back. Restart the computer and try again. If that does not help, turn protection off with this command and your recovery key, then remove.</value></data>
+  <data name="Remove_StuckNote" xml:space="preserve"><value>Without it I cannot check the PIN or put the folders back. Restart the computer and try again. If that does not help, download the installer and repair Pawsoff with it. Or turn protection off with this command and your recovery key, then remove.</value></data>
   <data name="Remove_Running" xml:space="preserve"><value>Removing</value></data>
   <data name="Remove_Block" xml:space="preserve"><value>Pawsoff is being removed. Wait a few seconds.</value></data>
   <data name="Remove_Step_Files" xml:space="preserve"><value>Quit the programs</value></data>

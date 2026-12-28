@@ -20,4 +20,5 @@ set "LINKING=/SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTUAC:NO /MANIFESTINPUT:s
 cl %FLAGS% setup.cpp "%OBJ%\setup.res" /Fo"%OBJ%\\" /Fe"%OBJ%\setup.exe" /link %LINKING% || exit /b 1
 rem Тот же пускач без файлов внутри удаляет программу.
 link /nologo "%OBJ%\setup.obj" "%OBJ%\remover.res" /OUT:"%FILES%\Uninstall.exe" %LINKING% || exit /b 1
+pwsh -NoProfile -File list.ps1 "%FILES%" || exit /b 1
 "%OBJ%\pack.exe" "%OBJ%\setup.exe" "%FILES%" "%OUT%"

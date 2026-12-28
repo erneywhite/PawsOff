@@ -399,7 +399,9 @@ public sealed class AccessGate : IAccess, IDisposable
 public static class RecoveryKey
 {
     private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-    private const int Groups = 7, GroupSize = 4, Length = Groups * GroupSize;
+    private const int Groups = 7, GroupSize = 4;
+    /// <summary>Знаков без дефисов.</summary>
+    public const int Length = Groups * GroupSize;
 
     public static string Create()
     {

@@ -6,9 +6,10 @@ namespace PawsOff.Service;
 
 /// <summary>Кто завершил стража или службу: записать, а неподписанного приостановить и передать стражу.</summary>
 /// <param name="whoKilled">Номер процесса и время, раньше которого он работать не начинал.</param>
+/// <param name="isUpdate">Это наш установщик, и заменить программу ему разрешили: зависшую службу он закрывает силой.</param>
 /// <param name="holdLimit">Дольше не держим: без стража нет и алерта, отпустить программу было бы некому.</param>
 public sealed class Inquest(Func<int, DateTime, Killing?> whoKilled, RemoteGuard guard, SelfJournal self, IReadOnlyList<string> ours,
-    Action<string> log, CancellationToken stop, TimeSpan? holdLimit = null)
+    Action<string> log, CancellationToken stop, TimeSpan? holdLimit = null, Func<string, bool>? isUpdate = null)
 {
     // Дольше страж молчит, только если не поднялся: тогда о завершении говорим без него.
     private static readonly TimeSpan GuardReturns = TimeSpan.FromSeconds(6), Retry = TimeSpan.FromMilliseconds(200);
@@ -66,6 +67,12 @@ public sealed class Inquest(Func<int, DateTime, Killing?> whoKilled, RemoteGuard
     {
         if (IsCrash(killing))
             (killing, kind) = (null, SelfEventKind.Crashed);
+        if (killing is not null && isUpdate?.Invoke(killing.By.Path) == true)
+        {
+            log("закрыл установщик, это обновление");
+            return;
+        }
+
         using var hold = killing is not null && guard.Settings.FreezeUnsignedPrograms ? KillerHold.Take(killing.Chain, ours) : null;
         if (hold is not null)
             log($"приостановил {hold.Path}, pid {hold.Key.Pid}");

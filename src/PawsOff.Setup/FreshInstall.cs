@@ -39,9 +39,9 @@ public sealed class FreshInstall(string source)
                 SetAsideForeign(context);
                 // Окно переживает службу и держит файлы.
                 context.OnFail("окно", CloseWindows);
-                Add(context, ServiceNames.Guard, "Pawsoff Guard", Path.Combine(Folder, "Guard", "PawsOff.Guard.exe"), null);
+                Add(context, ProgramServices.Guard);
             }),
-            new(SetupPart.Service, context => Add(context, ServiceNames.Main, "Pawsoff", Path.Combine(Folder, "PawsOff.Service.exe"), ServiceNames.Guard)),
+            new(SetupPart.Service, context => Add(context, ProgramServices.Main)),
             new(SetupPart.Open, Open),
         ], progress, log.Write).Run(stop);
         if (result.End is SetupEnd.Done or SetupEnd.Reboot)
@@ -60,12 +60,12 @@ public sealed class FreshInstall(string source)
     }
 
     // Без перезагрузки драйвер ещё не тот, и охрана бы не включилась. Службы запустит сама Windows, а они откроют окно.
-    private static void Add(SetupContext context, string name, string title, string exe, string? dependsOn)
+    private static void Add(SetupContext context, ProgramService service)
     {
-        context.OnFail("служба " + name, () => ServiceControl.Remove(name, ServiceLimit));
-        ServiceControl.Create(name, title, exe, dependsOn);
+        context.OnFail("служба " + service.Name, () => ServiceControl.Remove(service.Name, ServiceLimit));
+        service.Create();
         if (!context.NeedsReboot)
-            ServiceControl.Launch(name, ServiceLimit);
+            ServiceControl.Launch(service.Name, ServiceLimit);
     }
 
     internal static void CloseWindows()
@@ -117,10 +117,7 @@ public sealed class FreshInstall(string source)
     private static void Open(SetupContext context)
     {
         context.OnFail("ярлык", () => File.Delete(Shortcut));
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", throwOnError: true)!)!;
-        var link = shell.CreateShortcut(Shortcut);
-        link.TargetPath = App;
-        link.Save();
+        MakeShortcut();
         context.OnFail("запись о программе", InstallRecord.Remove);
         InstallRecord.Write();
         if (context.NeedsReboot)
@@ -129,6 +126,14 @@ public sealed class FreshInstall(string source)
         // Служба могла доложить, что работает, и сразу упасть.
         if (!UpdateInstall.IsHealthy || !UpdateInstall.Finish(null, context.Log))
             throw new SetupException(SetupProblem.Service, "службы запустились, но не отвечают");
+    }
+
+    internal static void MakeShortcut()
+    {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", throwOnError: true)!)!;
+        var link = shell.CreateShortcut(Shortcut);
+        link.TargetPath = App;
+        link.Save();
     }
 
     /// <summary>Окно открывает служба. Не дождались: программа всё равно стоит и работает, отменять незачем.</summary>

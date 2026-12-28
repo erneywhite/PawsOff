@@ -121,7 +121,14 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
             else if (ServiceRecovery.StartIfStopped(ServiceNames.Guard))
                 log.Write("страж не работал, запускаю");
         });
-        var inquest = new Inquest(kills.WhoKilled, guard, self, OwnExes.In(AppContext.BaseDirectory), log.Write, stop.Token);
+        // Разрешение даёт страж после PIN или ключа, подделать файл может только SYSTEM. Смотрим и на старте: дознание идёт
+        // секунды, и установщик успел бы закончить.
+        var permit = new UpdatePermit(Path.Combine(options.DataDirectory, "update.txt"));
+        var (updating, started) = (permit.Left > TimeSpan.Zero, Environment.TickCount64);
+        var setup = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) + @".Setup\PawsOff.App.exe";
+        bool IsUpdate(string path) => path.Equals(setup, StringComparison.OrdinalIgnoreCase)
+            && (updating && Environment.TickCount64 - started < 60_000 || permit.Left > TimeSpan.Zero);
+        var inquest = new Inquest(kills.WhoKilled, guard, self, OwnExes.In(AppContext.BaseDirectory), log.Write, stop.Token, isUpdate: IsUpdate);
         // В стороне: окно и журнал не должны ждать чтения записи.
         if (previous != PreviousRun.Killed)
             kills.Start();

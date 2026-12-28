@@ -44,6 +44,8 @@ public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupCo
         Directory.CreateDirectory(FreshInstall.LogFolder);
         using var log = new ServiceLog(FreshInstall.LogFile);
         log.Write($"обновление, {Installed()?.ToString() ?? "файлов нет"} → {Ours}, Windows {Environment.OSVersion.Version}");
+        // При обновлении не возвращаем: ярлык мог убрать сам человек.
+        var repair = Installed() is not { } now || now == Ours;
         var files = new ProgramFolder(source, FreshInstall.Folder);
         var driver = new WinFspDriver(Path.Combine(source, "WinFsp", WinFspDriver.FileName));
         var result = new StepRunner(
@@ -94,6 +96,8 @@ public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupCo
                 // Служба могла доложить, что работает, и сразу упасть.
                 if (!IsHealthy || !Finish(null, log.Write))
                     throw new SetupException(SetupProblem.Service, "новая версия запустилась, но не отвечает");
+                if (repair && !File.Exists(FreshInstall.Shortcut))
+                    FreshInstall.MakeShortcut();
                 InstallRecord.Write();
                 restart();
             }),
@@ -119,8 +123,8 @@ public sealed class UpdateInstall(string source, GuardLink? link, Action<SetupCo
 
     private static void Enable()
     {
-        ServiceControl.EnableAutostart(ServiceNames.Guard);
-        ServiceControl.EnableAutostart(ServiceNames.Main);
+        foreach (var service in ProgramServices.All)
+            service.Restore();
     }
 
     private static void Start(Action<string> log)

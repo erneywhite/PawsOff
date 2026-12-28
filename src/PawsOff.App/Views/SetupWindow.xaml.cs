@@ -21,7 +21,7 @@ public partial class SetupWindow : Window
 
     public sealed record StepRow(string Name, string Note, bool IsWaiting, bool IsDone);
 
-    private enum Step { Start, Installed, Looking, Update, Stuck, Run, Failed, Reboot, Late, Updated, Safe, SafeWait, Remove }
+    private enum Step { Start, Installed, Looking, Update, Stuck, Run, Failed, Reboot, Late, Updated, Safe, SafeWait, Remove, Checking, Healthy, Checked, Hopeless }
 
     // Больше программ на страницу не влезет.
     private const int MostPrograms = 3;
@@ -33,7 +33,7 @@ public partial class SetupWindow : Window
     private static readonly int[] RowOf = [0, 1, 1, 2, 2, 3, 4];
 
     private readonly Work? _work;
-    private readonly IProgramUpdate? _update;
+    private IProgramUpdate? _update;
     private readonly DispatcherTimer _look = new() { Interval = TimeSpan.FromSeconds(1) };
     private UpdateInfo? _info;
     private bool _asking;
@@ -51,12 +51,13 @@ public partial class SetupWindow : Window
 
     /// <param name="size">Сколько места займёт программа.</param>
     /// <param name="driver">Подходящий WinFsp, который уже стоит; null, если его надо поставить.</param>
-    public SetupWindow(Work work, long size, Version? driver, bool installed, bool still = false)
+    /// <param name="newer">Уже стоит версия новее нашей.</param>
+    public SetupWindow(Work work, long size, Version? driver, Version? newer = null, bool still = false)
     {
         (_work, _size, _still) = (work, size, still || !Motion.IsOn);
         InitializeComponent();
         Version.Text = AboutWindow.AppVersion;
-        ShowStart(driver, installed);
+        ShowStart(driver, newer);
     }
 
     /// <summary>Поверх прежней версии.</summary>
@@ -86,6 +87,8 @@ public partial class SetupWindow : Window
         Activate();
         if (!_still && _step == Step.Start)
             Paw.Peek();
+        if (_step == Step.Checking)
+            _ = CheckAsync();
         if (_step == Step.Looking)
             _ = _removal is null ? LookAsync() : LookToRemoveAsync();
     }
@@ -99,11 +102,11 @@ public partial class SetupWindow : Window
         (Heading.Text, Big.Text, Facts.ItemsSource) = (heading, big, facts);
         (Ok.Content, No.Content, Link.Content, Hint.Text, Note.Text, Problem.Text) = (ok, no, link, hint, note, "");
         Note.Visibility = If(note != "");
-        Problem.Visibility = PinPanel.Visibility = SafePanel.Visibility = DataPanel.Visibility = Visibility.Collapsed;
+        Problem.Visibility = PinPanel.Visibility = KeyPanel.Visibility = SafePanel.Visibility = DataPanel.Visibility = Visibility.Collapsed;
         Ok.IsEnabled = true;
         // Снимок экрана с цифрами PIN никому не нужен, а вот страницу со сбоем могут захотеть показать.
         if (_work is null && new WindowInteropHelper(this).Handle is var window && window != IntPtr.Zero)
-            _ = step is Step.Update or Step.Remove ? NativeWindow.HideFromCapture(window) : NativeWindow.ShowToCapture(window);
+            _ = step is Step.Update or Step.Remove or Step.Stuck ? NativeWindow.HideFromCapture(window) : NativeWindow.ShowToCapture(window);
         Big.Visibility = If(big != "");
         Facts.Visibility = FactsEnd.Visibility = If(facts.Length > 0);
         Ok.Visibility = If(ok != "");
@@ -115,13 +118,14 @@ public partial class SetupWindow : Window
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => (step == Step.Reboot ? No : Ok).Focus()); // случайный Enter не должен перезагрузить компьютер
     }
 
-    private void ShowStart(Version? driver, bool installed)
+    private void ShowStart(Version? driver, Version? newer)
     {
         Paw.Put(HelloPose);
         Paw.Paint(0, false);
-        if (installed)
+        if (newer is not null)
         {
-            Fill(Step.Installed, Loc.T("Setup_Installed"), Loc.T("Setup_InstalledNote"), [], Loc.T("Window_Close"));
+            PaintFull();
+            Fill(Step.Installed, Loc.T("Setup_Newer"), Loc.F("Setup_NewerNote", newer, UpdateInstall.Ours), [], Loc.T("Window_Close"));
             return;
         }
 
@@ -166,8 +170,7 @@ public partial class SetupWindow : Window
         if (info is null)
         {
             _look.Stop();
-            Fill(Step.Stuck, Loc.T("Update_Stuck"), Loc.T("Update_StuckNote"),
-                [new(Loc.T("Settings_Command"), Code: EmergencyCommand.For(FreshInstall.Folder))], Loc.T("Setup_Again"), Loc.T("Window_Close"));
+            ShowStuck();
             return;
         }
 
@@ -259,13 +262,15 @@ public partial class SetupWindow : Window
         _look.Start();
     }
 
+    private bool IsKnownGuarded => _byKey || _info?.NeedsPin == true;
+
     private void ShowUpdated()
     {
         Rest(HelloPose);
         PaintFull();
         var names = _update!.Restarted;
-        Fill(Step.Updated, Loc.F(IsRepair ? "Update_Repaired" : "Update_Done", _update.To), Loc.T(_info?.NeedsPin == true ? "Update_Guarded" : "Update_CheckGuard"), [],
-            Loc.T("Window_Close"), Loc.T("Update_Open"), note: (names.Count > 0 ? Loc.F("Update_Restarted", string.Join(", ", names)) + " " : "") + (_info?.NeedsPin == true ? Loc.T("Update_SamePin") : ""));
+        Fill(Step.Updated, Loc.F(IsRepair ? "Update_Repaired" : "Update_Done", _update.To), Loc.T(IsKnownGuarded ? "Update_Guarded" : "Update_CheckGuard"), [],
+            Loc.T("Window_Close"), Loc.T("Update_Open"), note: (names.Count > 0 ? Loc.F("Update_Restarted", string.Join(", ", names)) + " " : "") + (IsKnownGuarded ? Loc.T("Update_SamePin") : ""));
         No.IsCancel = false;
         // Запущенные заново программы открылись бы поверх, и «Готово» никто бы не увидел.
         Topmost = true;
@@ -449,7 +454,7 @@ public partial class SetupWindow : Window
         Fill(Step.Failed, Loc.T(result.End == SetupEnd.Cancelled ? "Setup_CancelFail" : "Update_Failed"), Reason(result),
         [
             new(Loc.T("Setup_Undone"), undone),
-            new(Loc.T("Setup_NowIs"), Loc.T(guarding ? "Update_StillGuarded" : _info?.NeedsPin == true ? "Update_ClosedForAll" : "Update_SeeLog"), Alarm: guarding ? "" : Loc.T("Update_NoGuard")),
+            new(Loc.T("Setup_NowIs"), Loc.T(guarding ? "Update_StillGuarded" : IsKnownGuarded ? "Update_ClosedForAll" : "Update_SeeLog"), Alarm: guarding ? "" : Loc.T("Update_NoGuard")),
             new(Loc.T("Setup_Log"), Code: FreshInstall.LogFile),
         ], Loc.T("Setup_Again"), Loc.T("Window_Close"), Loc.T("Setup_ShowLog"));
     }
@@ -475,6 +480,12 @@ public partial class SetupWindow : Window
     {
         switch (_step)
         {
+            case Step.Checked:
+                Repair();
+                break;
+            case Step.Stuck when _removal is null:
+                _ = UnlockAsync();
+                break;
             case Step.Failed or Step.Stuck when _work is null:
                 ShowLooking();
                 _ = _removal is null ? LookAsync() : LookToRemoveAsync();
@@ -502,6 +513,13 @@ public partial class SetupWindow : Window
     {
         if (_step == Step.Failed)
             Explorer.Select(FreshInstall.LogFile);
+        else if (_step is Step.Healthy or Step.Checked)
+            Remove();
+        else if (_step == Step.Stuck)
+        {
+            ShowLooking();
+            _ = LookAsync();
+        }
         else
             Explorer.OpenFolder("https://www.gnu.org/licenses/gpl-3.0.html"); // через Проводник, чтобы браузер не получил наши права
     }
@@ -514,6 +532,12 @@ public partial class SetupWindow : Window
         {
             _kept = null;
             ShowSafeChoice();
+            return;
+        }
+
+        if (_step == Step.Healthy && ReferenceEquals(sender, No))
+        {
+            Repair();
             return;
         }
 

@@ -355,6 +355,7 @@ public sealed class MainViewModel : ViewModelBase
     }
 
     public UpdateViewModel? Updates { get; init; }
+    public HealthViewModel? Health { get; init; }
 
     public bool CheckUpdates
     {

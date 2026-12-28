@@ -89,6 +89,7 @@ public partial class App : Application
             ? new LocalGuardClient(directory, options.DemoInterval, empty: options.Wizard, moved: options.Moved)
             : new PipeGuardClient(options.PipeName, options.RequireSystemServer);
 
+        var updates = new UpdateViewModel(options.Demo ? new DemoReleases() : _releases, UpdateInstall.Ours, () => _main!.CheckUpdates, () => _main!.UpdateTold, version => _main!.UpdateTold = version);
         _main = new MainViewModel(
             options.Demo,
             settings,
@@ -99,7 +100,8 @@ public partial class App : Application
             Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust,
                 discord: options.Demo ? null : DiscordClient.OnThisComputer, askClear: AskClear),
             Safe = new SafeViewModel(_client.Safe),
-            Updates = new(options.Demo ? new DemoReleases() : _releases, UpdateInstall.Ours, () => _main!.CheckUpdates, () => _main!.UpdateTold, version => _main!.UpdateTold = version),
+            Updates = updates,
+            Health = new(options.Demo ? () => [] : () => SetupCheck.Run(null), updates),
         };
         _main.Updates.Appeared += version =>
         {
@@ -305,17 +307,24 @@ public partial class App : Application
 
         var size = ProgramFolder.SizeOf(source);
         SetupWindow window;
-        if (FreshInstall.IsInstalled && (UpdateInstall.Installed() is not { } now || now < UpdateInstall.Ours || now == UpdateInstall.Ours && !UpdateInstall.IsHealthy))
-        {
-            var update = new ProgramUpdate(source);
-            window = new(update, size);
-            window.Closed += (_, _) => update.Dispose();
-        }
-        else
+        var now = UpdateInstall.Installed();
+        if (!FreshInstall.IsInstalled || now > UpdateInstall.Ours)
         {
             // Прежнюю версию поверх новой не ставим: так возвращали бы уже закрытые дыры.
             var driver = WinFspDriver.Installed();
-            window = new(new FreshInstall(source).Run, size, WinFspDriver.IsEnough(driver) ? driver : null, FreshInstall.IsInstalled);
+            window = new(new FreshInstall(source).Run, size, WinFspDriver.IsEnough(driver) ? driver : null, FreshInstall.IsInstalled ? now : null);
+        }
+        else
+        {
+            T Own<T>(T work) where T : IDisposable
+            {
+                Exit += (_, _) => work.Dispose();
+                return work;
+            }
+
+            window = now == UpdateInstall.Ours
+                ? new(() => SetupCheck.Run(source), () => Own(new ProgramUpdate(source)), () => Own(new ProgramRemoval(source)), size)
+                : new(Own(new ProgramUpdate(source)), size);
         }
 
         window.Closed += (_, _) => Shutdown(ExitCode(window.End));

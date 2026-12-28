@@ -12,7 +12,7 @@ public partial class SetupWindow
     private static readonly string[] RemovalSteps = ["Step_Files", "Step_Folders", "Step_Windows", "Step_Erase"];
     private static readonly int[] RemovalRowOf = [0, 1, 2, 2, 3, 3, 4];
 
-    private readonly IProgramRemoval? _removal;
+    private IProgramRemoval? _removal;
     private RemovalInfo? _ask;
     private DriverFate? _driver;
     /// <summary>Сейф, который человек решил оставить зашифрованным.</summary>

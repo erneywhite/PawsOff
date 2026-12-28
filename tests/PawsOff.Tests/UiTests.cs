@@ -505,7 +505,11 @@ public class WindowTests
             ("error", closed with { Status = SafeStatus.Error, Problem = GuardProblem.NoDriver }),
         })
         {
-            var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { }) { Safe = new(client, () => now), Updates = new(new DemoReleases(), new(0, 1, 0), () => true, () => null, _ => { }) };
+            var releases = new UpdateViewModel(new DemoReleases(), new(0, 1, 0), () => true, () => null, _ => { });
+            var main = new MainViewModel(true, new AppSettings(), _ => { }, _ => { }) { Safe = new(client, () => now), Updates = releases, Health = new(() => [new(PawsOff.Setup.FaultKind.FileMissing, @"Guard\PawsOff.Guard.exe"), new(PawsOff.Setup.FaultKind.ServiceStopped, "PawsOff.Guard")], releases) };
+            _ = main.Health.PressAsync();
+            while (!main.Health.CanPress)
+                Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(1), DispatcherPriority.ContextIdle);
             main.Updates.PressAsync().GetAwaiter().GetResult();
             main.Reset(new DemoGuard().Programs, new GuardSettings());
             main.Safe.Set(info);
@@ -521,8 +525,9 @@ public class WindowTests
             if (name != "closed")
                 continue;
             ((System.Windows.Controls.TabControl)window.FindName("Tabs")).SelectedIndex = 3;
-            window.Height = 1000;
+            window.Height = 1250;
             Check(window, "settings");
+            window.Height = 1000;
             main.Safe.Set(info with { CheckedAt = now, CheckedAll = true, Damaged = 12 });
             Check(window, "settings-checked");
             main.Safe.Set(info with { Checking = 42 });
@@ -922,13 +927,20 @@ public class WindowTests
     /// <param name="needsPin">null: страж не отвечает.</param>
     private sealed class FakeUpdate(bool? needsPin, IReadOnlyList<PawsOff.Core.OpenProgram> open, bool safe = false) : IProgramUpdate
     {
-        public Version? From => new(0, 1, 0);
+        public Version? From { get; init; } = new(0, 1, 0);
         public Version To => new(0, 2, 0);
         public int? Mark => 7;
         public bool IsGuarding { get; init; } = true;
         public IReadOnlyList<string> Restarted => [.. open.Select(p => p.Name)];
         public Task<PawsOff.Ipc.UpdateInfo?> LookAsync() => Task.FromResult(needsPin is { } pin ? new PawsOff.Ipc.UpdateInfo(1, pin, open, safe) : null);
         public Task<PinResult> AllowAsync(string pin) => throw new InvalidOperationException();
+        public string? Key { get; private set; }
+        public Task<PawsOff.Setup.KeyOutcome> UnlockAsync(string key)
+        {
+            Key = key;
+            return Task.FromResult(PawsOff.Setup.KeyOutcome.Wrong);
+        }
+
         public PawsOff.Setup.SetupResult Run(IReadOnlyList<PawsOff.Core.OpenProgram> programs, Action<PawsOff.Setup.SetupPart, double> progress, CancellationToken stop) => throw new InvalidOperationException();
     }
 
@@ -1016,7 +1028,7 @@ public class WindowTests
 
     private static void Setup(Application application)
     {
-        SetupWindow Window(Version? driver = null, bool installed = false) => new((_, _) => throw new InvalidOperationException(), 187L << 20, driver, installed, still: true);
+        SetupWindow Window(Version? driver = null, Version? newer = null) => new((_, _) => throw new InvalidOperationException(), 187L << 20, driver, newer, still: true);
         void Failed(string name, PawsOff.Setup.SetupResult result)
         {
             var window = Window();
@@ -1031,7 +1043,23 @@ public class WindowTests
             var tail = "-" + language;
             Removal(tail);
             Render(Window(), "setup-start" + tail);
-            Render(Window(new(2, 3, 1), installed: true), "setup-installed" + tail);
+            Render(Window(new(2, 3, 1), new(0, 3, 0)), "setup-newer" + tail);
+            SetupWindow Checked(params PawsOff.Setup.SetupFault[] faults)
+            {
+                var window = new SetupWindow(() => faults, () => new FakeUpdate(true, []) { From = new(0, 2, 0) }, () => throw new InvalidOperationException(), 187L << 20, still: true);
+                window.ShowChecked(faults);
+                return window;
+            }
+
+            Render(Checked(), "setup-healthy" + tail);
+            Render(Checked(new PawsOff.Setup.SetupFault(PawsOff.Setup.FaultKind.ServiceOff, "PawsOff"), new(PawsOff.Setup.FaultKind.ServiceOff, "PawsOff.Guard")), "setup-off" + tail);
+            var damaged = Checked(new(PawsOff.Setup.FaultKind.FileMissing, @"Guard\PawsOff.Guard.exe"), new(PawsOff.Setup.FaultKind.FileMissing, @"Guard\coreclr.dll"),
+                new(PawsOff.Setup.FaultKind.FileMissing, @"Guard\hostfxr.dll"), new(PawsOff.Setup.FaultKind.FileMissing, @"Guard\System.Private.CoreLib.dll"), new(PawsOff.Setup.FaultKind.FileChanged, "PawsOff.App.dll"),
+                new(PawsOff.Setup.FaultKind.ServiceStopped, "PawsOff"), new(PawsOff.Setup.FaultKind.ServiceMissing, "PawsOff.Guard"), new(PawsOff.Setup.FaultKind.Driver, "WinFsp"));
+            Render(damaged, "setup-damaged" + tail);
+            ((System.Windows.Controls.Button)damaged.FindName("Ok")).RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(Loc.T("Update_Repair"), ((System.Windows.Controls.TextBlock)damaged.FindName("Heading")).Text);
+            Render(damaged, "setup-repair" + tail);
             var run = Window();
             run.BeginRun();
             run.Pour.Report(PawsOff.Setup.SetupPart.Driver, 0);
@@ -1062,7 +1090,20 @@ public class WindowTests
             ((System.Windows.Controls.PasswordBox)live.FindName("Pin")).Password = "4071";
             Assert.False(((System.Windows.Controls.Button)live.FindName("Ok")).IsEnabled);
             Render(live, "setup-update-obs" + tail);
-            Render(Update(new(null, [])), "setup-update-stuck" + tail);
+            var stuck = Update(new(null, []));
+            var (fix, key) = ((System.Windows.Controls.Button)stuck.FindName("Ok"), (System.Windows.Controls.TextBox)stuck.FindName("KeyBox"));
+            Assert.False(fix.IsEnabled);
+            Render(stuck, "setup-update-stuck" + tail);
+            key.Text = string.Concat(Enumerable.Repeat("AAAA-", 7));
+            Assert.Equal(Loc.T("Update_KeyTypo"), ((System.Windows.Controls.TextBlock)stuck.FindName("Problem")).Text);
+            Assert.False(fix.IsEnabled);
+            key.Text = RecoveryKey.Create();
+            Assert.True(fix.IsEnabled);
+            stuck.ShowUnlocked(PawsOff.Setup.KeyOutcome.Wrong);
+            Render(stuck, "setup-update-key" + tail);
+            stuck.ShowUnlocked(PawsOff.Setup.KeyOutcome.Settings);
+            Assert.Equal("", key.Text);
+            Render(stuck, "setup-update-settings" + tail);
             Render(Update(new(true, [new("edge", "Microsoft Edge", PawsOff.Core.ProgramKind.Browser, [4]), new("tg", "Telegram", PawsOff.Core.ProgramKind.Telegram, [-1])], safe: true)), "setup-update-safe" + tail);
             var going = Update(new(true, two));
             going.BeginRun();

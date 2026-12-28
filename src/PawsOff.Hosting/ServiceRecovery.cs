@@ -104,7 +104,12 @@ public static class ServiceRecovery
             throw new Win32Exception(error);
     }
 
-    public static void Ensure(string service)
+    public static void Ensure(string service) => SetRestart(service, [500, 1000, 5000]);
+
+    /// <summary>Не поднимать службу после падения, пока она сама не попросит об этом снова.</summary>
+    public static void DisableRestart(string service) => SetRestart(service, []);
+
+    private static void SetRestart(string service, uint[] delays)
     {
         var manager = OpenSCManager(null, null, Connect);
         if (manager == IntPtr.Zero)
@@ -119,14 +124,13 @@ public static class ServiceRecovery
         try
         {
             // Последнее действие повторяется сколько угодно раз.
-            uint[] delays = [500, 1000, 5000];
             for (var i = 0; i < delays.Length; i++)
             {
                 Marshal.StructureToPtr(new RecoveryAction { Type = 1, DelayMilliseconds = delays[i] },
                     actions + i * Marshal.SizeOf<RecoveryAction>(), false);
             }
 
-            var config = new FailureActions { ResetSeconds = 3600, Count = 3, Actions = actions };
+            var config = new FailureActions { ResetSeconds = 3600, Count = (uint)delays.Length, Actions = actions };
             if (!ChangeServiceConfig2(handle, FailureActionsLevel, ref config))
                 throw new Win32Exception();
             // И тогда, когда служба сама доложила об ошибке, а не только упала.
@@ -182,4 +186,7 @@ public static class ServiceNames
 
     /// <summary>Страж: папки, PIN, заморозка. Запускается первым, и основная служба от него зависит.</summary>
     public const string Guard = "PawsOff.Guard";
+
+    /// <summary>Временная: проверяет ключ восстановления, когда свой страж не запускается. Заводит и убирает её установщик.</summary>
+    public const string Repair = "PawsOff.Repair";
 }

@@ -34,24 +34,25 @@ public sealed class KillerTests : IDisposable
         return process;
     }
 
-    // Windows останавливает и будит потоки не мгновенно: верим, когда два взгляда подряд совпали.
+    // Смотрим на счётчик приостановок, а не на состояние потока: оно меняется, лишь когда поток получит процессор, и под
+    // нагрузкой отстаёт на сотни миллисекунд. Свой код поток с этим счётчиком уже не выполнит.
     internal static bool IsFrozen(Process process)
     {
-        for (var last = Look(process); ;)
+        process.Refresh();
+        return process.Threads.Cast<ProcessThread>().All(thread =>
         {
-            Thread.Sleep(30);
-            var now = Look(process);
-            if (now == last)
-                return now;
-            last = now;
-        }
+            const int queryLimited = 0x800, suspendCount = 35;
+            using var handle = OpenThread(queryLimited, false, thread.Id);
+            // Поток успел закончиться.
+            return handle.IsInvalid || NtQueryInformationThread(handle, suspendCount, out var count, sizeof(int), IntPtr.Zero) != 0 || count > 0;
+        });
     }
 
-    private static bool Look(Process process)
-    {
-        process.Refresh();
-        return process.Threads.Cast<ProcessThread>().All(t => t.ThreadState == System.Diagnostics.ThreadState.Wait && t.WaitReason == ThreadWaitReason.Suspended);
-    }
+    [DllImport("kernel32")]
+    private static extern SafeAccessTokenHandle OpenThread(int access, bool inherit, int id);
+
+    [DllImport("ntdll")]
+    private static extern int NtQueryInformationThread(SafeAccessTokenHandle thread, int kind, out int value, int size, IntPtr got);
 
     internal static Suspect Now(Process process) => new(process.Id, DateTime.UtcNow);
 

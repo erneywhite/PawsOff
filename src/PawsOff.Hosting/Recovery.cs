@@ -14,7 +14,7 @@ namespace PawsOff.Hosting;
 /// это одна попытка: пришла строка с ключом, в ответ идут строки отчёта, последняя OK или FAIL.
 /// </summary>
 public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<RecoveryProblem>> dismantle, Action<string> log,
-    Func<(string Place, IReadOnlyList<RecoveryProblem> Problems)?>? leaveSafe = null)
+    Func<(string Place, IReadOnlyList<RecoveryProblem> Problems)?>? leaveSafe = null, string title = "аварийный выход")
 {
     public const string PipeName = "PawsOff.recovery.v1";
     internal const string SafeLine = "SAFE ", ProblemLine = "PROBLEM ";
@@ -57,25 +57,25 @@ public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<Recover
         var key = await ReadLineAsync(pipe, limit.Token).ConfigureAwait(false);
         if (!access.State.HasRecoveryKey)
         {
-            log("аварийный выход: ключ не создавался");
+            log($"{title}: ключ не создавался");
             await WriteAsync(pipe, "NOKEY\n", ct).ConfigureAwait(false);
             return false;
         }
 
         if (!access.CheckRecoveryKey(key))
         {
-            log("аварийный выход: неверный ключ");
+            log($"{title}: неверный ключ");
             await Task.Delay(WrongKeyDelay, ct).ConfigureAwait(false);
             await WriteAsync(pipe, "WRONG\n", ct).ConfigureAwait(false);
             return false;
         }
 
-        log("аварийный выход: ключ верный, снимаю охрану");
+        log($"{title}: ключ верный");
         var problems = dismantle();
         var safe = leaveSafe?.Invoke();
         problems = [.. problems, .. safe?.Problems ?? []];
         foreach (var problem in problems)
-            log("аварийный выход: " + problem);
+            log($"{title}: {problem}");
         try
         {
             await WriteAsync(pipe, (safe is { } left ? $"{SafeLine}{left.Place}\n" : "") + string.Concat(problems.Select(p => $"{ProblemLine}{p.Line}\n"))
@@ -109,6 +109,47 @@ public sealed class RecoveryServer(AccessGate access, Func<IReadOnlyList<Recover
         }
 
         return Encoding.UTF8.GetString(buffer, 0, got).Trim();
+    }
+}
+
+/// <summary>Отдать ключ службе, которая слушает аварийный канал.</summary>
+public static class RecoveryPipe
+{
+    /// <returns>Канал, из которого идёт ответ; null, если на том конце не служба, и ключ ей не отправлен.</returns>
+    public static async Task<NamedPipeClientStream?> SendAsync(string key)
+    {
+        var pipe = new NamedPipeClientStream(
+            ".", PipeAddress.Find(RecoveryServer.PipeName), PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+        try
+        {
+            await pipe.ConnectAsync(TimeSpan.FromSeconds(20), CancellationToken.None).ConfigureAwait(false);
+            if (!IsSystem(pipe))
+            {
+                await pipe.DisposeAsync().ConfigureAwait(false);
+                return null;
+            }
+
+            await pipe.WriteAsync(Encoding.UTF8.GetBytes(RecoveryKey.Normalize(key) + "\n")).ConfigureAwait(false);
+            return pipe;
+        }
+        catch
+        {
+            await pipe.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static bool IsSystem(NamedPipeClientStream pipe)
+    {
+        try
+        {
+            PipeClient.VerifyServerIsSystem(pipe);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }
 
@@ -167,20 +208,13 @@ public static class RecoveryCommand
         try
         {
             ServiceRecovery.StartForRecovery(service);
-            await using var pipe = new NamedPipeClientStream(
-                ".", PipeAddress.Find(RecoveryServer.PipeName), PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
-            await pipe.ConnectAsync(TimeSpan.FromSeconds(20), CancellationToken.None).ConfigureAwait(false);
-            try
-            {
-                PipeClient.VerifyServerIsSystem(pipe);
-            }
-            catch (UnauthorizedAccessException)
+            await using var pipe = await RecoveryPipe.SendAsync(key).ConfigureAwait(false);
+            if (pipe is null)
             {
                 Console.Error.WriteLine(T("Вместо Pawsoff ответила другая программа. Ключ ей не отправлен. Перезагрузи компьютер и повтори.", "Another program answered instead of Pawsoff. The key was not sent. Restart the computer and try again."));
                 return 1;
             }
 
-            await pipe.WriteAsync(Encoding.UTF8.GetBytes(RecoveryKey.Normalize(key) + "\n")).ConfigureAwait(false);
             Console.WriteLine(T("Проверяю ключ и снимаю охрану. Если в сейф сейчас пишут, подожду, поэтому может пройти минута.", "Checking the key and turning off protection. If something is being written to the safe, I will wait, so this can take a minute."));
             using var reader = new StreamReader(pipe, Encoding.UTF8);
             using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(5));

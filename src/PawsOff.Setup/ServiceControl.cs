@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using PawsOff.Hosting;
 
 namespace PawsOff.Setup;
 
@@ -8,7 +10,8 @@ public static class ServiceControl
 {
     private const uint AllAccess = 0xF01FF, ManagerAccess = 0x0003, Delete = 0x10000, Change = 0x2, Query = 0x4, Start = 0x10, Stop = 0x20;
     private const int AccessDenied = 5, NoSuchControl = 1052, CannotNow = 1061, NotFound = 1060, AlreadyRunning = 1056, NotActive = 1062, MarkedForDelete = 1072;
-    private const uint Stopped = 1, StartPending = 2, Running = 4;
+    private const uint Stopped = 1, StartPending = 2, StopPending = 3, Running = 4;
+    private const int DeafAfter = 10_000;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Status
@@ -16,11 +19,18 @@ public static class ServiceControl
         public uint Type, State, Accepted, ExitCode, ServiceCode, CheckPoint, WaitHint;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessStatus
+    {
+        public Status Service;
+        public uint ProcessId, Flags;
+    }
+
     public static bool Exists(string name) => With(name, Query, _ => true, mayMiss: true);
 
-    public static void Create(string name, string title, string exe, string? dependsOn)
+    public static void Create(string name, string title, string exe, string? dependsOn, string arguments = "", bool auto = true)
     {
-        const uint ownProcess = 0x10, auto = 2, normalError = 1;
+        const uint ownProcess = 0x10, atBoot = 2, onDemand = 3, normalError = 1;
         var manager = OpenSCManager(null, null, ManagerAccess);
         if (manager == IntPtr.Zero)
             throw new Win32Exception();
@@ -28,7 +38,7 @@ public static class ServiceControl
         var (handle, error) = (IntPtr.Zero, 0);
         for (var i = 0; i < 20; i++)
         {
-            handle = CreateService(manager, name, title, AllAccess, ownProcess, auto, normalError, $"\"{exe}\"", null, IntPtr.Zero,
+            handle = CreateService(manager, name, title, AllAccess, ownProcess, auto ? atBoot : onDemand, normalError, $"\"{exe}\" {arguments}".TrimEnd(), null, IntPtr.Zero,
                 dependsOn is null ? null : dependsOn + "\0", null, null);
             error = Marshal.GetLastPInvokeError();
             if (handle != IntPtr.Zero || error != MarkedForDelete)
@@ -53,29 +63,35 @@ public static class ServiceControl
 
     public static bool IsRunning(string name) => With(name, Query, service => Wait(service, 0, TimeSpan.Zero).State == Running, mayMiss: true);
 
-    /// <summary>Вернуть автозапуск: его снимает аварийный выход.</summary>
-    public static void EnableAutostart(string name) => With(name, Change, service =>
+    /// <summary>Записать службе заново автозапуск, путь и зависимость. Автозапуск снимает аварийный выход, остальное могло испортиться.</summary>
+    public static void Restore(string name, string exe, string? dependsOn) => With(name, Change, service =>
     {
         const uint same = 0xFFFFFFFF, auto = 2;
-        return ChangeServiceConfig(service, same, auto, same, null, null, IntPtr.Zero, null, null, null, null) ? true : throw new Win32Exception();
+        return ChangeServiceConfig(service, same, auto, same, $"\"{exe}\"", null, IntPtr.Zero, dependsOn is null ? null : dependsOn + "\0", null, null, null) ? true : throw new Win32Exception();
     });
 
     /// <summary>
     /// Остановить и дождаться. Самозащиту основная служба снимает чуть позже, чем страж ответил на PIN, поэтому отказу
-    /// первые секунды не верим.
+    /// первые секунды не верим. Зависшая служба на просьбу не ответит никогда, а запертая не принимает её вовсе: такую
+    /// завершаем. Без разрешения сюда не дойти: пока служба заперта, Windows не даст нам и открыть её.
     /// </summary>
     public static void Halt(string name, TimeSpan limit)
     {
-        var until = Environment.TickCount64 + (long)limit.TotalMilliseconds;
+        var start = Environment.TickCount64;
+        var until = start + (long)limit.TotalMilliseconds;
         while (true)
         {
             try
             {
-                With(name, Query | Stop, service =>
+                With(name, Query | Stop | Change | Start, service =>
                 {
-                    if (!ControlService(service, 1, out _) && Marshal.GetLastPInvokeError() is var error and not NotActive)
+                    if (!ControlService(service, 1, out _) && Marshal.GetLastPInvokeError() is var error and not NotActive
+                        && (error != NoSuchControl || Environment.TickCount64 - start < DeafAfter))
                         throw new Win32Exception(error);
-                    return Wait(service, 3, limit).State == Stopped ? true : throw new SetupException(SetupProblem.Service, $"{name} не остановилась");
+                    // Не приняла просьбу и осталась Running, или приняла и не закончила.
+                    if (Wait(service, StopPending, limit).State != Stopped)
+                        Kill(name, service);
+                    return true;
                 }, mayMiss: true);
                 return;
             }
@@ -99,6 +115,33 @@ public static class ServiceControl
             throw new Win32Exception(failed);
         return stopped ? true : throw new TimeoutException($"{name} не остановилась");
     }, mayMiss: true);
+
+    private static void Kill(string name, IntPtr service)
+    {
+        // Иначе Windows подняла бы её снова, пока мы меняем файлы. Служба вернёт это сама, когда запустится.
+        ServiceRecovery.DisableRestart(name);
+        if (!QueryServiceStatusEx(service, 0, out var status, Marshal.SizeOf<ProcessStatus>(), out _))
+            throw new Win32Exception();
+        if (status.ProcessId != 0)
+        {
+            Process.EnterDebugMode();
+            try
+            {
+                using var process = Process.GetProcessById((int)status.ProcessId);
+                process.Kill();
+            }
+            catch (ArgumentException)
+            {
+                // Вышла сама.
+            }
+        }
+
+        for (var until = Environment.TickCount64 + 10_000; Wait(service, Running, TimeSpan.FromSeconds(1)).State != Stopped; Thread.Sleep(50))
+        {
+            if (Environment.TickCount64 > until)
+                throw new SetupException(SetupProblem.Service, $"{name} не остановилась");
+        }
+    }
 
     // Пока служба в промежуточном состоянии.
     private static Status Wait(IntPtr service, uint pending, TimeSpan limit)
@@ -160,6 +203,10 @@ public static class ServiceControl
     [DllImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool QueryServiceStatus(IntPtr service, out Status status);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryServiceStatusEx(IntPtr service, int level, out ProcessStatus status, int size, out int needed);
 
     [DllImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

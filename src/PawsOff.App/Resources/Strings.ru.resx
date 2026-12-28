@@ -965,7 +965,35 @@
   <data name="Setup_LeftSeconds" xml:space="preserve"><value>Осталось несколько секунд</value></data>
   <data name="Setup_Cancelling" xml:space="preserve"><value>Отменяю и убираю за собой</value></data>
   <data name="Setup_Installed" xml:space="preserve"><value>Pawsoff уже стоит</value></data>
-  <data name="Setup_InstalledNote" xml:space="preserve"><value>Открой его из меню «Пуск» или по значку у часов.</value></data>
+  <data name="Setup_Newer" xml:space="preserve"><value>Уже стоит версия новее</value></data>
+  <data name="Setup_NewerNote" xml:space="preserve"><value>Стоит {0}, а в этом установщике {1}. Прежнюю версию поверх новой я не ставлю. Удалить программу можно в параметрах Windows, в списке установленных приложений.</value></data>
+  <data name="Check_Running" xml:space="preserve"><value>Проверяю файлы, службы и WinFsp. Иногда это занимает полминуты.</value></data>
+  <data name="Check_Fine" xml:space="preserve"><value>Проверил файлы, службы и WinFsp: всё на месте. Pawsoff открывается из меню «Пуск» или по значку у часов.</value></data>
+  <data name="Check_Failed" xml:space="preserve"><value>Проверить не получилось: {0}</value></data>
+  <data name="Check_Broken" xml:space="preserve"><value>Pawsoff повреждён</value></data>
+  <data name="Check_Off" xml:space="preserve"><value>Pawsoff выключен</value></data>
+  <data name="Check_OffNote" xml:space="preserve"><value>Его службы сняты с автозапуска: так бывает после аварийной команды. Поставлю его заново и включу. PIN и ключ останутся прежними, а программы под охрану надо будет взять снова.</value></data>
+  <data name="Check_BrokenNote" xml:space="preserve"><value>Поставлю его заново. Настройки, PIN и сейф останутся.</value></data>
+  <data name="Check_Missing" xml:space="preserve"><value>Пропали файлы</value></data>
+  <data name="Check_Changed" xml:space="preserve"><value>Файлы изменены</value></data>
+  <data name="Check_Extra" xml:space="preserve"><value>Лишние файлы</value></data>
+  <data name="Check_Services" xml:space="preserve"><value>Службы</value></data>
+  <data name="Check_ServiceMissing" xml:space="preserve"><value>{0}: пропала</value></data>
+  <data name="Check_ServiceStopped" xml:space="preserve"><value>{0}: не работает</value></data>
+  <data name="Check_Driver" xml:space="preserve"><value>Не стоит или устарел</value></data>
+  <data name="Check_Repair" xml:space="preserve"><value>Починить</value></data>
+  <data name="Check_Reinstall" xml:space="preserve"><value>Поставить заново</value></data>
+  <data name="Check_Remove" xml:space="preserve"><value>Удалить Pawsoff</value></data>
+  <data name="Check_RepairTitle" xml:space="preserve"><value>Починка Pawsoff</value></data>
+  <data name="Update_Key" xml:space="preserve"><value>Ключ восстановления</value></data>
+  <data name="Update_AskAgain" xml:space="preserve"><value>Спросить службу ещё раз</value></data>
+  <data name="Update_KeyWrong" xml:space="preserve"><value>Ключ не подошёл. Нужен последний, который прошёл проверку в Pawsoff.</value></data>
+  <data name="Update_KeyNone" xml:space="preserve"><value>Ключ восстановления не создавали, проверить нечем.</value></data>
+  <data name="Update_KeyTypo" xml:space="preserve"><value>В ключе ошибка. В нём 7 групп по 4 знака.</value></data>
+  <data name="Update_KeyChecking" xml:space="preserve"><value>Проверяю ключ</value></data>
+  <data name="Update_KeySilent" xml:space="preserve"><value>Проверить ключ не получилось. Перезагрузи компьютер и попробуй ещё раз. Подробности в журнале C:\Windows\Logs\PawsOff\setup.log.</value></data>
+  <data name="Update_BadSettings" xml:space="preserve"><value>Испорчены настройки охраны</value></data>
+  <data name="Update_BadSettingsNote" xml:space="preserve"><value>Ключ верный, но переустановка тут не поможет: дело в файле настроек. Выполни эту команду в Терминале от имени администратора. Она вернёт папки программ на место и снимет охрану, потом поставь Pawsoff заново.</value></data>
   <data name="Setup_Late" xml:space="preserve"><value>Pawsoff установлен</value></data>
   <data name="Setup_LateNote" xml:space="preserve"><value>Окно пока не открылось. Открой его из меню «Пуск» или по значку у часов.</value></data>
   <data name="Setup_Reboot" xml:space="preserve"><value>Осталось перезагрузить компьютер</value></data>
@@ -1010,7 +1038,7 @@
   <data name="Update_GoRepair" xml:space="preserve"><value>Поставить заново</value></data>
   <data name="Update_QuitGoRepair" xml:space="preserve"><value>Выйти из них и поставить</value></data>
   <data name="Update_Stuck" xml:space="preserve"><value>Служба Pawsoff не отвечает</value></data>
-  <data name="Update_StuckNote" xml:space="preserve"><value>Без неё не проверить PIN, а без PIN файлы не заменит никто. Перезагрузи компьютер и открой установщик ещё раз. Не поможет, выполни аварийную команду в Терминале от имени администратора: она спросит ключ восстановления и снимет охрану. Потом снова открой установщик.</value></data>
+  <data name="Update_StuckNote" xml:space="preserve"><value>Без неё не проверить PIN, а без PIN файлы не заменит никто. Сначала перезагрузи компьютер и открой установщик снова. Не помогло, введи ключ восстановления, и я поставлю Pawsoff заново. Папки всё это время закрыты, настройки и PIN останутся.</value></data>
   <data name="Update_Running2" xml:space="preserve"><value>Обновляюсь до {0}</value></data>
   <data name="Update_RunningRepair" xml:space="preserve"><value>Ставлюсь заново</value></data>
   <data name="Update_Step_Files" xml:space="preserve"><value>Выйти из программ</value></data>
@@ -1043,6 +1071,19 @@
   <data name="Update_CheckGuard" xml:space="preserve"><value>Открой Pawsoff и проверь, что под охраной.</value></data>
   <data name="Update_SeeLog" xml:space="preserve"><value>Подробности в журнале</value></data>
   <data name="Update_NoteUnknown" xml:space="preserve"><value>Охрана сейчас не работает, и увидеть, что запущено, я не могу. Выйди из программ, которые под охраной.</value></data>
+  <data name="Health_Title" xml:space="preserve"><value>Проверка программы</value></data>
+  <data name="Health_Idle" xml:space="preserve"><value>Сверю свои файлы, службы и WinFsp. Если что-то сломано, скачаю установщик, и он починит.</value></data>
+  <data name="Health_Checking" xml:space="preserve"><value>Проверяю. Иногда это занимает полминуты.</value></data>
+  <data name="Health_Fine" xml:space="preserve"><value>Файлы, службы и WinFsp на месте. Проверено в {0}.</value></data>
+  <data name="Health_Broken" xml:space="preserve"><value>Нашёл неполадки: {0}. Скачаю установщик, он всё починит. PIN и настройки останутся.</value></data>
+  <data name="Health_Failed" xml:space="preserve"><value>Проверить не получилось. Попробуй ещё раз.</value></data>
+  <data name="Health_Missing" xml:space="preserve"><value>пропал {0}</value></data>
+  <data name="Health_Changed" xml:space="preserve"><value>изменён {0}</value></data>
+  <data name="Health_Extra" xml:space="preserve"><value>лишний {0}</value></data>
+  <data name="Health_More" xml:space="preserve"><value>и ещё {0}</value></data>
+  <data name="Health_Service" xml:space="preserve"><value>не работает служба {0}</value></data>
+  <data name="Health_Driver" xml:space="preserve"><value>нет WinFsp или он устарел</value></data>
+  <data name="Release_Older" xml:space="preserve"><value>На GitHub версия старше этой, чинить ею нельзя</value></data>
   <data name="Release_Title" xml:space="preserve"><value>Обновления</value></data>
   <data name="Release_Idle" xml:space="preserve"><value>Стоит версия {0}</value></data>
   <data name="Release_Checking" xml:space="preserve"><value>Спрашиваю GitHub</value></data>
@@ -1088,7 +1129,7 @@
   <data name="Remove_DataNote" xml:space="preserve"><value>Если оставить, новая установка продолжит с ними, и PIN будет прежним</value></data>
   <data name="Remove_Go" xml:space="preserve"><value>Удалить</value></data>
   <data name="Remove_QuitGo" xml:space="preserve"><value>Выйти из них и удалить</value></data>
-  <data name="Remove_StuckNote" xml:space="preserve"><value>Без неё не проверить PIN и не вернуть папки на место. Перезагрузи компьютер и попробуй ещё раз. Не поможет, сними охрану этой командой с ключом восстановления, потом удаляй.</value></data>
+  <data name="Remove_StuckNote" xml:space="preserve"><value>Без неё не проверить PIN и не вернуть папки на место. Перезагрузи компьютер и попробуй ещё раз. Не поможет, скачай установщик и почини им Pawsoff. Или сними охрану этой командой, ей нужен ключ восстановления, и потом удаляй.</value></data>
   <data name="Remove_Running" xml:space="preserve"><value>Удаляюсь</value></data>
   <data name="Remove_Block" xml:space="preserve"><value>Pawsoff удаляется. Подожди несколько секунд.</value></data>
   <data name="Remove_Step_Files" xml:space="preserve"><value>Выйти из программ</value></data>

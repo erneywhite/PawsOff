@@ -140,6 +140,58 @@ public sealed class SetupTests : IDisposable
     }
 
     [Fact]
+    public void Check_names_missing_changed_and_extra_files()
+    {
+        var (ours, theirs) = (Path.Combine(_root, "ours"), Path.Combine(_root, "theirs"));
+        void Put(string folder, string name, string text)
+        {
+            var file = Path.Combine(folder, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, text);
+        }
+
+        foreach (var name in new[] { "same.dll", "gone.dll", @"Guard\cut.dll", "sameSize.dll" })
+            Put(ours, name, "12345");
+        Put(theirs, "SAME.dll", "12345");
+        Put(theirs, @"Guard\cut.dll", "123");
+        Put(theirs, "sameSize.dll", "12340");
+        Put(theirs, "version.dll", "x");
+        Assert.Equal([new(FaultKind.FileMissing, "gone.dll"), new(FaultKind.FileExtra, "version.dll")], SetupCheck.Files(ours, theirs).Where(f => f.Kind != FaultKind.FileChanged));
+        Assert.Equal([@"Guard\cut.dll", "sameSize.dll"], SetupCheck.Files(ours, theirs).Where(f => f.Kind == FaultKind.FileChanged).Select(f => f.What).Order());
+        Assert.Empty(SetupCheck.Files(ours, ours));
+        Assert.Equal(4, SetupCheck.Files(ours, Path.Combine(_root, "none")).Count);
+    }
+
+    [Fact]
+    public void Program_checks_itself_against_its_list()
+    {
+        var folder = Path.Combine(_root, "program");
+        Directory.CreateDirectory(Path.Combine(folder, "Guard"));
+        foreach (var name in new[] { "a.dll", "b.dll", @"Guard\c.dll" })
+            File.WriteAllText(Path.Combine(folder, name), name);
+        Assert.Equal([new(FaultKind.FileMissing, SetupCheck.ListName)], SetupCheck.Listed(folder));
+        var lines = new[] { "a.dll", "b.dll", @"Guard\c.dll" }.Select(n => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(folder, n)))) + "  " + n).ToArray();
+        var list = Path.Combine(folder, SetupCheck.ListName);
+        File.WriteAllLines(list, [.. lines, "end"]);
+        Assert.Empty(SetupCheck.Listed(folder));
+        File.Delete(Path.Combine(folder, "a.dll"));
+        File.WriteAllText(Path.Combine(folder, "b.dll"), "B");
+        File.WriteAllText(Path.Combine(folder, "x.dll"), "");
+        Assert.Equal([new(FaultKind.FileMissing, "a.dll"), new(FaultKind.FileChanged, "b.dll"), new(FaultKind.FileExtra, "x.dll")], SetupCheck.Listed(folder));
+        File.WriteAllLines(list, lines[..2]);
+        Assert.Equal([new(FaultKind.FileChanged, SetupCheck.ListName)], SetupCheck.Listed(folder));
+    }
+
+    [Theory]
+    [InlineData("OK\n", KeyOutcome.Ok)]
+    [InlineData("WRONG\n", KeyOutcome.Wrong)]
+    [InlineData("NOKEY\n", KeyOutcome.NotSet)]
+    [InlineData("PROBLEM Settings\tC:\\x\t\nFAIL\n", KeyOutcome.Settings)]
+    [InlineData("", KeyOutcome.Unavailable)]
+    public async Task Only_a_plain_ok_opens_the_files(string answer, KeyOutcome expected) =>
+        Assert.Equal(expected, await KeyUnlock.ReadAsync(new StringReader(answer), default));
+
+    [Fact]
     public void Previous_files_come_back_when_a_later_step_fails()
     {
         var (folder, target) = Program();

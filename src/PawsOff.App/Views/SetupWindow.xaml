@@ -123,6 +123,12 @@
                                      AutomationProperties.LabeledBy="{Binding ElementName=PinLabel}" />
                     </DockPanel>
                 </StackPanel>
+                <StackPanel x:Name="KeyPanel" Margin="0,16,0,0">
+                    <TextBlock x:Name="KeyLabel" LineHeight="20" Foreground="{DynamicResource Look.Text2}" Text="{app:T Update_Key}" />
+                    <TextBox x:Name="KeyBox" Margin="0,4,0,0" Template="{StaticResource Look.Field}" Foreground="{DynamicResource Look.Text}" CaretBrush="{DynamicResource Look.Text}"
+                             FontFamily="{StaticResource Look.CodeFont}" FontSize="15" MaxLength="400" CharacterCasing="Upper" TextChanged="OnKey"
+                             AutomationProperties.LabeledBy="{Binding ElementName=KeyLabel}" />
+                </StackPanel>
                 <TextBlock x:Name="Problem" Margin="0,8,0,0" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Look.Refused}" AutomationProperties.LiveSetting="Assertive" />
                 <ItemsControl x:Name="Steps" Margin="0,12,0,0" IsTabStop="False">
                     <ItemsControl.ItemTemplate>
