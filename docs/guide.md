@@ -7,6 +7,7 @@
 - [PIN and Windows Hello](#pin-and-windows-hello)
 - [The safe](#the-safe)
 - [Decoys](#decoys)
+- [Quarantine](#quarantine)
 - [Where your data is, and backups](#where-your-data-is-and-backups)
 - [What it does not do](#what-it-does-not-do)
 - [Project status](#project-status)
@@ -47,9 +48,9 @@ Decoys are fake folders of programs you don't have. Ordinary programs have nothi
 
 ## Quarantine
 
-The "Terminate and quarantine" button closes a frozen program and moves its file to a folder ordinary programs can't get into. The Journal lists these files on its Quarantine tab.
+The "Terminate and quarantine" button terminates a frozen program and moves its file to a folder ordinary programs can't get into. The Journal lists these files on its Quarantine tab.
 
-If it was a mistake, you can restore the file with the PIN or Windows Hello. It goes back to where it was, or to a folder you pick. Pawsoff won't overwrite another file with the same name and won't run the restored one. The file is marked as downloaded from the internet, so Windows may ask before running it.
+If it was a mistake, you can restore the file with the PIN or Windows Hello. It goes back to where it was. If that folder is gone or can't be written to, Pawsoff asks you to pick another one. Pawsoff won't overwrite another file with the same name and won't run the restored one. The file is marked as downloaded from the internet, so Windows may ask before running it.
 
 The "Stop freezing this file" switch applies only to this exact content: Pawsoff will freeze an updated version again. Such a program still can't reach guarded files. You can undo this on the same tab, without the PIN.
 
