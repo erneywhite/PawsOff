@@ -55,5 +55,7 @@ ${site ? `- [Website](${new URL('/', site).href})\n` : ''}${RELEASED ? `- [Sourc
 
 ${t.faq.items.map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}
 `;
-  return new Response(md, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  // Кодировку файла nginx не сообщает, и с одной латиницей гадать о ней не придётся.
+  const plain = md.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+  return new Response(plain, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 };
