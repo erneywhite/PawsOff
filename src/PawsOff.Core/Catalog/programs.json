@@ -908,14 +908,15 @@
       "%PROGRAMFILES(X86)%\\FileZilla FTP Client\\filezilla.exe"
     ],
     "data": [
-      "%APPDATA%\\FileZilla\\sitemanager.xml",
-      "%APPDATA%\\FileZilla\\recentservers.xml",
-      "%APPDATA%\\FileZilla\\filezilla.xml"
+      "%APPDATA%\\FileZilla"
+    ],
+    "marks": [
+      "filezilla.xml"
     ],
     "level": "Strong",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Пароли в xml лежат без настоящего шифрования. WinSCP читает этот файл при импорте.",
+    "note": "Пароли серверов лежат в sitemanager.xml, recentservers.xml, filezilla.xml и queue.sqlite3, без мастер-пароля их прочитает любой. Импорт в WinSCP и Cyberduck под охраной не работает.",
     "source": "https://winscp.net/eng/docs/ui_import"
   },
   {
