@@ -15,12 +15,13 @@ const ru = {
     ['#limits', 'Чего не умею'],
   ],
   lang: { href: '/', short: 'EN', label: 'English version', code: 'en' },
-  stars: 'Звёзды на GitHub',
+  stars: 'Звёзд на GitHub',
 
   get: {
     soon: 'Скоро для Windows',
     now: 'Скачать для Windows',
     short: 'Скачать',
+    version: 'Версия',
     downloads: 'Загрузок',
     req: 'Бесплатно. Windows 11 или Windows 10 версии 2004 и новее, x64.',
   },
@@ -179,6 +180,7 @@ const en: Strings = {
     soon: 'Coming soon for Windows',
     now: 'Download for Windows',
     short: 'Download',
+    version: 'Version',
     downloads: 'Downloads',
     req: 'Free. Windows 11, or Windows 10 version 2004 or later, x64.',
   },

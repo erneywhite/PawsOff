@@ -1,8 +1,14 @@
 ---
 // Кнопка скачивания. До выпуска это просто надпись: нажимать нечего, и в порядок Tab она не входит.
+// При наведении заливается снизу вверх, как лапа на первом экране, и показывает имя файла.
 import type { Strings } from '../i18n/strings';
 import { RELEASED, SETUP } from '../lib/release';
 const { t } = Astro.props as { t: Strings };
 ---
 
-{RELEASED ? <a class="btn btn-main" href={SETUP}>{t.get.now}</a> : <span class="btn btn-soon">{t.get.soon}</span>}
+{RELEASED ? (
+  <a class="btn btn-main btn-fill" href={SETUP}>
+    <span>{t.get.now}</span>
+    <span class="fill fill-file" aria-hidden="true">{SETUP.split('/').pop()}</span>
+  </a>
+) : <span class="btn btn-soon">{t.get.soon}</span>}

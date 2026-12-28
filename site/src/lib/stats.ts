@@ -4,15 +4,18 @@
 export interface Stats {
   stars: number | null;
   downloads: number | null;
+  latest: string | null;
 }
 interface Release {
   draft?: boolean;
+  prerelease?: boolean;
+  tag_name?: string;
   assets?: { name: string; download_count: number }[];
 }
 
-/** Ниже этих чисел цифры не показываем: «0 загрузок» отпугивает сильнее, чем пустое место. */
-export const STARS_MIN = 25;
-export const DOWNLOADS_MIN = 100;
+/** Ноль не показываем: «0 загрузок» отпугивает сильнее, чем пустое место. */
+export const STARS_MIN = 1;
+export const DOWNLOADS_MIN = 1;
 
 /**
  * Считается только установщик, без release.txt и подписи. Обновление качает тот же файл,
@@ -25,13 +28,24 @@ export const countDownloads = (releases: Release[]) =>
     .filter((a) => a.name === 'PawsoffSetup.exe')
     .reduce((sum, a) => sum + (a.download_count || 0), 0);
 
-/** От свежего источника к старому: звёзды из первого, где они есть, загрузки наибольшие. */
+/** Версия последнего выпуска, без черновиков и предварительных. */
+export function latestOf(releases: Release[]): string | null {
+  const v = releases.find((r) => !r.draft && !r.prerelease && r.tag_name)?.tag_name?.replace(/^v/, '') ?? '';
+  return /^\d+\.\d+\.\d+$/.test(v) ? v : null;
+}
+
+const byVersion = new Intl.Collator('en', { numeric: true }).compare;
+
+/** От свежего источника к старому: звёзды из первого, где они есть, загрузки и версия наибольшие. */
 export function mergeStats(...items: (Stats | null | undefined)[]): Stats {
   const known = items.filter((x): x is Stats => !!x);
   const counts = known.map((s) => s.downloads).filter((n): n is number => n !== null);
+  // В файле и в браузере могли остаться цифры без версии, она появилась позже.
+  const versions = known.map((s) => s.latest).filter((v): v is string => !!v);
   return {
     stars: known.find((s) => s.stars !== null)?.stars ?? null,
     downloads: counts.length ? Math.max(...counts) : null,
+    latest: versions.sort(byVersion).at(-1) ?? null,
   };
 }
 
@@ -48,5 +62,6 @@ export async function fetchStats(repo: string, token?: string): Promise<Stats> {
   return {
     stars: info.status === 'fulfilled' ? Number(info.value.stargazers_count) || 0 : null,
     downloads: releases.status === 'fulfilled' ? countDownloads(releases.value) : null,
+    latest: releases.status === 'fulfilled' ? latestOf(releases.value) : null,
   };
 }

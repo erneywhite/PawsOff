@@ -166,19 +166,22 @@ document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
   });
 });
 
-// ── Звёзды и загрузки: stats.json с нашего домена, если он старше 6 часов, то GitHub ──
+// ── Версия, звёзды и загрузки: stats.json с нашего домена, если он старше 6 часов
+//    или в нём нет версии (на сервере старый скрипт), то GitHub ──
 const src = $('#stats');
 if (src) {
   const { repo, stats: built } = JSON.parse(src.textContent!) as { repo: string; stats: Stats };
   const KEY = 'pawsoff-stats';
   const nf = new Intl.NumberFormat(document.documentElement.lang);
   const draw = (s: Stats) => {
-    for (const [name, n, min] of [['stars', s.stars, STARS_MIN], ['downloads', s.downloads, DOWNLOADS_MIN]] as const) {
-      const el = $(`[data-stat="${name}"]`);
-      if (!el || n === null) continue;
-      ($('b', el) ?? el).textContent = nf.format(n);
-      el.hidden = n < min;
-    }
+    const put = (name: string, text: string, hidden: boolean) =>
+      document.querySelectorAll<HTMLElement>(`[data-stat="${name}"]`).forEach((el) => {
+        $('b', el)!.textContent = text;
+        el.hidden = hidden;
+      });
+    if (s.stars !== null) put('stars', nf.format(s.stars), s.stars < STARS_MIN);
+    if (s.downloads !== null) put('downloads', nf.format(s.downloads), s.downloads < DOWNLOADS_MIN);
+    if (s.latest) put('latest', s.latest, false);
   };
   let kept: Stats | null = null;
   try {
@@ -187,7 +190,7 @@ if (src) {
   const file = await fetch('/stats.json', { cache: 'no-cache' })
     .then((r) => (r.ok ? (r.json() as Promise<Stats & { updated: number }>) : null))
     .catch(() => null);
-  const fresh = file && Date.now() / 1000 - file.updated < 6 * 3600 ? null : await fetchStats(repo).catch(() => null);
+  const fresh = file?.latest && Date.now() / 1000 - file.updated < 6 * 3600 ? null : await fetchStats(repo).catch(() => null);
   const best = mergeStats(fresh, file, kept, built);
   draw(best);
   try {

@@ -1,0 +1,16 @@
+---
+// Версия, загрузки и звёзды. Цифры при сборке могут отстать, в браузере их обновляет main.ts.
+import type { Strings } from '../i18n/strings';
+import { GITHUB, buildStats } from '../lib/release';
+import { DOWNLOADS_MIN, STARS_MIN } from '../lib/stats';
+const { t } = Astro.props as { t: Strings };
+const { latest, downloads, stars } = await buildStats();
+const nf = new Intl.NumberFormat(t.htmlLang);
+---
+
+<p class="now">
+  <slot />
+  <a href={`${GITHUB}/releases/latest`} data-stat="latest" hidden={!latest}>{t.get.version} <b>{latest}</b></a>
+  <span data-stat="downloads" hidden={(downloads ?? 0) < DOWNLOADS_MIN}>{t.get.downloads}: <b>{nf.format(downloads ?? 0)}</b></span>
+  <span data-stat="stars" hidden={(stars ?? 0) < STARS_MIN}>{t.stars}: <b>{nf.format(stars ?? 0)}</b></span>
+</p>

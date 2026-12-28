@@ -61,13 +61,27 @@ h1 + .lead, h2 + .lead { margin-top: 20px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 8px 28px; border: 0; border-radius: 14px; font-weight: 500; white-space: nowrap; transition: background-color 0.14s; }
 a.btn, button.btn { cursor: pointer; }
 .btn-main { background: var(--primary); color: var(--ink); }
-.btn-main:hover { background: var(--primary-hover); }
-.btn-main:active { background: var(--primary-press); }
+.btn-main:not(.btn-fill):hover { background: var(--primary-hover); }
+.btn-main:not(.btn-fill):active { background: var(--primary-press); }
 .btn-soon { background: var(--pane); color: var(--text); cursor: default; }
 .btn-pane { min-height: 44px; padding: 8px 20px; border-radius: 12px; background: var(--pane-hover); }
 .btn-pane:hover { background: var(--unlit); }
 .btn-pane:active { background: var(--pane-press); }
 .btn-pane:disabled { background: var(--pane); color: var(--muted); cursor: default; }
+/* Второй слой лежит поверх надписи и открывается снизу вверх, поэтому буквы меняют цвет ровно по краю заливки.
+   Ширина кнопки считается по самой длинной из двух надписей, при наведении она не прыгает. */
+.btn-fill { display: inline-grid; align-items: stretch; justify-content: stretch; padding: 0; }
+.btn-fill > span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 28px; border-radius: inherit; }
+.fill { clip-path: inset(100% 0 0); transition: clip-path 0.36s var(--out); }
+.fill-file { background: var(--mark); color: var(--ink); font: 400 16px/24px var(--mono); }
+.btn-fill > .fill-kofi { padding: 8px 18px; background: #794bc4; color: #fff; }
+.btn-fill:focus-visible .fill { clip-path: inset(0); }
+@media (hover: hover) {
+  .btn-fill:hover .fill { clip-path: inset(0); }
+}
+.btn-fill:active .fill { filter: brightness(0.92); }
+.now { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 15px; line-height: 26px; font-variant-numeric: tabular-nums; }
+.now a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; text-decoration-color: var(--muted); }
 .link:hover { text-decoration-color: currentColor; }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 36px; }
@@ -81,17 +95,16 @@ a.btn, button.btn { cursor: pointer; }
 .links { display: flex; gap: 32px; }
 .links a, .lang, .gh, .menu summary { padding: 10px 0; color: var(--text2); white-space: nowrap; }
 .links a:hover, .lang:hover, .gh:hover, .menu summary:hover { color: var(--text); }
-.gh span { margin-left: 6px; color: var(--mark); font-variant-numeric: tabular-nums; }
+.gh span { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--mark); font-variant-numeric: tabular-nums; }
 .top-get { min-height: 40px; padding: 4px 18px; border-radius: 10px; }
 .menu, .menu-extra { display: none; }
-.dl { display: block; }
 
 /* Первый экран */
 .hero { position: relative; display: flex; align-items: center; min-height: min(calc(100svh - var(--top)), 940px); overflow: hidden; padding: 24px var(--side) 72px; }
 .hero-copy { position: relative; z-index: 1; width: min(56%, 860px); }
 h1 { font-size: clamp(33px, 4.3vw, 76px); line-height: 1.14; letter-spacing: -0.01em; }
 .hero .small { margin-top: 20px; }
-.hero .small span { white-space: nowrap; }
+.hero .now { margin-top: 4px; color: var(--text2); }
 .hero-paw { position: absolute; right: -2vw; bottom: -13%; width: min(52vw, 860px); color: var(--mark); transform: rotate(-10deg); transform-origin: 50% 90%; animation: wave 0.8s 1.35s ease-in-out backwards; }
 .hero-paw path { fill: var(--pane); }
 .hero-paw .fill { fill: var(--mark); animation: pour 0.42s calc((5 - var(--k)) * 120ms + 250ms) var(--out) backwards; }
@@ -219,9 +232,8 @@ html:not(.js) .safe-ctl { display: none; }
 .end-in > * { max-width: min(56%, 640px); }
 .end .lead { color: var(--ink); }
 .end .btn-main { background: var(--ink); color: #fbfbfc; }
-.end .btn-main:hover { background: #3b3a3f; }
-.end .btn-main:active { background: #111012; }
-.end .link { text-decoration-color: currentColor; }
+.end .fill-file { background: #fbfbfc; }
+.end .now { margin-top: 24px; font-size: 16px; line-height: 32px; }
 .end-paw { position: absolute; right: 4vw; bottom: -34%; width: min(38vw, 520px); }
 .foot { display: flex; flex-wrap: wrap; gap: 8px 40px; max-width: 1440px; margin: auto; padding: 32px var(--side) 40px; font-size: 15px; line-height: 22px; color: var(--text2); }
 .foot a { text-decoration: underline; text-underline-offset: 4px; }

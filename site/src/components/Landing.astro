@@ -3,10 +3,12 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Paw from './Paw.astro';
 import Get from './Get.astro';
+import Coffee from './Coffee.astro';
+import Facts from './Facts.astro';
 import Safe from './Safe.astro';
 import { strings, type Lang } from '../i18n/strings';
-import { GITHUB, KOFI, RELEASED, REPO, SETUP, buildStats } from '../lib/release';
-import { DOWNLOADS_MIN, STARS_MIN } from '../lib/stats';
+import { GITHUB, RELEASED, REPO, SETUP, buildStats } from '../lib/release';
+import { STARS_MIN } from '../lib/stats';
 import alertRu from '../../../assets/readme/alert-ru.png';
 import alertEn from '../../../assets/readme/alert-en.png';
 import journalRu from '../../../assets/readme/journal-ru.png';
@@ -35,6 +37,7 @@ const jsonLd = JSON.stringify({
       ...(RELEASED && {
         license: 'https://www.gnu.org/licenses/gpl-3.0.html',
         downloadUrl: SETUP,
+        ...(stats.latest && { softwareVersion: stats.latest }),
         sameAs: GITHUB,
         softwareHelp: `${GITHUB}/blob/main/docs/guide${lang === 'ru' ? '.ru' : ''}.md`,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
@@ -60,7 +63,10 @@ const jsonLd = JSON.stringify({
     {RELEASED && (
       <a class="gh" href={GITHUB}>
         GitHub
-        <span data-stat="stars" hidden={(stats.stars ?? 0) < STARS_MIN} aria-label={t.stars}>{nf.format(stats.stars ?? 0)}</span>
+        <span data-stat="stars" hidden={(stats.stars ?? 0) < STARS_MIN} title={t.stars}>
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z" /></svg>
+          <b>{nf.format(stats.stars ?? 0)}</b>
+        </span>
       </a>
     )}
     <a class="lang" href={t.lang.href} hreflang={t.lang.code} lang={t.lang.code} aria-label={t.lang.label}>{t.lang.short}</a>
@@ -84,14 +90,8 @@ const jsonLd = JSON.stringify({
           <Get t={t} />
           <a class="link" href="#catch">{t.hero.more}</a>
         </div>
-        <p class="small">
-          {t.get.req}
-          {RELEASED && (
-            <span class="dl" data-stat="downloads" hidden={(stats.downloads ?? 0) < DOWNLOADS_MIN}>
-              {t.get.downloads}: <b>{nf.format(stats.downloads ?? 0)}</b>
-            </span>
-          )}
-        </p>
+        <p class="small">{t.get.req}</p>
+        {RELEASED && <Facts t={t} />}
       </div>
       <Paw class="hero-paw" pour />
     </section>
@@ -221,9 +221,9 @@ const jsonLd = JSON.stringify({
         <p class="lead">{RELEASED ? t.end.nowBody : t.end.soonBody}</p>
         <div class="cta">
           {RELEASED && <Get t={t} />}
-          <a class="btn btn-main" href={KOFI}>{t.end.coffee}</a>
-          {RELEASED && <a class="link" href={GITHUB}>{t.end.source}</a>}
+          <Coffee t={t} />
         </div>
+        {RELEASED && <Facts t={t}><a href={GITHUB}>{t.end.source}</a></Facts>}
       </div>
       <Paw class="end-paw" />
     </section>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Обновляет stats.json сайта: звёзды на GitHub и загрузки установщика.
+"""Обновляет stats.json сайта: звёзды на GitHub, загрузки установщика и версию выпуска.
 
 Запускается по расписанию на сервере (Cron в панели), раз в час:
 
@@ -16,6 +16,7 @@
 """
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -33,13 +34,22 @@ def count_downloads(releases):
     )
 
 
+def latest_of(releases):
+    for r in releases:
+        if not r.get('draft') and not r.get('prerelease') and r.get('tag_name'):
+            v = re.sub('^v', '', r['tag_name'])
+            return v if re.fullmatch(r'\d+\.\d+\.\d+', v) else None
+    return None
+
+
 def merge(new, old):
-    """Звёзды из свежего ответа, загрузки наибольшие из известных."""
+    """Звёзды и версия из свежего ответа, загрузки наибольшие из известных."""
     old = old or {}
     counts = [x['downloads'] for x in (new, old) if x.get('downloads') is not None]
     return {
         'stars': new['stars'] if new.get('stars') is not None else old.get('stars'),
         'downloads': max(counts) if counts else None,
+        'latest': new.get('latest') or old.get('latest'),
     }
 
 
@@ -55,13 +65,15 @@ def get(path, token):
 
 
 def fetch(token):
-    new, errors = {'stars': None, 'downloads': None}, []
+    new, errors = {'stars': None, 'downloads': None, 'latest': None}, []
     try:
         new['stars'] = int(get('', token).get('stargazers_count') or 0)
     except Exception as e:  # noqa: BLE001 — любая ошибка сети или ответа
         errors.append(f'repo: {e}')
     try:
-        new['downloads'] = count_downloads(get('/releases?per_page=100', token))
+        releases = get('/releases?per_page=100', token)
+        new['downloads'] = count_downloads(releases)
+        new['latest'] = latest_of(releases)
     except Exception as e:  # noqa: BLE001
         errors.append(f'releases: {e}')
     return new, errors
@@ -84,9 +96,13 @@ def self_test():
         {},
     ]
     assert count_downloads(rel) == 15
-    old = {'stars': 40, 'downloads': 2000}
-    assert merge({'stars': None, 'downloads': 15}, old) == old
-    assert merge({'stars': 3, 'downloads': None}, None) == {'stars': 3, 'downloads': None}
+    assert latest_of([{'draft': True, 'tag_name': 'v0.4.0'}, {'prerelease': True, 'tag_name': 'v0.3.0'}, {'tag_name': 'v0.2.0'}]) == '0.2.0'
+    assert latest_of(rel) is None
+    old = {'stars': 40, 'downloads': 2000, 'latest': '0.2.0'}
+    assert merge({'stars': None, 'downloads': 15, 'latest': None}, old) == old
+    assert merge({'stars': 3, 'downloads': None}, None) == {'stars': 3, 'downloads': None, 'latest': None}
+    # Прошлый файл без версии: она появляется из свежего ответа.
+    assert merge({'stars': 1, 'downloads': 7, 'latest': '0.2.0'}, {'stars': 0, 'downloads': 3})['latest'] == '0.2.0'
     print('refresh-stats: self-test ok')
 
 
