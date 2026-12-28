@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Без сети проверка уязвимостей пакетов не выполняется (NU1900): это не должно ронять сборку. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900</WarningsNotAsErrors>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Authors>Erney White</Authors>
     <Company>Erney White</Company>
     <Product>Pawsoff</Product>
