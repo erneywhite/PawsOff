@@ -10,7 +10,7 @@
 
 Pawsoff is a free utility for Windows 10 and 11 that guards the files people use to get into your accounts: Telegram and Discord sessions, browser profiles, OBS settings, the Steam login. When another program reaches into one of these folders, it is refused. If it looks suspicious, it is also frozen, and you get an alert and decide what happens to it.
 
-> This is the first release, and it has been tested mostly in virtual machines. You need Windows 11, or Windows 10 version 2004 or later, x64.
+> This is an early version, and it has been tested mostly in virtual machines. You need Windows 11, or Windows 10 version 2004 or later, x64.
 
 <p align="center">
   <img src="assets/readme/alert-en.png" width="620" alt="Alert: an unsigned program from Downloads went for Discord and was frozen">

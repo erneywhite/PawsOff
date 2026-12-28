@@ -21,6 +21,7 @@ const nf = new Intl.NumberFormat(lang);
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@graph': [
+    ...(Astro.site ? [{ '@type': 'WebSite', name: 'Pawsoff', url: Astro.site.href, inLanguage: ['en', 'ru'] }] : []),
     {
       '@type': 'SoftwareApplication',
       name: 'Pawsoff',
@@ -34,6 +35,8 @@ const jsonLd = JSON.stringify({
       ...(RELEASED && {
         license: 'https://www.gnu.org/licenses/gpl-3.0.html',
         downloadUrl: SETUP,
+        sameAs: GITHUB,
+        softwareHelp: `${GITHUB}/blob/main/docs/guide${lang === 'ru' ? '.ru' : ''}.md`,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
       }),
     },
