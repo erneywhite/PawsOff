@@ -98,7 +98,7 @@ public partial class App : Application
             Environment.UserName, Environment.MachineName)
         {
             Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust,
-                discord: options.Demo ? null : DiscordClient.OnThisComputer, askClear: AskClear),
+                discord: options.Demo ? null : DiscordClient.OnThisComputer, askClear: AskClear, restart: _client as IProgramRestart ?? new ProgramRestart()),
             Safe = new SafeViewModel(_client.Safe),
             Updates = updates,
             Health = new(options.Demo ? () => [] : () => SetupCheck.Run(null), updates),

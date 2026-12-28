@@ -69,6 +69,12 @@ public sealed record ProgramPage
     public string ClearSay { get; init; } = "";
     public string ClearButton => Loc.T("Clear_Button");
     public bool HasClear => ClearSay.Length > 0;
+    /// <summary>Программа держит папку, и я могу перезапустить её сам.</summary>
+    public string RestartSay { get; init; } = "";
+    public string RestartButton { get; init; } = "";
+    public bool HasRestart => RestartSay.Length > 0;
+    /// <summary>Ждём, пока программа выйдет: её окна могут закрыть в любую минуту.</summary>
+    public bool IsWaiting { get; init; }
     public bool HasPaw { get; init; }
 }
 
@@ -82,10 +88,11 @@ public sealed record SkipItem(string Id, string Name);
 /// <param name="askClear">Спросить PIN и стереть данные старой программы.</param>
 /// <param name="discord">Какой Discord сейчас стоит.</param>
 /// <param name="askTrust">Спросить PIN и признать плагины своими.</param>
+/// <param name="restart">Выключить программу, которая держит папку, и запустить снова.</param>
 public sealed class ProgramsViewModel(
     Func<string, Task<GuardActionResult>>? guard = null, Action<IReadOnlyList<SkipItem>>? askSkip = null,
     Action? search = null, TimeProvider? time = null, Func<string, Task<GuardActionResult>>? keep = null,
-    Action<Views.PinRequest>? askTrust = null, Func<Backend.DiscordClient?>? discord = null, Action<string>? askClear = null) : ViewModelBase
+    Action<Views.PinRequest>? askTrust = null, Func<Backend.DiscordClient?>? discord = null, Action<string>? askClear = null, Backend.IProgramRestart? restart = null) : ViewModelBase
 {
     private const string Unknown = "Unknown", Harmless = "Harmless";
     private static readonly TimeSpan SearchEvery = TimeSpan.FromMinutes(1);
@@ -102,6 +109,11 @@ public sealed class ProgramsViewModel(
     private string? _clearFailed;
     private (string Id, string Text)? _failed;
     private bool _refusals;
+    private string? _restarting, _stubborn;
+    private (string Id, bool Hidden) _hidden;
+
+    /// <summary>Сколько ждать, пока страж закроет папку после выхода программы.</summary>
+    public TimeSpan CloseTimeout { get; init; } = TimeSpan.FromSeconds(12);
 
     public IReadOnlyList<ListRow> Rows { get; private set; } = [];
     public IReadOnlyList<SkippedRow> Skipped { get; private set; } = [];
@@ -172,7 +184,7 @@ public sealed class ProgramsViewModel(
     {
         if (id == _selected && !_refusals)
             return;
-        (_selected, _refusals, _failed, _clearFailed) = (id, false, null, null);
+        (_selected, _refusals, _failed, _clearFailed, _stubborn) = (id, false, null, null, null);
         Build();
     }
 
@@ -274,6 +286,41 @@ public sealed class ProgramsViewModel(
     {
         if (_marked.Count > 0)
             askSkip?.Invoke([.. _marked.Select(id => new SkipItem(id, Name(id)))]);
+    }
+
+    /// <summary>Не закрыли ли у программы последнее окно. Об этом никто не сообщает, поэтому смотрим сами.</summary>
+    public async Task LookAsync()
+    {
+        if (restart is null || _restarting is not null || Page is not { IsWaiting: true } page || Card(page.Id) is not { } card)
+            return;
+        var hidden = await Task.Run(() => restart.IsHidden(card));
+        if (Page is { IsWaiting: true } now && now.Id == card.Id && _restarting is null && _hidden != (card.Id, hidden))
+        {
+            _hidden = (card.Id, hidden);
+            Build();
+        }
+    }
+
+    public async Task RestartAsync()
+    {
+        if (restart is null || _restarting is not null || Page is not { HasRestart: true } page || Card(page.Id) is not { } card)
+            return;
+        (_restarting, _stubborn) = (card.Id, null);
+        Build();
+        var again = await restart.QuitAsync(card);
+        if (again is not null)
+        {
+            for (var left = CloseTimeout; left > TimeSpan.Zero && _states.GetValueOrDefault(card.Id) is { Status: ProtectionStatus.Off }; left -= TimeSpan.FromMilliseconds(100))
+                await Task.Delay(100);
+            // Мы её выключили, нам и включать, даже если папка не закрылась.
+            again();
+        }
+
+        _restarting = null;
+        if (_states.GetValueOrDefault(card.Id) is { Status: ProtectionStatus.Off })
+            _stubborn = card.Id;
+        Build();
+        await LookAsync();
     }
 
     /// <summary>Причина словами, если для неё есть строка; остальное приходит от службы готовым текстом.</summary>
@@ -389,11 +436,16 @@ public sealed class ProgramsViewModel(
         var waits = state is { Status: ProtectionStatus.Off, Problem: GuardProblem.Running };
         var bad = state is { Status: not ProtectionStatus.Protected };
         var moved = card.Move is not null && !marked;
+        // О программе, которая держит эту же папку под другим именем, перезапуск ничего не знает.
+        var stuck = waits && !marked && !moved && state?.OpenAs is null;
+        var hidden = stuck && _hidden == (card.Id, true);
+        var restarting = _restarting == card.Id;
+        var restarts = stuck && !restarting && restart is not null && (hidden || card.Kind != ProgramKind.Browser && restart.Knows(card));
         var facts = new List<Fact>();
         if (_failed is { } failed && failed.Id == card.Id)
             facts.Add(new(Loc.T("Detail_Problem"), failed.Text));
         else if (problem is not null && !(moved && waits))
-            facts.Add(new(Loc.T("Detail_Problem"), ProblemText(problem, state?.OpenAs)));
+            facts.Add(new(Loc.T("Detail_Problem"), stuck && _stubborn == card.Id && !restarting ? Loc.T("Restart_Failed") : hidden ? Loc.T("Problem_Hidden") : ProblemText(problem, state?.OpenAs)));
         if (state is { Stale: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), StaleText(state)));
         var client = card.Kind == ProgramKind.Discord ? discord?.Invoke() : null;
@@ -434,7 +486,8 @@ public sealed class ProgramsViewModel(
                 : _busy == card.Id ? Loc.T("Page_Busy")
                 : marked ? Loc.T("Page_Marked")
                 : moved && (waits || !bad) ? Loc.T(waits ? "Page_MovedOpen" : "Page_Moved")
-                : waits ? Loc.T("Page_Waits")
+                : waits && restarting ? Loc.T("Page_Restarting")
+                : waits ? Loc.T(hidden ? "Page_Hidden" : "Page_Waits")
                 : bad ? Loc.T(state!.Status == ProtectionStatus.Error ? "Page_Failed" : "Page_Open")
                 : guarded ? Loc.T("Page_Guarded")
                 : card.Choice == ProgramChoice.Skip ? Loc.T("Page_Skipped") : Loc.T("Page_Undecided"),
@@ -451,6 +504,9 @@ public sealed class ProgramsViewModel(
             Facts = facts,
             ClearSay = marked ? "" : ClearSayOf(card, state, client),
             PluginSay = fresh.Count == 0 ? "" : Loc.F(fresh.Count == 1 ? "Page_Plugin" : "Page_Plugins", string.Join(", ", fresh.Select(p => EventText.Visible(EventText.FileName(p.Path)))), card.Name),
+            IsWaiting = stuck,
+            RestartSay = restarts ? Loc.T(hidden ? "Restart_SayHidden" : "Restart_Say") : "",
+            RestartButton = Loc.F("Wiz_RestartOne", card.Name),
             PluginMine = Loc.T(fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
             Tail = card.Ready ? "" : Loc.T(card.Rivals.Count > 0 ? "Page_RivalsTail" : !card.NoSignature ? "Page_SoonTail" : card.ExePath is { } place && ExeMask.IsForAll(place) ? "Page_NoUacTail" : "Page_NoSignatureTail"),
             HasPaw = guarded && !bad && !marked && !moved && !HasBar && fresh.Count == 0,

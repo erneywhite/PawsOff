@@ -207,6 +207,13 @@ public class WindowTests
         page.UpdateProgram(demo.Programs[0] with { Status = ProtectionStatus.Off, Problem = GuardProblem.Running });
         Assert.Equal("Setup", page.State);
         Render(pageWindow, "programs-waits");
+        var hidden = new MainViewModel(true, new AppSettings(), _ => { }, _ => { }) { Catalog = new ProgramsViewModel(restart: new Background()) };
+        HiddenProgramTests.Load(hidden.Catalog, open: true);
+        Task.Run(hidden.Catalog.LookAsync).GetAwaiter().GetResult();
+        Assert.True(hidden.Catalog.Page!.HasRestart);
+        var hiddenWindow = new MainWindow(hidden);
+        ((System.Windows.Controls.TabControl)hiddenWindow.FindName("Tabs")).SelectedIndex = 1;
+        Render(hiddenWindow, "programs-hidden");
         page.Catalog.Select("chrome");
         Render(pageWindow, "programs-soon");
         // Браузеры не из каталога: с подписью, без неё в Program Files и без неё в профиле.
@@ -924,6 +931,13 @@ public class WindowTests
 
     private static void Press(PinWindow window) => ((System.Windows.Controls.Button)window.FindName("Ok"))
         .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private sealed class Background : PawsOff.App.Backend.IProgramRestart
+    {
+        public bool Knows(ProgramCard card) => true;
+        public bool IsHidden(ProgramCard card) => true;
+        public Task<Action?> QuitAsync(ProgramCard card) => Task.FromResult<Action?>(null);
+    }
 
     private sealed class PinClient : PawsOff.App.Backend.IGuardClient
     {

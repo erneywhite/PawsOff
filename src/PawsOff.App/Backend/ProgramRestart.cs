@@ -10,6 +10,9 @@ public interface IProgramRestart
     /// <summary>Умею ли я попросить эту программу выйти.</summary>
     bool Knows(ProgramCard card);
 
+    /// <summary>Работает без единого окна: сам человек из неё уже не выйдет, выходить не из чего.</summary>
+    bool IsHidden(ProgramCard card) => false;
+
     /// <summary>Попросить выйти и подождать. Силой не завершает.</summary>
     /// <returns>Чем запустить её снова; null, если она не вышла.</returns>
     Task<Action?> QuitAsync(ProgramCard card);
@@ -27,12 +30,19 @@ public sealed class ProgramRestart : IProgramRestart
     private static string? QuitArgument(ProgramCard card) => card.Kind == ProgramKind.Telegram ? "-quit"
         : card.Id == "steam" ? "-shutdown" : null;
 
-    public bool Knows(ProgramCard card) => QuitArgument(card) is not null && card.ExePath is not null;
+    public bool Knows(ProgramCard card) => QuitArgument(card) is not null && card.ExePath is not null || IsHidden(card);
+
+    // Edge и Chrome после закрытия окон остаются в памяти, чтобы открываться быстрее, Discord прячется в трей.
+    public bool IsHidden(ProgramCard card) => card.ExePath is { } exe && ProgramExit.IsHidden(Open(card, exe));
+
+    private static OpenProgram Open(ProgramCard card, string exe) => new(card.Id, card.Name, card.Kind, Running(exe));
 
     public async Task<Action?> QuitAsync(ProgramCard card)
     {
-        if (card.ExePath is not { } exe || QuitArgument(card) is not { } quit)
+        if (card.ExePath is not { } exe)
             return null;
+        if (QuitArgument(card) is not { } quit)
+            return await Task.Run(() => ProgramExit.CloseHidden(() => Open(card, exe)));
         var running = await Task.Run(() => Running(exe));
         if (running.Count == 0)
             return () => { };

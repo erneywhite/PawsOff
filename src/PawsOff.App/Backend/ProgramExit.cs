@@ -35,6 +35,38 @@ public sealed class ProgramExit(IReadOnlyList<OpenProgram> open)
         }
     }
 
+    /// <summary>Браузер на Chromium или Discord, у которого не осталось окон.</summary>
+    public static bool IsHidden(OpenProgram program)
+    {
+        var mine = program.Pids.Where(pid => SessionOf(pid) == Session).ToArray();
+        // Firefox без окон не живёт: он в это время дописывает вкладки и вот-вот выйдет.
+        return mine.Length > 0 && HidesInBackground(program) && !HasWindow(mine)
+            && mine.Any(pid => ProgramRestart.CommandLineOf(pid)?.Contains(" --type=", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>Закрыть программу, которая осталась работать без окон.</summary>
+    /// <param name="look">Что запущено сейчас.</param>
+    /// <returns>Чем запустить её снова; null, если у неё появилось окно или она не вышла.</returns>
+    public static Action? CloseHidden(Func<OpenProgram> look)
+    {
+        // Окно могли закрыть только что, и программа ещё дописывает своё: даём ей выйти самой.
+        for (var clock = Stopwatch.StartNew(); clock.Elapsed < TimeSpan.FromSeconds(3); Thread.Sleep(250))
+        {
+            if (look().Pids.Count == 0)
+                return () => { };
+        }
+
+        var program = look();
+        if (!IsHidden(program))
+            return null;
+        program = program with { Pids = [.. program.Pids.Where(pid => SessionOf(pid) == Session)] };
+        var main = Oldest(program.Pids);
+        if (ProgramRestart.PathOf(main) is not { } exe)
+            return null;
+        var arguments = ReturnArguments(program, ProgramRestart.CommandLineOf(main), shown: false);
+        return WaitForExit(program, shown: false, CancellationToken.None) ? () => UserLaunch.Start(exe, arguments) : null;
+    }
+
     /// <summary>Кого удалось запустить снова.</summary>
     public IReadOnlyList<string> Restarted { get; private set; } = [];
 

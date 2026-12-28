@@ -16,11 +16,18 @@ public partial class ProgramsPanel : UserControl
 
     private ProgramsViewModel? _model;
     private bool _syncing;
+    private readonly DispatcherTimer _look = new() { Interval = TimeSpan.FromSeconds(2) };
 
     public ProgramsPanel()
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as ProgramsViewModel);
+        _look.Tick += async (_, _) => await LookAsync();
+        IsVisibleChanged += async (_, _) =>
+        {
+            _look.IsEnabled = IsVisible;
+            await LookAsync();
+        };
         Split.SizeChanged += (_, e) => LeftColumn.Width = new GridLength(Math.Clamp(e.NewSize.Width * 0.26, 320, 440));
     }
 
@@ -80,6 +87,7 @@ public partial class ProgramsPanel : UserControl
         {
             Details.ScrollToTop();
             _model?.Select(row.Id);
+            _ = LookAsync();
         }
     }
 
@@ -108,6 +116,14 @@ public partial class ProgramsPanel : UserControl
     private void OnEnterPin(object sender, RoutedEventArgs e) => _model?.AskSkip();
 
     private void OnClear(object sender, RoutedEventArgs e) => _model?.AskClear();
+
+    private Task LookAsync() => IsVisible && _model is not null ? _model.LookAsync() : Task.CompletedTask;
+
+    private async void OnRestart(object sender, RoutedEventArgs e)
+    {
+        if (_model is not null)
+            await _model.RestartAsync();
+    }
 
     private void OnTrust(object sender, RoutedEventArgs e) => _model?.AskTrust();
 

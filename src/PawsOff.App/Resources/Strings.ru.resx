@@ -1182,4 +1182,10 @@
   <data name="SelfAnswer_HelloOn" xml:space="preserve"><value>PIN остался запасным</value></data>
   <data name="Self_HelloOff" xml:space="preserve"><value>Windows Hello выключен</value></data>
   <data name="SelfAnswer_HelloOff" xml:space="preserve"><value>Подтверждать снова нужно PIN</value></data>
+  <data name="Page_Hidden" xml:space="preserve"><value>Окна закрыты, но программа работает в фоне. Её файлы пока открыты</value></data>
+  <data name="Page_Restarting" xml:space="preserve"><value>Перезапускаю</value></data>
+  <data name="Problem_Hidden" xml:space="preserve"><value>Программа осталась работать без окон и держит свои файлы. Папку я закрою, только когда она выйдет совсем.</value></data>
+  <data name="Restart_SayHidden" xml:space="preserve"><value>Закрою папку сам: для этого выключу программу и снова запущу её в фоне.</value></data>
+  <data name="Restart_Say" xml:space="preserve"><value>Закрою папку сам: для этого выключу программу и запущу её снова. Несохранённое сначала сохрани.</value></data>
+  <data name="Restart_Failed" xml:space="preserve"><value>Программа не вышла, папка пока открыта. Попробуй ещё раз или перезагрузи компьютер.</value></data>
 </root>

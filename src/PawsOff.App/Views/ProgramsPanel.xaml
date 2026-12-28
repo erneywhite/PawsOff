@@ -229,6 +229,14 @@
                                         </StackPanel>
                                     </Border>
                                     <Border Padding="16" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1"
+                                            Visibility="{Binding Page.HasRestart, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
+                                        <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                                            <TextBlock LineHeight="20" TextWrapping="Wrap" Text="{Binding Page.RestartSay, Mode=OneWay}" />
+                                            <Button x:Name="RestartButton" Style="{StaticResource Look.Button}" Margin="0,12,0,0" HorizontalAlignment="Left" Click="OnRestart"
+                                                    Content="{Binding Page.RestartButton, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Padding="16" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1"
                                             Visibility="{Binding Page.HasClear, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
                                         <StackPanel MaxWidth="720" HorizontalAlignment="Left">
                                             <TextBlock LineHeight="20" TextWrapping="Wrap" Text="{Binding Page.ClearSay, Mode=OneWay}" />
