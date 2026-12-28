@@ -148,7 +148,7 @@ public partial class SafeLeaveWindow : Window
         else if (!_busy)
             Close();
         else
-            _client.DropHello();
+            Hello.TakeBack();
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -158,7 +158,7 @@ public partial class SafeLeaveWindow : Window
         {
             e.Cancel = true;
             _stop.Cancel();
-            _client.DropHello();
+            Hello.TakeBack();
         }
 
         base.OnClosing(e);

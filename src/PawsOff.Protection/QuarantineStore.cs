@@ -35,22 +35,46 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
         var id = Guid.NewGuid().ToString("N");
         source.Position = 0;
         // Расширение .bin: из карантина ничего случайно не запустится.
+        // Сразу после нас исходный файл удалят: копия должна пережить и внезапное выключение.
         using (var target = new FileStream(Body(id), FileMode.CreateNew))
+        {
             source.CopyTo(target);
+            target.Flush(flushToDisk: true);
+        }
+
         source.Position = 0;
         var hash = Convert.ToHexString(SHA256.HashData(source));
         lock (_gate)
         {
             // Просили не замораживать, а он снова в карантине: человек передумал.
             foreach (var old in Load().Where(f => f.Returned && f.Sha256 == hash))
+            {
                 File.Delete(Card(old.Id));
+                File.Delete(Body(old.Id));
+            }
+
             Write(id, new(path, hash, DateTimeOffset.Now, source.Length));
         }
 
         Refresh();
     }
 
-    private void Write(string id, Entry entry) => File.WriteAllBytes(Card(id), JsonSerializer.SerializeToUtf8Bytes(entry));
+    // Через временный файл: оборванная запись не испортит карточку, без которой файл не вернуть.
+    private void Write(string id, Entry entry)
+    {
+        var draft = Card(id) + ".new";
+        File.WriteAllBytes(draft, JsonSerializer.SerializeToUtf8Bytes(entry));
+        Flush(draft);
+        File.Move(draft, Card(id), overwrite: true);
+        // Исходный файл бывает на другом диске, и порядок записи между дисками никто не обещает.
+        Flush(Card(id));
+
+        static void Flush(string path)
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
+            file.Flush(flushToDisk: true);
+        }
+    }
 
     private Entry? Read(string id)
     {
@@ -77,7 +101,7 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
                 var id = Path.GetFileNameWithoutExtension(card);
                 // Нет ни содержимого, ни просьбы: осталось от оборванного удаления.
                 if (Read(id) is { } entry && (File.Exists(Body(id)) || entry.Calm))
-                    files.Add(new(id, entry.ImagePath, entry.Sha256, entry.Time, entry.Size, !File.Exists(Body(id))));
+                    files.Add(new(id, entry.ImagePath, entry.Sha256, entry.Time, entry.Size, entry.Calm || !File.Exists(Body(id))));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -128,7 +152,7 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
 
     private QuarantineOutcome Give(SafeOwner owner, string id, string? place, bool calm)
     {
-        if (Read(id) is not { } entry || !File.Exists(Body(id)))
+        if (Read(id) is not { Calm: false } entry || !File.Exists(Body(id)))
             return new(QuarantineProblem.Gone);
         place ??= Path.GetDirectoryName(entry.ImagePath);
         var name = Path.GetFileName(entry.ImagePath);
@@ -151,12 +175,8 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
                 path = WindowsIdentity.RunImpersonated(user, () => Lay(body, place, name));
             }
 
-            if (calm)
-                Write(id, entry with { ImagePath = path, Calm = true });
-            File.Delete(Body(id));
-            if (!calm)
-                File.Delete(Card(id));
             log?.Invoke($"из карантина вернулся {path}{(calm ? ", больше не замораживаю" : "")}");
+            TidyUp(id, calm ? entry with { ImagePath = path, Calm = true } : null);
             return new(null, path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -166,6 +186,47 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
                 : ex is UnauthorizedAccessException or DirectoryNotFoundException or DriveNotFoundException or ArgumentException or NotSupportedException
                 ? QuarantineProblem.Place : QuarantineProblem.Failed);
         }
+    }
+
+    /// <summary>
+    /// Убрать копию вернувшегося файла. Он уже на месте, поэтому сбой здесь только в журнал службы:
+    /// скажи мы «не вышло», человек нажал бы ещё раз и получил бы второй файл.
+    /// </summary>
+    /// <param name="calm">Что оставить на память; null, если ничего.</param>
+    private void TidyUp(string id, Entry? calm)
+    {
+        void Try(Action step)
+        {
+            for (var i = 0; ; i++)
+            {
+                try
+                {
+                    step();
+                    return;
+                }
+                // Копию может ещё читать антивирус.
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (i == 4)
+                    {
+                        log?.Invoke($"карантин, {id}: уборка не удалась: {ex.Message}");
+                        return;
+                    }
+
+                    Thread.Sleep(50);
+                }
+            }
+        }
+
+        // Сначала карточка: без неё или с просьбой в ней файл больше не числится в карантине.
+        Try(() =>
+        {
+            if (calm is null)
+                File.Delete(Card(id));
+            else
+                Write(id, calm);
+        });
+        Try(() => File.Delete(Body(id)));
     }
 
     /// <summary>Положить рядом, ничего не затирая.</summary>

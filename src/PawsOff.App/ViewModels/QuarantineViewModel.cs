@@ -12,14 +12,16 @@ public sealed record QuarantineRow(QuarantinedFile File, string When, string Nam
 
 /// <summary>Что вернуть и куда.</summary>
 /// <param name="Folder">null: туда, где лежал.</param>
+/// <param name="Place">Та же папка словами, для окна.</param>
 /// <param name="Told">Чем кончилось. Не зовётся, если человек передумал.</param>
-public sealed record ReturnRequest(string Id, string Name, string? Folder, bool Calm, Action<QuarantineOutcome> Told);
+public sealed record ReturnRequest(string Id, string Name, string? Folder, string Place, bool Calm, Action<QuarantineOutcome> Told);
 
 /// <summary>Журнал, вкладка «Карантин».</summary>
 /// <param name="why">Из-за чего файл убрали: запись журнала, если она ещё цела.</param>
 public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<QuarantinedFile, DenialEvent?>? why = null, EventText? text = null) : ViewModelBase
 {
-    private bool _linked, _calm, _sure, _busy;
+    private bool _linked, _calm, _sure, _busy, _filling;
+    private long _pressed;
     private QuarantineRow? _selected;
     private string _message = "";
     // Туда, где лежал, уже не вышло: дальше спрашиваем место.
@@ -32,6 +34,9 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
     public Func<string?>? PickFolder { get; set; }
     public Func<string, bool> FolderExists { get; init; } = System.IO.Directory.Exists;
 
+    /// <summary>Столько после вопроса «точно?» нажатия не слушаем: это ещё двойной щелчок.</summary>
+    public TimeSpan Settle { get; init; } = TimeSpan.FromMilliseconds(800);
+
     public ObservableCollection<QuarantineRow> Rows { get; } = [];
 
     public void Set(IReadOnlyList<QuarantinedFile>? files)
@@ -41,9 +46,12 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
         var rows = (files ?? []).Select(Row).ToArray();
         if (!rows.SequenceEqual(Rows))
         {
+            // Список на экране при этом сбрасывает выбор, а с ним пропала бы и галочка.
+            _filling = true;
             Rows.Clear();
             foreach (var row in rows)
                 Rows.Add(row);
+            _filling = false;
             var again = Rows.FirstOrDefault(r => r.File.Id == chosen);
             if (again is null)
                 (_calm, _sure) = (false, false);
@@ -68,7 +76,7 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
         get => _selected;
         set
         {
-            if (_selected == value)
+            if (_filling || _selected == value)
                 return;
             _selected = value;
             (_calm, _sure, _message) = (false, false, "");
@@ -83,6 +91,8 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
     public bool IsReturned => _selected is { File.Returned: true };
     public string Title => _selected is not { } row ? "" : Loc.F(row.File.Returned ? "Quarantine_BackTitle" : "Quarantine_Title", row.Name);
     public string DeleteText => Loc.T(IsReturned ? "Quarantine_Forget" : _sure ? "Quarantine_Sure" : "Quarantine_Delete");
+
+    public string SureNote => _sure ? Loc.T("Quarantine_SureNote") : "";
 
     /// <summary>Больше не замораживать.</summary>
     public bool Calm
@@ -136,7 +146,7 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
                 return;
         }
 
-        Asked?.Invoke(new(file.Id, row.Name, folder, Calm, outcome =>
+        Asked?.Invoke(new(file.Id, row.Name, folder, folder is null ? row.Folder : EventText.Visible(folder), Calm, outcome =>
         {
             _elsewhere = outcome.Problem == QuarantineProblem.Place ? file.Id : null;
             Message = outcome.Problem is { } problem ? Problem(problem) : Loc.F("Quarantine_Done", EventText.Visible(outcome.Path ?? file.Path));
@@ -145,16 +155,27 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
 
     public async Task DeleteAsync()
     {
-        if (_selected is not { File: var file } || client is null || _busy)
+        if (_selected is not { File: var file } || _busy)
             return;
         // У вернувшегося стираем только просьбу: переспрашивать не о чем.
         if (!file.Returned && !_sure)
         {
-            _sure = true;
-            Message = Loc.T("Quarantine_SureNote");
+            (_sure, _pressed) = (true, Environment.TickCount64);
+            Message = "";
             Raise(nameof(DeleteText));
+            Raise(nameof(SureNote));
             return;
         }
+
+        if (!file.Returned && Environment.TickCount64 - _pressed < Settle.TotalMilliseconds)
+        {
+            // Удерживают Enter: отсчёт сначала.
+            _pressed = Environment.TickCount64;
+            return;
+        }
+
+        if (client is null)
+            return;
 
         _busy = true;
         try

@@ -632,8 +632,8 @@
   <data name="Plugin_MineMany" xml:space="preserve"><value>Это мои плагины</value></data>
   <data name="Pin_TrustTitle" xml:space="preserve"><value>Пускать этот плагин в {0}?</value></data>
   <data name="Pin_TrustTitleMany" xml:space="preserve"><value>Пускать эти плагины в {0}?</value></data>
-  <data name="Pin_TrustNote" xml:space="preserve"><value>Плагин видит всё, что видит сама программа, вход в аккаунт тоже. Если он изменится, спрошу снова. После этого закрой {0} и открой ещё раз.</value></data>
-  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Плагины видят всё, что видит сама программа, вход в аккаунт тоже. Если они изменятся, спрошу снова. После этого закрой {0} и открой ещё раз.</value></data>
+  <data name="Pin_TrustNote" xml:space="preserve"><value>Плагин видит всё, что видит сама программа, вход в аккаунт тоже. Если он изменится, спрошу снова. После этого выйди из {0} и запусти снова.</value></data>
+  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Плагины видят всё, что видит сама программа, вход в аккаунт тоже. Если они изменятся, спрошу снова. После этого выйди из {0} и запусти снова.</value></data>
   <data name="Pin_TrustButton" xml:space="preserve"><value>Пускать</value></data>
   <data name="Page_Plugin" xml:space="preserve"><value>Появился новый плагин без подписи: {0}. Пока ты не скажешь, что он твой, {1} не пускаю к файлам.</value></data>
   <data name="Page_Plugins" xml:space="preserve"><value>Появились новые плагины без подписи: {0}. Пока ты не скажешь, что они твои, {1} не пускаю к файлам.</value></data>
@@ -1187,6 +1187,8 @@
   <data name="Problem_Hidden" xml:space="preserve"><value>Программа осталась работать без окон и держит свои файлы. Папку я закрою, только когда она выйдет совсем.</value></data>
   <data name="Restart_SayHidden" xml:space="preserve"><value>Закрою папку сам: для этого выключу программу и снова запущу её в фоне.</value></data>
   <data name="Restart_Say" xml:space="preserve"><value>Закрою папку сам: для этого выключу программу и запущу её снова. Несохранённое сначала сохрани.</value></data>
+  <data name="Restart_SayCall" xml:space="preserve"><value>Закрою папку сам: для этого выключу программу и снова запущу её в фоне. Если сейчас идёт звонок, он прервётся.</value></data>
+  <data name="Restart_NotLocked" xml:space="preserve"><value>Программа вышла, но закрыть папку я не успел. Попробуй ещё раз или перезагрузи компьютер.</value></data>
   <data name="Restart_Failed" xml:space="preserve"><value>Программа не вышла, папка пока открыта. Попробуй ещё раз или перезагрузи компьютер.</value></data>
   <data name="Wiz_HelloNote" xml:space="preserve"><value>Подтверждать лицом, пальцем или PIN от Windows. Мой PIN останется запасным. Windows спросит в конце настройки, два раза подряд.</value></data>
   <data name="Wiz_HelloAsk" xml:space="preserve"><value>Включаю Windows Hello: подтверди в окне Windows, оно появится два раза.</value></data>

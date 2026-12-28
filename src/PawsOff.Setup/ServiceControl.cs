@@ -9,7 +9,7 @@ namespace PawsOff.Setup;
 public static class ServiceControl
 {
     private const uint AllAccess = 0xF01FF, ManagerAccess = 0x0003, Delete = 0x10000, Change = 0x2, Query = 0x4, Start = 0x10, Stop = 0x20;
-    private const int AccessDenied = 5, NoSuchControl = 1052, CannotNow = 1061, NotFound = 1060, AlreadyRunning = 1056, NotActive = 1062, MarkedForDelete = 1072;
+    private const int AccessDenied = 5, NoSuchControl = 1052, NoAnswer = 1053, CannotNow = 1061, NotFound = 1060, AlreadyRunning = 1056, NotActive = 1062, MarkedForDelete = 1072;
     private const uint Stopped = 1, StartPending = 2, StopPending = 3, Running = 4;
     private const int DeafAfter = 10_000;
 
@@ -72,7 +72,8 @@ public static class ServiceControl
 
     /// <summary>
     /// Остановить и дождаться. Самозащиту основная служба снимает чуть позже, чем страж ответил на PIN, поэтому отказу
-    /// первые секунды не верим. Зависшая служба на просьбу не ответит никогда, а запертая не принимает её вовсе: такую
+    /// первые секунды не верим. Зависшая служба на просьбу не ответит никогда (Windows ждёт её полминуты и сдаётся:
+    /// <see cref="NoAnswer"/>, а потом твердит <see cref="CannotNow"/>), а запертая не принимает её вовсе: такую
     /// завершаем. Без разрешения сюда не дойти: пока служба заперта, Windows не даст нам и открыть её.
     /// </summary>
     public static void Halt(string name, TimeSpan limit)
@@ -85,11 +86,10 @@ public static class ServiceControl
             {
                 With(name, Query | Stop | Change | Start, service =>
                 {
-                    if (!ControlService(service, 1, out _) && Marshal.GetLastPInvokeError() is var error and not NotActive
-                        && (error != NoSuchControl || Environment.TickCount64 - start < DeafAfter))
+                    if (!ControlService(service, 1, out _) && Marshal.GetLastPInvokeError() is var error && !MayForce(error, Environment.TickCount64 - start, limit))
                         throw new Win32Exception(error);
                     // Не приняла просьбу и осталась Running, или приняла и не закончила.
-                    if (Wait(service, StopPending, limit).State != Stopped)
+                    if (Wait(service, StopPending, Environment.TickCount64 < until ? limit : TimeSpan.Zero).State != Stopped)
                         Kill(name, service);
                     return true;
                 }, mayMiss: true);
@@ -105,6 +105,17 @@ public static class ServiceControl
             }
         }
     }
+
+    /// <summary>Просить больше незачем: ждём остановки, а не дождёмся, завершим сами.</summary>
+    /// <param name="waited">Сколько уже просим, мс.</param>
+    internal static bool MayForce(int error, long waited, TimeSpan limit) => error switch
+    {
+        NotActive or NoAnswer => true,
+        NoSuchControl => waited >= DeafAfter,
+        // Может, она ещё запускается: даём весь срок.
+        CannotNow => waited >= limit.TotalMilliseconds,
+        _ => false,
+    };
 
     public static void Remove(string name, TimeSpan limit) => With(name, Query | Stop | Delete, service =>
     {

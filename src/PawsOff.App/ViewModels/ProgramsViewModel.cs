@@ -109,7 +109,9 @@ public sealed class ProgramsViewModel(
     private string? _clearFailed;
     private (string Id, string Text)? _failed;
     private bool _refusals;
-    private string? _restarting, _stubborn;
+    private string? _restarting;
+    // Чей перезапуск не помог и что об этом сказать.
+    private (string Id, string Say)? _stubborn;
     private (string Id, bool Hidden) _hidden;
 
     /// <summary>Сколько ждать, пока страж закроет папку после выхода программы.</summary>
@@ -307,18 +309,26 @@ public sealed class ProgramsViewModel(
             return;
         (_restarting, _stubborn) = (card.Id, null);
         Build();
-        var again = await restart.QuitAsync(card);
-        if (again is not null)
+        var say = "Restart_Failed";
+        try
         {
-            for (var left = CloseTimeout; left > TimeSpan.Zero && _states.GetValueOrDefault(card.Id) is { Status: ProtectionStatus.Off }; left -= TimeSpan.FromMilliseconds(100))
-                await Task.Delay(100);
-            // Мы её выключили, нам и включать, даже если папка не закрылась.
-            again();
+            if (await restart.QuitAsync(card) is { } again)
+            {
+                say = "Restart_NotLocked";
+                for (var left = CloseTimeout; left > TimeSpan.Zero && _states.GetValueOrDefault(card.Id) is { Status: ProtectionStatus.Off }; left -= TimeSpan.FromMilliseconds(100))
+                    await Task.Delay(100);
+                // Мы её выключили, нам и включать, даже если папка не закрылась.
+                again();
+            }
+        }
+        // Любая ошибка: иначе карточка так и осталась бы с надписью «Перезапускаю».
+        catch (Exception)
+        {
         }
 
         _restarting = null;
         if (_states.GetValueOrDefault(card.Id) is { Status: ProtectionStatus.Off })
-            _stubborn = card.Id;
+            _stubborn = (card.Id, say);
         Build();
         await LookAsync();
     }
@@ -440,12 +450,12 @@ public sealed class ProgramsViewModel(
         var stuck = waits && !marked && !moved && state?.OpenAs is null;
         var hidden = stuck && _hidden == (card.Id, true);
         var restarting = _restarting == card.Id;
-        var restarts = stuck && !restarting && restart is not null && (hidden || card.Kind != ProgramKind.Browser && restart.Knows(card));
+        var restarts = stuck && _restarting is null && restart is not null && (hidden || card.Kind != ProgramKind.Browser && restart.Knows(card));
         var facts = new List<Fact>();
         if (_failed is { } failed && failed.Id == card.Id)
             facts.Add(new(Loc.T("Detail_Problem"), failed.Text));
         else if (problem is not null && !(moved && waits))
-            facts.Add(new(Loc.T("Detail_Problem"), stuck && _stubborn == card.Id && !restarting ? Loc.T("Restart_Failed") : hidden ? Loc.T("Problem_Hidden") : ProblemText(problem, state?.OpenAs)));
+            facts.Add(new(Loc.T("Detail_Problem"), stuck && _stubborn is { } stubborn && stubborn.Id == card.Id && !restarting ? Loc.T(stubborn.Say) : hidden ? Loc.T("Problem_Hidden") : ProblemText(problem, state?.OpenAs)));
         if (state is { Stale: true, Status: ProtectionStatus.Protected })
             facts.Add(new(Loc.T("Detail_Problem"), StaleText(state)));
         var client = card.Id is Backend.DiscordClient.Id or Backend.PhoenixStart.Id ? discord?.Invoke() : null;
@@ -508,7 +518,7 @@ public sealed class ProgramsViewModel(
             ClearSay = marked ? "" : ClearSayOf(card, state, client),
             PluginSay = fresh.Count == 0 ? "" : Loc.F(fresh.Count == 1 ? "Page_Plugin" : "Page_Plugins", string.Join(", ", fresh.Select(p => EventText.Visible(EventText.FileName(p.Path)))), card.Name),
             IsWaiting = stuck,
-            RestartSay = restarts ? Loc.T(hidden ? "Restart_SayHidden" : "Restart_Say") : "",
+            RestartSay = restarts ? Loc.T(!hidden ? "Restart_Say" : card.Kind == ProgramKind.Discord ? "Restart_SayCall" : "Restart_SayHidden") : "",
             RestartButton = Loc.F("Wiz_RestartOne", card.Name),
             PluginMine = Loc.T(fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
             Tail = card.Ready ? "" : Loc.T(card.Rivals.Count > 0 ? "Page_RivalsTail" : !card.NoSignature ? "Page_SoonTail" : card.ExePath is { } place && ExeMask.IsForAll(place) ? "Page_NoUacTail" : "Page_NoSignatureTail"),

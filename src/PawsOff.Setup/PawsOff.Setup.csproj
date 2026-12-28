@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\PawsOff.Hosting\PawsOff.Hosting.csproj" />
+    <InternalsVisibleTo Include="PawsOff.Tests" />
   </ItemGroup>
 </Project>

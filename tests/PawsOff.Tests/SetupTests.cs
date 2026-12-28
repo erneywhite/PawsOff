@@ -11,6 +11,18 @@ public sealed class SetupTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, true);
 
+    // 1062: уже остановлена, 1053: не ответила, 1052: не принимает просьбу, 1061: сейчас не может, 5: нет прав.
+    [Theory]
+    [InlineData(1062, 0, true)]
+    [InlineData(1053, 0, true)]
+    [InlineData(1052, 9_000, false)]
+    [InlineData(1052, 10_000, true)]
+    [InlineData(1061, 59_000, false)]
+    [InlineData(1061, 60_000, true)]
+    [InlineData(5, 100_000, false)]
+    public void Hung_service_may_be_stopped_by_force(int error, long waited, bool force) =>
+        Assert.Equal(force, ServiceControl.MayForce(error, waited, TimeSpan.FromSeconds(60)));
+
     private SetupResult Run(CancellationToken stop, params SetupStep[] steps) => new StepRunner(steps, (_, _) => { }, _log.Add).Run(stop);
 
     [Fact]

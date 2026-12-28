@@ -16,6 +16,8 @@ public sealed class HelloLine : ContentControl
     private PasswordBox? _pin;
     private Action? _changed;
     private bool _offered;
+    // Кого спросили и кто ещё не ответил.
+    private IHelloClient? _waiting;
 
     public HelloLine()
     {
@@ -36,9 +38,12 @@ public sealed class HelloLine : ContentControl
     {
         (_client, _pin, _changed) = (client, pin, changed);
         _offered = On = client.HelloOn;
-        window.Closed += (_, _) => client.DropHello();
+        window.Closed += (_, _) => TakeBack();
         Show();
     }
+
+    /// <summary>Убрать запрос Windows, если его вызвало это окно: у соседнего мог быть свой.</summary>
+    public void TakeBack() => _waiting?.DropHello();
 
     /// <summary>На этой странице подтверждать больше нечего.</summary>
     public void Leave()
@@ -74,17 +79,24 @@ public sealed class HelloLine : ContentControl
     /// <summary>Пока Windows спрашивает, сказать об этом.</summary>
     public async Task<T> WaitAsync<T>(TextBlock told, IHelloClient client, Func<Task<T>> ask)
     {
-        void Signed() => Dispatcher.BeginInvoke(() => told.Text = "");
+        void Signed()
+        {
+            _waiting = null;
+            Dispatcher.BeginInvoke(() => told.Text = "");
+        }
+
         told.SetResourceReference(TextBlock.ForegroundProperty, "Look.Text2");
         told.Text = Loc.T("Hello_Confirm");
         _link.IsEnabled = false;
         client.HelloSigned += Signed;
+        _waiting = client;
         try
         {
             return await ask();
         }
         finally
         {
+            _waiting = null;
             client.HelloSigned -= Signed;
             _link.IsEnabled = true;
             told.Text = "";

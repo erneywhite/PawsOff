@@ -164,9 +164,22 @@ public class WindowTests
         main.Quarantine.Selected = main.Quarantine.Rows[0];
         Render(mainWindow, "quarantine");
         _ = main.Quarantine.DeleteAsync();
+        Render(mainWindow, "quarantine-sure");
+        // Ноутбук 1366x768 с масштабом 150 %: кнопки остаются на виду, подробности прокручиваются.
+        var usual = (mainWindow.Width, mainWindow.Height);
+        (mainWindow.Width, mainWindow.Height) = (900, 480);
+        Render(mainWindow, "quarantine-low");
+        var root = (FrameworkElement)mainWindow.Content;
+        foreach (var name in new[] { "ReturnButton", "DeleteButton" })
+        {
+            var button = (FrameworkElement)mainWindow.FindName(name);
+            Assert.True(button.TranslatePoint(new(0, button.ActualHeight), root).Y <= 480, name);
+        }
+
+        (mainWindow.Width, mainWindow.Height) = usual;
         main.Quarantine.Selected = main.Quarantine.Rows[2];
         Render(mainWindow, "quarantine-back");
-        Render(new PinWindow(new PinClient(), PinWindow.Purpose.Return, back: new("a", "mod_manager.exe", null, Calm: true, _ => { })), "pin-return-calm");
+        Render(new PinWindow(new PinClient(), PinWindow.Purpose.Return, back: new("a", "mod_manager.exe", null, @"C:\Users\demo\Downloads", Calm: true, _ => { })), "pin-return-calm");
 
         var one = new ProtectedProgramState("telegram", "Telegram", ProgramKind.Telegram, ProtectionStatus.Protected, @"C:\data", null, null);
         var two = one with { Id = "discord", Name = "Discord", Status = ProtectionStatus.Off };

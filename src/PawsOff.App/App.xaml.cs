@@ -478,7 +478,8 @@ public partial class App : Application
     private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", Action? needsKey = null, string? publisher = null, ReturnRequest? back = null)
     {
         // Окно «Открыть сейф» вызывает ярлыком любая программа. Человек просит о другом, и PIN должен уйти туда же.
-        if (_pinWindow is { Asks: PinWindow.Purpose.Safe } && purpose != PinWindow.Purpose.Safe)
+        // И второй файл из карантина просят вернуть вместо первого: старое окно вернуло бы не тот.
+        if (_pinWindow is { Asks: PinWindow.Purpose.Safe } && purpose != PinWindow.Purpose.Safe || _pinWindow is { Asks: PinWindow.Purpose.Return } && purpose == PinWindow.Purpose.Return)
             _pinWindow.Close();
         if (_pinWindow is not null)
         {

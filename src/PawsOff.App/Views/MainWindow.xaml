@@ -669,13 +669,9 @@
                                    Visibility="{Binding IsSelfEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
                     </Grid>
                     <Grid Visibility="{Binding IsQuarantineView, Mode=OneWay, Converter={StaticResource Visible}}">
-                        <Grid DataContext="{Binding Quarantine}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="28" />
-                                <RowDefinition MinHeight="64" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                        <!-- Подробностям хватает своей высоты, а в низком окне они прокручиваются, и кнопки остаются на виду. -->
+                        <DockPanel DataContext="{Binding Quarantine}" KeyboardNavigation.TabNavigation="Local">
+                            <Border DockPanel.Dock="Top" Height="28" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
                                 <Grid Margin="16,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="116" />
@@ -691,23 +687,24 @@
                                     <TextBlock Grid.Column="4" Style="{StaticResource Head}" Text="{app:T Quarantine_Now}" />
                                 </Grid>
                             </Border>
-                            <ListBox x:Name="QuarantineList" Grid.Row="1" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource QuarantineCells}"
-                                     ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" />
-                            <TextBlock Grid.Row="1" Margin="16,12" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding EmptyText, Mode=OneWay}"
-                                       Visibility="{Binding IsEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
-                            <DockPanel Grid.Row="2" Visibility="{Binding HasSelection, Mode=OneWay, Converter={StaticResource Visible}}">
+                            <!-- Место под две строки списка: сам список накрывает его отрицательным отступом. -->
+                            <Border DockPanel.Dock="Top" Height="64" />
+                            <DockPanel DockPanel.Dock="Bottom" Visibility="{Binding HasSelection, Mode=OneWay, Converter={StaticResource Visible}}">
                                 <TextBlock DockPanel.Dock="Top" Margin="16,14" Style="{StaticResource Cell}" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium"
                                            FontSize="15" Text="{Binding Title, Mode=OneWay}" ToolTip="{Binding Title, Mode=OneWay}" />
-                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="16,12">
-                                    <Button x:Name="ReturnButton" Margin="0,0,8,0" Style="{StaticResource Look.PrimaryButton}" Height="44" Content="{app:T Quarantine_Return}"
+                                <DockPanel DockPanel.Dock="Bottom" Margin="16,12">
+                                    <Button x:Name="ReturnButton" TabIndex="2" Margin="0,0,8,0" Style="{StaticResource Look.PrimaryButton}" Height="44" Content="{app:T Quarantine_Return}"
                                             Click="OnReturn" Visibility="{Binding CanReturn, Mode=OneWay, Converter={StaticResource Visible}}" />
-                                    <Button x:Name="DeleteButton" Style="{StaticResource Look.Button}" Height="44" Content="{Binding DeleteText, Mode=OneWay}" Click="OnDeleteForever" />
-                                </StackPanel>
+                                    <Button x:Name="DeleteButton" TabIndex="3" Style="{StaticResource Look.Button}" Height="44" Content="{Binding DeleteText, Mode=OneWay}" Click="OnDeleteForever" />
+                                    <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}"
+                                               Text="{Binding SureNote, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                                </DockPanel>
                                 <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1" Background="{DynamicResource Look.Sheet}">
+                                    <ScrollViewer Template="{StaticResource Look.OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
                                     <StackPanel>
                                         <ItemsControl Margin="-8,0,-8,0" ItemsSource="{Binding Fields, Mode=OneWay}" IsTabStop="False" ItemTemplate="{StaticResource Look.Row}" />
                                         <DockPanel Margin="16,8" Visibility="{Binding CanReturn, Mode=OneWay, Converter={StaticResource Visible}}">
-                                            <CheckBox x:Name="CalmSwitch" DockPanel.Dock="Right" Margin="24,0,0,0" VerticalAlignment="Center" Style="{StaticResource Look.Switch}"
+                                            <CheckBox x:Name="CalmSwitch" TabIndex="1" DockPanel.Dock="Right" Margin="24,0,0,0" VerticalAlignment="Center" Style="{StaticResource Look.Switch}"
                                                       IsChecked="{Binding Calm}" AutomationProperties.Name="{app:T Quarantine_Calm}" />
                                             <StackPanel>
                                                 <TextBlock FontWeight="Medium" LineHeight="20" Text="{app:T Quarantine_Calm}" />
@@ -717,9 +714,16 @@
                                         <TextBlock Margin="16,8" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Quarantine_BackNote}"
                                                    Visibility="{Binding IsReturned, Mode=OneWay, Converter={StaticResource Visible}}" />
                                     </StackPanel>
+                                    </ScrollViewer>
                                 </Border>
                             </DockPanel>
-                        </Grid>
+                            <Grid Margin="0,-64,0,0">
+                                <ListBox x:Name="QuarantineList" TabIndex="0" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource QuarantineCells}"
+                                         ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" />
+                                <TextBlock Margin="16,12" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding EmptyText, Mode=OneWay}"
+                                           Visibility="{Binding IsEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
+                            </Grid>
+                        </DockPanel>
                     </Grid>
                         </Grid>
                     </DockPanel>

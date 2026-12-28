@@ -632,8 +632,8 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Plugin_MineMany" xml:space="preserve"><value>They're my plugins</value></data>
   <data name="Pin_TrustTitle" xml:space="preserve"><value>Allow this plugin in {0}?</value></data>
   <data name="Pin_TrustTitleMany" xml:space="preserve"><value>Allow these plugins in {0}?</value></data>
-  <data name="Pin_TrustNote" xml:space="preserve"><value>A plugin sees everything the program sees, your sign-in included. If it changes, I'll ask again. After that, close {0} and open it again.</value></data>
-  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Plugins see everything the program sees, your sign-in included. If they change, I'll ask again. After that, close {0} and open it again.</value></data>
+  <data name="Pin_TrustNote" xml:space="preserve"><value>A plugin sees everything the program sees, your sign-in included. If it changes, I'll ask again. After that, quit {0} and start it again.</value></data>
+  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Plugins see everything the program sees, your sign-in included. If they change, I'll ask again. After that, quit {0} and start it again.</value></data>
   <data name="Pin_TrustButton" xml:space="preserve"><value>Allow</value></data>
   <data name="Page_Plugin" xml:space="preserve"><value>There's a new unsigned plugin: {0}. Until you tell me it's yours, I'm keeping {1} away from its files.</value></data>
   <data name="Page_Plugins" xml:space="preserve"><value>There are new unsigned plugins: {0}. Until you tell me they're yours, I'm keeping {1} away from its files.</value></data>
@@ -1187,6 +1187,8 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Problem_Hidden" xml:space="preserve"><value>The program keeps running without windows and holds its files. I can lock the folder only when it exits completely.</value></data>
   <data name="Restart_SayHidden" xml:space="preserve"><value>I can lock the folder myself: I will quit the program and start it in the background again.</value></data>
   <data name="Restart_Say" xml:space="preserve"><value>I can lock the folder myself: I will quit the program and start it again. Save your work first.</value></data>
+  <data name="Restart_SayCall" xml:space="preserve"><value>I can lock the folder myself: I will quit the program and start it in the background again. If you are in a call, it will drop.</value></data>
+  <data name="Restart_NotLocked" xml:space="preserve"><value>The program quit, but I couldn't lock the folder in time. Try again or restart the computer.</value></data>
   <data name="Restart_Failed" xml:space="preserve"><value>The program did not quit, so the folder is still open. Try again or restart the computer.</value></data>
   <data name="Wiz_HelloNote" xml:space="preserve"><value>Confirm with your face, finger or Windows PIN. My PIN stays as a backup. Windows will ask at the end of the setup, twice in a row.</value></data>
   <data name="Wiz_HelloAsk" xml:space="preserve"><value>Turning on Windows Hello: confirm in the Windows window, it appears twice.</value></data>

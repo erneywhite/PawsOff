@@ -74,6 +74,29 @@ public sealed class QuarantineTests : IDisposable
         Assert.Equal(QuarantineProblem.Gone, store.Return(Someone, file.Id, null, false).Problem);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Returned_file_is_not_offered_again_when_its_copy_cannot_be_removed(bool calm)
+    {
+        var store = Store();
+        var file = Put(store);
+        // Антивирус читает копию и удалить её не даёт.
+        using (new FileStream(Path.Combine(_store, file.Id + ".bin"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Null(store.Return(Someone, file.Id, null, calm).Problem);
+            Assert.Equal(calm, store.Files is [{ Returned: true }]);
+            Assert.Equal(calm ? 1 : 0, store.Files.Count);
+            Assert.Equal(QuarantineProblem.Gone, store.Return(Someone, file.Id, null, calm).Problem);
+        }
+
+        Assert.Single(Directory.GetFiles(_home));
+        // Снова в карантине: прежняя просьба уходит вместе с копией.
+        Put(store);
+        Assert.False(Assert.Single(store.Files).Returned);
+        Assert.Equal(calm ? 2 : 3, Directory.GetFiles(_store).Length);
+    }
+
     [Fact]
     public void Damaged_file_or_missing_folder_stays_in_quarantine()
     {
@@ -219,11 +242,51 @@ public sealed class QuarantineTests : IDisposable
     }
 
     [Fact]
+    public async Task Double_click_does_not_delete()
+    {
+        Loc.Use("ru");
+        var client = new FakeClient();
+        var model = new QuarantineViewModel(client) { Settle = TimeSpan.FromMilliseconds(300) };
+        model.Set(DemoQuarantine.Samples(DateTimeOffset.Now));
+        model.Selected = model.Rows[0];
+        for (var i = 0; i < 6; i++)
+        {
+            await model.DeleteAsync();
+            await Task.Delay(100);
+        }
+
+        Assert.Empty(client.Deleted);
+        Assert.Equal(Loc.T("Quarantine_SureNote"), model.SureNote);
+        await Task.Delay(400);
+        await model.DeleteAsync();
+        Assert.Equal(["a"], client.Deleted);
+    }
+
+    [Fact]
+    public void New_file_in_the_list_keeps_the_choice()
+    {
+        Loc.Use("ru");
+        var model = new QuarantineViewModel(new FakeClient());
+        var files = DemoQuarantine.Samples(DateTimeOffset.Now);
+        model.Set(files);
+        // Так список на экране отвечает на очистку строк.
+        model.Rows.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
+                model.Selected = null;
+        };
+        model.Selected = model.Rows[0];
+        model.Calm = true;
+        model.Set([files[0] with { Id = "new" }, .. files]);
+        Assert.Equal(("a", true), (model.Selected?.File.Id, model.Calm));
+    }
+
+    [Fact]
     public async Task Tab_asks_for_a_folder_when_the_old_one_is_no_good_and_twice_before_deleting()
     {
         Loc.Use("ru");
         var client = new FakeClient();
-        var model = new QuarantineViewModel(client) { FolderExists = f => f.EndsWith("Downloads", StringComparison.Ordinal), PickFolder = () => @"D:\Back" };
+        var model = new QuarantineViewModel(client) { FolderExists = f => f.EndsWith("Downloads", StringComparison.Ordinal), PickFolder = () => @"D:\Back", Settle = TimeSpan.Zero };
         var asked = new List<ReturnRequest>();
         model.Asked += asked.Add;
         model.Set(DemoQuarantine.Samples(DateTimeOffset.Now));
@@ -235,7 +298,8 @@ public sealed class QuarantineTests : IDisposable
         asked[0].Told(new(QuarantineProblem.Place));
         Assert.Equal(Loc.T("Problem_QuarantinePlace"), model.Message);
         model.Return();
-        Assert.Equal(@"D:\Back", asked[1].Folder);
+        Assert.Equal((@"D:\Back", @"D:\Back"), (asked[1].Folder, asked[1].Place));
+        Assert.Equal(model.Rows[0].Folder, asked[0].Place);
         asked[1].Told(new(null, @"D:\Back\mod_manager.exe"));
         Assert.Contains(@"D:\Back\mod_manager.exe", model.Message);
 

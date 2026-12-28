@@ -88,9 +88,31 @@ public class HiddenProgramTests
         // Выключили сами, значит, и запускаем обратно, даже если папка не закрылась.
         Assert.Equal(quits ? 1 : 0, _restart.Started);
         Assert.True(_model.Page!.HasRestart);
-        Assert.Contains(_model.Page.Facts, f => f.Value == Loc.T("Restart_Failed"));
+        var say = Loc.T(quits ? "Restart_NotLocked" : "Restart_Failed");
+        Assert.Contains(_model.Page.Facts, f => f.Value == say);
         Load(_model, open: false);
-        Assert.DoesNotContain(_model.Page.Facts, f => f.Value == Loc.T("Restart_Failed"));
+        Assert.DoesNotContain(_model.Page.Facts, f => f.Value == say);
+    }
+
+    [Fact]
+    public async Task Unexpected_error_does_not_leave_the_page_restarting()
+    {
+        Load(_model, open: true);
+        _restart.Hidden = true;
+        await _model.LookAsync();
+        _restart.Quit = () => throw new InvalidOperationException();
+        await _model.RestartAsync();
+        Assert.True(_model.Page!.HasRestart);
+        Assert.Contains(_model.Page.Facts, f => f.Value == Loc.T("Restart_Failed"));
+    }
+
+    [Fact]
+    public async Task Discord_is_warned_about_a_call()
+    {
+        Load(_model, open: true, ProgramKind.Discord);
+        _restart.Hidden = true;
+        await _model.LookAsync();
+        Assert.Equal(Loc.T("Restart_SayCall"), _model.Page!.RestartSay);
     }
 
     [Fact]

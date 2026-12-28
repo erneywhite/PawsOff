@@ -130,8 +130,19 @@ public partial class SetupWindow
             return;
         (_asking, Ok.IsEnabled, Link.IsEnabled) = (true, false, false);
         Hint.Text = Loc.T("Update_KeyChecking");
-        var outcome = await _update!.UnlockAsync(KeyBox.Text);
-        (_asking, Link.IsEnabled, Hint.Text) = (false, true, "");
+        // Верный ключ сразу снимает службы с автозапуска: закрыть окно теперь значило бы бросить починку на середине.
+        (_unlocking, Cross.IsEnabled, No.IsEnabled) = (true, false, false);
+        KeyOutcome outcome;
+        try
+        {
+            outcome = await _update!.UnlockAsync(KeyBox.Text);
+        }
+        finally
+        {
+            (_unlocking, Cross.IsEnabled, No.IsEnabled) = (false, true, true);
+            (_asking, Link.IsEnabled, Hint.Text) = (false, true, "");
+        }
+
         if (!IsLoaded || _step != Step.Stuck)
             return;
         ShowUnlocked(outcome);

@@ -19,6 +19,7 @@ public sealed class HelloTests : IDisposable
         public int Asked { get; private set; }
         public bool Refuses { get; set; }
         public bool Waits { get; set; }
+        public TaskCompletionSource? Answer { get; set; }
         public TaskCompletionSource Shown { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task<bool> CanAsync() => Task.FromResult(true);
@@ -35,6 +36,12 @@ public sealed class HelloTests : IDisposable
         public async Task<HelloResult> SignAsync(byte[] data, CancellationToken stop)
         {
             Asked++;
+            if (Answer is { } answer)
+            {
+                Shown.TrySetResult();
+                await answer.Task;
+            }
+
             if (Waits)
             {
                 Shown.TrySetResult();
@@ -207,6 +214,22 @@ public sealed class HelloTests : IDisposable
         window.DropHello();
         Assert.Equal(PinOutcome.HelloRefused, (await asking).Outcome);
         Assert.NotEqual(Consent.Given, _access.Ask(PinAction.Pause));
+    }
+
+    [Fact]
+    public async Task Second_question_does_not_spoil_the_first()
+    {
+        var hello = new FakeHello();
+        using var window = await Connect(hello);
+        await window.TurnHelloOnAsync(Pin);
+        hello.Answer = new();
+
+        var asking = Pause(window);
+        await hello.Shown.Task.WaitAsync(_stop.Token);
+        Assert.Equal(PinOutcome.HelloRefused, (await Pause(window)).Outcome);
+        hello.Answer.SetResult();
+        Assert.Equal(PinOutcome.Ok, (await asking).Outcome);
+        Assert.True(window.HelloOn);
     }
 
     [Fact]

@@ -91,7 +91,7 @@ public partial class PinWindow : Window
         if (back is not null)
         {
             Heading.Text = Loc.F("Pin_ReturnTitle", back.Name);
-            Note.Text = Loc.T(back.Calm ? "Pin_ReturnNoteCalm" : "Pin_ReturnNote");
+            Note.Text = back.Place + "\n\n" + Loc.T(back.Calm ? "Pin_ReturnNoteCalm" : "Pin_ReturnNote");
         }
 
         if (purpose == Purpose.SafeProgram)
@@ -128,7 +128,7 @@ public partial class PinWindow : Window
         if (purpose is not (Purpose.Create or Purpose.Change or Purpose.Hello))
             Hello.Attach(this, client.Safe, Old, OnHello);
         else if (purpose == Purpose.Hello)
-            Closed += (_, _) => client.Safe.DropHello();
+            Closed += (_, _) => Hello.TakeBack();
         ShowPin();
         Loaded += (_, _) => FocusFirst();
         Closed += (_, _) => _timer.Stop();

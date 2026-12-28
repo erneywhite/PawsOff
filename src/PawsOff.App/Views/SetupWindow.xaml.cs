@@ -36,7 +36,7 @@ public partial class SetupWindow : Window
     private IProgramUpdate? _update;
     private readonly DispatcherTimer _look = new() { Interval = TimeSpan.FromSeconds(1) };
     private UpdateInfo? _info;
-    private bool _asking;
+    private bool _asking, _unlocking;
     private readonly long _size;
     private readonly bool _still;
     public SetupPour Pour { get; private set; } = new();
@@ -548,7 +548,7 @@ public partial class SetupWindow : Window
     }
 
     /// <summary>Файлы и службы меняются прямо сейчас: выход из Windows оборвал бы это на полпути.</summary>
-    public bool IsBusy => _step == Step.Run && _result is null;
+    public bool IsBusy => _unlocking || _step == Step.Run && _result is null;
 
     protected override void OnClosing(CancelEventArgs e)
     {
@@ -559,6 +559,7 @@ public partial class SetupWindow : Window
         if (!IsBusy)
             return;
         // Сначала всё отменить, потом закрыться. После запуска служб крестик выключен, а Alt+F4 просто не слушаем.
+        // Проверку ключа не отменить: она недолгая, ждём её.
         e.Cancel = true;
         if (!Cross.IsEnabled)
             return;
