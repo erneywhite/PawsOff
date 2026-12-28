@@ -41,6 +41,7 @@ The interface is in English and Russian.
 | --- | --- |
 | Telegram Desktop | including extra copies of its data found on your drives |
 | Discord | the regular client, not Phoenix. Weaker protection: any program can swap its scripts without being noticed |
+| Discord PTB, Discord Canary | same as the regular client, including the weak spot with scripts |
 | Discord Phoenix | needs an extra start option. Pawsoff explains the change and asks before making it, and you sign in once more |
 | Google Chrome, Microsoft Edge, Mozilla Firefox, Brave, Opera, Vivaldi | |
 | Steam | both the login and the interface scripts are guarded: only Steam itself can change them. Does not work under guard with debugging of its built-in browser turned on |
