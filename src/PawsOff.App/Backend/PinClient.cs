@@ -8,7 +8,7 @@ using PawsOff.Ipc;
 namespace PawsOff.App.Backend;
 
 /// <summary>Прямая связь со стражем: PIN, ключ и всё о сейфе идут только сюда, мимо службы.</summary>
-public sealed class PinClient(string pipeName, bool requireSystemServer, IHello? hello = null) : ISafeClient, IDisposable
+public sealed class PinClient(string pipeName, bool requireSystemServer, IHello? hello = null) : ISafeClient, IQuarantineClient, IDisposable
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1), AnswerTimeout = TimeSpan.FromSeconds(15),
         // Права на папку старого сейфа расставляются по одному файлу.
@@ -34,6 +34,7 @@ public sealed class PinClient(string pipeName, bool requireSystemServer, IHello?
 
     public event Action<SafeInfo?>? Changed;
     public event Action<SafeKnock>? Knocked;
+    public event Action<IReadOnlyList<QuarantinedFile>?>? QuarantineChanged;
 
     public void Start() => _ = Task.Run(RunAsync);
 
@@ -73,6 +74,12 @@ public sealed class PinClient(string pipeName, bool requireSystemServer, IHello?
                         case SafeAnswer answer:
                             Answer(answer.RequestId, answer);
                             break;
+                        case QuarantineAnswer answer:
+                            Answer(answer.RequestId, answer);
+                            break;
+                        case QuarantineNow now:
+                            QuarantineChanged?.Invoke(now.Files);
+                            break;
                         case SafeNow now:
                             Changed?.Invoke(now.Safe);
                             break;
@@ -93,7 +100,11 @@ public sealed class PinClient(string pipeName, bool requireSystemServer, IHello?
             }
 
             if (_client is not null)
+            {
                 Changed?.Invoke(null);
+                QuarantineChanged?.Invoke(null);
+            }
+
             _client = null;
             PinMarkLine.Set(null);
             SetHello(false);
@@ -243,6 +254,18 @@ public sealed class PinClient(string pipeName, bool requireSystemServer, IHello?
     public Task<SafeResult> ForgetAsync(string pin, string key) => AskSafeAsync(id => new ForgetSafe(id, pin, key), LongTimeout);
 
     public Task<SafeResult> RemoveEmptyAsync() => AskSafeAsync(id => new RemoveEmptySafe(id), LongTimeout);
+
+    // Файл бывает большим, и диск, куда его кладут, тоже может не спешить.
+    public Task<QuarantineResult> ReturnFileAsync(string pin, string id, string? folder, bool calm) =>
+        AskQuarantineAsync(request => new ReturnFile(request, pin, id, folder, calm), LongTimeout);
+
+    public Task<QuarantineResult> DeleteFileAsync(string id) => AskQuarantineAsync(request => new DeleteFile(request, id), AnswerTimeout);
+
+    private async Task<QuarantineResult> AskQuarantineAsync(Func<int, IpcMessage> message, TimeSpan limit)
+    {
+        var (refused, answer) = await ConfirmAsync(message, limit);
+        return refused is not null ? new(refused) : answer is QuarantineAnswer told ? new(told.Pin, told.Outcome) : new(new PinResult(PinOutcome.Unavailable));
+    }
 
     /// <returns>null, если ответа нет.</returns>
     private async Task<IpcMessage?> SendAsync(int id, IpcMessage message, TimeSpan limit)

@@ -14,7 +14,7 @@ internal sealed class Incidents : IDisposable
 {
     private readonly GuardSettings _settings;
     private readonly FirstSeen _firstSeen;
-    private readonly string _quarantine;
+    private readonly QuarantineStore _quarantine;
     private readonly ConcurrentDictionary<ProcessKey, Incident> _all = [];
     // Переполнится только при тысячах отказов в секунду: тогда теряем счёт попыток, не сами отказы.
     private readonly Channel<Action> _queue = Channel.CreateBounded<Action>(
@@ -59,7 +59,7 @@ internal sealed class Incidents : IDisposable
         public RegisteredWaitHandle? Wait;
     }
 
-    public Incidents(GuardSettings settings, FirstSeen firstSeen, string quarantine, IReadOnlyList<string>? ours = null, string? frozenList = null, Action<string>? log = null, TimeSpan? signatureLimit = null)
+    public Incidents(GuardSettings settings, FirstSeen firstSeen, QuarantineStore quarantine, IReadOnlyList<string>? ours = null, string? frozenList = null, Action<string>? log = null, TimeSpan? signatureLimit = null)
     {
         _signatureLimit = signatureLimit ?? TimeSpan.FromSeconds(10);
         _ours = ours ?? [];
@@ -333,7 +333,7 @@ internal sealed class Incidents : IDisposable
         var unsigned = look.Unsigned && !_ours.Contains(path!, StringComparer.OrdinalIgnoreCase);
         // Не узнали: считаем, что может.
         var mayWrite = unsigned && incident.Cause.Reason is DenialReason.OtherProgram or DenialReason.Decoy or DenialReason.ChangedCode && (path!.StartsWith(@"\\", StringComparison.Ordinal)
-            || MayWrite(path, pid));
+            || MayWrite(path, pid)) && !IsCalm(path, incident.Process);
 
         // Сначала решаем, потом собираем подробности: его родители тоже могут не дать себя прочитать.
         lock (incident)
@@ -375,6 +375,20 @@ internal sealed class Incidents : IDisposable
             }
 
             incident.Waiting.Clear();
+        }
+    }
+
+    // Человек вернул файл из карантина и просил больше не замораживать.
+    private bool IsCalm(string path, SafeProcessHandle? process)
+    {
+        try
+        {
+            return Limited.Run("calm " + path, _signatureLimit, () => _quarantine.IsCalm(path, process), out var calm) && calm;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log($"карантин о {path}: {ex.Message}");
+            return false;
         }
     }
 

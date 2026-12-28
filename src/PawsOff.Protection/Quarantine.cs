@@ -1,6 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using PawsOff.Core;
 
@@ -11,7 +9,7 @@ internal static class Quarantine
 {
     private static bool ProgramSigned(ProcessInfo info) => info.Publisher is not null;
 
-    public static GuardActionResult Take(SafeProcessHandle process, ProcessInfo info, SafeProcessHandle[] tree, string folder)
+    public static GuardActionResult Take(SafeProcessHandle process, ProcessInfo info, SafeProcessHandle[] tree, QuarantineStore store)
     {
         // Файл открываем, пока программа заморожена, и сверяем с образом процесса. Дальше работаем
         // только через описатель: иначе путь можно подменить ссылкой и служба унесла бы чужой файл.
@@ -36,19 +34,9 @@ internal static class Quarantine
 
         try
         {
-            var id = Guid.NewGuid().ToString("N");
-            string hash;
             using (var source = new FileStream(file, FileAccess.Read, 0))
             {
-                source.Position = 0;
-                // Расширение .bin: из карантина ничего случайно не запустится.
-                using (var target = new FileStream(Path.Combine(folder, id + ".bin"), FileMode.CreateNew))
-                    source.CopyTo(target);
-                source.Position = 0;
-                hash = Convert.ToHexString(SHA256.HashData(source));
-                File.WriteAllBytes(Path.Combine(folder, id + ".json"), JsonSerializer.SerializeToUtf8Bytes(
-                    new { info.ImagePath, Sha256 = hash, Time = DateTimeOffset.Now, Size = source.Length }));
-
+                store.Put(source, info.ImagePath);
                 // Образ освобождается не сразу после завершения процесса.
                 for (var i = 0; i < 40; i++)
                 {

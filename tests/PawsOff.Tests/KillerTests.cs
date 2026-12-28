@@ -101,7 +101,7 @@ public sealed class KillerTests : IDisposable
     {
         Process virus = Unsigned(), tool = Signed();
         Thread.Sleep(300);
-        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), _folder.File("q"));
+        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), new QuarantineStore(_folder.File("q")));
         using var denied = new BlockingCollection<DenialAttempt>();
         incidents.Denied += denied.Add;
         var hold = KillerHold.Take([Now(virus)], [])!;
@@ -129,7 +129,7 @@ public sealed class KillerTests : IDisposable
         var ours = Unsigned();
         Thread.Sleep(300);
         Assert.Empty(Incidents.Freeze(ours.Id, [ours.MainModule!.FileName]));
-        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), _folder.File("q"), [ours.MainModule!.FileName]);
+        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), new QuarantineStore(_folder.File("q")), [ours.MainModule!.FileName]);
         Assert.False(incidents.Accuse(new(ours.Id, ProcessClock.Of(ours.Id)!.Value), "guard.exe"));
         Assert.False(IsFrozen(ours));
     }
@@ -140,7 +140,7 @@ public sealed class KillerTests : IDisposable
         var virus = Unsigned();
         Thread.Sleep(300);
         var key = new ProcessKey(virus.Id, ProcessClock.Of(virus.Id)!.Value);
-        Incidents Guard() => new(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), _folder.File("q"), [], _folder.File("frozen.json"));
+        Incidents Guard() => new(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), new QuarantineStore(_folder.File("q")), [], _folder.File("frozen.json"));
         using (var killed = Guard())
             Assert.True(killed.Accuse(key, "guard.exe"));
 
@@ -164,7 +164,7 @@ public sealed class KillerTests : IDisposable
     {
         Process virus = Unsigned(), tool = Signed();
         Thread.Sleep(300);
-        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), _folder.File("q"));
+        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), new QuarantineStore(_folder.File("q")));
         using var denied = new BlockingCollection<DenialAttempt>();
         using var exited = new BlockingCollection<ProcessKey>();
         incidents.Denied += denied.Add;
@@ -204,7 +204,7 @@ public sealed class KillerTests : IDisposable
     {
         var virus = Unsigned();
         Thread.Sleep(300);
-        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), _folder.File("q"), signatureLimit: TimeSpan.FromSeconds(1));
+        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), new QuarantineStore(_folder.File("q")), signatureLimit: TimeSpan.FromSeconds(1));
         using var denied = new BlockingCollection<DenialAttempt>();
         incidents.Denied += denied.Add;
         using (Stall(virus.MainModule!.FileName))
@@ -278,7 +278,7 @@ public sealed class KillerTests : IDisposable
         Incidents.Freeze(other.Id, []);
         Assert.True(IsFrozen(other));
         new FrozenList(_folder.File("frozen.json")).Set(new(key.Pid, key.StartTime, DenialReason.OtherProgram, null, "telegram", "a", [key], Sure: false));
-        using var next = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), _folder.File("q"), [], _folder.File("frozen.json"));
+        using var next = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), new QuarantineStore(_folder.File("q")), [], _folder.File("frozen.json"));
         next.Adopt();
         Assert.False(IsFrozen(other));
         Assert.Empty(next.Frozen);

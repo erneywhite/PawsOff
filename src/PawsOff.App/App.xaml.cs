@@ -100,6 +100,7 @@ public partial class App : Application
             Catalog = new ProgramsViewModel(GuardAsync, AskSkip, _client.FindPrograms, keep: _client.KeepMoveAsync, askTrust: AskTrust,
                 discord: options.Demo ? null : DiscordClient.OnThisComputer, askClear: AskClear, restart: _client as IProgramRestart ?? new ProgramRestart()),
             Safe = new SafeViewModel(_client.Safe),
+            QuarantineClient = _client.Quarantine,
             Updates = updates,
             Health = new(options.Demo ? () => [] : () => SetupCheck.Run(null), updates),
         };
@@ -242,6 +243,9 @@ public partial class App : Application
             else
                 _ = PlaceDecoysAsync();
         };
+        if (_client.Quarantine is { } quarantine)
+            quarantine.QuarantineChanged += files => Post(() => _main.Quarantine.Set(files));
+        _main.Quarantine.Asked += AskReturn;
         _client.Safe.HelloChanged += on => Post(() => _main.SetHello(on));
         _main.HelloAsked += on =>
         {
@@ -441,6 +445,14 @@ public partial class App : Application
         }, subject: id);
     }
 
+    private void AskReturn(ReturnRequest back)
+    {
+        if (_main!.HasPin)
+            AskPin(PinWindow.Purpose.Return, null, back: back);
+        else
+            AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Return, null, back: back));
+    }
+
     private void AskDecoys()
     {
         if (_main!.HasPin)
@@ -463,7 +475,7 @@ public partial class App : Application
             AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Trust, null, plugins: plugins));
     }
 
-    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", Action? needsKey = null, string? publisher = null)
+    private void AskPin(PinWindow.Purpose purpose, Action? then, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", Action? needsKey = null, string? publisher = null, ReturnRequest? back = null)
     {
         // Окно «Открыть сейф» вызывает ярлыком любая программа. Человек просит о другом, и PIN должен уйти туда же.
         if (_pinWindow is { Asks: PinWindow.Purpose.Safe } && purpose != PinWindow.Purpose.Safe)
@@ -475,7 +487,7 @@ public partial class App : Application
         }
 
         // Алерт о переезде поверх всех окон, иначе он закрыл бы собой вопрос о PIN.
-        _pinWindow = new PinWindow(_client!, purpose, skip, plugins, subject, publisher) { Topmost = _moveWindow is not null };
+        _pinWindow = new PinWindow(_client!, purpose, skip, plugins, subject, publisher, back) { Topmost = _moveWindow is not null };
         _pinWindow.Closed += (_, _) =>
         {
             var (done, key) = (_pinWindow.Done, _pinWindow.NeedsKey);

@@ -61,6 +61,14 @@ public sealed class MainViewModel : ViewModelBase
 
     public SafeViewModel Safe { get; init; } = new();
 
+    public IQuarantineClient? QuarantineClient { private get; init; }
+    public QuarantineViewModel Quarantine => field ??= new(QuarantineClient, WhyQuarantined, Text);
+
+    // Файл карантин помнит, а причину нет: она в журнале, и та запись могла уже вытесниться.
+    private DenialEvent? WhyQuarantined(QuarantinedFile file) => Journal.Select(r => r.Event)
+        .Where(e => e.Decision == UserDecision.Quarantine && e.Time <= file.Time && e.Process.ImagePath.Equals(file.Path, StringComparison.OrdinalIgnoreCase))
+        .MaxBy(e => e.Time);
+
     /// <summary>Сейф появился или пропал: полоса занимает место в таблице.</summary>
     public void SafeChanged()
     {
@@ -73,13 +81,14 @@ public sealed class MainViewModel : ViewModelBase
     public ObservableCollection<SelfRow> Self { get; } = [];
     public bool IsSelfEmpty => Self.Count == 0;
 
-    public const string FilesView = "files", SelfView = "self";
+    public const string FilesView = "files", SelfView = "self", QuarantineView = "quarantine";
     private string _journalView = FilesView;
 
     public IReadOnlyList<LanguageOption> JournalViews { get; } =
     [
         new(FilesView, Loc.T("Journal_ViewFiles")),
         new(SelfView, Loc.T("Journal_ViewSelf")),
+        new(QuarantineView, Loc.T("Journal_ViewQuarantine")),
     ];
 
     public string JournalView
@@ -90,13 +99,14 @@ public sealed class MainViewModel : ViewModelBase
             if (value is null || value == _journalView)
                 return;
             _journalView = value;
-            foreach (var name in new[] { nameof(JournalView), nameof(IsFilesView), nameof(IsSelfView) })
+            foreach (var name in new[] { nameof(JournalView), nameof(IsFilesView), nameof(IsSelfView), nameof(IsQuarantineView) })
                 Raise(name);
         }
     }
 
     public bool IsFilesView => _journalView == FilesView;
-    public bool IsSelfView => !IsFilesView;
+    public bool IsSelfView => _journalView == SelfView;
+    public bool IsQuarantineView => _journalView == QuarantineView;
     public Command OpenAlertCommand { get; }
 
     /// <summary>Больше стольких программ под таблицей ничего не показываем, даже если место есть.</summary>
@@ -547,6 +557,7 @@ public sealed class MainViewModel : ViewModelBase
 
         if (wasSelected)
             Selected = row;
+        Quarantine.JournalChanged();
         Rebuild();
         foreach (var name in new[] { nameof(State), nameof(StateText), nameof(HeadTip), nameof(HeadName), nameof(PendingCount), nameof(HasPending), nameof(PendingText), nameof(IsJournalEmpty), nameof(ProgramDetails) })
             Raise(name);

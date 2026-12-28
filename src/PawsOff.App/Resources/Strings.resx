@@ -89,7 +89,7 @@
   <data name="Alert_Signs" xml:space="preserve"><value>signs of theft</value></data>
   <data name="Alert_SignsNumber" xml:space="preserve"><value>{0} of 5</value></data>
   <data name="Alert_Hint" xml:space="preserve"><value>Glowing fingers and marked lines show what looks suspicious to me. The program stays frozen until you decide.</value></data>
-  <data name="Alert_QuarantineNote" xml:space="preserve"><value>I will close the program and everything it started, and move its file to quarantine. It cannot be restored yet.</value></data>
+  <data name="Alert_QuarantineNote" xml:space="preserve"><value>I will close the program and everything it started, and move its file to quarantine. You can restore it from the Journal.</value></data>
   <data name="Alert_KeepNote" xml:space="preserve"><value>The program stays frozen, you can decide later in the journal. Esc does the same.</value></data>
   <data name="Alert_File" xml:space="preserve"><value>File</value></data>
   <data name="Alert_Signature" xml:space="preserve"><value>Signature</value></data>
@@ -1192,4 +1192,43 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Wiz_HelloAsk" xml:space="preserve"><value>Turning on Windows Hello: confirm in the Windows window, it appears twice.</value></data>
   <data name="Wiz_HelloOn" xml:space="preserve"><value>Windows Hello is on, the PIN stays as a backup.</value></data>
   <data name="Wiz_HelloFailed" xml:space="preserve"><value>Windows Hello did not turn on. You can turn it on in Settings, until then use the PIN.</value></data>
+  <data name="Journal_ViewQuarantine" xml:space="preserve"><value>Quarantine</value></data>
+  <data name="Quarantine_When" xml:space="preserve"><value>Moved</value></data>
+  <data name="Quarantine_File" xml:space="preserve"><value>File</value></data>
+  <data name="Quarantine_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Quarantine_Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Quarantine_Now" xml:space="preserve"><value>Now</value></data>
+  <data name="Quarantine_Here" xml:space="preserve"><value>in quarantine</value></data>
+  <data name="Quarantine_Back" xml:space="preserve"><value>on disk</value></data>
+  <data name="Quarantine_Empty" xml:space="preserve"><value>Quarantine is empty. A program's file lands here when you press “Terminate and quarantine”.</value></data>
+  <data name="Quarantine_NoLink" xml:space="preserve"><value>No connection to the guard, so I don't know what is in quarantine.</value></data>
+  <data name="Quarantine_Title" xml:space="preserve"><value>{0} is in quarantine</value></data>
+  <data name="Quarantine_BackTitle" xml:space="preserve"><value>{0} is back on disk</value></data>
+  <data name="Quarantine_To" xml:space="preserve"><value>Goes back to</value></data>
+  <data name="Quarantine_Lies" xml:space="preserve"><value>Where it is</value></data>
+  <data name="Quarantine_Why" xml:space="preserve"><value>Why</value></data>
+  <data name="Quarantine_WhyInto" xml:space="preserve"><value>Tried to reach files of {0}</value></data>
+  <data name="Quarantine_WhyLost" xml:space="preserve"><value>The journal no longer has this entry</value></data>
+  <data name="Quarantine_Hash" xml:space="preserve"><value>SHA-256</value></data>
+  <data name="Quarantine_Calm" xml:space="preserve"><value>Stop freezing this file</value></data>
+  <data name="Quarantine_CalmNote" xml:space="preserve"><value>I still won't let it near guarded files. If the file changes, I will freeze it again.</value></data>
+  <data name="Quarantine_BackNote" xml:space="preserve"><value>I don't freeze this program, but I still keep it away from guarded files.</value></data>
+  <data name="Quarantine_Return" xml:space="preserve"><value>Restore file</value></data>
+  <data name="Quarantine_Delete" xml:space="preserve"><value>Delete forever</value></data>
+  <data name="Quarantine_Sure" xml:space="preserve"><value>Yes, delete forever</value></data>
+  <data name="Quarantine_SureNote" xml:space="preserve"><value>Once deleted, the file can't be restored.</value></data>
+  <data name="Quarantine_Forget" xml:space="preserve"><value>Freeze again</value></data>
+  <data name="Quarantine_Forgotten" xml:space="preserve"><value>Done, I will freeze it again.</value></data>
+  <data name="Quarantine_Deleted" xml:space="preserve"><value>File deleted.</value></data>
+  <data name="Quarantine_Done" xml:space="preserve"><value>Restored: {0}</value></data>
+  <data name="Quarantine_Pick" xml:space="preserve"><value>Where to restore the file</value></data>
+  <data name="Problem_QuarantineGone" xml:space="preserve"><value>This file is no longer in quarantine.</value></data>
+  <data name="Problem_QuarantineDamaged" xml:space="preserve"><value>The quarantined file is damaged, so I won't restore it.</value></data>
+  <data name="Problem_QuarantinePlace" xml:space="preserve"><value>I couldn't write to that folder. Press “Restore file” again and pick another one.</value></data>
+  <data name="Problem_QuarantineVirus" xml:space="preserve"><value>Your antivirus blocked the file. It stays in quarantine.</value></data>
+  <data name="Problem_QuarantineFailed" xml:space="preserve"><value>That didn't work. The file is still in quarantine.</value></data>
+  <data name="Pin_ReturnTitle" xml:space="preserve"><value>Restore {0}?</value></data>
+  <data name="Pin_ReturnNote" xml:space="preserve"><value>I will put the file back but won't run it. If it goes for guarded files, I will freeze it again.</value></data>
+  <data name="Pin_ReturnNoteCalm" xml:space="preserve"><value>I will put the file back but won't run it. I won't freeze it anymore, only keep it away from guarded files.</value></data>
+  <data name="Pin_ReturnButton" xml:space="preserve"><value>Restore</value></data>
 </root>

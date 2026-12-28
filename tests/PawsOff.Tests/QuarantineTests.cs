@@ -1,0 +1,264 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
+using PawsOff.App;
+using PawsOff.App.Backend;
+using PawsOff.App.ViewModels;
+using PawsOff.Core;
+using PawsOff.Ipc;
+using PawsOff.Protection;
+
+namespace PawsOff.Tests;
+
+[Collection("Loc")]
+public sealed class QuarantineTests : IDisposable
+{
+    private static readonly SafeOwner Someone = new("S-1-5-21-1", 1);
+    private readonly TempFolder _folder = new();
+    private readonly List<Process> _started = [];
+    private readonly string _store, _home;
+
+    public QuarantineTests()
+    {
+        (_store, _home) = (_folder.File("q"), _folder.File("home"));
+        Directory.CreateDirectory(_store);
+        Directory.CreateDirectory(_home);
+    }
+
+    public void Dispose()
+    {
+        foreach (var process in _started)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(3000);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            process.Dispose();
+        }
+
+        _folder.Dispose();
+    }
+
+    private QuarantineStore Store() => new(_store, token: _ => WindowsIdentity.GetCurrent().AccessToken);
+
+    private QuarantinedFile Put(QuarantineStore store, string name = "tool.exe", string body = "body")
+    {
+        store.Put(new MemoryStream(Encoding.ASCII.GetBytes(body)), Path.Combine(_home, name));
+        return store.Files[0];
+    }
+
+    [Fact]
+    public void Returned_file_is_the_same_marked_and_overwrites_nothing()
+    {
+        var store = Store();
+        var changes = 0;
+        store.Changed += () => changes++;
+        var file = Put(store);
+        var place = Path.Combine(_home, "tool.exe");
+        File.WriteAllText(place, "чужой");
+
+        var result = store.Return(Someone, file.Id, null, calm: false);
+        Assert.Equal((null, Path.Combine(_home, "tool (2).exe")), (result.Problem, result.Path));
+        Assert.Equal("body", File.ReadAllText(result.Path!));
+        Assert.Contains("ZoneId=3", File.ReadAllText(result.Path + ":Zone.Identifier"));
+        Assert.Equal("чужой", File.ReadAllText(place));
+        Assert.Empty(store.Files);
+        Assert.Empty(Directory.GetFiles(_store));
+        Assert.Equal(2, changes);
+        Assert.Equal(QuarantineProblem.Gone, store.Return(Someone, file.Id, null, false).Problem);
+    }
+
+    [Fact]
+    public void Damaged_file_or_missing_folder_stays_in_quarantine()
+    {
+        var store = Store();
+        var file = Put(store);
+        Assert.Equal(QuarantineProblem.Place, store.Return(Someone, file.Id, Path.Combine(_home, "нет"), false).Problem);
+        Assert.Equal(QuarantineProblem.Place, store.Return(Someone, file.Id, "relative", false).Problem);
+        Assert.Equal(QuarantineProblem.Place, store.Return(Someone, file.Id, @"\\.\C:\", false).Problem);
+        Assert.Equal(QuarantineProblem.Failed, new QuarantineStore(_store, token: _ => null).Return(Someone, file.Id, null, false).Problem);
+
+        File.WriteAllText(Path.Combine(_store, file.Id + ".bin"), "else");
+        Assert.Equal(QuarantineProblem.Damaged, store.Return(Someone, file.Id, null, false).Problem);
+        Assert.Empty(Directory.GetFiles(_home));
+        Assert.Single(store.Files);
+        Assert.Null(store.Delete(file.Id).Problem);
+        Assert.Empty(Directory.GetFiles(_store));
+    }
+
+    [Fact]
+    public void Names_from_the_pipe_never_leave_the_folder()
+    {
+        var secret = _folder.File("secret");
+        File.WriteAllText(secret + ".json", """{"ImagePath":"C:\\a.exe","Sha256":"","Size":0}""");
+        File.WriteAllText(secret + ".bin", "");
+        Assert.Equal(QuarantineProblem.Gone, Store().Delete(@"..\secret").Problem);
+        Assert.Equal(QuarantineProblem.Gone, Store().Return(Someone, @"..\secret", _home, false).Problem);
+        Assert.True(File.Exists(secret + ".bin"));
+    }
+
+    [Fact]
+    public void Files_quarantined_by_released_versions_are_listed()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        File.WriteAllText(Path.Combine(_store, id + ".bin"), "abc");
+        File.WriteAllText(Path.Combine(_store, id + ".json"),
+            $$"""{"ImagePath":"C:\\Users\\demo\\Downloads\\old.exe","Sha256":"{{Convert.ToHexString(SHA256.HashData("abc"u8))}}","Time":"2026-12-24T12:00:00.5+02:00","Size":3}""");
+        // Чужое и недописанное списку не мешает.
+        File.WriteAllText(Path.Combine(_store, "junk.json"), "{");
+        File.WriteAllText(Path.Combine(_store, Guid.NewGuid().ToString("N") + ".bin"), "");
+        var store = Store();
+        var file = Assert.Single(store.Files);
+        Assert.Equal((id, @"C:\Users\demo\Downloads\old.exe", 3L, false), (file.Id, file.Path, file.Size, file.Returned));
+        Assert.Equal("abc", File.ReadAllText(store.Return(Someone, id, _home, false).Path!));
+    }
+
+    private Process Run(string exe)
+    {
+        var process = Process.Start(new ProcessStartInfo(exe, "/c ping -n 30 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        _started.Add(process);
+        return process;
+    }
+
+    [Fact]
+    public void Calm_file_is_refused_but_not_frozen_until_it_attacks_the_guard()
+    {
+        // Копия cmd с испорченной подписью.
+        var exe = Path.Combine(_home, "loader.exe");
+        File.WriteAllBytes(exe, [.. File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "cmd.exe")), 0]);
+        var store = Store();
+        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.txt")), store);
+        var denied = new System.Collections.Concurrent.ConcurrentQueue<DenialAttempt>();
+        incidents.Denied += denied.Enqueue;
+        bool IsFrozen(Process p) => incidents.Frozen.Any(f => f.Pid == p.Id);
+        void Reach(Process p) => incidents.Report(p.Id, new Rejection(DenialReason.OtherProgram), "telegram", @"C:\u\key_datas");
+        void Reported(Process p, bool frozen) => Assert.True(SpinWait.SpinUntil(() => denied.Any(d => d.Process.Pid == p.Id && d.Frozen == frozen), 5000));
+
+        var first = Run(exe);
+        Reach(first);
+        Assert.True(IsFrozen(first));
+        Reported(first, frozen: true);
+        Assert.Equal(GuardActionResult.Ok, incidents.Apply(incidents.Frozen.Single(f => f.Pid == first.Id), UserDecision.Quarantine));
+        Assert.False(File.Exists(exe));
+
+        Assert.Equal(exe, store.Return(Someone, store.Files[0].Id, null, calm: true).Path);
+        Assert.True(Assert.Single(store.Files).Returned);
+        var second = Run(exe);
+        Reach(second);
+        Reported(second, frozen: false);
+        Assert.False(IsFrozen(second));
+
+        // Другое содержимое под тем же именем просьбы не касается.
+        var other = Path.Combine(_home, "other.exe");
+        File.WriteAllBytes(other, [.. File.ReadAllBytes(exe), 1]);
+        var third = Run(other);
+        Reach(third);
+        Assert.True(IsFrozen(third));
+
+        // Нападение на самого сторожа просьба не прощает.
+        Assert.True(incidents.Accuse(new(second.Id, ProcessClock.Of(second.Id)!.Value), "guard.exe"));
+        Assert.True(IsFrozen(second));
+        Assert.Equal(GuardActionResult.Ok, incidents.Apply(incidents.Frozen.Single(f => f.Pid == second.Id), UserDecision.Quarantine));
+        // И забывается, раз он снова в карантине.
+        Assert.False(Assert.Single(store.Files).Returned);
+    }
+
+    [Fact]
+    public async Task Only_the_right_pin_returns_a_file()
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var access = new AccessGate(_folder.File("access.json"), iterations: 1);
+        var key = access.SetPin(null, "4071").RecoveryKey!;
+        access.ConfirmRecoveryKey(key);
+        var store = Store();
+        var file = Put(store);
+        var name = "PawsOff.test." + Guid.NewGuid().ToString("N");
+        var serving = new PinServer(access, new Anyone(), name) { Quarantine = store }.RunAsync(stop.Token);
+        using var window = new PinClient(name, requireSystemServer: false);
+        var lists = new System.Collections.Concurrent.ConcurrentQueue<IReadOnlyList<QuarantinedFile>?>();
+        window.QuarantineChanged += lists.Enqueue;
+        window.Start();
+        Assert.True(SpinWait.SpinUntil(() => lists.Any(l => l is [{ } only] && only == file), 10_000));
+
+        var wrong = await window.ReturnFileAsync("1704", file.Id, null, false);
+        Assert.Equal((PinOutcome.Wrong, (QuarantineOutcome?)null), (wrong.Pin.Outcome, wrong.Outcome));
+        Assert.Empty(Directory.GetFiles(_home));
+        var right = await window.ReturnFileAsync("4071", file.Id, null, false);
+        Assert.Equal((null, file.Path), (right.Outcome!.Problem, right.Outcome.Path));
+        Assert.True(SpinWait.SpinUntil(() => lists.Last() is [], 5000));
+
+        var second = Put(store, "second.exe");
+        Assert.Null((await window.DeleteFileAsync(second.Id)).Outcome!.Problem);
+        Assert.Empty(store.Files);
+        await stop.CancelAsync();
+        await serving;
+    }
+
+    private sealed class Anyone : IClientVerifier
+    {
+        public bool Verify(System.IO.Pipes.NamedPipeServerStream pipe) => true;
+    }
+
+    private sealed class FakeClient : IQuarantineClient
+    {
+        public List<string> Deleted { get; } = [];
+        public event Action<IReadOnlyList<QuarantinedFile>?>? QuarantineChanged { add { } remove { } }
+        public Task<QuarantineResult> ReturnFileAsync(string pin, string id, string? folder, bool calm) => throw new NotSupportedException();
+
+        public Task<QuarantineResult> DeleteFileAsync(string id)
+        {
+            Deleted.Add(id);
+            return Task.FromResult(new QuarantineResult(new(PinOutcome.Ok), new(null)));
+        }
+    }
+
+    [Fact]
+    public async Task Tab_asks_for_a_folder_when_the_old_one_is_no_good_and_twice_before_deleting()
+    {
+        Loc.Use("ru");
+        var client = new FakeClient();
+        var model = new QuarantineViewModel(client) { FolderExists = f => f.EndsWith("Downloads", StringComparison.Ordinal), PickFolder = () => @"D:\Back" };
+        var asked = new List<ReturnRequest>();
+        model.Asked += asked.Add;
+        model.Set(DemoQuarantine.Samples(DateTimeOffset.Now));
+
+        model.Selected = model.Rows[0];
+        model.Calm = true;
+        model.Return();
+        Assert.Equal(("a", null, true), (asked[0].Id, asked[0].Folder, asked[0].Calm));
+        asked[0].Told(new(QuarantineProblem.Place));
+        Assert.Equal(Loc.T("Problem_QuarantinePlace"), model.Message);
+        model.Return();
+        Assert.Equal(@"D:\Back", asked[1].Folder);
+        asked[1].Told(new(null, @"D:\Back\mod_manager.exe"));
+        Assert.Contains(@"D:\Back\mod_manager.exe", model.Message);
+
+        // Папки уже нет: место спрашиваем сразу. Галочка с прошлого файла не переходит.
+        model.Selected = model.Rows[1];
+        Assert.False(model.Calm);
+        model.Return();
+        Assert.Equal(@"D:\Back", asked[2].Folder);
+        model.PickFolder = () => null;
+        model.Return();
+        Assert.Equal(3, asked.Count);
+
+        await model.DeleteAsync();
+        Assert.Empty(client.Deleted);
+        await model.DeleteAsync();
+        Assert.Equal(["b"], client.Deleted);
+
+        model.Selected = model.Rows[2];
+        Assert.False(model.CanReturn);
+        await model.DeleteAsync();
+        Assert.Equal(["b", "c"], client.Deleted);
+
+        foreach (var problem in typeof(QuarantineProblem).GetFields())
+            Assert.NotEqual("Problem_" + problem.GetValue(null), Loc.T("Problem_" + problem.GetValue(null)));
+    }
+}

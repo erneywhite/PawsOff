@@ -158,6 +158,15 @@ public class WindowTests
         Assert.Equal((again.Id, "2", Enum.GetValues<SelfEventKind>().Length), (main.Self[0].Id, main.Self[0].Count, main.Self.Count));
         main.JournalView = MainViewModel.SelfView;
         Render(mainWindow, "journal-self");
+        main.JournalView = MainViewModel.QuarantineView;
+        Render(mainWindow, "quarantine-empty");
+        main.Quarantine.Set(DemoQuarantine.Samples(Samples.Start.AddDays(10)));
+        main.Quarantine.Selected = main.Quarantine.Rows[0];
+        Render(mainWindow, "quarantine");
+        _ = main.Quarantine.DeleteAsync();
+        main.Quarantine.Selected = main.Quarantine.Rows[2];
+        Render(mainWindow, "quarantine-back");
+        Render(new PinWindow(new PinClient(), PinWindow.Purpose.Return, back: new("a", "mod_manager.exe", null, Calm: true, _ => { })), "pin-return-calm");
 
         var one = new ProtectedProgramState("telegram", "Telegram", ProgramKind.Telegram, ProtectionStatus.Protected, @"C:\data", null, null);
         var two = one with { Id = "discord", Name = "Discord", Status = ProtectionStatus.Off };

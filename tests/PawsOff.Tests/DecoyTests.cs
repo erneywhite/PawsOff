@@ -137,7 +137,7 @@ public sealed class DecoyTests : IDisposable
     [Fact]
     public void Script_on_a_decoy_is_frozen_and_an_installed_tool_is_not()
     {
-        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.json")), _folder.File("q"));
+        using var incidents = new Incidents(new GuardSettings(), new FirstSeen(_folder.File("seen.json")), new QuarantineStore(_folder.File("q")));
         var script = Start(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c ping -n 30 127.0.0.1");
         incidents.Report(script.Id, new Rejection(DenialReason.Decoy), "exodus", @"C:\u\seed.seco");
         Assert.Contains(incidents.Frozen, f => f.Pid == script.Id);

@@ -140,7 +140,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
         var server = new GuardServer(guard, access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.Service.exe"))), log: log.Write);
         var pins = new PinServer(access, new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "PawsOff.App.exe")), server.OwnsWindow), log: log.Write, safe: safe,
             // Папка рядом с программой, писать в неё может только администратор.
-            setup: new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "..", "PawsOff.Setup", "PawsOff.App.exe")), elevated: true), open: () => guard.Open) { IsUpdating = updating, Lift = LiftForGood };
+            setup: new ExePathClientVerifier(Path.GetFullPath(Path.Combine(here, "..", "..", "PawsOff.Setup", "PawsOff.App.exe")), elevated: true), open: () => guard.Open) { IsUpdating = updating, Lift = LiftForGood, Quarantine = guard.Quarantine };
         server.Updating = updating;
         server.Forged += pins.Alarm;
         void Accuse(ProcessKey other) => Background.Start(() =>

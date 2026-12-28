@@ -41,6 +41,8 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
     /// <summary>Программу удаляют: снять охрану насовсем и вернуть папки. Возвращает, что не вышло.</summary>
     public Func<IReadOnlyList<RecoveryProblem>>? Lift { get; init; }
 
+    public IQuarantine? Quarantine { get; init; }
+
     private void SetUpdating(bool on)
     {
         _isUpdating = on;
@@ -85,6 +87,10 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             safe.Knocked += OnKnock;
         }
 
+        void OnQuarantine() => Tell(new QuarantineNow(Quarantine!.Files));
+        if (Quarantine is not null)
+            Quarantine.Changed += OnQuarantine;
+
         try
         {
             while (!ct.IsCancellationRequested)
@@ -120,6 +126,8 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 safe.Knocked -= OnKnock;
             }
 
+            if (Quarantine is not null)
+                Quarantine.Changed -= OnQuarantine;
             listener?.Dispose();
             await Task.WhenAll(served).ConfigureAwait(false);
         }
@@ -158,6 +166,8 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             TellAlarm(queue);
             if (safe is not null)
                 queue.Writer.TryWrite(new SafeNow(safe.Info));
+            if (Quarantine is not null)
+                queue.Writer.TryWrite(new QuarantineNow(Quarantine.Files));
             if (access.Mark is { } mark)
                 queue.Writer.TryWrite(new MarkNow(mark));
             var person = ClientUser.Sid(pipe);
@@ -189,6 +199,14 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 {
                     log?.Invoke($"сейф, {message.GetType().Name}: {answer.Pin.Outcome} {answer.Problem}");
                     if (!queue.Writer.TryWrite(answer))
+                        return;
+                    continue;
+                }
+
+                if (Quarantine is not null && Quarantined(pipe, message, confirmed) is { } told)
+                {
+                    log?.Invoke($"карантин, {message.GetType().Name}: {told.Pin.Outcome} {told.Outcome?.Problem}");
+                    if (!queue.Writer.TryWrite(told))
                         return;
                     continue;
                 }
@@ -366,6 +384,23 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
     }
 
     private static readonly PinResult Fine = new(PinOutcome.Ok);
+
+    /// <returns>null, если просьба не о карантине.</returns>
+    private QuarantineAnswer? Quarantined(NamedPipeServerStream pipe, IpcMessage message, PinResult? confirmed)
+    {
+        switch (message)
+        {
+            case DeleteFile delete:
+                return new(delete.RequestId, Fine, Quarantine!.Delete(delete.Id));
+            case ReturnFile back:
+                var pin = confirmed ?? access.Check(back.Pin);
+                return new(back.RequestId, pin, pin.Outcome != PinOutcome.Ok ? null
+                    : ClientUser.Sid(pipe) is { } sid && ClientUser.Session(pipe) is { } session
+                    ? Quarantine!.Return(new(sid, session), back.Id, back.Folder, back.Calm) : new(QuarantineProblem.Failed));
+            default:
+                return null;
+        }
+    }
 
     /// <returns>null, если просьба не о сейфе.</returns>
     private SafeAnswer? Safe(NamedPipeServerStream pipe, IpcMessage message, PinResult? confirmed)

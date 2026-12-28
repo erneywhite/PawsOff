@@ -86,6 +86,13 @@ public sealed partial class EventText
             local.ToString(".fff", CultureInfo.InvariantCulture));
     }
 
+    /// <summary>День и время без секунд.</summary>
+    public static string Minute(DateTimeOffset time)
+    {
+        var local = time.ToLocalTime();
+        return $"{local.ToString(Loc.T("Format_Day"), Loc.Culture)}, {local.ToString("HH:mm", CultureInfo.InvariantCulture)}";
+    }
+
     public static string ShortOutcome(DenialEvent e) => Loc.T("Outcome_" + e.Decision switch
     {
         UserDecision.None when e.Frozen => "Pending",

@@ -77,7 +77,8 @@ public sealed class WinFspGuard : IVaultGuard
         _plugins = new(_log);
         var quarantine = Path.Combine(data, "quarantine");
         Directory.CreateDirectory(quarantine);
-        _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), quarantine,
+        _quarantine = new(quarantine, _log);
+        _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), _quarantine,
             OwnExes.In(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."))), Path.Combine(data, "frozen.json"), _log)
         {
             IsQuiet = (id, path, publisher) => _vaults?.FirstOrDefault(v => v.Config.Id == id)?.Config.IsQuiet(path, publisher) == true,
@@ -90,6 +91,9 @@ public sealed class WinFspGuard : IVaultGuard
         _decoys.Changed += d => DecoysChanged?.Invoke(d);
         _movedExe = _vaults.Where((v, i) => v.Config.Exe != config.Vaults[i].Exe).Select(v => $"{v.Config.Id}: программу переставили, теперь {v.Config.Exe}").ToArray();
     }
+
+    private readonly QuarantineStore _quarantine;
+    public IQuarantine Quarantine => _quarantine;
 
     private readonly string[] _movedExe;
     private readonly DecoyField _decoys;

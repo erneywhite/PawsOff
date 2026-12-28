@@ -20,7 +20,7 @@ public sealed record PinRequest(string Id, string Name, IReadOnlyList<KnownModul
 /// <summary>PIN: придумать, сменить, выйти из программы, перестать сторожить; и показ ключа восстановления. Проверяет всё служба.</summary>
 public partial class PinWindow : Window
 {
-    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys, Clear, Safe, SafeProgram, SafeForget, Hello }
+    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys, Clear, Safe, SafeProgram, SafeForget, Hello, Return }
 
     private const int MaxNames = 4;
 
@@ -31,6 +31,7 @@ public partial class PinWindow : Window
     private readonly IReadOnlyList<SkipItem> _skip;
     private readonly PinRequest? _plugins;
     private readonly string _program;
+    private readonly ReturnRequest? _back;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private Page _page;
     private DateTime _lockedUntil;
@@ -48,8 +49,10 @@ public partial class PinWindow : Window
     /// <param name="skip">С каких программ снять охрану, для <see cref="Purpose.Skip"/>.</param>
     /// <param name="plugins">Для <see cref="Purpose.Trust"/>.</param>
     /// <param name="subject">Id программы для <see cref="Purpose.Clear"/>, путь к программе для <see cref="Purpose.SafeProgram"/>, к файлам сейфа для <see cref="Purpose.SafeForget"/>.</param>
-    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", string? publisher = null)
+    /// <param name="back">Для <see cref="Purpose.Return"/>.</param>
+    public PinWindow(IGuardClient client, Purpose purpose, IReadOnlyList<SkipItem>? skip = null, PinRequest? plugins = null, string subject = "", string? publisher = null, ReturnRequest? back = null)
     {
+        _back = back;
         _program = subject;
         _plugins = plugins;
         _skip = skip ?? [];
@@ -83,6 +86,12 @@ public partial class PinWindow : Window
             if (plugins.Plugins.Count > MaxNames)
                 files.Add(Loc.F("Pin_SkipMore", plugins.Plugins.Count - MaxNames));
             Note.Text = string.Join('\n', files) + "\n\n" + Loc.F(plugins.Plugins.Count == 1 ? "Pin_TrustNote" : "Pin_TrustNoteMany", plugins.Name);
+        }
+
+        if (back is not null)
+        {
+            Heading.Text = Loc.F("Pin_ReturnTitle", back.Name);
+            Note.Text = Loc.T(back.Calm ? "Pin_ReturnNoteCalm" : "Pin_ReturnNote");
         }
 
         if (purpose == Purpose.SafeProgram)
@@ -270,6 +279,22 @@ public partial class PinWindow : Window
         if (_purpose is Purpose.Safe or Purpose.SafeProgram or Purpose.SafeForget)
         {
             await SafeAsync();
+            return;
+        }
+
+        if (_back is not null)
+        {
+            var told = await Hello.AskAsync(Problem, pin => _client.Quarantine!.ReturnFileAsync(pin, _back.Id, _back.Folder, _back.Calm));
+            if (told.Outcome is not { } outcome)
+            {
+                Refuse(told.Pin);
+                return;
+            }
+
+            // PIN уже принят и второй раз не поможет: что вышло, скажет вкладка.
+            _back.Told(outcome);
+            Done = true;
+            Close();
             return;
         }
 

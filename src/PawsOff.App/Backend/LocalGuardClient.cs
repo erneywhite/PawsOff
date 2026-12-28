@@ -12,6 +12,7 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
     private readonly string _accessPath;
     private readonly AccessGate _access;
     private readonly DemoSafe _safe;
+    private readonly DemoQuarantine _quarantine;
     private readonly string _selfPath;
     private readonly string _choicesPath;
     private readonly ProgramRegistry _registry;
@@ -35,6 +36,7 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         _accessPath = Path.Combine(directory, $"access-{Environment.ProcessId}.json");
         _access = new AccessGate(_accessPath);
         _safe = new DemoSafe(_access);
+        _quarantine = new DemoQuarantine(_access);
         _selfPath = Path.Combine(directory, $"self-{Environment.ProcessId}.jsonl");
         var self = new SelfJournal(new JournalFile<SelfEvent>(_selfPath));
         self.Changed += e => SelfChanged?.Invoke(e);
@@ -48,6 +50,7 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
     }
 
     public ISafeClient Safe => _safe;
+    public IQuarantineClient Quarantine => _quarantine;
 
     public event Action<bool>? ConnectionChanged;
     public event Action<IReadOnlyList<ProtectedProgramState>, GuardSettings>? SnapshotStarted;
@@ -172,6 +175,7 @@ public sealed class LocalGuardClient : IGuardClient, IProgramRestart
         _host.DecoysChanged += d => DecoysChanged?.Invoke(d);
         DecoysChanged?.Invoke(_host.Decoys);
         _safe.Start();
+        _quarantine.Start();
         _host.Start();
         if (_moved)
             _ = Task.Run(MoveAsync);

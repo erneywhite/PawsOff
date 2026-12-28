@@ -1,0 +1,265 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
+using PawsOff.Core;
+
+namespace PawsOff.Protection;
+
+/// <summary>Папка карантина, доступная только SYSTEM: на каждый файл id.bin с содержимым и id.json со сведениями.</summary>
+internal sealed class QuarantineStore(string folder, Action<string>? log = null, Func<SafeOwner, SafeAccessTokenHandle?>? token = null) : IQuarantine
+{
+    // Больше окну не показываем: список идёт одним сообщением.
+    private const int MostFiles = 300, MostNames = 100;
+    private const int FileExists = 80, AlreadyExists = 183, Virus = 225, VirusDeleted = 226;
+
+    /// <summary>Вид записи на диске. Файлы 0.1.0 и 0.2.0 без <paramref name="Calm"/>, читать их надо тоже.</summary>
+    private sealed record Entry(string ImagePath, string Sha256, DateTimeOffset Time, long Size, bool Calm = false);
+
+    private readonly Lock _gate = new();
+    private volatile IReadOnlyList<QuarantinedFile>? _files;
+
+    public event Action? Changed;
+
+    public IReadOnlyList<QuarantinedFile> Files => _files ?? Load();
+
+    private string Body(string id) => Path.Combine(folder, id + ".bin");
+    private string Card(string id) => Path.Combine(folder, id + ".json");
+
+    /// <summary>Скопировать содержимое. Сам файл убирает <see cref="Quarantine.Take"/>.</summary>
+    public void Put(Stream source, string path)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        source.Position = 0;
+        // Расширение .bin: из карантина ничего случайно не запустится.
+        using (var target = new FileStream(Body(id), FileMode.CreateNew))
+            source.CopyTo(target);
+        source.Position = 0;
+        var hash = Convert.ToHexString(SHA256.HashData(source));
+        lock (_gate)
+        {
+            // Просили не замораживать, а он снова в карантине: человек передумал.
+            foreach (var old in Load().Where(f => f.Returned && f.Sha256 == hash))
+                File.Delete(Card(old.Id));
+            Write(id, new(path, hash, DateTimeOffset.Now, source.Length));
+        }
+
+        Refresh();
+    }
+
+    private void Write(string id, Entry entry) => File.WriteAllBytes(Card(id), JsonSerializer.SerializeToUtf8Bytes(entry));
+
+    private Entry? Read(string id)
+    {
+        // Номер приходит по каналу и становится именем файла.
+        if (!Guid.TryParseExact(id, "N", out _))
+            return null;
+        try
+        {
+            return JsonSerializer.Deserialize<Entry>(File.ReadAllBytes(Card(id))) is { ImagePath: not null, Sha256: not null } entry ? entry : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private IReadOnlyList<QuarantinedFile> Load()
+    {
+        var files = new List<QuarantinedFile>();
+        try
+        {
+            foreach (var card in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json") : [])
+            {
+                var id = Path.GetFileNameWithoutExtension(card);
+                // Нет ни содержимого, ни просьбы: осталось от оборванного удаления.
+                if (Read(id) is { } entry && (File.Exists(Body(id)) || entry.Calm))
+                    files.Add(new(id, entry.ImagePath, entry.Sha256, entry.Time, entry.Size, !File.Exists(Body(id))));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log?.Invoke("карантин не читается: " + ex.Message);
+        }
+
+        return _files = [.. files.OrderByDescending(f => f.Time).Take(MostFiles)];
+    }
+
+    private void Refresh()
+    {
+        Load();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Просил ли человек не замораживать программу с таким содержимым. Обманывать нас тут почти незачем:
+    /// к файлам под охраной она всё равно не попадёт, только продолжит работать.
+    /// </summary>
+    public bool IsCalm(string path, SafeProcessHandle? process)
+    {
+        var calm = Files.Where(f => f.Returned).ToArray();
+        if (calm.Length == 0 || process is null)
+            return false;
+        using var file = Native.CreateFile(path, Native.GenericRead | Native.Execute | Native.Synchronize,
+            Native.ShareRead | Native.ShareDelete, IntPtr.Zero, Native.OpenExisting, 0, IntPtr.Zero);
+        if (file.IsInvalid || !ProgramIdentity.RunsFrom(process, file))
+            return false;
+        using var body = new FileStream(file, FileAccess.Read, 0);
+        var size = body.Length;
+        if (calm.All(f => f.Size != size))
+            return false;
+        body.Position = 0;
+        var hash = Convert.ToHexString(SHA256.HashData(body));
+        return calm.Any(f => f.Sha256 == hash);
+    }
+
+    public QuarantineOutcome Return(SafeOwner owner, string id, string? place, bool calm)
+    {
+        QuarantineOutcome result;
+        lock (_gate)
+            result = Give(owner, id, place, calm);
+        if (result.Problem is null)
+            Refresh();
+        return result;
+    }
+
+    private QuarantineOutcome Give(SafeOwner owner, string id, string? place, bool calm)
+    {
+        if (Read(id) is not { } entry || !File.Exists(Body(id)))
+            return new(QuarantineProblem.Gone);
+        place ??= Path.GetDirectoryName(entry.ImagePath);
+        var name = Path.GetFileName(entry.ImagePath);
+        // Путь к устройству обошёл бы обычный разбор имён.
+        if (name.Length == 0 || place is null || !Path.IsPathFullyQualified(place) || place.StartsWith(@"\\?\", StringComparison.Ordinal) || place.StartsWith(@"\\.\", StringComparison.Ordinal))
+            return new(QuarantineProblem.Place);
+        try
+        {
+            string path;
+            // Открываем со своими правами, а пишем с чужими.
+            using (var body = new FileStream(Body(id), FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (Convert.ToHexString(SHA256.HashData(body)) != entry.Sha256)
+                    return new(QuarantineProblem.Damaged);
+                body.Position = 0;
+                using var user = (token ?? TokenOf)(owner);
+                if (user is null)
+                    return new(QuarantineProblem.Failed);
+                // Папку на пути могли подменить ссылкой: с нашими правами файл лёг бы прямо в Windows.
+                path = WindowsIdentity.RunImpersonated(user, () => Lay(body, place, name));
+            }
+
+            if (calm)
+                Write(id, entry with { ImagePath = path, Calm = true });
+            File.Delete(Body(id));
+            if (!calm)
+                File.Delete(Card(id));
+            log?.Invoke($"из карантина вернулся {path}{(calm ? ", больше не замораживаю" : "")}");
+            return new(null, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            log?.Invoke($"{entry.ImagePath} из карантина не вернулся: {ex.Message}");
+            return new((ex.HResult & 0xFFFF) is Virus or VirusDeleted ? QuarantineProblem.Virus
+                : ex is UnauthorizedAccessException or DirectoryNotFoundException or DriveNotFoundException or ArgumentException or NotSupportedException
+                ? QuarantineProblem.Place : QuarantineProblem.Failed);
+        }
+    }
+
+    /// <summary>Положить рядом, ничего не затирая.</summary>
+    private static string Lay(Stream body, string place, string name)
+    {
+        for (var i = 1; ; i++)
+        {
+            var path = Path.Combine(place, i == 1 ? name : $"{Path.GetFileNameWithoutExtension(name)} ({i}){Path.GetExtension(name)}");
+            FileStream target;
+            try
+            {
+                if (Directory.Exists(path) && i < MostNames)
+                    continue;
+                target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            }
+            catch (IOException ex) when ((ex.HResult & 0xFFFF) is FileExists or AlreadyExists && i < MostNames)
+            {
+                continue;
+            }
+
+            try
+            {
+                using (target)
+                {
+                    // Метка «скачано из интернета»: в карантин она не попала, а без неё Windows запустит файл не спросив.
+                    Mark(path);
+                    body.CopyTo(target);
+                    target.Flush(flushToDisk: true);
+                }
+            }
+            catch
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Важнее рассказать о первой ошибке.
+                }
+
+                throw;
+            }
+
+            return path;
+        }
+    }
+
+    private static void Mark(string path)
+    {
+        try
+        {
+            File.WriteAllText(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n", Encoding.ASCII);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // На флешке с FAT меток не бывает.
+        }
+    }
+
+    private static SafeAccessTokenHandle? TokenOf(SafeOwner owner)
+    {
+        if (!Native.WTSQueryUserToken(owner.Session, out var user))
+            return null;
+        using (var identity = new WindowsIdentity(user.DangerousGetHandle()))
+        {
+            if (identity.User?.Value == owner.Sid)
+                return user;
+        }
+
+        user.Dispose();
+        return null;
+    }
+
+    public QuarantineOutcome Delete(string id)
+    {
+        lock (_gate)
+        {
+            if (Read(id) is not { } entry)
+                return new(QuarantineProblem.Gone);
+            try
+            {
+                File.Delete(Body(id));
+                File.Delete(Card(id));
+                log?.Invoke($"из карантина удалён {entry.ImagePath}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log?.Invoke($"{entry.ImagePath} из карантина не удалился: {ex.Message}");
+                return new(QuarantineProblem.Failed);
+            }
+        }
+
+        Refresh();
+        return new(null);
+    }
+}

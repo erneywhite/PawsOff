@@ -56,6 +56,10 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(SafeAnswer), "safeAnswer")]
 [JsonDerivedType(typeof(SafeNow), "safeNow")]
 [JsonDerivedType(typeof(SafeKnocked), "safeKnocked")]
+[JsonDerivedType(typeof(QuarantineNow), "quarantineNow")]
+[JsonDerivedType(typeof(ReturnFile), "returnFile")]
+[JsonDerivedType(typeof(DeleteFile), "deleteFile")]
+[JsonDerivedType(typeof(QuarantineAnswer), "quarantineAnswer")]
 [JsonDerivedType(typeof(MarkNow), "markNow")]
 [JsonDerivedType(typeof(AskHello), "askHello")]
 [JsonDerivedType(typeof(HelloNonce), "helloNonce")]
@@ -151,11 +155,23 @@ public sealed record ForgetSafe(int RequestId, string Pin, string Phrase) : IpcM
 /// <summary>Стереть сейф, в котором не осталось файлов.</summary>
 public sealed record RemoveEmptySafe(int RequestId) : IpcMessage;
 
+// Карантин тоже держит страж, и просят его напрямую.
+/// <param name="Folder">null: туда, где файл лежал.</param>
+/// <param name="Calm">Больше не замораживать.</param>
+public sealed record ReturnFile(int RequestId, string Pin, string Id, string? Folder, bool Calm) : IpcMessage, IConfirmed
+{
+    IpcMessage IConfirmed.With(string pin) => this with { Pin = pin };
+}
+/// <summary>Без PIN: украсть удалением ничего нельзя.</summary>
+public sealed record DeleteFile(int RequestId, string Id) : IpcMessage;
+
 // Страж → приложение.
 /// <param name="Problem">null, если всё вышло. Имеет смысл, только когда PIN верный.</param>
 public sealed record SafeAnswer(int RequestId, PinResult Pin, string? Problem) : IpcMessage;
 public sealed record SafeNow(SafeInfo Safe) : IpcMessage;
 public sealed record SafeKnocked(SafeKnock Knock) : IpcMessage;
+public sealed record QuarantineNow(IReadOnlyList<QuarantinedFile> Files) : IpcMessage;
+public sealed record QuarantineAnswer(int RequestId, PinResult Pin, QuarantineOutcome? Outcome) : IpcMessage;
 /// <summary>Служба просила снять охрану, а PIN на это никто не вводил.</summary>
 public sealed record GuardAlarm : IpcMessage;
 

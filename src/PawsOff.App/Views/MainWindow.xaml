@@ -140,6 +140,25 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <DataTemplate x:Key="QuarantineCells">
+            <Grid Height="31" Margin="16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="116" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="84" />
+                    <ColumnDefinition Width="120" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Cell}" FontSize="13" Text="{Binding When}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Margin="0,0,12,0" FontFamily="{StaticResource Look.CodeFont}" FontSize="12.5"
+                           Text="{Binding Name}" ToolTip="{Binding Name}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Margin="0,0,12,0" FontFamily="{StaticResource Look.CodeFont}" FontSize="12.5"
+                           Text="{Binding Folder}" ToolTip="{Binding Folder}" />
+                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Margin="0,0,16,0" TextAlignment="Right" Text="{Binding Size}" />
+                <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="{Binding State}" />
+            </Grid>
+        </DataTemplate>
+
         <ControlTemplate x:Key="JournalHead" TargetType="ContentControl">
             <Border Height="28" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
                 <Grid Margin="16,0">
@@ -476,8 +495,14 @@
                 <TabItem Style="{StaticResource Look.Tab}" Header="{app:T Tab_Journal}">
                     <DockPanel>
                         <Border DockPanel.Dock="Top" Height="44" Padding="12,0" BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
-                            <ListBox HorizontalAlignment="Left" Style="{StaticResource Look.Segments}" ItemsSource="{Binding JournalViews}"
-                                     SelectedValue="{Binding JournalView}" AutomationProperties.Name="{app:T Tab_Journal}" />
+                            <DockPanel>
+                                <ListBox DockPanel.Dock="Left" Style="{StaticResource Look.Segments}" ItemsSource="{Binding JournalViews}"
+                                         SelectedValue="{Binding JournalView}" AutomationProperties.Name="{app:T Tab_Journal}" />
+                                <!-- Здесь, а не у кнопок: вернувшийся файл уходит из списка вместе с ними. -->
+                                <TextBlock Margin="16,0,4,0" Style="{StaticResource Cell}" Text="{Binding Quarantine.Message}" ToolTip="{Binding Quarantine.Message}"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           Visibility="{Binding IsQuarantineView, Mode=OneWay, Converter={StaticResource Visible}}" />
+                            </DockPanel>
                         </Border>
                         <Grid>
                     <Grid Visibility="{Binding IsFilesView, Mode=OneWay, Converter={StaticResource Visible}}">
@@ -642,6 +667,59 @@
                         <ListBox Grid.Row="1" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource SelfCells}" ItemsSource="{Binding Self}" />
                         <TextBlock Grid.Row="1" Margin="16,12" Foreground="{DynamicResource Look.Text2}" Text="{app:T Self_Empty}"
                                    Visibility="{Binding IsSelfEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
+                    </Grid>
+                    <Grid Visibility="{Binding IsQuarantineView, Mode=OneWay, Converter={StaticResource Visible}}">
+                        <Grid DataContext="{Binding Quarantine}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="28" />
+                                <RowDefinition MinHeight="64" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,0,0,1">
+                                <Grid Margin="16,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="116" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="3*" />
+                                        <ColumnDefinition Width="84" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Head}" Text="{app:T Quarantine_When}" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Head}" Text="{app:T Quarantine_File}" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource Head}" Text="{app:T Quarantine_Folder}" />
+                                    <TextBlock Grid.Column="3" Style="{StaticResource Head}" Margin="0,0,16,0" TextAlignment="Right" Text="{app:T Quarantine_Size}" />
+                                    <TextBlock Grid.Column="4" Style="{StaticResource Head}" Text="{app:T Quarantine_Now}" />
+                                </Grid>
+                            </Border>
+                            <ListBox x:Name="QuarantineList" Grid.Row="1" Style="{StaticResource Look.Table}" ItemTemplate="{StaticResource QuarantineCells}"
+                                     ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" />
+                            <TextBlock Grid.Row="1" Margin="16,12" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{Binding EmptyText, Mode=OneWay}"
+                                       Visibility="{Binding IsEmpty, Mode=OneWay, Converter={StaticResource Visible}}" />
+                            <DockPanel Grid.Row="2" Visibility="{Binding HasSelection, Mode=OneWay, Converter={StaticResource Visible}}">
+                                <TextBlock DockPanel.Dock="Top" Margin="16,14" Style="{StaticResource Cell}" FontFamily="{StaticResource Look.HeadFont}" FontWeight="Medium"
+                                           FontSize="15" Text="{Binding Title, Mode=OneWay}" ToolTip="{Binding Title, Mode=OneWay}" />
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="16,12">
+                                    <Button x:Name="ReturnButton" Margin="0,0,8,0" Style="{StaticResource Look.PrimaryButton}" Height="44" Content="{app:T Quarantine_Return}"
+                                            Click="OnReturn" Visibility="{Binding CanReturn, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                    <Button x:Name="DeleteButton" Style="{StaticResource Look.Button}" Height="44" Content="{Binding DeleteText, Mode=OneWay}" Click="OnDeleteForever" />
+                                </StackPanel>
+                                <Border BorderBrush="{DynamicResource Look.Rule}" BorderThickness="0,1" Background="{DynamicResource Look.Sheet}">
+                                    <StackPanel>
+                                        <ItemsControl Margin="-8,0,-8,0" ItemsSource="{Binding Fields, Mode=OneWay}" IsTabStop="False" ItemTemplate="{StaticResource Look.Row}" />
+                                        <DockPanel Margin="16,8" Visibility="{Binding CanReturn, Mode=OneWay, Converter={StaticResource Visible}}">
+                                            <CheckBox x:Name="CalmSwitch" DockPanel.Dock="Right" Margin="24,0,0,0" VerticalAlignment="Center" Style="{StaticResource Look.Switch}"
+                                                      IsChecked="{Binding Calm}" AutomationProperties.Name="{app:T Quarantine_Calm}" />
+                                            <StackPanel>
+                                                <TextBlock FontWeight="Medium" LineHeight="20" Text="{app:T Quarantine_Calm}" />
+                                                <TextBlock FontSize="13" LineHeight="18" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Quarantine_CalmNote}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <TextBlock Margin="16,8" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Look.Text2}" Text="{app:T Quarantine_BackNote}"
+                                                   Visibility="{Binding IsReturned, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+                                </Border>
+                            </DockPanel>
+                        </Grid>
                     </Grid>
                         </Grid>
                     </DockPanel>

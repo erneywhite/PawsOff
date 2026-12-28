@@ -18,6 +18,7 @@ public sealed class PipeGuardClient(string pipeName, bool requireSystemServer) :
     private volatile PipeClient? _client;
 
     public ISafeClient Safe => _pin;
+    public IQuarantineClient Quarantine => _pin;
 
     private int _requestId;
 

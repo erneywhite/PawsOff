@@ -25,6 +25,8 @@ public interface IGuardClient : IDisposable
 
     ISafeClient Safe { get; }
 
+    IQuarantineClient? Quarantine => null;
+
     void Start();
 
     Task<GuardActionResult> DecideAsync(Guid eventId, UserDecision decision);

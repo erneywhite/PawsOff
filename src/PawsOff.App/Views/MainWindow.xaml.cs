@@ -21,6 +21,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = model;
         model.PropertyChanged += OnModelChanged;
+        model.Quarantine.PickFolder = () =>
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog { AddToRecent = false, Title = Loc.T("Quarantine_Pick") };
+            return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+        };
         Frame.SizeChanged += (_, e) => model.Height = e.NewSize.Height;
         // На маленьком экране с крупным масштабом обычный размер вылез бы за край.
         var area = SystemParameters.WorkArea;
@@ -306,6 +311,9 @@ public partial class MainWindow : Window
         Tabs.SelectedIndex = JournalTab;
         JournalList.ScrollIntoView(row);
     }
+
+    private void OnReturn(object sender, RoutedEventArgs e) => _model.Quarantine.Return();
+    private void OnDeleteForever(object sender, RoutedEventArgs e) => _ = _model.Quarantine.DeleteAsync();
 
     // Только показать файл в Проводнике: сама программа не запускается.
     private void OnOpenFolder(object sender, RoutedEventArgs e)
