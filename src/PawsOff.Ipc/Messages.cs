@@ -57,6 +57,11 @@ namespace PawsOff.Ipc;
 [JsonDerivedType(typeof(SafeNow), "safeNow")]
 [JsonDerivedType(typeof(SafeKnocked), "safeKnocked")]
 [JsonDerivedType(typeof(MarkNow), "markNow")]
+[JsonDerivedType(typeof(AskHello), "askHello")]
+[JsonDerivedType(typeof(HelloNonce), "helloNonce")]
+[JsonDerivedType(typeof(StartHello), "startHello")]
+[JsonDerivedType(typeof(SetHello), "setHello")]
+[JsonDerivedType(typeof(HelloNow), "helloNow")]
 [JsonDerivedType(typeof(GuardAllowed), "guardAllowed")]
 [JsonDerivedType(typeof(GuardAccuse), "guardAccuse")]
 [JsonDerivedType(typeof(GuardWindows), "guardWindows")]
@@ -101,26 +106,48 @@ public sealed record KeepMove(int RequestId, string Id) : IpcMessage;
 
 // Приложение → страж.
 public sealed record SetPin(int RequestId, string? OldPin, string NewPin) : IpcMessage;
-public sealed record NewRecoveryKey(int RequestId, string Pin) : IpcMessage;
+public sealed record NewRecoveryKey(int RequestId, string Pin) : IpcMessage, IConfirmed
+{
+    IpcMessage IConfirmed.With(string pin) => this with { Pin = pin };
+}
 public sealed record ConfirmRecoveryKey(int RequestId, string Key) : IpcMessage;
 /// <summary>PIN вместе с тем, на что человек его ввёл.</summary>
-public sealed record Allow(int RequestId, PinAction Action, string Pin) : IpcMessage;
+public sealed record Allow(int RequestId, PinAction Action, string Pin) : IpcMessage, IConfirmed
+{
+    IpcMessage IConfirmed.With(string pin) => this with { Pin = pin };
+}
+
+/// <summary>Дай, что подписать. Ответ <see cref="HelloNonce"/> годится на одну просьбу.</summary>
+public sealed record AskHello(int RequestId) : IpcMessage;
+/// <summary>Включить Windows Hello: сначала PIN, потом ключ. Иначе Windows спрашивала бы лицо и при неверном PIN.</summary>
+public sealed record StartHello(int RequestId, string Pin) : IpcMessage;
+/// <param name="Key">null: выключить. На это PIN не нужен, он и остаётся единственным.</param>
+public sealed record SetHello(int RequestId, byte[]? Key) : IpcMessage;
 
 // Сейф окно просит у стража напрямую: служба не должна уметь его открыть, даже взломанная.
 /// <param name="Old">В папке уже лежит сейф, открыть его фразой.</param>
 public sealed record CreateSafe(int RequestId, string Pin, string Phrase, string Place, string View, bool Old) : IpcMessage;
 /// <param name="Minutes">null: до блокировки экрана.</param>
-public sealed record OpenSafe(int RequestId, string Pin, int? Minutes) : IpcMessage;
+public sealed record OpenSafe(int RequestId, string Pin, int? Minutes) : IpcMessage, IConfirmed
+{
+    IpcMessage IConfirmed.With(string pin) => this with { Pin = pin };
+}
 public sealed record ExtendSafe(int RequestId, int Minutes) : IpcMessage;
 public sealed record CloseSafe(int RequestId) : IpcMessage;
 /// <summary>На каком языке Windows у человека: на нём и подписан сейф в Проводнике. Страж работает от SYSTEM и сам этого не видит.</summary>
 public sealed record SafeLanguage(bool Russian) : IpcMessage;
 /// <param name="On">false: остановить проверку.</param>
 public sealed record CheckSafe(int RequestId, bool On) : IpcMessage;
-public sealed record AllowInSafe(int RequestId, string Pin, string Exe) : IpcMessage;
+public sealed record AllowInSafe(int RequestId, string Pin, string Exe) : IpcMessage, IConfirmed
+{
+    IpcMessage IConfirmed.With(string pin) => this with { Pin = pin };
+}
 public sealed record ForbidInSafe(int RequestId, string Exe) : IpcMessage;
 /// <summary>Перестать держать сейф, файлы остаются зашифрованными.</summary>
-public sealed record ForgetSafe(int RequestId, string Pin, string Phrase) : IpcMessage;
+public sealed record ForgetSafe(int RequestId, string Pin, string Phrase) : IpcMessage, IConfirmed
+{
+    IpcMessage IConfirmed.With(string pin) => this with { Pin = pin };
+}
 /// <summary>Стереть сейф, в котором не осталось файлов.</summary>
 public sealed record RemoveEmptySafe(int RequestId) : IpcMessage;
 
@@ -134,6 +161,9 @@ public sealed record GuardAlarm : IpcMessage;
 
 /// <summary>Личная метка для окон с PIN. Идёт только по каналу PIN: службе её знать незачем.</summary>
 public sealed record MarkNow(int Mark) : IpcMessage;
+public sealed record HelloNonce(int RequestId, byte[] Nonce) : IpcMessage;
+/// <summary>Принимает ли страж Windows Hello от этого человека.</summary>
+public sealed record HelloNow(bool On) : IpcMessage;
 
 // Установщик → страж. Других просьб от него страж не принимает.
 

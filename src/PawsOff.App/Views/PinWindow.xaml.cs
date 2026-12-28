@@ -20,7 +20,7 @@ public sealed record PinRequest(string Id, string Name, IReadOnlyList<KnownModul
 /// <summary>PIN: придумать, сменить, выйти из программы, перестать сторожить; и показ ключа восстановления. Проверяет всё служба.</summary>
 public partial class PinWindow : Window
 {
-    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys, Clear, Safe, SafeProgram, SafeForget }
+    public enum Purpose { Create, Change, Exit, NewKey, Skip, Trust, Decoys, Clear, Safe, SafeProgram, SafeForget, Hello }
 
     private const int MaxNames = 4;
 
@@ -112,12 +112,34 @@ public partial class PinWindow : Window
         OldLabel.Text = Loc.T(purpose == Purpose.Change ? "Pin_Old" : "Pin_Pin");
         Ok.Content = Loc.T(text + "Button");
         No.Content = Loc.T("Pin_Cancel");
-        OldPanel.Visibility = Show(purpose != Purpose.Create);
         NewPanel.Visibility = Show(purpose is Purpose.Create or Purpose.Change);
         KeyPanel.Visibility = CommandPanel.Visibility = Told.Visibility = Visibility.Collapsed;
         GroupPanel.Visibility = Show(purpose == Purpose.SafeForget);
-        Loaded += (_, _) => (purpose == Purpose.Create ? New : Old).Focus();
+        // Новый PIN и сам Hello подтверждают только прежним PIN: он запасной ключ ко всему.
+        if (purpose is not (Purpose.Create or Purpose.Change or Purpose.Hello))
+            Hello.Attach(this, client.Safe, Old, OnHello);
+        else if (purpose == Purpose.Hello)
+            Closed += (_, _) => client.Safe.DropHello();
+        ShowPin();
+        Loaded += (_, _) => FocusFirst();
         Closed += (_, _) => _timer.Stop();
+    }
+
+    private void ShowPin()
+    {
+        OldPanel.Visibility = Show(_purpose != Purpose.Create && !Hello.On);
+        PinMark.Visibility = Show(!Hello.On);
+    }
+
+    private void FocusFirst() => (_purpose == Purpose.Create ? New : Hello.On ? _purpose == Purpose.SafeForget ? Group : (Control)Ok : Old).Focus();
+
+    // Человек переключился между Hello и PIN.
+    private void OnHello()
+    {
+        ShowPin();
+        Problem.Text = "";
+        ShowLock();
+        FocusFirst();
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
@@ -204,7 +226,7 @@ public partial class PinWindow : Window
         finally
         {
             _busy = false;
-            Ok.IsEnabled = _lockedUntil <= DateTime.UtcNow;
+            Ok.IsEnabled = Hello.On || _lockedUntil <= DateTime.UtcNow;
         }
     }
 
@@ -239,7 +261,7 @@ public partial class PinWindow : Window
         }
 
         // Недобранный PIN заведомо неверный: попытку на него не тратим.
-        if (_purpose != Purpose.Create && !AccessGate.IsValidPin(Old.Password))
+        if (_purpose != Purpose.Create && !Hello.On && !AccessGate.IsValidPin(Old.Password))
         {
             Fail(Loc.T("Pin_BadFormat"), Old);
             return;
@@ -276,12 +298,13 @@ public partial class PinWindow : Window
 
         var result = _purpose switch
         {
-            Purpose.Exit => await _client.PauseGuardAsync(Old.Password),
-            Purpose.Skip => await _client.SkipProgramsAsync([.. _skip.Select(s => s.Id)], Old.Password),
-            Purpose.Trust => await _client.TrustPluginsAsync(_plugins!.Id, [.. _plugins.Plugins.Select(p => p.Hash)], Old.Password),
-            Purpose.Clear => await _client.ClearDataAsync(_program, Old.Password),
-            Purpose.Decoys => await _client.RemoveDecoysAsync(Old.Password),
-            Purpose.NewKey => await _client.NewRecoveryKeyAsync(Old.Password),
+            Purpose.Exit => await Hello.AskAsync(Problem, _client.PauseGuardAsync),
+            Purpose.Skip => await Hello.AskAsync(Problem, pin => _client.SkipProgramsAsync([.. _skip.Select(s => s.Id)], pin)),
+            Purpose.Trust => await Hello.AskAsync(Problem, pin => _client.TrustPluginsAsync(_plugins!.Id, [.. _plugins.Plugins.Select(p => p.Hash)], pin)),
+            Purpose.Clear => await Hello.AskAsync(Problem, pin => _client.ClearDataAsync(_program, pin)),
+            Purpose.Decoys => await Hello.AskAsync(Problem, _client.RemoveDecoysAsync),
+            Purpose.NewKey => await Hello.AskAsync(Problem, _client.NewRecoveryKeyAsync),
+            Purpose.Hello => await Hello.WaitAsync(Problem, _client.Safe, () => _client.Safe.TurnHelloOnAsync(Old.Password)),
             Purpose.Change => await _client.SetPinAsync(Old.Password, New.Password),
             _ => await _client.SetPinAsync(null, New.Password),
         };
@@ -304,13 +327,12 @@ public partial class PinWindow : Window
 
     private async Task SafeAsync()
     {
-        var pin = Old.Password;
-        var result = _purpose switch
+        var result = await Hello.AskAsync(Problem, pin => _purpose switch
         {
-            Purpose.Safe => await _client.Safe.OpenAsync(pin, int.TryParse(Time.SelectedValue as string, out var minutes) ? minutes : null),
-            Purpose.SafeProgram => await _client.Safe.AllowAsync(pin, _program),
-            _ => await _client.Safe.ForgetAsync(pin, Group.Text),
-        };
+            Purpose.Safe => _client.Safe.OpenAsync(pin, int.TryParse(Time.SelectedValue as string, out var minutes) ? minutes : null),
+            Purpose.SafeProgram => _client.Safe.AllowAsync(pin, _program),
+            _ => _client.Safe.ForgetAsync(pin, Group.Text),
+        });
         if (result.Pin.Outcome != PinOutcome.Ok)
         {
             Refuse(result.Pin);
@@ -326,7 +348,7 @@ public partial class PinWindow : Window
                 return;
             }
 
-            Fail(SafeText.Problem(problem), problem == SafeProblem.WrongPhrase ? Group : Old);
+            Fail(SafeText.Problem(problem), problem == SafeProblem.WrongPhrase ? Group : Hello.On ? Ok : Old);
             return;
         }
 
@@ -337,6 +359,7 @@ public partial class PinWindow : Window
     private void ShowKey()
     {
         _page = Page.Key;
+        Hello.Leave();
         Heading.Text = Loc.T("Key_Title");
         Note.Text = Loc.T("Key_Note");
         OldPanel.Visibility = NewPanel.Visibility = GroupPanel.Visibility = PinMark.Visibility = Visibility.Collapsed;
@@ -363,6 +386,19 @@ public partial class PinWindow : Window
 
     private void Refuse(PinResult result)
     {
+        // PIN подошёл, дело в Windows: пусть останется в поле.
+        if (_purpose == Purpose.Hello && result.Outcome == PinOutcome.HelloRefused)
+        {
+            Fail(Loc.T("Hello_NotMade"), Old);
+            return;
+        }
+
+        if (Hello.Refusal(result) is { } told)
+        {
+            Fail(told, Hello.On ? Ok : Old);
+            return;
+        }
+
         Old.Clear();
         switch (result.Outcome)
         {
@@ -375,16 +411,23 @@ public partial class PinWindow : Window
                 ShowLock();
                 break;
             case PinOutcome.Expired:
-                Fail(Loc.T("Pin_Expired"), Old);
+                Fail(Loc.T("Pin_Expired"), Hello.On ? Ok : Old);
                 break;
             default:
-                Fail(Loc.T("Pin_Unavailable"), Old);
+                Fail(Loc.T("Pin_Unavailable"), Hello.On ? Ok : Old);
                 break;
         }
     }
 
     private void ShowLock()
     {
+        // Пауза после неверных PIN к Hello не относится.
+        if (Hello.On)
+        {
+            Ok.IsEnabled = !_busy;
+            return;
+        }
+
         var left = _lockedUntil - DateTime.UtcNow;
         var locked = left > TimeSpan.Zero;
         Old.IsEnabled = !locked;

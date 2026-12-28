@@ -262,6 +262,12 @@ public partial class MainWindow : Window
     private void OnPin(object sender, RoutedEventArgs e) =>
         _askPin?.Invoke(_model.HasPin ? PinWindow.Purpose.Change : PinWindow.Purpose.Create);
 
+    private void OnHelloSettings(object sender, RoutedEventArgs e)
+    {
+        if (!Explorer.OpenAddress("ms-settings:signinoptions"))
+            _model.Message = Loc.T("Settings_HelloOpenFailed");
+    }
+
     private void OnRecoveryKey(object sender, RoutedEventArgs e) => _askPin?.Invoke(PinWindow.Purpose.NewKey);
 
     private void OnCopyCommand(object sender, RoutedEventArgs e)

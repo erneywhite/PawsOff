@@ -3,6 +3,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Windows Hello вызываем напрямую, без пакета Windows SDK. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Только ради значка в трее. -->
     <UseWindowsForms>true</UseWindowsForms>
     <!-- Это имя Windows пишет в шапке уведомлений и в диспетчере задач. -->

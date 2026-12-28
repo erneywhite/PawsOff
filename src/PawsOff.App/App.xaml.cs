@@ -242,6 +242,16 @@ public partial class App : Application
             else
                 _ = PlaceDecoysAsync();
         };
+        _client.Safe.HelloChanged += on => Post(() => _main.SetHello(on));
+        _main.HelloAsked += on =>
+        {
+            if (!on)
+                _ = _client.Safe.TurnHelloOffAsync();
+            else if (_main.HasPin)
+                AskPin(PinWindow.Purpose.Hello);
+            else
+                AskPin(PinWindow.Purpose.Create, () => AskPin(PinWindow.Purpose.Hello));
+        };
         _client.Forged += () => Post(() =>
         {
             var now = DateTimeOffset.Now;
@@ -941,6 +951,8 @@ public partial class App : Application
         if (_mainWindow is null)
         {
             _mainWindow = new MainWindow(_main!, AskPin);
+            // Hello могли настроить или убрать в параметрах Windows, пока окно было позади.
+            _mainWindow.Activated += async (_, _) => _main!.SetHello(ready: await _client!.Safe.CanHelloAsync());
             _mainWindow.SetupRequested += ResumeSetup;
         }
 

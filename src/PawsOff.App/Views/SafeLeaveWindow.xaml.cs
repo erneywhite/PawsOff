@@ -40,6 +40,7 @@ public partial class SafeLeaveWindow : Window
         (_safe, _client, _where, _hold) = (safe, client, where, new(safe, client));
         InitializeComponent();
         PinField.TypeOnly(Pin);
+        Hello.Attach(this, client, Pin, OnHello);
         using (var icon = typeof(SafeLeaveWindow).Assembly.GetManifestResourceStream("safe.ico")!)
             SafeMark.Source = BitmapDecoder.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.First(f => f.PixelWidth == 64);
         KeepNote.Text = Loc.F("SafeLeave_KeepNote", safe.Info?.Place ?? "");
@@ -76,13 +77,25 @@ public partial class SafeLeaveWindow : Window
         {
             (Where.Text, Where.ToolTip) = (_where, _where);
             CloudNote.Visibility = If(CloudFolders.Roots().Any(c => SafeMover.IsUnder(_where, c)));
-            Pin.Focus();
+            OnHello();
         }
 
+        HelloPanel.Visibility = If(step == Step.Where);
         Allow();
     }
 
-    private void Allow() => Ok.IsEnabled = !_busy && (_step == Step.Over || AccessGate.IsValidPin(Pin.Password));
+    // Человек переключился между Hello и PIN.
+    private void OnHello()
+    {
+        Problem.Text = "";
+        PinMark.Visibility = PinLabel.Visibility = Pin.Visibility = Hello.On ? Visibility.Collapsed : Visibility.Visible;
+        Allow();
+        FocusPin();
+    }
+
+    private void FocusPin() => (Hello.On ? (UIElement)Ok : Pin).Focus();
+
+    private void Allow() => Ok.IsEnabled = !_busy && (_step == Step.Over || Hello.IsReady);
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -134,6 +147,8 @@ public partial class SafeLeaveWindow : Window
             Show(Step.Choice);
         else if (!_busy)
             Close();
+        else
+            _client.DropHello();
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -143,6 +158,7 @@ public partial class SafeLeaveWindow : Window
         {
             e.Cancel = true;
             _stop.Cancel();
+            _client.DropHello();
         }
 
         base.OnClosing(e);
@@ -180,12 +196,12 @@ public partial class SafeLeaveWindow : Window
         var was = _safe.IsOpen;
         try
         {
-            var opened = await _client.OpenAsync(Pin.Password, Minutes);
+            var opened = await Hello.AskAsync(Problem, pin => _client.OpenAsync(pin, Minutes));
             Pin.Clear();
             if (!opened.Success)
             {
-                Problem.Text = opened.Pin.Outcome == PinOutcome.Ok ? SafeText.Problem(opened.Problem) : PinText.Refusal(opened.Pin);
-                Pin.Focus();
+                Problem.Text = opened.Pin.Outcome == PinOutcome.Ok ? SafeText.Problem(opened.Problem) : Hello.Refusal(opened.Pin) ?? PinText.Refusal(opened.Pin);
+                FocusPin();
                 return;
             }
 

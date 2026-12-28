@@ -430,6 +430,34 @@ public sealed class MainViewModel : ViewModelBase
     public string KeyNote => Loc.T(_access.HasRecoveryKey ? "Settings_KeyYes" : "Settings_KeyNo");
     public string KeyButton => Loc.T(_access.HasRecoveryKey ? "Settings_KeyNew" : "Settings_KeyCreate");
 
+    private bool _helloOn, _helloReady = true;
+
+    /// <summary>Человек щёлкнул переключатель Windows Hello.</summary>
+    public event Action<bool>? HelloAsked;
+
+    public bool HelloOn
+    {
+        get => _helloOn;
+        set
+        {
+            if (value != _helloOn)
+                HelloAsked?.Invoke(value);
+            Raise(nameof(HelloOn));
+        }
+    }
+
+    /// <summary>Hello не настроен в самой Windows, включать нечего.</summary>
+    public bool HelloMissing => !_helloReady && !_helloOn;
+    public bool HasHelloSwitch => !HelloMissing;
+    public string HelloNote => Loc.T(HelloMissing ? "Settings_HelloMissing" : _helloOn ? "Settings_HelloOn" : "Settings_HelloOff");
+
+    public void SetHello(bool? on = null, bool? ready = null)
+    {
+        (_helloOn, _helloReady) = (on ?? _helloOn, ready ?? _helloReady);
+        foreach (var name in new[] { nameof(HelloOn), nameof(HelloMissing), nameof(HasHelloSwitch), nameof(HelloNote) })
+            Raise(name);
+    }
+
     public void SetAccess(AccessState access)
     {
         _access = access;

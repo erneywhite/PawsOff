@@ -60,13 +60,14 @@ public partial class SafeMoveWindow : Window
         List.ItemsSource = Rows(_files.Select(f => new SafeMoveRow(f, NameOf(f))));
         Total.Text = Loc.T("SafeMove_Counting");
         Ok.Content = Loc.T("SafeMove_Ok");
+        Hello.Attach(this, client, Pin, OnHello);
         AskPin();
         _safe.PropertyChanged += OnSafe;
         _tick.Tick += (_, _) => Tick();
         Loaded += async (_, _) =>
         {
             if (NeedsPin)
-                Pin.Focus();
+                FocusPin();
             _count = Task.Run(() => SafeMover.Count(_files, _stop.Token));
             try
             {
@@ -91,10 +92,21 @@ public partial class SafeMoveWindow : Window
             AskPin();
     }
 
+    private void FocusPin() => (Hello.On ? (UIElement)Ok : Pin).Focus();
+
+    // Человек переключился между Hello и PIN.
+    private void OnHello()
+    {
+        Problem.Text = "";
+        AskPin();
+        FocusPin();
+    }
+
     private void AskPin()
     {
         Note.Text = Loc.T("SafeMove_Note") + (NeedsPin ? " " + Loc.T("SafeMove_LockNote") : "");
-        PinPanel.Visibility = NeedsPin ? Visibility.Visible : Visibility.Collapsed;
+        PinPanel.Visibility = NeedsPin && !Hello.On ? Visibility.Visible : Visibility.Collapsed;
+        HelloPanel.Visibility = NeedsPin ? Visibility.Visible : Visibility.Collapsed;
         Allow();
     }
 
@@ -127,7 +139,7 @@ public partial class SafeMoveWindow : Window
         _ => Loc.F("Size_KB", ((bytes + 1023) / 1024).ToString(Loc.Culture)),
     };
 
-    private void Allow() => Ok.IsEnabled = _over || !_busy && (!NeedsPin || AccessGate.IsValidPin(Pin.Password));
+    private void Allow() => Ok.IsEnabled = _over || !_busy && (!NeedsPin || Hello.IsReady);
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -184,17 +196,25 @@ public partial class SafeMoveWindow : Window
         {
             if (opening)
             {
-                var opened = await _client.OpenAsync(Pin.Password, Minutes);
+                var opened = await Hello.AskAsync(Problem, pin => _client.OpenAsync(pin, Minutes));
                 if (!opened.Success)
                 {
-                    Problem.Text = opened.Pin.Outcome == PinOutcome.Ok ? SafeText.Problem(opened.Problem) : PinText.Refusal(opened.Pin);
+                    Problem.Text = opened.Pin.Outcome == PinOutcome.Ok ? SafeText.Problem(opened.Problem) : Hello.Refusal(opened.Pin) ?? PinText.Refusal(opened.Pin);
                     Pin.Clear();
-                    Pin.Focus();
+                    FocusPin();
+                    return;
+                }
+
+                // Пока Windows спрашивала, окно успели закрыть.
+                if (_stop.IsCancellationRequested)
+                {
+                    _safe.Close();
                     return;
                 }
             }
 
             Pin.Clear();
+            Hello.Leave();
             await RunAsync();
         }
         catch (System.ComponentModel.Win32Exception ex)

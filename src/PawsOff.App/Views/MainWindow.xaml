@@ -681,6 +681,15 @@
                                         <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding PinButton, Mode=OneWay}"
                                                 IsEnabled="{Binding CanSetPin, Mode=OneWay}" Click="OnPin" />
                                     </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource Setting}" Header="Windows Hello" Tag="{Binding HelloNote, Mode=OneWay}">
+                                        <Grid>
+                                            <CheckBox Style="{StaticResource Look.Switch}" IsChecked="{Binding HelloOn}" IsEnabled="{Binding HasLink, Mode=OneWay}"
+                                                      Visibility="{Binding HasHelloSwitch, Mode=OneWay, Converter={StaticResource Visible}}"
+                                                      AutomationProperties.Name="Windows Hello" AutomationProperties.HelpText="{Binding HelloNote, Mode=OneWay}" />
+                                            <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{app:T Settings_HelloOpen}" Click="OnHelloSettings"
+                                                    Visibility="{Binding HelloMissing, Mode=OneWay, Converter={StaticResource Visible}}" />
+                                        </Grid>
+                                    </HeaderedContentControl>
                                     <HeaderedContentControl Style="{StaticResource Setting}" Header="{app:T Settings_Key}" Tag="{Binding KeyNote, Mode=OneWay}">
                                         <Button Style="{StaticResource Look.Button}" Height="36" MinWidth="120" Content="{Binding KeyButton, Mode=OneWay}"
                                                 IsEnabled="{Binding CanMakeKey, Mode=OneWay}" Click="OnRecoveryKey" />

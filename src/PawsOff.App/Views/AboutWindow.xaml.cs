@@ -62,15 +62,9 @@ public partial class AboutWindow : Window
         Fill();
     }
 
-    // Через Проводник: если у нас полные права, браузер их не унаследует.
     private void Open(string address)
     {
-        try
-        {
-            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-            Process.Start(new ProcessStartInfo(explorer, $"\"{address}\"") { UseShellExecute = false })?.Dispose();
-        }
-        catch (Win32Exception)
+        if (!Explorer.OpenAddress(address))
         {
             Problem.Text = Loc.F("About_LinkFailed", address);
             Problem.Visibility = Visibility.Visible;

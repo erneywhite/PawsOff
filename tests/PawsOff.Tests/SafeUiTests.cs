@@ -13,6 +13,7 @@ internal sealed class SafeClient : ISafeClient
     public Task<SafeResult> RemoveEmptyAsync() => Task.FromResult(SafeResult.Unavailable);
     public SafeResult Answer { get; set; } = new(new PinResult(PinOutcome.Ok));
     public List<string> Calls { get; } = [];
+    public bool HelloOn { get; set; }
     public event Action<SafeInfo?>? Changed { add { } remove { } }
     public event Action<SafeKnock>? Knocked { add { } remove { } }
 

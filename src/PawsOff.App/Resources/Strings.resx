@@ -285,7 +285,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Self_ByParent" xml:space="preserve"><value>Started from {0}</value></data>
   <data name="Self_ByUser" xml:space="preserve"><value>User: {0}</value></data>
   <data name="Self_ByUnknown" xml:space="preserve"><value>I couldn't find out who did it</value></data>
-  <data name="Self_Paused" xml:space="preserve"><value>Protection turned off with the PIN</value></data>
+  <data name="Self_Paused" xml:space="preserve"><value>Protection turned off with the PIN or Windows Hello</value></data>
   <data name="SelfAnswer_Paused" xml:space="preserve"><value>Let everyone read the files</value></data>
   <data name="Self_Resumed" xml:space="preserve"><value>Protection is back on</value></data>
   <data name="SelfAnswer_Resumed" xml:space="preserve"><value>Strangers cannot read the files</value></data>
@@ -632,8 +632,8 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Plugin_MineMany" xml:space="preserve"><value>They're my plugins</value></data>
   <data name="Pin_TrustTitle" xml:space="preserve"><value>Allow this plugin in {0}?</value></data>
   <data name="Pin_TrustTitleMany" xml:space="preserve"><value>Allow these plugins in {0}?</value></data>
-  <data name="Pin_TrustNote" xml:space="preserve"><value>A plugin sees everything the program sees, your sign-in included. If it changes, I'll ask again. After the PIN, close {0} and open it again.</value></data>
-  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Plugins see everything the program sees, your sign-in included. If they change, I'll ask again. After the PIN, close {0} and open it again.</value></data>
+  <data name="Pin_TrustNote" xml:space="preserve"><value>A plugin sees everything the program sees, your sign-in included. If it changes, I'll ask again. After that, close {0} and open it again.</value></data>
+  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Plugins see everything the program sees, your sign-in included. If they change, I'll ask again. After that, close {0} and open it again.</value></data>
   <data name="Pin_TrustButton" xml:space="preserve"><value>Allow</value></data>
   <data name="Page_Plugin" xml:space="preserve"><value>There's a new unsigned plugin: {0}. Until you tell me it's yours, I'm keeping {1} away from its files.</value></data>
   <data name="Page_Plugins" xml:space="preserve"><value>There are new unsigned plugins: {0}. Until you tell me they're yours, I'm keeping {1} away from its files.</value></data>
@@ -651,7 +651,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Alert_GoneGuard" xml:space="preserve"><value>The program has already exited</value></data>
   <data name="Reason_TookPipe" xml:space="preserve"><value>Took over a Pawsoff connection</value></data>
   <data name="Alert_TargetTookPipe" xml:space="preserve"><value>blocks my guard</value></data>
-  <data name="Pin_Expired" xml:space="preserve"><value>That took too long. Enter the PIN again.</value></data>
+  <data name="Pin_Expired" xml:space="preserve"><value>That took too long. Try again.</value></data>
   <data name="Reason_RiskyStart" xml:space="preserve"><value>Started with a setting that opens its data to others</value></data>
   <data name="Toast_Stale" xml:space="preserve"><value>Restart {0}</value></data>
   <data name="Toast_StaleMany" xml:space="preserve"><value>Restart these programs: {0}</value></data>
@@ -1164,4 +1164,22 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Remove_SafeCut" xml:space="preserve"><value>The safe locked before {0} was fully written. Check that file</value></data>
   <data name="Remove_DriverKept" xml:space="preserve"><value>Still here: another program uses it, or it did not uninstall</value></data>
   <data name="Remove_Unplaced" xml:space="preserve"><value>I don't know where this folder belongs: {0}. The data is intact, I won't delete it</value></data>
+  <data name="Hello_EnterPin" xml:space="preserve"><value>Enter the PIN</value></data>
+  <data name="Hello_Use" xml:space="preserve"><value>Use Windows Hello</value></data>
+  <data name="Hello_Confirm" xml:space="preserve"><value>Confirm in the Windows Hello window</value></data>
+  <data name="Hello_Refused" xml:space="preserve"><value>Windows Hello did not confirm. Try again or enter the PIN.</value></data>
+  <data name="Hello_NotMade" xml:space="preserve"><value>Windows Hello did not confirm. Try again.</value></data>
+  <data name="Hello_Gone" xml:space="preserve"><value>Windows Hello was reset, so I turned it off. You can turn it on again in Settings.</value></data>
+  <data name="Pin_HelloTitle" xml:space="preserve"><value>Turn on Windows Hello</value></data>
+  <data name="Pin_HelloNote" xml:space="preserve"><value>Windows will ask for your face, finger or its own PIN twice: I create a key and check it right away. My PIN stays as a backup.</value></data>
+  <data name="Pin_HelloButton" xml:space="preserve"><value>Turn on</value></data>
+  <data name="Settings_HelloOff" xml:space="preserve"><value>Confirm with your face, finger or Windows PIN. My PIN stays as a backup</value></data>
+  <data name="Settings_HelloOn" xml:space="preserve"><value>You confirm with your face, finger or Windows PIN. My PIN is the backup</value></data>
+  <data name="Settings_HelloMissing" xml:space="preserve"><value>Set it up in Windows Settings first, under Sign-in options</value></data>
+  <data name="Settings_HelloOpen" xml:space="preserve"><value>Open Settings</value></data>
+  <data name="Settings_HelloOpenFailed" xml:space="preserve"><value>Windows Settings did not open.</value></data>
+  <data name="Self_HelloOn" xml:space="preserve"><value>Windows Hello turned on</value></data>
+  <data name="SelfAnswer_HelloOn" xml:space="preserve"><value>The PIN stays as a backup</value></data>
+  <data name="Self_HelloOff" xml:space="preserve"><value>Windows Hello turned off</value></data>
+  <data name="SelfAnswer_HelloOff" xml:space="preserve"><value>The PIN is needed again to confirm</value></data>
 </root>

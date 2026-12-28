@@ -152,7 +152,7 @@ public class WindowTests
         foreach (var kind in Enum.GetValues<SelfEventKind>())
             main.UpdateSelf(new SelfEvent { Id = Guid.NewGuid(), Time = Samples.Start.AddMinutes((int)kind), LastTime = Samples.Start.AddMinutes((int)kind), Kind = kind, Count = 1 + (int)kind % 4,
                 By = kind is SelfEventKind.Killed or SelfEventKind.WindowKilled ? new(@"C:\Windows\System32\taskkill.exe", @"C:\Windows\System32\cmd.exe", "User") : null });
-        Assert.Equal(Loc.T("Self_WindowCrashed"), main.Self[0].What);
+        Assert.Equal(Loc.T("Self_" + Enum.GetValues<SelfEventKind>()[^1]), main.Self[0].What);
         var again = new SelfEvent { Id = main.Self[^1].Id, Time = Samples.Start, LastTime = Samples.Start.AddHours(1), Kind = SelfEventKind.WrongPin, Count = 2 };
         main.UpdateSelf(again);
         Assert.Equal((again.Id, "2", Enum.GetValues<SelfEventKind>().Length), (main.Self[0].Id, main.Self[0].Count, main.Self.Count));
@@ -270,6 +270,34 @@ public class WindowTests
         }
 
         Render(new PinWindow(new PinClient(), PinWindow.Purpose.Skip, [.. Enumerable.Range(1, 6).Select(i => new SkipItem("p" + i, "Program " + i))]), "pin-skip-many");
+        // Через Hello: поля PIN нет, пауза после неверных PIN не мешает, ссылка возвращает прежнее окно.
+        foreach (var purpose in new[] { PinWindow.Purpose.Safe, PinWindow.Purpose.Exit, PinWindow.Purpose.SafeForget })
+        {
+            var client = new PinClient();
+            ((SafeClient)client.Safe).HelloOn = true;
+            var window = new PinWindow(client, purpose);
+            Assert.False(((UIElement)window.FindName("OldPanel")).IsVisible);
+            Assert.Equal(Visibility.Collapsed, ((UIElement)window.FindName("OldPanel")).Visibility);
+            Render(window, "pin-hello-" + purpose);
+            var line = (HelloLine)window.FindName("Hello");
+            ((System.Windows.Controls.Button)line.Content).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(Visibility.Visible, ((UIElement)window.FindName("OldPanel")).Visibility);
+            Render(window, "pin-hello-back-" + purpose);
+        }
+
+        foreach (var (outcome, name) in new[] { (PinOutcome.HelloRefused, "refused"), (PinOutcome.HelloGone, "gone") })
+        {
+            var client = new PinClient();
+            var safe = (SafeClient)client.Safe;
+            (safe.HelloOn, safe.Answer) = (true, new(new PinResult(outcome)));
+            var window = new PinWindow(client, PinWindow.Purpose.Safe);
+            Press(window);
+            Assert.False(window.Done);
+            Assert.Equal(outcome == PinOutcome.HelloGone ? Visibility.Visible : Visibility.Collapsed, ((UIElement)window.FindName("OldPanel")).Visibility);
+            Assert.True(((UIElement)window.FindName("Ok")).IsEnabled);
+            Render(window, "pin-hello-" + name);
+        }
+
         var locked = new PinWindow(new PinClient(), PinWindow.Purpose.Exit);
         Press(locked);
         Render(locked, "pin-locked");
@@ -436,6 +464,12 @@ public class WindowTests
         var six = Enumerable.Range(1, 6).Select(i => $@"C:\x\{new string('w', i * 12)}.pdf").ToArray();
         Check(Mover(SafeStatus.Closed, true, six), "move-ask-first");
         Check(Mover(SafeStatus.Open, false, six[0]), "move-ask-open");
+        client.HelloOn = true;
+        var asks = Mover(SafeStatus.Closed, false, six[0]);
+        Check(asks, "move-hello");
+        Assert.True(((UIElement)asks.FindName("Ok")).IsEnabled);
+        Assert.Equal(Visibility.Collapsed, ((UIElement)asks.FindName("PinPanel")).Visibility);
+        client.HelloOn = false;
         var run = Mover(SafeStatus.Open, false, six[0]);
         run.ShowRunning(six[1][5..], 0.42);
         Check(run, "move-run");
@@ -454,6 +488,13 @@ public class WindowTests
         Check(leave, "leave");
         leave.Choose(@"D:\" + new string('w', 90));
         Check(leave, "leave-where");
+        client.HelloOn = true;
+        var easy = Leave();
+        Check(easy, "leave-hello-choice");
+        easy.Choose(@"D:\x");
+        Check(easy, "leave-hello");
+        Assert.True(((UIElement)easy.FindName("Ok")).IsEnabled);
+        client.HelloOn = false;
         leave.Choose(place);
         Check(leave, "leave-bad");
         leave.ShowRunning(six[1][5..], 0.42);
@@ -527,6 +568,11 @@ public class WindowTests
             ((System.Windows.Controls.TabControl)window.FindName("Tabs")).SelectedIndex = 3;
             window.Height = 1250;
             Check(window, "settings");
+            main.SetHello(on: true);
+            Check(window, "settings-hello");
+            main.SetHello(on: false, ready: false);
+            Check(window, "settings-hello-missing");
+            main.SetHello(ready: true);
             window.Height = 1000;
             main.Safe.Set(info with { CheckedAt = now, CheckedAll = true, Damaged = 12 });
             Check(window, "settings-checked");

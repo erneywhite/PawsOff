@@ -5,7 +5,7 @@ public enum SelfEventKind
 {
     // Forged: служба просила снять охрану, а PIN на это никто не вводил.
     WrongPin, PinLocked, WrongKey, Forged, Killed, WindowKilled,
-    Paused, Resumed, PinSet, PinChanged, KeyChanged, Emergency, Crashed, WindowCrashed,
+    Paused, Resumed, PinSet, PinChanged, KeyChanged, Emergency, Crashed, WindowCrashed, HelloOn, HelloOff,
 }
 
 /// <summary>Кто завершил службу или окно: программа, чем она запущена и от чьего имени.</summary>
@@ -25,7 +25,7 @@ public sealed record SelfEvent : IJournalEntry
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsAttack => Kind <= SelfEventKind.WindowKilled;
 
-    internal bool Merges => IsAttack || Kind >= SelfEventKind.Crashed;
+    internal bool Merges => IsAttack || Kind is SelfEventKind.Crashed or SelfEventKind.WindowCrashed;
 }
 
 /// <summary>

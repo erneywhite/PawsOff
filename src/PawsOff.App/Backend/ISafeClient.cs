@@ -10,7 +10,7 @@ public sealed record SafeResult(PinResult Pin, string? Problem = null)
 }
 
 /// <summary>Сейф. Говорит окно прямо со стражем: ни PIN, ни ключ службе не нужны.</summary>
-public interface ISafeClient
+public interface ISafeClient : IHelloClient
 {
     /// <summary>null: связи со стражем нет, и что с сейфом, неизвестно.</summary>
     event Action<SafeInfo?>? Changed;

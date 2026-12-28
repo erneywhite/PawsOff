@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO.Pipes;
+using System.Security.Cryptography;
 using System.Threading.Channels;
 using PawsOff.Core;
 
@@ -159,6 +160,9 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 queue.Writer.TryWrite(new SafeNow(safe.Info));
             if (access.Mark is { } mark)
                 queue.Writer.TryWrite(new MarkNow(mark));
+            var person = ClientUser.Sid(pipe);
+            var faces = new HelloSession(access, person);
+            queue.Writer.TryWrite(new HelloNow(faces.IsOn));
             while (await Protocol.ReadAsync(pipe, Protocol.MaxRequestBytes, stop.Token).ConfigureAwait(false) is { } message)
             {
                 if (message is SafeLanguage language)
@@ -168,7 +172,20 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                     continue;
                 }
 
-                if (safe is not null && Safe(pipe, message) is { } answer)
+                if (message is AskHello ask)
+                {
+                    if (!queue.Writer.TryWrite(new HelloNonce(ask.RequestId, faces.NewNonce())))
+                        return;
+                    continue;
+                }
+
+                var confirmed = message is IConfirmed request ? faces.Check(request) : null;
+                if (confirmed is not null)
+                    log?.Invoke($"Windows Hello, {message.GetType().Name}: {confirmed.Outcome}");
+                if (confirmed is { Outcome: PinOutcome.HelloGone })
+                    queue.Writer.TryWrite(new HelloNow(false));
+
+                if (safe is not null && Safe(pipe, message, confirmed) is { } answer)
                 {
                     log?.Invoke($"сейф, {message.GetType().Name}: {answer.Pin.Outcome} {answer.Problem}");
                     if (!queue.Writer.TryWrite(answer))
@@ -179,13 +196,17 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
                 var (id, what, result) = message switch
                 {
                     SetPin set => (set.RequestId, "смена PIN", access.SetPin(set.OldPin, set.NewPin)),
-                    NewRecoveryKey create => (create.RequestId, "новый ключ восстановления", access.NewRecoveryKey(create.Pin)),
+                    NewRecoveryKey create => (create.RequestId, "новый ключ восстановления", access.NewRecoveryKey(create.Pin, confirmed)),
                     ConfirmRecoveryKey confirm => (confirm.RequestId, "проверка нового ключа восстановления", access.ConfirmRecoveryKey(confirm.Key)),
                     Allow allow when allow.Action.Ids.Count <= MostItems && allow.Action.Hashes.Count <= MostItems =>
-                        (allow.RequestId, $"PIN на {allow.Action.Kind} {string.Join(", ", allow.Action.Ids)}", access.Allow(allow.Action, allow.Pin)),
+                        (allow.RequestId, $"PIN на {allow.Action.Kind} {string.Join(", ", allow.Action.Ids)}", access.Allow(allow.Action, allow.Pin, confirmed)),
+                    StartHello start => (start.RequestId, "PIN на Windows Hello", faces.Start(start.Pin)),
+                    SetHello set => (set.RequestId, set.Key is null ? "Windows Hello выключить" : "Windows Hello включить", faces.Set(set.Key)),
                     _ => throw new IpcProtocolException(ErrorCode.BadMessage, "Такое сообщение канал PIN не принимает."),
                 };
                 log?.Invoke($"{what}: {result.Outcome}");
+                if (message is SetHello)
+                    queue.Writer.TryWrite(new HelloNow(faces.IsOn));
                 if (!queue.Writer.TryWrite(new PinAnswer(id, result, access.State)))
                     return;
             }
@@ -205,6 +226,57 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
             if (writer is not null)
                 await writer.ConfigureAwait(false);
             await pipe.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Windows Hello для одного подключения: одноразовые данные живут здесь же.</summary>
+    private sealed class HelloSession(AccessGate access, string? sid)
+    {
+        private static readonly TimeSpan StartHolds = TimeSpan.FromMinutes(5);
+        private byte[]? _nonce;
+        private long _asked;
+        private long? _started;
+
+        public bool IsOn => sid is not null && access.HasHello(sid);
+
+        public byte[] NewNonce()
+        {
+            _asked = TimeProvider.System.GetTimestamp();
+            return _nonce = RandomNumberGenerator.GetBytes(HelloProof.NonceSize);
+        }
+
+        /// <returns>null, если подтверждают PIN.</returns>
+        public PinResult? Check(IConfirmed request)
+        {
+            if (HelloProof.Read(request.Pin) is not { } signature)
+                return null;
+            var nonce = _nonce;
+            _nonce = null;
+            if (sid is null || !access.HasHello(sid))
+                return new(PinOutcome.HelloGone);
+            if (nonce is null || TimeProvider.System.GetElapsedTime(_asked) > HelloProof.Holds)
+                return new(PinOutcome.HelloRefused);
+            if (access.CheckHello(sid, HelloProof.Data(nonce, request), signature))
+                return Fine;
+            // Ключ с нашим именем в Windows уже не тот: после сброса Hello или кто-то его заменил. Дальше только PIN.
+            access.SetHello(sid, null);
+            return new(PinOutcome.HelloGone);
+        }
+
+        public PinResult Start(string pin)
+        {
+            var result = access.Check(pin);
+            _started = result.Outcome == PinOutcome.Ok ? TimeProvider.System.GetTimestamp() : null;
+            return result;
+        }
+
+        public PinResult Set(byte[]? key)
+        {
+            var may = _started is { } at && TimeProvider.System.GetElapsedTime(at) < StartHolds;
+            _started = null;
+            if (sid is null || key is not null && !may)
+                return new(PinOutcome.Unavailable);
+            return access.SetHello(sid, key) ? Fine : new(PinOutcome.Unavailable);
         }
     }
 
@@ -296,11 +368,11 @@ public sealed class PinServer(AccessGate access, IClientVerifier verifier, strin
     private static readonly PinResult Fine = new(PinOutcome.Ok);
 
     /// <returns>null, если просьба не о сейфе.</returns>
-    private SafeAnswer? Safe(NamedPipeServerStream pipe, IpcMessage message)
+    private SafeAnswer? Safe(NamedPipeServerStream pipe, IpcMessage message, PinResult? confirmed)
     {
         SafeAnswer WithPin(int id, string pin, Func<SafeOwner, string?> act)
         {
-            var result = access.Check(pin);
+            var result = confirmed ?? access.Check(pin);
             if (result.Outcome != PinOutcome.Ok)
                 return new(id, result, null);
             return new(id, result, ClientUser.Sid(pipe) is { } sid && ClientUser.Session(pipe) is { } session ? act(new(sid, session)) : GuardProblem.Unknown);

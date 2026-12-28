@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO;
+using System.Security.Cryptography;
 using PawsOff.App.Views;
 using PawsOff.Core;
 using PawsOff.Ipc;
@@ -7,7 +8,7 @@ using PawsOff.Ipc;
 namespace PawsOff.App.Backend;
 
 /// <summary>Прямая связь со стражем: PIN, ключ и всё о сейфе идут только сюда, мимо службы.</summary>
-public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafeClient, IDisposable
+public sealed class PinClient(string pipeName, bool requireSystemServer, IHello? hello = null) : ISafeClient, IDisposable
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1), AnswerTimeout = TimeSpan.FromSeconds(15),
         // Права на папку старого сейфа расставляются по одному файлу.
@@ -18,6 +19,13 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
     private readonly ConcurrentDictionary<int, TaskCompletionSource<IpcMessage?>> _asked = new();
     private volatile PipeClient? _client;
     private int _lastId;
+    private readonly IHello _hello = hello ?? new WindowsHello();
+    private volatile bool _helloOn;
+    private CancellationTokenSource? _asking;
+
+    public bool HelloOn => _helloOn;
+    public event Action<bool>? HelloChanged;
+    public event Action? HelloSigned;
 
     public event Action<AccessState>? AccessChanged;
 
@@ -56,6 +64,12 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
                             AccessChanged?.Invoke(answer.Access);
                             Answer(answer.RequestId, answer);
                             break;
+                        case HelloNonce nonce:
+                            Answer(nonce.RequestId, nonce);
+                            break;
+                        case HelloNow now:
+                            SetHello(now.On);
+                            break;
                         case SafeAnswer answer:
                             Answer(answer.RequestId, answer);
                             break;
@@ -82,6 +96,7 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
                 Changed?.Invoke(null);
             _client = null;
             PinMarkLine.Set(null);
+            SetHello(false);
             foreach (var id in _asked.Keys)
                 Answer(id, null);
 
@@ -102,11 +117,120 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
             waiting.TrySetResult(message);
     }
 
-    public async Task<PinResult> AskAsync(Func<int, IpcMessage> message) =>
-        await SendAsync(message, AnswerTimeout) is PinAnswer answer ? answer.Result : new(PinOutcome.Unavailable);
+    private void SetHello(bool on)
+    {
+        if (_helloOn == on)
+            return;
+        _helloOn = on;
+        HelloChanged?.Invoke(on);
+    }
 
-    private async Task<SafeResult> AskSafeAsync(Func<int, IpcMessage> message, TimeSpan? limit = null) =>
-        await SendAsync(message, limit ?? AnswerTimeout) is SafeAnswer answer ? new(answer.Pin, answer.Problem) : SafeResult.Unavailable;
+    public async Task<PinResult> AskAsync(Func<int, IpcMessage> message)
+    {
+        var (refused, answer) = await ConfirmAsync(message, AnswerTimeout);
+        return refused ?? (answer is PinAnswer pin ? pin.Result : new(PinOutcome.Unavailable));
+    }
+
+    private async Task<SafeResult> AskSafeAsync(Func<int, IpcMessage> message, TimeSpan? limit = null)
+    {
+        var (refused, answer) = await ConfirmAsync(message, limit ?? AnswerTimeout);
+        return refused is not null ? new(refused) : answer is SafeAnswer safe ? new(safe.Pin, safe.Problem) : SafeResult.Unavailable;
+    }
+
+    /// <summary>Отправить просьбу, а если её подтверждают через Hello, сначала подписать.</summary>
+    /// <returns>Refused: до стража просьба не дошла.</returns>
+    private async Task<(PinResult? Refused, IpcMessage? Answer)> ConfirmAsync(Func<int, IpcMessage> message, TimeSpan limit)
+    {
+        var id = Interlocked.Increment(ref _lastId);
+        if (message(id) is not IConfirmed { Pin: HelloProof.Ask } request)
+            return (null, await SendAsync(id, message(id), limit));
+        var ask = Interlocked.Increment(ref _lastId);
+        if (await SendAsync(ask, new AskHello(ask), AnswerTimeout) is not HelloNonce nonce)
+            return (new(PinOutcome.Unavailable), null);
+        var signed = await WithPersonAsync(stop => _hello.SignAsync(HelloProof.Data(nonce.Nonce, request), stop));
+        if (signed is { Status: HelloStatus.Ok, Bytes: { } signature })
+            return (null, await SendAsync(id, request.With(HelloProof.Write(signature)), limit));
+        if (signed.Status != HelloStatus.Gone)
+            return (new(PinOutcome.HelloRefused), null);
+        await TurnHelloOffAsync();
+        return (new(PinOutcome.HelloGone), null);
+    }
+
+    // Отвечает человек, а он может закрыть окно или отойти.
+    private async Task<HelloResult> WithPersonAsync(Func<CancellationToken, Task<HelloResult>> ask)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        stop.CancelAfter(HelloProof.Holds - AnswerTimeout);
+        if (Interlocked.CompareExchange(ref _asking, stop, null) is not null)
+            return new(HelloStatus.Refused);
+        try
+        {
+            var result = await ask(stop.Token);
+            // Окно закрыли в последний миг: человек передумал.
+            if (stop.IsCancellationRequested)
+                return new(HelloStatus.Refused);
+            if (result.Status == HelloStatus.Ok)
+                HelloSigned?.Invoke();
+            return result;
+        }
+        finally
+        {
+            _asking = null;
+        }
+    }
+
+    public void DropHello()
+    {
+        try
+        {
+            _asking?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Как раз ответили.
+        }
+    }
+
+    public Task<bool> CanHelloAsync() => _hello.CanAsync();
+
+    public async Task<PinResult> TurnHelloOnAsync(string pin)
+    {
+        var started = await AskAsync(id => new StartHello(id, pin));
+        if (started.Outcome != PinOutcome.Ok)
+            return started;
+        // Проверяем ключ сразу: иначе о том, что он не подписывает, узнали бы, когда понадобится.
+        var key = await WithPersonAsync(async stop =>
+        {
+            if (await _hello.CreateAsync(stop) is not { Status: HelloStatus.Ok, Bytes: { } made } created)
+                return new(HelloStatus.Refused);
+            var data = RandomNumberGenerator.GetBytes(HelloProof.NonceSize);
+            var signed = await _hello.SignAsync(data, stop);
+            return signed is { Status: HelloStatus.Ok, Bytes: { } signature } && Fits(made, data, signature) ? created : new(HelloStatus.Refused);
+        });
+        return key is { Status: HelloStatus.Ok, Bytes: { } open } ? await AskAsync(id => new SetHello(id, open)) : new(PinOutcome.HelloRefused);
+    }
+
+    private static bool Fits(byte[] key, byte[] data, byte[] signature)
+    {
+        try
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportSubjectPublicKeyInfo(key, out _);
+            return rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<PinResult> TurnHelloOffAsync()
+    {
+        var result = await AskAsync(id => new SetHello(id, null));
+        if (result.Outcome == PinOutcome.Ok)
+            await _hello.ForgetAsync();
+        return result;
+    }
 
     public Task<SafeResult> CreateAsync(string pin, string key, string place, string view, bool old) =>
         AskSafeAsync(id => new CreateSafe(id, pin, key, place, view, old), LongTimeout);
@@ -121,16 +245,15 @@ public sealed class PinClient(string pipeName, bool requireSystemServer) : ISafe
     public Task<SafeResult> RemoveEmptyAsync() => AskSafeAsync(id => new RemoveEmptySafe(id), LongTimeout);
 
     /// <returns>null, если ответа нет.</returns>
-    private async Task<IpcMessage?> SendAsync(Func<int, IpcMessage> message, TimeSpan limit)
+    private async Task<IpcMessage?> SendAsync(int id, IpcMessage message, TimeSpan limit)
     {
         if (_client is not { } client)
             return null;
-        var id = Interlocked.Increment(ref _lastId);
         var waiting = new TaskCompletionSource<IpcMessage?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _asked[id] = waiting;
         try
         {
-            await client.SendAsync(message(id), _stop.Token);
+            await client.SendAsync(message, _stop.Token);
             return await waiting.Task.WaitAsync(limit, _stop.Token);
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or OperationCanceledException or ObjectDisposedException)

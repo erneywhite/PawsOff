@@ -55,6 +55,9 @@ public static class Explorer
 
     private static string Clean(string path) => path.Replace("\"", "");
 
+    /// <summary>Через Проводник: если у нас полные права, браузер и параметры Windows их не унаследуют.</summary>
+    public static bool OpenAddress(string address) => Run($"\"{Clean(address)}\"");
+
     private static bool Run(string arguments)
     {
         try

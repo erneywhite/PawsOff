@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace PawsOff.Core;
 
-public enum PinOutcome { Ok, Wrong, Locked, NotSet, BadFormat, Unavailable, Expired }
+public enum PinOutcome { Ok, Wrong, Locked, NotSet, BadFormat, Unavailable, Expired, HelloRefused, HelloGone }
 
 /// <summary>Есть ли согласие человека. Stale: было, но время вышло или его уже потратили.</summary>
 public enum Consent { Given, Stale, None }
@@ -59,6 +59,8 @@ public sealed class AccessGate : IAccess, IDisposable
         public DateTimeOffset? LockedUntil { get; init; }
         public byte[]? RecoveryHash { get; init; }
         public int? Mark { get; init; }
+        /// <summary>Открытые ключи Windows Hello по SID: у каждого человека на этом компьютере Hello свой.</summary>
+        public IReadOnlyDictionary<string, byte[]>? Hello { get; init; }
     }
 
     private readonly string _path;
@@ -240,12 +242,75 @@ public sealed class AccessGate : IAccess, IDisposable
         }
     }
 
-    /// <summary>Верный PIN разрешает только это действие.</summary>
-    public PinResult Allow(PinAction action, string pin)
+    public bool HasHello(string sid)
+    {
+        lock (_gate)
+            return !_broken && _stored.Hello?.ContainsKey(sid) == true;
+    }
+
+    /// <param name="key">SubjectPublicKeyInfo. null: больше не принимать Hello. PIN остаётся в обоих случаях.</param>
+    public bool SetHello(string sid, byte[]? key)
     {
         lock (_gate)
         {
-            var result = Check(pin);
+            if (_broken || _stored.PinHash is null || key is not null && !IsStrong(key))
+                return false;
+            var had = _stored.Hello?.ContainsKey(sid) == true;
+            if (key is null && !had)
+                return true;
+            var keys = new Dictionary<string, byte[]>(_stored.Hello ?? new Dictionary<string, byte[]>());
+            if (key is null)
+                keys.Remove(sid);
+            else
+                keys[sid] = key;
+            if (!Save(_stored with { Hello = keys }))
+                return false;
+            Happened?.Invoke(key is null ? SelfEventKind.HelloOff : SelfEventKind.HelloOn);
+            return true;
+        }
+    }
+
+    /// <summary>Подпись подбирать бессмысленно, поэтому попыток не считаем и паузу после неверных PIN не трогаем.</summary>
+    public bool CheckHello(string sid, byte[] data, byte[] signature)
+    {
+        lock (_gate)
+        {
+            if (_broken || _stored.Hello?.GetValueOrDefault(sid) is not { } key)
+                return false;
+            try
+            {
+                using var rsa = RSA.Create();
+                rsa.ImportSubjectPublicKeyInfo(key, out _);
+                return rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
+        }
+    }
+
+    private static bool IsStrong(byte[] key)
+    {
+        try
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportSubjectPublicKeyInfo(key, out var read);
+            return read == key.Length && rsa.KeySize >= 2048;
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Верный PIN разрешает только это действие.</summary>
+    /// <param name="hello">Чем кончилась проверка Windows Hello; null, если подтверждали PIN.</param>
+    public PinResult Allow(PinAction action, string pin, PinResult? hello = null)
+    {
+        lock (_gate)
+        {
+            var result = hello ?? Check(pin);
             if (result.Outcome == PinOutcome.Ok)
                 _permits.Add((action, _time.GetTimestamp()));
             return result;
@@ -285,11 +350,11 @@ public sealed class AccessGate : IAccess, IDisposable
     private static TimeSpan PauseAfter(int locks) => Pauses[Math.Clamp(locks, 1, Pauses.Count) - 1];
 
     /// <summary>Новый ключ. Старый действует, пока этот не введут обратно.</summary>
-    public PinResult NewRecoveryKey(string pin)
+    public PinResult NewRecoveryKey(string pin, PinResult? hello = null)
     {
         lock (_gate)
         {
-            var result = Check(pin);
+            var result = hello ?? Check(pin);
             if (result.Outcome != PinOutcome.Ok)
                 return result;
             _pendingPin = null;

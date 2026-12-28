@@ -285,7 +285,7 @@
   <data name="Self_ByParent" xml:space="preserve"><value>Запущен из {0}</value></data>
   <data name="Self_ByUser" xml:space="preserve"><value>Пользователь: {0}</value></data>
   <data name="Self_ByUnknown" xml:space="preserve"><value>Кто это сделал, узнать не смог</value></data>
-  <data name="Self_Paused" xml:space="preserve"><value>Охрану выключили по PIN</value></data>
+  <data name="Self_Paused" xml:space="preserve"><value>Охрану выключили, подтвердив PIN или Windows Hello</value></data>
   <data name="SelfAnswer_Paused" xml:space="preserve"><value>Пускал к файлам всех</value></data>
   <data name="Self_Resumed" xml:space="preserve"><value>Охрана снова включена</value></data>
   <data name="SelfAnswer_Resumed" xml:space="preserve"><value>Чужих к файлам не пускаю</value></data>
@@ -632,8 +632,8 @@
   <data name="Plugin_MineMany" xml:space="preserve"><value>Это мои плагины</value></data>
   <data name="Pin_TrustTitle" xml:space="preserve"><value>Пускать этот плагин в {0}?</value></data>
   <data name="Pin_TrustTitleMany" xml:space="preserve"><value>Пускать эти плагины в {0}?</value></data>
-  <data name="Pin_TrustNote" xml:space="preserve"><value>Плагин видит всё, что видит сама программа, вход в аккаунт тоже. Если он изменится, спрошу снова. После PIN закрой {0} и открой ещё раз.</value></data>
-  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Плагины видят всё, что видит сама программа, вход в аккаунт тоже. Если они изменятся, спрошу снова. После PIN закрой {0} и открой ещё раз.</value></data>
+  <data name="Pin_TrustNote" xml:space="preserve"><value>Плагин видит всё, что видит сама программа, вход в аккаунт тоже. Если он изменится, спрошу снова. После этого закрой {0} и открой ещё раз.</value></data>
+  <data name="Pin_TrustNoteMany" xml:space="preserve"><value>Плагины видят всё, что видит сама программа, вход в аккаунт тоже. Если они изменятся, спрошу снова. После этого закрой {0} и открой ещё раз.</value></data>
   <data name="Pin_TrustButton" xml:space="preserve"><value>Пускать</value></data>
   <data name="Page_Plugin" xml:space="preserve"><value>Появился новый плагин без подписи: {0}. Пока ты не скажешь, что он твой, {1} не пускаю к файлам.</value></data>
   <data name="Page_Plugins" xml:space="preserve"><value>Появились новые плагины без подписи: {0}. Пока ты не скажешь, что они твои, {1} не пускаю к файлам.</value></data>
@@ -651,7 +651,7 @@
   <data name="Alert_GoneGuard" xml:space="preserve"><value>Программа уже завершилась</value></data>
   <data name="Reason_TookPipe" xml:space="preserve"><value>Занял канал связи Pawsoff</value></data>
   <data name="Alert_TargetTookPipe" xml:space="preserve"><value>мешает охране</value></data>
-  <data name="Pin_Expired" xml:space="preserve"><value>Прошло слишком много времени. Введи PIN ещё раз.</value></data>
+  <data name="Pin_Expired" xml:space="preserve"><value>Прошло слишком много времени. Попробуй ещё раз.</value></data>
   <data name="Reason_RiskyStart" xml:space="preserve"><value>Запущена с настройкой, которая открывает её данные другим</value></data>
   <data name="Toast_Stale" xml:space="preserve"><value>Перезапусти {0}</value></data>
   <data name="Toast_StaleMany" xml:space="preserve"><value>Перезапусти программы: {0}</value></data>
@@ -1164,4 +1164,22 @@
   <data name="Remove_SafeCut" xml:space="preserve"><value>Сейф закрылся раньше, чем дописался файл {0}. Проверь его</value></data>
   <data name="Remove_DriverKept" xml:space="preserve"><value>Остался: он занят другой программой или не удалился сам</value></data>
   <data name="Remove_Unplaced" xml:space="preserve"><value>Не знаю, откуда эта папка: {0}. Данные целы, я их не стираю</value></data>
+  <data name="Hello_EnterPin" xml:space="preserve"><value>Ввести PIN</value></data>
+  <data name="Hello_Use" xml:space="preserve"><value>Через Windows Hello</value></data>
+  <data name="Hello_Confirm" xml:space="preserve"><value>Подтверди в окне Windows Hello</value></data>
+  <data name="Hello_Refused" xml:space="preserve"><value>Windows Hello не подтвердил. Попробуй ещё раз или введи PIN.</value></data>
+  <data name="Hello_NotMade" xml:space="preserve"><value>Windows Hello не подтвердил. Попробуй ещё раз.</value></data>
+  <data name="Hello_Gone" xml:space="preserve"><value>Windows Hello сбросили, поэтому я его выключил. Включить снова можно в настройках.</value></data>
+  <data name="Pin_HelloTitle" xml:space="preserve"><value>Включить Windows Hello</value></data>
+  <data name="Pin_HelloNote" xml:space="preserve"><value>Windows спросит лицо, палец или свой PIN два раза: я создам ключ и сразу его проверю. Мой PIN останется запасным.</value></data>
+  <data name="Pin_HelloButton" xml:space="preserve"><value>Включить</value></data>
+  <data name="Settings_HelloOff" xml:space="preserve"><value>Подтверждать лицом, пальцем или PIN от Windows. Мой PIN останется запасным</value></data>
+  <data name="Settings_HelloOn" xml:space="preserve"><value>Подтверждаешь лицом, пальцем или PIN от Windows. Мой PIN запасной</value></data>
+  <data name="Settings_HelloMissing" xml:space="preserve"><value>Сначала настрой его в параметрах Windows, раздел «Варианты входа»</value></data>
+  <data name="Settings_HelloOpen" xml:space="preserve"><value>Открыть параметры</value></data>
+  <data name="Settings_HelloOpenFailed" xml:space="preserve"><value>Параметры Windows не открылись.</value></data>
+  <data name="Self_HelloOn" xml:space="preserve"><value>Windows Hello включён</value></data>
+  <data name="SelfAnswer_HelloOn" xml:space="preserve"><value>PIN остался запасным</value></data>
+  <data name="Self_HelloOff" xml:space="preserve"><value>Windows Hello выключен</value></data>
+  <data name="SelfAnswer_HelloOff" xml:space="preserve"><value>Подтверждать снова нужно PIN</value></data>
 </root>

@@ -176,6 +176,7 @@ public sealed class SafeKeeperTests : IDisposable
 
             Assert.Equal(SafeStatus.None, (await Read<SafeNow>()).Safe.Status);
             await Read<MarkNow>();
+            await Read<HelloNow>();
             Assert.Equal(PinOutcome.Wrong, (await Ask(new OpenSafe(1, "1704", 15))).Pin.Outcome);
             Assert.Equal(PinOutcome.Wrong, (await Ask(new CreateSafe(2, "1704", phrase, "D", "V", false))).Pin.Outcome);
             Assert.Equal(PinOutcome.Ok, access.Check("4071").Outcome);

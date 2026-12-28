@@ -140,6 +140,7 @@ public sealed class PipeTests : IDisposable
         await using var service = await Connect();
         await using var guard = await PipeClient.ConnectAsync(pinName, false, TimeSpan.FromSeconds(10), _stop.Token);
         Assert.Equal(_access.Mark, Assert.IsType<MarkNow>(await guard.ReadAsync(_stop.Token)).Mark);
+        Assert.False(Assert.IsType<HelloNow>(await guard.ReadAsync(_stop.Token)).On);
         async Task<PinAnswer> Ask(IpcMessage message)
         {
             await guard.SendAsync(message, _stop.Token);
