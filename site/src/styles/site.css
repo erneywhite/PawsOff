@@ -79,7 +79,8 @@ a.btn, button.btn { cursor: pointer; }
 .links a, .lang, .gh, .menu summary { padding: 10px 0; color: var(--text2); white-space: nowrap; }
 .links a:hover, .lang:hover, .gh:hover, .menu summary:hover { color: var(--text); }
 .gh span { margin-left: 6px; color: var(--mark); font-variant-numeric: tabular-nums; }
-.menu { display: none; }
+.menu, .menu-gh { display: none; }
+.dl { display: block; }
 
 /* Первый экран */
 .hero { position: relative; display: flex; align-items: center; min-height: min(calc(100svh - var(--top)), 940px); overflow: hidden; padding: 24px var(--side) 72px; }
@@ -236,6 +237,9 @@ html:not(.js) .safe-ctl { display: none; }
   .toast { max-width: 480px; }
 }
 @media (max-width: 760px) {
+  /* В шапке телефона GitHub со звёздами вытесняет «Меню», поэтому ссылка уходит внутрь меню. */
+  .gh { display: none; }
+  .menu-gh { display: block; }
   body { font-size: 16px; line-height: 26px; }
   .hero { align-items: flex-start; min-height: min(calc(100svh - var(--top)), 800px); padding: 16px var(--side) 300px; }
   .hero-copy { width: 100%; }

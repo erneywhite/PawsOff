@@ -63,7 +63,10 @@ const jsonLd = JSON.stringify({
     <a class="lang" href={t.lang.href} hreflang={t.lang.code} lang={t.lang.code} aria-label={t.lang.label}>{t.lang.short}</a>
     <details class="menu" data-menu>
       <summary>{t.menu}</summary>
-      <nav aria-label={t.menu}>{t.nav.map(([href, label]) => <a href={href}>{label}</a>)}</nav>
+      <nav aria-label={t.menu}>
+        {t.nav.map(([href, label]) => <a href={href}>{label}</a>)}
+        {RELEASED && <a class="menu-gh" href={GITHUB}>GitHub</a>}
+      </nav>
     </details>
   </header>
 
@@ -79,7 +82,7 @@ const jsonLd = JSON.stringify({
         <p class="small">
           {t.get.req}
           {RELEASED && (
-            <span data-stat="downloads" hidden={(stats.downloads ?? 0) < DOWNLOADS_MIN}>
+            <span class="dl" data-stat="downloads" hidden={(stats.downloads ?? 0) < DOWNLOADS_MIN}>
               {t.get.downloads}: <b>{nf.format(stats.downloads ?? 0)}</b>
             </span>
           )}
