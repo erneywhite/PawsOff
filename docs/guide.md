@@ -4,6 +4,7 @@
 
 - [How it works](#how-it-works)
 - [Update and uninstall](#update-and-uninstall)
+- [PIN and Windows Hello](#pin-and-windows-hello)
 - [The safe](#the-safe)
 - [Decoys](#decoys)
 - [Where your data is, and backups](#where-your-data-is-and-backups)
@@ -26,9 +27,19 @@ Uninstall Pawsoff from "Installed apps" in Windows. It asks for the PIN and puts
 
 You can check the program in its settings, under "Check the program". If something is broken, it downloads the installer and repairs it. If the window itself does not open, run the installer of the same version again. It compares the files, the services and WinFsp with its own copy, shows what is wrong and offers to repair or remove the program. Your settings, PIN and safe stay. If the service that checks the PIN does not start at all, the installer asks for the recovery key instead.
 
+## PIN and Windows Hello
+
+You set a PIN of 4 to 8 digits in the setup wizard. Pawsoff asks for it when you turn protection off, take a program off guard, open the safe, remove the decoys or make a new recovery key.
+
+If Windows Hello is set up in Windows, you can confirm with it instead: your face, finger or Windows PIN. Turn it on with the switch in the setup wizard or in the settings. Windows asks you to confirm twice at that point. Each Windows account has its own switch.
+
+The PIN stays as a backup, and the confirmation window always has an "Enter the PIN" button. Turning Hello on, changing the PIN, creating the safe, updating and uninstalling take only the PIN. If Hello is reset or removed in Windows, Pawsoff turns it off on its side and asks for the PIN again.
+
+The program never gets your face, fingerprint or Windows PIN. Windows only signs its request with a key kept on this computer, and the guard checks the signature.
+
 ## The safe
 
-The safe is one encrypted folder for your own files. It opens with the PIN for as long as you choose and shows up in Explorer, and the file menu has a "Move to the safe" item. The format is compatible with [Cryptomator](https://cryptomator.org), so it can open the files too if you have the recovery key, also after you reinstall Windows.
+The safe is one encrypted folder for your own files. It opens with the PIN or Windows Hello for as long as you choose and shows up in Explorer, and the file menu has a "Move to the safe" item. The format is compatible with [Cryptomator](https://cryptomator.org), so it can open the files too if you have the recovery key, also after you reinstall Windows.
 
 ## Decoys
 
@@ -51,12 +62,12 @@ When you put a program under guard, its data moves from your profile to `C:\Prog
 - If the guard is restarted while a guarded program is open, that program has to be restarted too. Some programs close by themselves, others may not save new sign-ins and settings until then.
 - A network sandbox that Chromium-based browsers can turn on does not work with WinFsp disk volumes yet, and site sign-ins may be lost. Pawsoff warns you when it sees this.
 - If the certificate of a program's publisher is revoked, Pawsoff learns about it only once Windows itself already knows.
-- It works best under an administrator account with User Account Control (UAC) on. Under an account without administrator rights, the PIN is typed into a window with ordinary rights, and another program can spy on it. With UAC off, every program of an administrator already has full rights, so protection is weaker.
+- It works best under an administrator account with User Account Control (UAC) on. Under an account without administrator rights, the PIN is typed into a window with ordinary rights, and another program can spy on it. If you confirm with your face or finger through Windows Hello, there is nothing to type. With UAC off, every program of an administrator already has full rights, so protection is weaker.
 - The PIN and the journal are shared by everyone who signs in to this computer.
 
 ## Project status
 
-Install, update, uninstall and the safe have been tested in a Windows 10 22H2 virtual machine, program protection mostly on Windows 11. Signing in to a real account under guard has been checked for Telegram, Discord Phoenix and Steam, but not for browsers, the regular Discord client or OBS. Updates of guarded programs are mostly untested.
+Install, update, uninstall and the safe have been tested in a Windows 10 22H2 virtual machine, program protection mostly on Windows 11. Signing in to a real account under guard has been checked for Telegram, Discord Phoenix and Steam, but not for browsers, the regular Discord client or OBS. Updates of guarded programs are mostly untested. Windows Hello has been tested with a Windows PIN, but not yet with a face or a fingerprint.
 
 ## Emergency exit
 
