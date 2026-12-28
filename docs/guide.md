@@ -29,7 +29,7 @@ You can check the program in its settings, under "Check the program". If somethi
 
 ## PIN and Windows Hello
 
-You set a PIN of 4 to 8 digits in the setup wizard. Pawsoff asks for it when you turn protection off, take a program off guard, open the safe, remove the decoys or make a new recovery key.
+You set a PIN of 4 to 8 digits in the setup wizard. Pawsoff asks for it when you turn protection off, take a program off guard, open the safe, remove the decoys, restore a quarantined file or make a new recovery key.
 
 If Windows Hello is set up in Windows, you can confirm with it instead: your face, finger or Windows PIN. Turn it on with the switch in the setup wizard or in the settings. Windows asks you to confirm twice at that point. Each Windows account has its own switch.
 
@@ -45,6 +45,14 @@ The safe is one encrypted folder for your own files. It opens with the PIN or Wi
 
 Decoys are fake folders of programs you don't have. Ordinary programs have nothing to read there. An unsigned program or a script that reads a file in one is frozen, and signed installed programs are simply refused. When you install the real program, its decoy goes away. A script or an unsigned tool that walks through all of `AppData`, such as a home-made backup, gets frozen too, so exclude the decoy folders there: Settings lists them. Decoys can be turned off with the PIN.
 
+## Quarantine
+
+The "Terminate and quarantine" button closes a frozen program and moves its file to a folder ordinary programs can't get into. The Journal lists these files on its Quarantine tab.
+
+If it was a mistake, you can restore the file with the PIN or Windows Hello. It goes back to where it was, or to a folder you pick. Pawsoff won't overwrite another file with the same name and won't run the restored one. The file is marked as downloaded from the internet, so Windows may ask before running it.
+
+The "Stop freezing this file" switch applies only to this exact content: Pawsoff will freeze an updated version again. Such a program still can't reach guarded files. You can undo this on the same tab, without the PIN.
+
 ## Where your data is, and backups
 
 When you put a program under guard, its data moves from your profile to `C:\ProgramData\PawsOff\vaults`, or, on other drives, to a `PawsOffVaults` folder in the root of the same drive. An ordinary backup of your user folder won't include it, even though it finishes with no visible error. Before moving to a new computer, or resetting or reinstalling Windows, take the programs off guard or uninstall Pawsoff, and the folders will go back. The folder with the safe's encrypted files can be copied as it is.
@@ -58,7 +66,6 @@ When you put a program under guard, its data moves from your profile to `C:\Prog
 - It does not encrypt program folders, only closes them to others. Files in the safe are encrypted.
 - The safe's key is also stored on this computer, protected by the Windows system account. The safe protects your files from ordinary programs and from someone who only got the safe's folder (from a cloud, a USB stick, a backup). It does not protect them from a person or malware with administrator rights, or from a thief who takes a computer without BitLocker. Turn BitLocker on.
 - It trusts the guarded program. Checks on what runs inside that program can't catch everything.
-- A quarantined file can't be restored yet.
 - If the guard is restarted while a guarded program is open, that program has to be restarted too. Some programs close by themselves, others may not save new sign-ins and settings until then.
 - A network sandbox that Chromium-based browsers can turn on does not work with WinFsp disk volumes yet, and site sign-ins may be lost. Pawsoff warns you when it sees this.
 - If the certificate of a program's publisher is revoked, Pawsoff learns about it only once Windows itself already knows.
