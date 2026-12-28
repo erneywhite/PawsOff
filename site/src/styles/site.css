@@ -166,14 +166,14 @@ html:not(.js) .safe-ctl { display: none; }
 .safe-state { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .safe-state span { color: var(--text2); font-variant-numeric: tabular-nums; }
 .safe legend { padding: 12px 0 8px; font-size: 15px; color: var(--text2); }
-.seg { display: grid; grid-template-columns: auto auto 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--sheet); }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .seg label { position: relative; cursor: pointer; }
 .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.seg span { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; color: var(--text2); white-space: nowrap; }
-.seg label:hover span { color: var(--text); }
-.seg input:checked + span { background: var(--primary); color: var(--ink); font-weight: 500; }
+.seg span { display: grid; place-items: center; min-height: 48px; height: 100%; padding: 4px 8px; border-radius: 12px; background: var(--pane); text-align: center; line-height: 20px; transition: background-color 0.14s; }
+.seg label:hover span { background: var(--pane-hover); }
+.seg input:checked + span { background: var(--primary); color: var(--ink); }
 .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
-.safe-ctl .btn { margin-top: 16px; }
+.safe-ctl .btn { margin-top: 24px; }
 
 /* Журнал */
 .journal-shot { margin-top: 36px; overflow-x: auto; border-radius: 12px; }
@@ -190,9 +190,10 @@ html:not(.js) .safe-ctl { display: none; }
 .fold:last-child { border-bottom: 1px solid var(--edge); }
 .fold summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 0; font-weight: 500; cursor: pointer; list-style: none; }
 .fold summary::-webkit-details-marker, .menu summary::-webkit-details-marker { display: none; }
-.fold summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: -4px 6px 0 0; border: solid var(--text2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.fold[open] summary::after { transform: translateY(4px) rotate(225deg); }
+.fold summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: -4px 6px 0 0; border: solid var(--text2); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.28s var(--out); }
+.fold[open]:not([data-closing]) summary::after { transform: translateY(4px) rotate(225deg); }
 .fold summary:hover::after { border-color: var(--text); }
+.fold-body { overflow: hidden; }
 .fold p, .fold ul { padding-bottom: 24px; color: var(--text2); max-width: 42em; }
 .fold li + li { margin-top: 12px; }
 .install { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 72px clamp(40px, 6vw, 96px); align-items: start; padding-bottom: var(--gap); }
@@ -250,13 +251,16 @@ html:not(.js) .safe-ctl { display: none; }
   .done { margin-top: 12px; }
   .note { margin-top: 12px; font-size: 14px; line-height: 20px; }
   .journal-shot img { width: 720px; max-width: none; }
-  .seg span { padding: 0 12px; }
+  .seg span { padding: 4px; font-size: 15px; }
   .safe-try > svg { width: 220px; }
   .cmd { flex-wrap: wrap; padding: 12px; }
   .cmd code { flex: 1 0 100%; font-size: 14px; white-space: nowrap; }
   .end-in { padding-bottom: 260px; }
   .end-in > * { max-width: none; }
   .end-paw { width: 280px; right: -16px; bottom: -84px; }
+}
+@media (max-width: 350px) {
+  .seg span { font-size: 13px; }
 }
 /* Низкое окно (телефон боком): сцена не помещается, показываем её целиком без прилипания */
 @media (max-height: 540px), (max-width: 760px) and (max-height: 620px), (max-width: 340px) and (max-height: 700px) {

@@ -9,12 +9,15 @@ import 'lenis/dist/lenis.css';
 gsap.registerPlugin(ScrollTrigger);
 const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel);
 
+let lenis: Lenis | null = null;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
 // Анимации включаются и выключаются вместе с настройкой Windows, без перезагрузки страницы.
 gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
   // Отступ под шапку Lenis берёт из scroll-padding-top.
-  const lenis = new Lenis({ anchors: true });
-  const tick = (time: number) => lenis.raf(time * 1000);
-  lenis.on('scroll', ScrollTrigger.update);
+  const smooth = (lenis = new Lenis({ anchors: true }));
+  const tick = (time: number) => smooth.raf(time * 1000);
+  smooth.on('scroll', ScrollTrigger.update);
   gsap.ticker.add(tick);
   gsap.ticker.lagSmoothing(0);
 
@@ -42,20 +45,62 @@ gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
   toast.classList.add('hid');
   const seen = ScrollTrigger.create({ trigger: toast, start: 'top 80%', once: true, onEnter: () => toast.classList.remove('hid') });
 
-  // Картинки и раскрытые ответы меняют высоту страницы.
-  const size = new ResizeObserver(() => ScrollTrigger.refresh());
+  // Картинки и раскрытые ответы меняют высоту страницы. Пересчёт один, когда высота устоялась.
+  let settle = 0;
+  const size = new ResizeObserver(() => {
+    clearTimeout(settle);
+    settle = window.setTimeout(() => ScrollTrigger.refresh(), 150);
+  });
   size.observe($('main')!);
 
   return () => {
     size.disconnect();
+    clearTimeout(settle);
     st.kill();
     seen.kill();
     gsap.ticker.remove(tick);
-    lenis.destroy();
+    smooth.destroy();
+    lenis = null;
     scene.classList.remove('live');
     toast.classList.remove('hid');
     show(4, true);
   };
+});
+
+// ── Логотип прокручивает наверх, страница не перезагружается ──
+$('[data-home]')!.addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // открыть в новой вкладке
+  e.preventDefault();
+  history.replaceState(null, '', location.pathname);
+  if (lenis) lenis.scrollTo(0, { duration: 0.9, easing: (x) => 1 - (1 - x) ** 4 });
+  else window.scrollTo(0, 0);
+});
+
+// ── Вопросы и ограничения раскрываются плавно ──
+document.querySelectorAll<HTMLDetailsElement>('.fold').forEach((fold) => {
+  const body = $('.fold-body', fold)!;
+  let anim: Animation | null = null;
+  $('summary', fold)!.addEventListener('click', (e) => {
+    if (calm.matches) return;
+    e.preventDefault();
+    const opening = !fold.open || fold.hasAttribute('data-closing');
+    // Повторный клик на полпути разворачивает движение с той же высоты.
+    const from = fold.open ? body.offsetHeight : 0;
+    anim?.cancel();
+    fold.open = true;
+    fold.toggleAttribute('data-closing', !opening);
+    const to = opening ? body.offsetHeight : 0;
+    anim = body.animate(
+      { height: [`${from}px`, `${to}px`], opacity: [from ? 1 : 0, to ? 1 : 0] },
+      { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' },
+    );
+    anim.onfinish = () => {
+      if (!opening) fold.open = false;
+      fold.removeAttribute('data-closing');
+      anim?.cancel();
+      anim = null;
+    };
+  });
 });
 
 // ── Меню на телефоне ──

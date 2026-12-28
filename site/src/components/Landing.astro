@@ -50,7 +50,7 @@ const jsonLd = JSON.stringify({
   <a class="skip" href="#main">{t.skip}</a>
 
   <header class="top" id="top">
-    <a class="brand" href={lang === 'ru' ? '/ru/' : '/'}><span class="logo"><Paw /></span>Pawsoff</a>
+    <a class="brand" data-home href={lang === 'ru' ? '/ru/' : '/'}><span class="logo"><Paw /></span>Pawsoff</a>
     <nav class="links" aria-label="Pawsoff">
       {t.nav.map(([href, label]) => <a href={href}>{label}</a>)}
     </nav>
@@ -178,7 +178,7 @@ const jsonLd = JSON.stringify({
         {t.limits.main.map(([a, b]) => <div class="limit"><h3>{a}</h3><p>{b}</p></div>)}
         <details class="fold">
           <summary>{t.limits.moreTitle}</summary>
-          <ul>{t.limits.more.map((x) => <li>{x}</li>)}</ul>
+          <div class="fold-body"><ul>{t.limits.more.map((x) => <li>{x}</li>)}</ul></div>
         </details>
       </div>
     </section>
@@ -203,7 +203,7 @@ const jsonLd = JSON.stringify({
       </div>
       <div class="faq">
         <h2>{t.faq.title}</h2>
-        {t.faq.items.map(([q, a]) => <details class="fold"><summary>{q}</summary><p>{a}</p></details>)}
+        {t.faq.items.map(([q, a]) => <details class="fold"><summary>{q}</summary><div class="fold-body"><p>{a}</p></div></details>)}
       </div>
     </section>
 
