@@ -15,7 +15,8 @@ namespace PawsOff.Protection;
 /// <param name="userSid">Чья это папка; null, если общая: Steam один на всех пользователей компьютера.</param>
 /// <param name="allow">Номер процесса, путь внутри тома и какой доступ просят (0, если только узнать о файле). Любой сбой внутри означает отказ.</param>
 /// <param name="badge">Наш desktop.ini со значком папки; null, если значок показывать не надо.</param>
-internal sealed class GuardedVolume(string root, string? userSid, Func<int, string, uint, bool> allow, Func<string?>? badge = null) : FileSystemBase
+internal sealed class GuardedVolume(string root, string? userSid, Func<int, string, uint, bool> allow, Func<string?>? badge = null,
+    Func<string, bool>? secret = null) : FileSystemBase
 {
     /// <summary>В правах, которые спрашивают у allow: создают новый файл или папку. Настоящие права этот бит не занимают.</summary>
     public const uint Creating = 0x10000000;
@@ -194,8 +195,19 @@ internal sealed class GuardedVolume(string root, string? userSid, Func<int, stri
         // Перезапись существующего файла меняет и атрибуты.
         if ((access & (WriteData | AppendData)) != 0)
             access |= Native.WriteAttributes;
-        return Finish(_root.Open(name, access), null, out desc, out info);
+        var handle = _root.Open(name, access);
+        // У файла бывает второе имя, короткое: «STATE~1.VSC». Смотрим, что открылось на самом деле.
+        if (!handle.IsInvalid && IsHidden(name, _root.Inside(handle), access))
+        {
+            handle.Dispose();
+            return STATUS_ACCESS_DENIED;
+        }
+
+        return Finish(handle, null, out desc, out info);
     }
+
+    /// <summary>Под открытым именем нашёлся закрытый файл, и этому процессу его нельзя.</summary>
+    private bool IsHidden(string name, string? real, uint access) => secret is not null && !secret(name) && (real is null || secret(real) && !Allowed(real, access));
 
     private int Finish(SafeFileHandle handle, bool? directory, out object desc, out FspFileInfo info)
     {
@@ -226,6 +238,8 @@ internal sealed class GuardedVolume(string root, string? userSid, Func<int, stri
 
     private bool Allowed(string name, uint access = 0)
     {
+        if (secret is not null && !secret(name))
+            return true;
         try
         {
             return allow(GetOperationProcessId(), name, access);
@@ -341,6 +355,16 @@ internal sealed class GuardedVolume(string root, string? userSid, Func<int, stri
     {
         if (Badge(from) is not null || Badge(to) is not null)
             return STATUS_ACCESS_DENIED;
+        // Прежнее имя проверили, когда файл открывали. Новым можно было бы затереть закрытый файл или подложить свой.
+        if (secret is not null)
+        {
+            if (!Allowed(to, WriteData | Creating))
+                return STATUS_ACCESS_DENIED;
+            using var old = _root.Open(to, Native.ReadAttributes);
+            if (!old.IsInvalid && IsHidden(to, _root.Inside(old), WriteData))
+                return STATUS_ACCESS_DENIED;
+        }
+
         if (!_root.Move(from, to, replace))
             return LastStatus();
         _rights.Move(from, to);

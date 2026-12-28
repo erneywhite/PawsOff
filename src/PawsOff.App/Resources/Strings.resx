@@ -658,6 +658,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Problem_Stale" xml:space="preserve"><value>I was restarted while the program was open. New logins and settings in it may not be saved. Quit it and open it again.</value></data>
   <data name="Toast_StaleManyNote" xml:space="preserve"><value>I was restarted while they were open. New logins and settings in them may not be saved. Quit them and open them again.</value></data>
   <data name="Reason_OwnCopy" xml:space="preserve"><value>The program was made to copy its own database</value></data>
+  <data name="Reason_InnerProcess" xml:space="preserve"><value>One of the program's inner processes, most likely an extension, tried to read the login</value></data>
   <data name="Reason_ChangedCode" xml:space="preserve"><value>Tried to change the code of a guarded program</value></data>
   <data name="Reason_Decoy" xml:space="preserve"><value>Read a decoy: it holds none of your data, and ordinary programs have no business there</value></data>
   <data name="Toast_Loses" xml:space="preserve"><value>{0} is losing logins</value></data>

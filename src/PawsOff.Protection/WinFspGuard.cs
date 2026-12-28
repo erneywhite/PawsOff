@@ -140,7 +140,7 @@ public sealed class WinFspGuard : IVaultGuard
         var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
         {
             User = v.UserSid, Product = v.Product, OnlyFrom = v.Kind == ProgramKind.Browser ? v.Publisher ?? "" : null,
-            Forbid = v.Forbid, ForbidEnv = v.ForbidEnv, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
+            Forbid = v.Forbid, ForbidEnv = v.ForbidEnv, Inner = v.Inner, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
         };
         var vault = new Vault(v, identity) { Loose = v.IsLoose() };
         // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.
@@ -656,7 +656,7 @@ public sealed class WinFspGuard : IVaultGuard
             Native.RemoveDirectory(mount);
 
         var volume = new GuardedVolume(config.RealPath, config.UserSid, (pid, file, access) => Allow(vault, pid, file, access),
-            () => _paused || !IsWanted(vault) ? null : _badge);
+            () => _paused || !IsWanted(vault) ? null : _badge, config.Secrets.Count == 0 ? null : config.IsSecret);
         vault.Volume = volume;
         vault.Host = new FileSystemHost(volume) { FileSystemName = "PawsOff" };
         var status = vault.Host.Mount(mount, null, false, 0);

@@ -16,7 +16,7 @@ internal static class Processes
     {
         var buffer = new StringBuilder(32768);
         var size = buffer.Capacity;
-        return Native.QueryFullProcessImageName(process, 0, buffer, ref size) ? buffer.ToString() : null;
+        return Native.QueryFullProcessImageName(process, 0, buffer, ref size) ? ModuleCheck.UsualPath(buffer.ToString()) : null;
     }
 
     public static long? StartTime(SafeProcessHandle process) =>

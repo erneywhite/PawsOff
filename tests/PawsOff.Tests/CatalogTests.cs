@@ -59,7 +59,7 @@ public class CatalogDataTests
 
     [Fact]
     public void Only_checked_programs_are_ready() =>
-        Assert.Equal(["telegram", "discord", "discord-phoenix", "discord-ptb", "discord-canary", "chrome", "edge", "firefox", "brave", "opera", "vivaldi", "steam", "obs"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
+        Assert.Equal(["telegram", "discord", "discord-phoenix", "discord-ptb", "discord-canary", "chrome", "edge", "firefox", "brave", "opera", "vivaldi", "steam", "vscode", "vscode-login", "obs"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
 }
 
 public class ProgramScannerTests

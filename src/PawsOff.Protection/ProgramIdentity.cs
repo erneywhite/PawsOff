@@ -29,6 +29,9 @@ internal sealed class ProgramIdentity
     public IReadOnlyList<string> Forbid { get; init; } = [];
     public IReadOnlyList<string> ForbidEnv { get; init; } = [];
 
+    /// <summary>См. <see cref="PawsOff.Core.Catalog.CatalogEntry.Inner"/>.</summary>
+    public string? Inner { get; init; }
+
     /// <summary>Чьи это файлы. Та же программа другого пользователя к ним не попадёт.</summary>
     public string? User { get; init; }
 
@@ -147,6 +150,9 @@ internal sealed class ProgramIdentity
             return new Rejection(DenialReason.OtherProgram, user ?? "владелец процесса неизвестен");
         if (_require is not null && !LaunchRule.Holds(WindowsSources.CommandLine(process), _require))
             return new Rejection(DenialReason.WrongStart, _require);
+        // Раньше запрещённых параметров: VS Code сам запускает расширения с «--inspect-port», и человек искал бы его зря.
+        if (Inner is not null && LaunchRule.Forbidden(WindowsSources.CommandLine(process), [Inner]) is not null)
+            return new Rejection(DenialReason.InnerProcess);
         if (Forbid.Count > 0 && LaunchRule.Forbidden(WindowsSources.CommandLine(process), Forbid) is { } risky)
             return new Rejection(DenialReason.RiskyStart, risky);
         if (ForbidEnv.Count > 0 && LaunchRule.ForbiddenVariable(ReadEnvironment(process), ForbidEnv) is { } variable)

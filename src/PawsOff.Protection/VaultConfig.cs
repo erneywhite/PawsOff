@@ -56,6 +56,14 @@ public sealed record VaultConfig
     public IReadOnlyList<string> ForbidEnv { get; init; } = [];
     public IReadOnlyList<string> Databases { get; init; } = [];
 
+    /// <summary>См. <see cref="CatalogEntry.Secrets"/> и <see cref="CatalogEntry.Inner"/>.</summary>
+    public IReadOnlyList<string> Secrets { get; init; } = [];
+    public string? Inner { get; init; }
+
+    /// <summary>Закрыт ли файл с таким именем. Сама папка открыта, когда закрыто не всё.</summary>
+    public bool IsSecret(string file) => Secrets.Count == 0
+        || Secrets.Any(s => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(s, file.AsSpan(file.LastIndexOf('\\') + 1)));
+
     /// <summary>Базу открывают только на чтение: сама программа так не делает.</summary>
     public bool IsCopying(string file, uint access) => (access & (0x7 | GuardedVolume.Creating)) == 0x1
         && Databases.Contains(file[(file.LastIndexOf('\\') + 1)..], StringComparer.OrdinalIgnoreCase);
@@ -108,7 +116,7 @@ public sealed record VaultConfig
         return entry is null ? this : this with
         {
             Masks = [.. Masks.Where(m => Kind != ProgramKind.Browser || m.Contains('*') || ExeMask.IsForAll(m)).Concat(Places(entry)).Distinct(StringComparer.OrdinalIgnoreCase)],
-            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Successor = entry.Id == Id ? entry.Successor : null, Code = entry.Code, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
+            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Secrets = entry.Secrets, Inner = entry.Inner, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Successor = entry.Id == Id ? entry.Successor : null, Code = entry.Code, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
         };
     }
 

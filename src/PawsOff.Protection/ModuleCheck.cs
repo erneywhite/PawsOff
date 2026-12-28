@@ -18,6 +18,15 @@ internal static class ModuleCheck
     /// </summary>
     internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Volume> Volumes = [];
 
+    /// <summary>
+    /// Программу из охраняемой папки Windows называет по имени тома, «\Device\Volume{номер}\…». По такому пути не видно, что
+    /// лежит она у пользователя: вора оттуда мы бы не заморозили. Возвращаем путь, каким его знает человек.
+    /// </summary>
+    internal static string UsualPath(string path) =>
+        path.StartsWith(@"\Device\", StringComparison.OrdinalIgnoreCase)
+        && Volumes.Values.FirstOrDefault(v => v.Device is { } d && path.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase)) is { } ours
+            ? ours.View + path[ours.Device!.Length..] : path;
+
     private const int ImageMemory = 0x1000000, Executable = 0x10 | 0x20 | 0x40 | 0x80;
 
     /// <param name="seen">Уже проверенные модули этого процесса.</param>

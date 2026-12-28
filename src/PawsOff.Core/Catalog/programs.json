@@ -1231,28 +1231,102 @@
     "id": "vscode",
     "name": "Visual Studio Code",
     "kind": "Developer",
-    "publisher": null,
-    "publisherSource": null,
+    "publisher": "Microsoft Corporation",
+    "publisherSource": "https://code.visualstudio.com/docs/setup/windows",
     "exe": [
       "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
       "%PROGRAMFILES%\\Microsoft VS Code\\Code.exe"
     ],
     "data": [
-      "%APPDATA%\\Code\\User\\globalStorage\\state.vscdb",
-      "%EXEDIR%\\data\\user-data\\User\\globalStorage\\state.vscdb"
+      "%APPDATA%\\Code\\User\\globalStorage",
+      "%EXEDIR%\\data\\user-data\\User\\globalStorage"
     ],
     "hints": [
       {
         "kind": "Argument",
         "where": "--user-data-dir",
-        "suffix": "User\\globalStorage\\state.vscdb"
+        "suffix": "User\\globalStorage"
       }
     ],
+    "secrets": [
+      "state.vscdb*"
+    ],
+    "marks": [
+      "state.vscdb"
+    ],
+    "inner": "type",
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "inspect",
+      "inspect-brk",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security",
+      "inspect-port",
+      "inspect-publish-uid",
+      "inspect-brk-node",
+      "remote-debugging-address"
+    ],
+    "forbidEnv": [
+      "ELECTRON_RUN_AS_NODE",
+      "SSLKEYLOGFILE",
+      "ELECTRON_LOG_FILE",
+      "CHROME_LOG_FILE"
+    ],
     "level": "Strong",
-    "support": "planned",
-    "unverified": true,
-    "note": "Здесь лежит вход в GitHub и Copilot. Издатель не подтверждён.",
-    "source": "https://code.visualstudio.com/docs/editor/portable"
+    "support": "ready",
+    "unverified": false,
+    "note": "Секреты расширений. В этой же папке расширения держат свои программы, поэтому закрыты только базы. Открывает их главный процесс, подпись Code.exe проверена в виртуалке на 1.151.1. От расширения, которое действует через сам VS Code, не защищает.",
+    "source": "https://github.com/microsoft/vscode/blob/main/src/vs/platform/secrets/common/secrets.ts"
+  },
+  {
+    "id": "vscode-login",
+    "name": "Visual Studio Code (GitHub)",
+    "kind": "Developer",
+    "publisher": "Microsoft Corporation",
+    "publisherSource": "https://code.visualstudio.com/docs/setup/windows",
+    "exe": [
+      "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "%PROGRAMFILES%\\Microsoft VS Code\\Code.exe"
+    ],
+    "data": [
+      "%USERPROFILE%\\.vscode-shared\\sharedStorage"
+    ],
+    "marks": [
+      "state.vscdb"
+    ],
+    "inner": "type",
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "inspect",
+      "inspect-brk",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security",
+      "inspect-port",
+      "inspect-publish-uid",
+      "inspect-brk-node",
+      "remote-debugging-address"
+    ],
+    "forbidEnv": [
+      "ELECTRON_RUN_AS_NODE",
+      "SSLKEYLOGFILE",
+      "ELECTRON_LOG_FILE",
+      "CHROME_LOG_FILE"
+    ],
+    "level": "Strong",
+    "support": "ready",
+    "unverified": false,
+    "note": "Отдельная общая папка, вход GitHub лежит здесь.",
+    "source": "https://github.com/microsoft/vscode/blob/main/src/vs/platform/secrets/common/secrets.ts"
   },
   {
     "id": "npm",

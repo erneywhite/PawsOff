@@ -55,6 +55,18 @@ public sealed record CatalogEntry
     /// <summary>То же самое, но переменными окружения.</summary>
     public IReadOnlyList<string> ForbidEnv { get; init; } = [];
 
+    /// <summary>
+    /// Маски имён файлов со входом, если в папке лежит и чужое: VS Code отдаёт её расширениям, а те запускают оттуда свои
+    /// программы. Закрыты только эти файлы, остальное открыто как раньше. Пусто: закрыта вся папка.
+    /// </summary>
+    public IReadOnlyList<string> Secrets { get; init; } = [];
+
+    /// <summary>
+    /// Параметр, по которому узнают внутренний процесс программы. Данные открывает только главный, а во внутренних
+    /// работают чужие расширения, поэтому им отказываем. Имя без черточек.
+    /// </summary>
+    public string? Inner { get; init; }
+
     /// <summary>Exe от папки программы, которым отказываем молча: они приходят сами, а пускать их нельзя. Звёздочка вместо версии.</summary>
     public IReadOnlyList<string> Quiet { get; init; } = [];
 
@@ -106,7 +118,7 @@ public static class ProgramCatalog
     };
 
     /// <summary>Когда каталог последний раз проверяли и меняли. Менять вместе с programs.json, её видит человек.</summary>
-    public static readonly DateOnly Date = new(2026, 12, 28);
+    public static readonly DateOnly Date = new(2026, 12, 29);
 
     /// <summary>
     /// Чьи это процессы на самом деле, если пускаем мы их и в чужую папку. Один exe подходит нескольким записям, когда новая
