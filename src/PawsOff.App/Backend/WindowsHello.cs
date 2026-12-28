@@ -32,7 +32,7 @@ public interface IHello
 public sealed class WindowsHello : IHello
 {
     private const string KeyName = "Pawsoff";
-    private const int NotFound = 2;
+    private const int NotFound = 2, WmClose = 0x10;
     // UserConsentVerifier и окно ключа рисует один и тот же системный процесс.
     private const string DialogClass = "Credential Dialog Xaml Host";
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(100);
@@ -132,7 +132,8 @@ public sealed class WindowsHello : IHello
     private static async Task WaitAsync(Ref asking, CancellationToken? stop)
     {
         using var info = As(asking, AsyncInfo);
-        var shown = false;
+        // Чужой запрос, открытый раньше нашего, не трогаем.
+        var (other, dialog, shown) = (FindWindow(DialogClass, null), (nint)0, false);
         while (true)
         {
             switch (Number(info, 7))
@@ -147,11 +148,14 @@ public sealed class WindowsHello : IHello
             }
 
             // Запрос принадлежит системному процессу и может открыться позади нашего окна.
-            if (stop is not null && !shown && FindWindow(DialogClass, null) is var dialog and not 0 && IsWindowVisible(dialog))
-                shown = SetForegroundWindow(dialog);
+            if (stop is not null && !shown && FindWindow(DialogClass, null) is var found && found != 0 && found != other && IsWindowVisible(found))
+                (dialog, shown) = (found, SetForegroundWindow(found));
             if (stop?.IsCancellationRequested == true)
             {
                 Do(info, 9);
+                // Отменённый запрос Windows оставляет на экране, и человек вводил бы PIN впустую.
+                if (dialog != 0)
+                    PostMessage(dialog, WmClose, 0, 0);
                 throw new OperationCanceledException();
             }
 
@@ -260,4 +264,6 @@ public sealed class WindowsHello : IHello
     private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(nint window);
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(nint window, int message, nint first, nint second);
 }
