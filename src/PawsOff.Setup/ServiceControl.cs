@@ -79,23 +79,25 @@ public static class ServiceControl
     public static void Halt(string name, TimeSpan limit)
     {
         var start = Environment.TickCount64;
-        var until = start + (long)limit.TotalMilliseconds;
         while (true)
         {
+            // Одно время на весь круг: иначе срок мог бы выйти между решениями «ещё рано силой» и «просить уже поздно».
+            var waited = Environment.TickCount64 - start;
             try
             {
                 With(name, Query | Stop | Change | Start, service =>
                 {
-                    if (!ControlService(service, 1, out _) && Marshal.GetLastPInvokeError() is var error && !MayForce(error, Environment.TickCount64 - start, limit))
+                    var error = ControlService(service, 1, out _) ? 0 : Marshal.GetLastPInvokeError();
+                    if (error != 0 && !MayForce(error, waited, limit))
                         throw new Win32Exception(error);
                     // Не приняла просьбу и осталась Running, или приняла и не закончила.
-                    if (Wait(service, StopPending, Environment.TickCount64 < until ? limit : TimeSpan.Zero).State != Stopped)
+                    if (Wait(service, StopPending, error == CannotNow ? TimeSpan.Zero : limit).State != Stopped)
                         Kill(name, service);
                     return true;
                 }, mayMiss: true);
                 return;
             }
-            catch (Win32Exception ex) when (ex.NativeErrorCode is AccessDenied or NoSuchControl or CannotNow && Environment.TickCount64 < until)
+            catch (Win32Exception ex) when (ex.NativeErrorCode is AccessDenied or NoSuchControl or CannotNow && waited < limit.TotalMilliseconds)
             {
                 Thread.Sleep(200);
             }

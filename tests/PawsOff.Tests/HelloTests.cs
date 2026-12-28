@@ -210,7 +210,7 @@ public sealed class HelloTests : IDisposable
         var asking = Pause(window);
         await hello.Shown.Task.WaitAsync(_stop.Token);
         // Второе окно свой запрос поверх первого не показывает.
-        Assert.Equal(PinOutcome.HelloRefused, (await Pause(window)).Outcome);
+        Assert.Equal(PinOutcome.HelloBusy, (await Pause(window)).Outcome);
         window.DropHello();
         Assert.Equal(PinOutcome.HelloRefused, (await asking).Outcome);
         Assert.NotEqual(Consent.Given, _access.Ask(PinAction.Pause));
@@ -226,7 +226,7 @@ public sealed class HelloTests : IDisposable
 
         var asking = Pause(window);
         await hello.Shown.Task.WaitAsync(_stop.Token);
-        Assert.Equal(PinOutcome.HelloRefused, (await Pause(window)).Outcome);
+        Assert.Equal(PinOutcome.HelloBusy, (await Pause(window)).Outcome);
         hello.Answer.SetResult();
         Assert.Equal(PinOutcome.Ok, (await asking).Outcome);
         Assert.True(window.HelloOn);

@@ -26,6 +26,8 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
     private string _message = "";
     // Туда, где лежал, уже не вышло: дальше спрашиваем место.
     private string? _elsewhere;
+    // Что было выбрано, когда пропала связь со стражем.
+    private (string Id, bool Calm)? _kept;
 
     /// <summary>Нужен PIN.</summary>
     public event Action<ReturnRequest>? Asked;
@@ -36,13 +38,17 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
 
     /// <summary>Столько после вопроса «точно?» нажатия не слушаем: это ещё двойной щелчок.</summary>
     public TimeSpan Settle { get; init; } = TimeSpan.FromMilliseconds(800);
+    public Func<long> Clock { get; init; } = () => Environment.TickCount64;
 
     public ObservableCollection<QuarantineRow> Rows { get; } = [];
 
     public void Set(IReadOnlyList<QuarantinedFile>? files)
     {
         _linked = files is not null;
-        var chosen = _selected?.File.Id;
+        if (!_linked && _selected is { } lost)
+            _kept = (lost.File.Id, _calm);
+        var back = _selected is null && _linked ? _kept : null;
+        var chosen = _selected?.File.Id ?? back?.Id;
         var rows = (files ?? []).Select(Row).ToArray();
         if (!rows.SequenceEqual(Rows))
         {
@@ -55,9 +61,13 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
             var again = Rows.FirstOrDefault(r => r.File.Id == chosen);
             if (again is null)
                 (_calm, _sure) = (false, false);
+            else if (back is { } before)
+                _calm = before.Calm;
             _selected = again;
         }
 
+        if (_linked)
+            _kept = null;
         Raise();
     }
 
@@ -149,7 +159,7 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
         Asked?.Invoke(new(file.Id, row.Name, folder, folder is null ? row.Folder : EventText.Visible(folder), Calm, outcome =>
         {
             _elsewhere = outcome.Problem == QuarantineProblem.Place ? file.Id : null;
-            Message = outcome.Problem is { } problem ? Problem(problem) : Loc.F("Quarantine_Done", EventText.Visible(outcome.Path ?? file.Path));
+            Message = outcome.Problem is { } problem ? Problem(problem) : Loc.F(outcome.Forgot ? "Quarantine_DoneForgot" : "Quarantine_Done", EventText.Visible(outcome.Path ?? file.Path));
         }));
     }
 
@@ -160,17 +170,17 @@ public sealed class QuarantineViewModel(IQuarantineClient? client = null, Func<Q
         // У вернувшегося стираем только просьбу: переспрашивать не о чем.
         if (!file.Returned && !_sure)
         {
-            (_sure, _pressed) = (true, Environment.TickCount64);
+            (_sure, _pressed) = (true, Clock());
             Message = "";
             Raise(nameof(DeleteText));
             Raise(nameof(SureNote));
             return;
         }
 
-        if (!file.Returned && Environment.TickCount64 - _pressed < Settle.TotalMilliseconds)
+        if (!file.Returned && Clock() - _pressed < Settle.TotalMilliseconds)
         {
             // Удерживают Enter: отсчёт сначала.
-            _pressed = Environment.TickCount64;
+            _pressed = Clock();
             return;
         }
 

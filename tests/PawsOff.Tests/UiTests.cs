@@ -314,7 +314,7 @@ public class WindowTests
             Render(window, "pin-hello-back-" + purpose);
         }
 
-        foreach (var (outcome, name) in new[] { (PinOutcome.HelloRefused, "refused"), (PinOutcome.HelloGone, "gone") })
+        foreach (var (outcome, name) in new[] { (PinOutcome.HelloRefused, "refused"), (PinOutcome.HelloBusy, "busy"), (PinOutcome.HelloGone, "gone") })
         {
             var client = new PinClient();
             var safe = (SafeClient)client.Safe;

@@ -246,18 +246,19 @@ public sealed class QuarantineTests : IDisposable
     {
         Loc.Use("ru");
         var client = new FakeClient();
-        var model = new QuarantineViewModel(client) { Settle = TimeSpan.FromMilliseconds(300) };
+        var now = 0L;
+        var model = new QuarantineViewModel(client) { Settle = TimeSpan.FromMilliseconds(300), Clock = () => now };
         model.Set(DemoQuarantine.Samples(DateTimeOffset.Now));
         model.Selected = model.Rows[0];
         for (var i = 0; i < 6; i++)
         {
             await model.DeleteAsync();
-            await Task.Delay(100);
+            now += 100;
         }
 
         Assert.Empty(client.Deleted);
         Assert.Equal(Loc.T("Quarantine_SureNote"), model.SureNote);
-        await Task.Delay(400);
+        now += 300;
         await model.DeleteAsync();
         Assert.Equal(["a"], client.Deleted);
     }
@@ -279,6 +280,79 @@ public sealed class QuarantineTests : IDisposable
         model.Calm = true;
         model.Set([files[0] with { Id = "new" }, .. files]);
         Assert.Equal(("a", true), (model.Selected?.File.Id, model.Calm));
+
+        // Страж перезапустился: без связи выбирать нечего, а потом всё как было.
+        model.Set(null);
+        Assert.False(model.HasSelection);
+        model.Set(null);
+        model.Set(files);
+        Assert.Equal(("a", true), (model.Selected?.File.Id, model.Calm));
+        model.Set(null);
+        model.Set([.. files.Skip(1)]);
+        Assert.Equal((false, false), (model.HasSelection, model.Calm));
+        model.Set(files);
+        Assert.False(model.HasSelection);
+    }
+
+    [Fact]
+    public void Wish_that_was_not_saved_is_told()
+    {
+        Loc.Use("ru");
+        var store = Store();
+        var file = Put(store);
+        // Карточку не записать: на месте черновика папка.
+        var draft = Directory.CreateDirectory(Path.Combine(_store, file.Id + ".json.new"));
+        var result = store.Return(Someone, file.Id, null, calm: true);
+        Assert.Equal((null, file.Path, true), (result.Problem, result.Path, result.Forgot));
+        Assert.Equal("body", File.ReadAllText(file.Path));
+        Assert.Empty(store.Files);
+        draft.Delete();
+        Assert.Empty(Directory.GetFiles(_store));
+
+        var model = new QuarantineViewModel(new FakeClient()) { FolderExists = _ => true };
+        model.Asked += asked => asked.Told(result);
+        model.Set([file]);
+        model.Selected = model.Rows[0];
+        model.Return();
+        Assert.Equal(Loc.F("Quarantine_DoneForgot", file.Path), model.Message);
+    }
+
+    [Fact]
+    public void Leftovers_of_broken_writes_are_swept()
+    {
+        var store = Store();
+        var whole = Put(store);
+        var calm = Put(store, "calm.exe", "calm");
+        using (new FileStream(Path.Combine(_store, calm.Id + ".bin"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Null(store.Return(Someone, calm.Id, null, calm: true).Problem);
+        string New() => Path.Combine(_store, Guid.NewGuid().ToString("N"));
+        var unreadable = New();
+        foreach (var name in new[] { New() + ".bin", New() + ".json.new", unreadable + ".bin", unreadable + ".json" })
+            File.WriteAllText(name, "");
+
+        Store().Sweep();
+        Assert.Equal(new[] { whole.Id + ".bin", whole.Id + ".json", calm.Id + ".json", Path.GetFileName(unreadable) + ".bin", Path.GetFileName(unreadable) + ".json" }.Order(),
+            Directory.GetFiles(_store).Select(Path.GetFileName).Order());
+        Assert.Equal("body", File.ReadAllText(Store().Return(Someone, whole.Id, null, calm: false).Path!));
+        new QuarantineStore(Path.Combine(_store, "нет")).Sweep();
+    }
+
+    [Fact]
+    public void File_that_was_not_saved_is_not_listed()
+    {
+        var store = Store();
+        Assert.Throws<IOException>(() => store.Put(new Torn(), Path.Combine(_home, "torn.exe")));
+        Assert.Empty(store.Files);
+        Assert.Empty(Directory.GetFiles(_store));
+    }
+
+    private sealed class Torn() : MemoryStream(new byte[8])
+    {
+        public override void CopyTo(Stream destination, int bufferSize)
+        {
+            destination.WriteByte(1);
+            throw new IOException();
+        }
     }
 
     [Fact]

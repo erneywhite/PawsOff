@@ -1167,6 +1167,7 @@
   <data name="Hello_EnterPin" xml:space="preserve"><value>Ввести PIN</value></data>
   <data name="Hello_Use" xml:space="preserve"><value>Через Windows Hello</value></data>
   <data name="Hello_Confirm" xml:space="preserve"><value>Подтверди в окне Windows Hello</value></data>
+  <data name="Hello_Busy" xml:space="preserve"><value>Прошлая просьба ещё не закончена. Подожди или введи PIN.</value></data>
   <data name="Hello_Refused" xml:space="preserve"><value>Windows Hello не подтвердил. Попробуй ещё раз или введи PIN.</value></data>
   <data name="Hello_NotMade" xml:space="preserve"><value>Windows Hello не подтвердил. Попробуй ещё раз.</value></data>
   <data name="Hello_Gone" xml:space="preserve"><value>Windows Hello сбросили, поэтому я его выключил. Включить снова можно в настройках.</value></data>
@@ -1222,6 +1223,7 @@
   <data name="Quarantine_Forget" xml:space="preserve"><value>Снова замораживать</value></data>
   <data name="Quarantine_Forgotten" xml:space="preserve"><value>Готово, снова буду замораживать.</value></data>
   <data name="Quarantine_Deleted" xml:space="preserve"><value>Файл удалён.</value></data>
+  <data name="Quarantine_DoneForgot" xml:space="preserve"><value>Вернул: {0}. Но записать, что его не надо замораживать, не вышло: возможно, на диске нет места.</value></data>
   <data name="Quarantine_Done" xml:space="preserve"><value>Вернул: {0}</value></data>
   <data name="Quarantine_Pick" xml:space="preserve"><value>Куда вернуть файл</value></data>
   <data name="Problem_QuarantineGone" xml:space="preserve"><value>Этого файла в карантине уже нет.</value></data>

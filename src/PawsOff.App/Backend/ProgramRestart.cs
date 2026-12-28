@@ -13,7 +13,7 @@ public interface IProgramRestart
     /// <summary>Работает без единого окна: сам человек из неё уже не выйдет, выходить не из чего.</summary>
     bool IsHidden(ProgramCard card) => false;
 
-    /// <summary>Попросить выйти и подождать. Силой не завершает.</summary>
+    /// <summary>Попросить выйти и подождать. Силой завершает только ту, у которой не осталось окон: просить её не о чем.</summary>
     /// <returns>Чем запустить её снова; null, если она не вышла.</returns>
     Task<Action?> QuitAsync(ProgramCard card);
 }

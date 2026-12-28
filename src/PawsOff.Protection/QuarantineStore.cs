@@ -34,46 +34,98 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
     {
         var id = Guid.NewGuid().ToString("N");
         source.Position = 0;
-        // Расширение .bin: из карантина ничего случайно не запустится.
-        // Сразу после нас исходный файл удалят: копия должна пережить и внезапное выключение.
-        using (var target = new FileStream(Body(id), FileMode.CreateNew))
+        try
         {
-            source.CopyTo(target);
-            target.Flush(flushToDisk: true);
-        }
-
-        source.Position = 0;
-        var hash = Convert.ToHexString(SHA256.HashData(source));
-        lock (_gate)
-        {
-            // Просили не замораживать, а он снова в карантине: человек передумал.
-            foreach (var old in Load().Where(f => f.Returned && f.Sha256 == hash))
+            // Расширение .bin: из карантина ничего случайно не запустится.
+            // Сразу после нас исходный файл удалят: копия должна пережить и внезапное выключение.
+            using (var target = new FileStream(Body(id), FileMode.CreateNew))
             {
-                File.Delete(Card(old.Id));
-                File.Delete(Body(old.Id));
+                source.CopyTo(target);
+                target.Flush(flushToDisk: true);
             }
 
-            Write(id, new(path, hash, DateTimeOffset.Now, source.Length));
+            source.Position = 0;
+            var hash = Convert.ToHexString(SHA256.HashData(source));
+            lock (_gate)
+            {
+                Write(id, new(path, hash, DateTimeOffset.Now, source.Length));
+                // Просили не замораживать, а он снова в карантине: человек передумал.
+                foreach (var old in Load().Where(f => f.Returned && f.Sha256 == hash))
+                    Erase(old.Id);
+            }
+        }
+        catch
+        {
+            // Исходный файл останется на месте, и числиться в карантине ему нельзя.
+            Erase(id);
+            throw;
         }
 
         Refresh();
+    }
+
+    private void Erase(string id)
+    {
+        Try(id, () => File.Delete(Card(id)));
+        Try(id, () => File.Delete(Body(id)));
+    }
+
+    /// <summary>Сделать, а сбой записать в журнал службы.</summary>
+    private bool Try(string id, Action step)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                step();
+                return true;
+            }
+            // Файл может ещё читать антивирус.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (i == 4)
+                {
+                    log?.Invoke($"карантин, {id}: {ex.Message}");
+                    return false;
+                }
+
+                Thread.Sleep(50);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Убрать то, что осталось от оборванных записей. Звать до первого карантина: копия ложится раньше карточки.
+    /// Копия без карточки ничего не хранит: пока карточки нет, исходный файл не удаляют.
+    /// </summary>
+    public void Sweep()
+    {
+        if (!Directory.Exists(folder))
+            return;
+        Try("уборка", () =>
+        {
+            foreach (var draft in Directory.GetFiles(folder, "*.json.new"))
+                File.Delete(draft);
+            foreach (var body in Directory.GetFiles(folder, "*.bin"))
+            {
+                var id = Path.GetFileNameWithoutExtension(body);
+                // Карточка есть, но не читается: копию не трогаем.
+                if (Guid.TryParseExact(id, "N", out _) && (!File.Exists(Card(id)) || Read(id) is { Calm: true }))
+                    File.Delete(body);
+            }
+        });
     }
 
     // Через временный файл: оборванная запись не испортит карточку, без которой файл не вернуть.
     private void Write(string id, Entry entry)
     {
         var draft = Card(id) + ".new";
-        File.WriteAllBytes(draft, JsonSerializer.SerializeToUtf8Bytes(entry));
-        Flush(draft);
+        using var file = new FileStream(draft, FileMode.Create, FileAccess.Write, FileShare.Read | FileShare.Delete);
+        file.Write(JsonSerializer.SerializeToUtf8Bytes(entry));
+        file.Flush(flushToDisk: true);
         File.Move(draft, Card(id), overwrite: true);
         // Исходный файл бывает на другом диске, и порядок записи между дисками никто не обещает.
-        Flush(Card(id));
-
-        static void Flush(string path)
-        {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
-            file.Flush(flushToDisk: true);
-        }
+        file.Flush(flushToDisk: true);
     }
 
     private Entry? Read(string id)
@@ -176,8 +228,7 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
             }
 
             log?.Invoke($"из карантина вернулся {path}{(calm ? ", больше не замораживаю" : "")}");
-            TidyUp(id, calm ? entry with { ImagePath = path, Calm = true } : null);
-            return new(null, path);
+            return new(null, path, Forgot: !TidyUp(id, calm ? entry with { ImagePath = path, Calm = true } : null));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -193,40 +244,19 @@ internal sealed class QuarantineStore(string folder, Action<string>? log = null,
     /// скажи мы «не вышло», человек нажал бы ещё раз и получил бы второй файл.
     /// </summary>
     /// <param name="calm">Что оставить на память; null, если ничего.</param>
-    private void TidyUp(string id, Entry? calm)
+    /// <returns>false: оставить на память не вышло.</returns>
+    private bool TidyUp(string id, Entry? calm)
     {
-        void Try(Action step)
+        // Сначала карточка: без неё или с просьбой в ней файл больше не числится в карантине.
+        if (calm is not null && Try(id, () => Write(id, calm)))
         {
-            for (var i = 0; ; i++)
-            {
-                try
-                {
-                    step();
-                    return;
-                }
-                // Копию может ещё читать антивирус.
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    if (i == 4)
-                    {
-                        log?.Invoke($"карантин, {id}: уборка не удалась: {ex.Message}");
-                        return;
-                    }
-
-                    Thread.Sleep(50);
-                }
-            }
+            Try(id, () => File.Delete(Body(id)));
+            return true;
         }
 
-        // Сначала карточка: без неё или с просьбой в ней файл больше не числится в карантине.
-        Try(() =>
-        {
-            if (calm is null)
-                File.Delete(Card(id));
-            else
-                Write(id, calm);
-        });
-        Try(() => File.Delete(Body(id)));
+        // Если кончилось место, копия его как раз освободит.
+        Erase(id);
+        return calm is null || Try(id, () => Write(id, calm));
     }
 
     /// <summary>Положить рядом, ничего не затирая.</summary>

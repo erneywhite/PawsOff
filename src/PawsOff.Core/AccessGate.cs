@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace PawsOff.Core;
 
-public enum PinOutcome { Ok, Wrong, Locked, NotSet, BadFormat, Unavailable, Expired, HelloRefused, HelloGone }
+public enum PinOutcome { Ok, Wrong, Locked, NotSet, BadFormat, Unavailable, Expired, HelloRefused, HelloGone, HelloBusy }
 
 /// <summary>Есть ли согласие человека. Stale: было, но время вышло или его уже потратили.</summary>
 public enum Consent { Given, Stale, None }

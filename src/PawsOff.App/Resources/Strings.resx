@@ -1167,6 +1167,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Hello_EnterPin" xml:space="preserve"><value>Enter the PIN</value></data>
   <data name="Hello_Use" xml:space="preserve"><value>Use Windows Hello</value></data>
   <data name="Hello_Confirm" xml:space="preserve"><value>Confirm in the Windows Hello window</value></data>
+  <data name="Hello_Busy" xml:space="preserve"><value>The previous request is not finished yet. Wait or enter the PIN.</value></data>
   <data name="Hello_Refused" xml:space="preserve"><value>Windows Hello did not confirm. Try again or enter the PIN.</value></data>
   <data name="Hello_NotMade" xml:space="preserve"><value>Windows Hello did not confirm. Try again.</value></data>
   <data name="Hello_Gone" xml:space="preserve"><value>Windows Hello was reset, so I turned it off. You can turn it on again in Settings.</value></data>
@@ -1222,6 +1223,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Quarantine_Forget" xml:space="preserve"><value>Freeze again</value></data>
   <data name="Quarantine_Forgotten" xml:space="preserve"><value>Done, I will freeze it again.</value></data>
   <data name="Quarantine_Deleted" xml:space="preserve"><value>File deleted.</value></data>
+  <data name="Quarantine_DoneForgot" xml:space="preserve"><value>Restored: {0}. But I couldn't save that it shouldn't be frozen. The disk may be full.</value></data>
   <data name="Quarantine_Done" xml:space="preserve"><value>Restored: {0}</value></data>
   <data name="Quarantine_Pick" xml:space="preserve"><value>Where to restore the file</value></data>
   <data name="Problem_QuarantineGone" xml:space="preserve"><value>This file is no longer in quarantine.</value></data>

@@ -112,6 +112,8 @@ public sealed class HelloLine : ContentControl
         {
             case PinOutcome.HelloRefused:
                 return Loc.T("Hello_Refused");
+            case PinOutcome.HelloBusy:
+                return Loc.T("Hello_Busy");
             case PinOutcome.HelloGone:
                 _offered = false;
                 Turn(false);

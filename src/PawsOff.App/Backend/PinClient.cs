@@ -156,8 +156,8 @@ public sealed class PinClient(string pipeName, bool requireSystemServer, IHello?
         if (message(id) is not IConfirmed { Pin: HelloProof.Ask } request)
             return (null, await SendAsync(id, message(id), limit));
         var silent = false;
-        Task<IpcMessage?>? sent = null;
-        // Одноразовые данные у стража одни на всё окно программы: пока подпись под ними не ушла, новых не просим.
+        (bool Sent, IpcMessage? Answer) done = default;
+        // Одноразовые данные у стража одни на всё окно программы, и читает он по одному: пока на подписанную просьбу нет ответа, новых не просим.
         var signed = await WithPersonAsync(async stop =>
         {
             var ask = Interlocked.Increment(ref _lastId);
@@ -168,25 +168,25 @@ public sealed class PinClient(string pipeName, bool requireSystemServer, IHello?
             }
 
             return await _hello.SignAsync(HelloProof.Data(nonce.Nonce, request), stop);
-        }, signature => sent = SendAsync(id, request.With(HelloProof.Write(signature)), limit));
-        if (sent is not null)
-            return (null, await sent);
+        }, async signature => done = (true, await SendAsync(id, request.With(HelloProof.Write(signature)), limit)));
+        if (done.Sent)
+            return (null, done.Answer);
         if (silent)
             return (new(PinOutcome.Unavailable), null);
         if (signed.Status != HelloStatus.Gone)
-            return (new(PinOutcome.HelloRefused), null);
+            return (new(signed.Status == HelloStatus.Busy ? PinOutcome.HelloBusy : PinOutcome.HelloRefused), null);
         await TurnHelloOffAsync();
         return (new(PinOutcome.HelloGone), null);
     }
 
     // Отвечает человек, а он может закрыть окно или отойти.
     /// <param name="then">Что сделать с ответом, пока никто другой не спрашивает.</param>
-    private async Task<HelloResult> WithPersonAsync(Func<CancellationToken, Task<HelloResult>> ask, Action<byte[]>? then = null)
+    private async Task<HelloResult> WithPersonAsync(Func<CancellationToken, Task<HelloResult>> ask, Func<byte[], Task>? then = null)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         stop.CancelAfter(HelloProof.Holds - AnswerTimeout);
         if (Interlocked.CompareExchange(ref _asking, stop, null) is not null)
-            return new(HelloStatus.Refused);
+            return new(HelloStatus.Busy);
         try
         {
             var result = await ask(stop.Token);
@@ -196,7 +196,8 @@ public sealed class PinClient(string pipeName, bool requireSystemServer, IHello?
             if (result is { Status: HelloStatus.Ok, Bytes: { } bytes })
             {
                 HelloSigned?.Invoke();
-                then?.Invoke(bytes);
+                if (then is not null)
+                    await then(bytes);
             }
 
             return result;
@@ -235,7 +236,7 @@ public sealed class PinClient(string pipeName, bool requireSystemServer, IHello?
             var signed = await _hello.SignAsync(data, stop);
             return signed is { Status: HelloStatus.Ok, Bytes: { } signature } && Fits(made, data, signature) ? created : new(HelloStatus.Refused);
         });
-        return key is { Status: HelloStatus.Ok, Bytes: { } open } ? await AskAsync(id => new SetHello(id, open)) : new(PinOutcome.HelloRefused);
+        return key is { Status: HelloStatus.Ok, Bytes: { } open } ? await AskAsync(id => new SetHello(id, open)) : new(key.Status == HelloStatus.Busy ? PinOutcome.HelloBusy : PinOutcome.HelloRefused);
     }
 
     private static bool Fits(byte[] key, byte[] data, byte[] signature)

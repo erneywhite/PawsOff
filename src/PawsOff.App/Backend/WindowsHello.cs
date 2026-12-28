@@ -9,6 +9,8 @@ public enum HelloStatus
     Refused,
     /// <summary>Ключа больше нет: Hello сбросили.</summary>
     Gone,
+    /// <summary>Windows не спрашивали: ещё идёт прошлая просьба.</summary>
+    Busy,
 }
 
 public sealed record HelloResult(HelloStatus Status, byte[]? Bytes = null);

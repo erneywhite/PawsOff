@@ -22,7 +22,8 @@ public static class QuarantineProblem
 
 /// <param name="Problem">Из <see cref="QuarantineProblem"/>; null, если вышло.</param>
 /// <param name="Path">Куда лёг файл: имя могло быть занято.</param>
-public sealed record QuarantineOutcome(string? Problem, string? Path = null);
+/// <param name="Forgot">Файл вернулся, а просьбу не замораживать записать не вышло.</param>
+public sealed record QuarantineOutcome(string? Problem, string? Path = null, bool Forgot = false);
 
 public interface IQuarantine
 {

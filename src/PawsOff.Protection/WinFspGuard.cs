@@ -78,6 +78,7 @@ public sealed class WinFspGuard : IVaultGuard
         var quarantine = Path.Combine(data, "quarantine");
         Directory.CreateDirectory(quarantine);
         _quarantine = new(quarantine, _log);
+        _quarantine.Sweep();
         _incidents = new Incidents(Settings, new FirstSeen(Path.Combine(data, "seen.txt")), _quarantine,
             OwnExes.In(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."))), Path.Combine(data, "frozen.json"), _log)
         {
