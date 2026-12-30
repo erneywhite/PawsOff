@@ -118,7 +118,7 @@ public static class ProgramCatalog
     };
 
     /// <summary>Когда каталог последний раз проверяли и меняли. Менять вместе с programs.json, её видит человек.</summary>
-    public static readonly DateOnly Date = new(2026, 12, 29);
+    public static readonly DateOnly Date = new(2026, 12, 30);
 
     /// <summary>
     /// Чьи это процессы на самом деле, если пускаем мы их и в чужую папку. Один exe подходит нескольким записям, когда новая

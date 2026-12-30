@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using PawsOff.Core;
 using PawsOff.Core.Catalog;
+using PawsOff.Protection;
 
 namespace PawsOff.Tests;
 
@@ -57,9 +58,22 @@ public class CatalogDataTests
     public void Levels_agreed_with_the_author(string id, ProtectionLevel level) =>
         Assert.Equal(level, Catalog.Single(e => e.Id == id).Level);
 
+    /// <summary>Из папки Signal запускается установщик обновления, а почтовый профиль со входом закрыт весь.</summary>
+    [Theory]
+    [InlineData("signal", @"\config.json", true)]
+    [InlineData("signal", @"\sql\db.sqlite-wal", true)]
+    [InlineData("signal", @"\update-cache\signal-desktop-win-x64-8.39.3.exe", false)]
+    [InlineData("thunderbird", @"\a.default\logins.db", true)]
+    [InlineData("exodus", @"\exodus.wallet\passphrase.json", true)]
+    public void Closed_files_of_messengers_and_wallets(string id, string file, bool closed)
+    {
+        var entry = Catalog.Single(e => e.Id == id);
+        Assert.Equal(closed, new VaultConfig { Id = id, Name = "", Exe = "", RealPath = "", ViewPath = "", UserSid = "", Secrets = entry.Secrets }.IsSecret(file));
+    }
+
     [Fact]
     public void Only_checked_programs_are_ready() =>
-        Assert.Equal(["telegram", "discord", "discord-phoenix", "discord-ptb", "discord-canary", "chrome", "edge", "firefox", "brave", "opera", "vivaldi", "steam", "filezilla", "vscode", "vscode-login", "obs"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
+        Assert.Equal(["telegram", "discord", "discord-phoenix", "discord-ptb", "discord-canary", "chrome", "edge", "firefox", "brave", "opera", "vivaldi", "steam", "signal", "thunderbird", "filezilla", "vscode", "vscode-login", "exodus", "obs"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
 }
 
 public class ProgramScannerTests

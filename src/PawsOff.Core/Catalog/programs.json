@@ -799,13 +799,41 @@
       "%LOCALAPPDATA%\\Programs\\signal-desktop\\Signal.exe"
     ],
     "data": [
-      "%APPDATA%\\Signal\\config.json",
-      "%APPDATA%\\Signal\\sql"
+      "%APPDATA%\\Signal"
+    ],
+    "secrets": [
+      "config.json*",
+      "db.sqlite*"
+    ],
+    "marks": [
+      "config.json"
+    ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "inspect",
+      "inspect-brk",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security",
+      "inspect-port",
+      "inspect-publish-uid",
+      "inspect-brk-node",
+      "remote-debugging-address"
+    ],
+    "forbidEnv": [
+      "ELECTRON_RUN_AS_NODE",
+      "SSLKEYLOGFILE",
+      "ELECTRON_LOG_FILE",
+      "CHROME_LOG_FILE"
     ],
     "level": "Strong",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Electron: несколько процессов из одного exe, обновление подменяет файлы на месте. Место данных можно поменять в config.json (storagePath), это сканер не читает.",
+    "note": "Закрыты ключ (config.json) и база переписки (sql\\db.sqlite). Остальная папка открыта: из update-cache в ней запускается установщик обновления. Подпись проверена в виртуалке на 8.39.3.",
     "source": "https://raw.githubusercontent.com/signalapp/Signal-Desktop/main/app/user_config.main.ts"
   },
   {
@@ -845,14 +873,20 @@
     "id": "thunderbird",
     "name": "Thunderbird",
     "kind": "Mail",
-    "publisher": null,
-    "publisherSource": null,
+    "publisher": "Mozilla Corporation",
+    "publisherSource": "https://www.thunderbird.net/",
+    "family": "firefox-fork",
     "exe": [
       "%PROGRAMFILES%\\Mozilla Thunderbird\\thunderbird.exe",
       "%PROGRAMFILES(X86)%\\Mozilla Thunderbird\\thunderbird.exe"
     ],
     "data": [
-      "%APPDATA%\\Thunderbird\\Profiles\\*"
+      "%APPDATA%\\Thunderbird\\Profiles"
+    ],
+    "manyProfiles": true,
+    "quiet": [
+      "pingsender.exe",
+      "crashreporter.exe"
     ],
     "hints": [
       {
@@ -872,9 +906,9 @@
       "key4.db"
     ],
     "level": "Strong",
-    "support": "planned",
-    "unverified": true,
-    "note": "Профиль читают антивирусы и программы резервного копирования.",
+    "support": "ready",
+    "unverified": false,
+    "note": "Пароли в logins.db и key4.db, там же письма и ключи OpenPGP. Антивирус, резервная копия и поиск Windows в письма под охраной не заглянут. crashreporter.exe через минуту после запуска ищет в prefs.js настройки отчётов, вход ему не нужен. Подпись проверена в виртуалке на 162.0.",
     "source": "https://support.mozilla.org/fr/kb/profils-thunderbird-conserve-donnees-utilisateur"
   },
   {
@@ -1483,11 +1517,33 @@
     "marks": [
       "exodus.wallet"
     ],
+    "forbid": [
+      "remote-debugging-port",
+      "remote-debugging-pipe",
+      "inspect",
+      "inspect-brk",
+      "load-extension",
+      "log-net-log",
+      "ssl-key-log-file",
+      "ignore-certificate-errors",
+      "ignore-certificate-errors-spki-list",
+      "disable-web-security",
+      "inspect-port",
+      "inspect-publish-uid",
+      "inspect-brk-node",
+      "remote-debugging-address"
+    ],
+    "forbidEnv": [
+      "ELECTRON_RUN_AS_NODE",
+      "SSLKEYLOGFILE",
+      "ELECTRON_LOG_FILE",
+      "CHROME_LOG_FILE"
+    ],
     "searchable": true,
     "level": "Must",
-    "support": "planned",
+    "support": "ready",
     "unverified": false,
-    "note": "Electron, версии в папках app-<версия>.",
+    "note": "Electron, версии в папках app-<версия>. Пока человек не поставил пароль, фраза к кошельку лежит рядом в passphrase.json. Код в app.asar без проверки целостности и лежит в папке пользователя: подмену самой программы охрана не увидит. Проверено в виртуалке на 26.12.14.",
     "source": "https://www.exodus.com/support/en/articles/8598644"
   },
   {
