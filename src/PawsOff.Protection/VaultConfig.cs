@@ -46,6 +46,8 @@ public sealed record VaultConfig
 
     /// <summary>См. <see cref="ProgramCode"/>. Каким код был, лежит в <see cref="Modules"/>.</summary>
     public IReadOnlyList<string> Scripts { get; init; } = [];
+    public IReadOnlyList<string> ScriptParts { get; init; } = [];
+    public Version? ScriptsUntil { get; init; }
 
     /// <summary>Папки со скриптами программы, см. <see cref="CodeVault"/>; пути от папки exe.</summary>
     public CodeFolder? Code { get; init; }
@@ -119,7 +121,7 @@ public sealed record VaultConfig
         return entry is null ? this : this with
         {
             Masks = [.. Masks.Where(m => Kind != ProgramKind.Browser || m.Contains('*') || ExeMask.IsForAll(m)).Concat(Places(entry)).Distinct(StringComparer.OrdinalIgnoreCase)],
-            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Secrets = entry.Secrets, Inner = entry.Inner, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Successor = entry.Id == Id ? entry.Successor : null, Code = entry.Code, Scripts = entry.Scripts, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
+            Require = entry.Require, Forbid = entry.Forbid, ForbidEnv = entry.ForbidEnv, Databases = entry.Databases, Secrets = entry.Secrets, Inner = entry.Inner, Quiet = entry.Quiet, LoginFile = entry.LoginFile, Successor = entry.Id == Id ? entry.Successor : null, Code = entry.Code, Scripts = entry.Scripts, ScriptParts = entry.ScriptParts, ScriptsUntil = entry.ScriptsUntil, Plugins = [.. entry.Plugins.Select(Environment.ExpandEnvironmentVariables)],
         };
     }
 

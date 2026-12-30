@@ -679,9 +679,9 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Pin_ClearButton" xml:space="preserve"><value>Delete</value></data>
   <data name="Client_WhyEmpty" xml:space="preserve"><value>There is no old client data here anymore. I keep the folder locked in case Discord puts something in it again.</value></data>
   <data name="Client_WhyOld" xml:space="preserve"><value>Your Discord has already moved to Phoenix, but this folder may still hold a sign-in to your account: Phoenix reads it when it starts and writes to it when it quits. So I lock this folder too.</value></data>
-  <data name="Client_LooseUsual" xml:space="preserve"><value>Any program can swap Discord's scripts, and then Discord will hand over your sign-in itself without me noticing. The new client, Phoenix, has no such scripts, but not everyone can get it yet. If Discord offers to switch, say yes.</value></data>
-  <data name="Client_Loose" xml:space="preserve"><value>This is the old Discord client. Any program can swap its scripts, and then it will hand over your sign-in itself without me noticing. The new client, Phoenix, has no such scripts. If Discord offers to switch to it, say yes.</value></data>
-  <data name="Client_LooseLeft" xml:space="preserve"><value>The old client is still on the disk. Any program can swap its scripts, launch it and get to this folder through it. Phoenix does not have this problem.</value></data>
+  <data name="Client_LooseUsual" xml:space="preserve"><value>I remember Discord's scripts and check them: with swapped ones it won't get your sign-in. But Discord downloads new modules on its own, I accept those without asking, and a thief can pass off their own module as one of them. The new client, Phoenix, has no scripts, but not everyone can get it yet. If Discord offers to switch, say yes.</value></data>
+  <data name="Client_Loose" xml:space="preserve"><value>This is the old Discord client. I remember its scripts and check them: with swapped ones it won't get your sign-in. But it downloads new modules on its own, I accept those without asking, and a thief can pass off their own module as one of them. The new client, Phoenix, has no scripts. If Discord offers to switch to it, say yes.</value></data>
+  <data name="Client_LooseLeft" xml:space="preserve"><value>The old client is still on the disk. I check its scripts, but a thief can slip it their own module as a new one and get to this folder through it. Phoenix does not have this problem.</value></data>
   <data name="Problem_RunningAs" xml:space="preserve"><value>{0} is running and holds these files too. Quit it and I will lock the folder right away.</value></data>
   <data name="Problem_StaleAs" xml:space="preserve"><value>I was restarted while {0} was running. New sign-ins and settings in it may not be saved. Quit it and open it again.</value></data>
   <data name="Detail_Loose" xml:space="preserve"><value>Weak spot</value></data>
@@ -1236,7 +1236,7 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Pin_ReturnNote" xml:space="preserve"><value>I will put the file back but won't run it. If it goes for guarded files, I will freeze it again.</value></data>
   <data name="Pin_ReturnNoteCalm" xml:space="preserve"><value>I will put the file back but won't run it. I won't freeze it anymore, only keep it away from guarded files.</value></data>
   <data name="Pin_ReturnButton" xml:space="preserve"><value>Restore</value></data>
-  <data name="Client_LooseScripts" xml:space="preserve"><value>Any program can swap this client's scripts. It would then give your sign-in away by itself, and I wouldn't notice.</value></data>
+  <data name="Client_LooseScripts" xml:space="preserve"><value>I remember this client's scripts and check them. But it downloads new modules on its own, I accept those without asking, and a thief can pass off their own module as one of them.</value></data>
   <data name="Toast_Code" xml:space="preserve"><value>The code of {0} has changed</value></data>
   <data name="Toast_CodeNote" xml:space="preserve"><value>These files are not the ones I remember, so I'm keeping {0} away from its data. If you didn't change them, reinstall {0} from its official site.</value></data>
   <data name="Code_Mine" xml:space="preserve"><value>I changed it</value></data>

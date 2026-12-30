@@ -141,16 +141,19 @@ public sealed class WinFspGuard : IVaultGuard
     private Vault Create(VaultConfig v)
     {
         Vault? made = null;
-        var code = v.Scripts.Count == 0 ? null : new ProgramCode(v.Scripts, ChangeJournal.Touched);
+        var code = v.Scripts.Count == 0 ? null : new ProgramCode(v.Scripts, ChangeJournal.Touched, v.ScriptParts);
         var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
         {
             User = v.UserSid, Product = v.Product, OnlyFrom = v.Kind == ProgramKind.Browser ? v.Publisher ?? "" : null,
             Forbid = v.Forbid, ForbidEnv = v.ForbidEnv, Inner = v.Inner, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
             CheckCode = code is null ? null : (exe, start) =>
             {
-                var verdict = code.Check(exe, start, made!.Config.Modules, WindowsSources.FileVersion(exe));
-                if (verdict.Fresh is { } fresh)
-                    Background.Start(() => Learn(made, exe, fresh), _log);
+                var version = WindowsSources.FileVersion(exe);
+                if (v.ScriptsUntil is { } until && version >= until)
+                    return null;
+                var verdict = code.Check(exe, start, made!.Config.Modules, version);
+                if (verdict.Fresh.Count > 0)
+                    Background.Start(() => Learn(made, exe, verdict.Fresh), _log);
                 return verdict.Bad;
             },
         };
@@ -161,22 +164,25 @@ public sealed class WinFspGuard : IVaultGuard
     }
 
     // Запомнить сразу: пока новая версия не записана, её подмену мы приняли бы за неё саму.
-    private void Learn(Vault vault, string exe, KnownModule fresh)
+    private void Learn(Vault vault, string exe, IReadOnlyList<KnownModule> found)
     {
         lock (_gate)
         {
             var before = vault.Config;
             // Процессов у программы несколько, и каждый увидел новую версию.
-            if (_stopped || !_vaults.Contains(vault) || before.Modules.Any(m => m.IsCode && (m.Hash == fresh.Hash || m.Path.Equals(fresh.Path, StringComparison.OrdinalIgnoreCase))))
+            var fresh = found.Where(f => !before.Modules.Any(m => m.IsCode && (!f.IsPart && m.Hash == f.Hash || m.Path.Equals(f.Path, StringComparison.OrdinalIgnoreCase)))).ToArray();
+            if (_stopped || !_vaults.Contains(vault) || fresh.Length == 0)
                 return;
-            vault.Config = before with { Modules = [.. before.Modules, fresh] };
+            // shortcut: части прежних версий не забываем, иначе вор взял бы старую папку; чистить, если настройки разрастутся.
+            vault.Config = before with { Modules = [.. before.Modules, .. fresh] };
             if (Save() is not null)
             {
                 vault.Config = before;
                 return;
             }
 
-            _log($"{before.Id}: запомнил код {fresh.Path}");
+            foreach (var code in fresh)
+                _log($"{before.Id}: запомнил код {code.Path}");
             // Первый раз это не обновление: сверять было не с чем.
             if (!before.Modules.Any(m => m.IsCode))
                 return;
@@ -371,8 +377,8 @@ public sealed class WinFspGuard : IVaultGuard
         // Эти плагины уже работали с открытыми данными: отказ им ничего бы не спас, а программу сломал бы.
         rules = rules with { Modules = PawsOff.Protection.Plugins.Unsigned(rules.Plugins) };
         // С кодом так же. Не прочитался сейчас, запомним при первом запуске.
-        if (rules.Scripts.Count > 0 && new ProgramCode(rules.Scripts, ChangeJournal.Touched).Look(request.Exe) is { Hash.Length: > 0 } code)
-            rules = rules with { Modules = [.. rules.Modules, code] };
+        if (rules.Scripts.Count > 0)
+            rules = rules with { Modules = [.. rules.Modules, .. new ProgramCode(rules.Scripts, ChangeJournal.Touched, rules.ScriptParts).All(request.Exe)] };
         lock (_gate)
         {
             if (_stopped)

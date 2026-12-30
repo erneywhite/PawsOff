@@ -160,6 +160,19 @@
     "marks": [
       "leveldb"
     ],
+    "scripts": [
+      "resources\\app.asar",
+      "resources\\*",
+      "locales\\*",
+      "*.bin",
+      "*.pak",
+      "*.dat",
+      "*.json"
+    ],
+    "scriptParts": [
+      "modules"
+    ],
+    "scriptsUntil": "2.0",
     "forbid": [
       "remote-debugging-port",
       "remote-debugging-pipe",
@@ -248,6 +261,19 @@
     "marks": [
       "leveldb"
     ],
+    "scripts": [
+      "resources\\app.asar",
+      "resources\\*",
+      "locales\\*",
+      "*.bin",
+      "*.pak",
+      "*.dat",
+      "*.json"
+    ],
+    "scriptParts": [
+      "modules"
+    ],
+    "scriptsUntil": "2.0",
     "forbid": [
       "remote-debugging-port",
       "remote-debugging-pipe",
@@ -291,6 +317,19 @@
     "marks": [
       "leveldb"
     ],
+    "scripts": [
+      "resources\\app.asar",
+      "resources\\*",
+      "locales\\*",
+      "*.bin",
+      "*.pak",
+      "*.dat",
+      "*.json"
+    ],
+    "scriptParts": [
+      "modules"
+    ],
+    "scriptsUntil": "2.0",
     "forbid": [
       "remote-debugging-port",
       "remote-debugging-pipe",

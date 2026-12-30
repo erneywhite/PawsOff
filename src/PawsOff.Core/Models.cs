@@ -89,7 +89,14 @@ public sealed record KnownModule(string Path, string Hash)
 {
     /// <summary>Не плагин, а код самой программы на Electron, и хеш тогда общий на все его файлы.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsCode => Path.EndsWith(".asar", StringComparison.OrdinalIgnoreCase);
+    public bool IsCode => IsPart || Path.EndsWith(".asar", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Часть, которую программа докачивает отдельно, модуль Discord. Путь такой кончается на «\».</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsPart => Path.EndsWith('\\');
+
+    /// <summary>Когда запомнили часть кода; у остального пусто.</summary>
+    public DateTime? Since { get; init; }
 }
 
 /// <summary>Почему отказали. Порядок не менять: значения лежат в журнале.</summary>

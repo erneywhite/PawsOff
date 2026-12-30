@@ -679,9 +679,9 @@
   <data name="Pin_ClearButton" xml:space="preserve"><value>Удалить</value></data>
   <data name="Client_WhyEmpty" xml:space="preserve"><value>Данных старого клиента здесь больше нет. Папку держу закрытой на случай, если Discord снова что-то сюда положит.</value></data>
   <data name="Client_WhyOld" xml:space="preserve"><value>Discord у тебя уже обновился до Phoenix, но в этой папке может лежать вход в твой аккаунт: Phoenix читает её при запуске и пишет в неё при выходе. Поэтому её я тоже закрываю.</value></data>
-  <data name="Client_LooseUsual" xml:space="preserve"><value>Скрипты Discord может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу. В новом клиенте, Phoenix, таких скриптов нет, но доступен он пока не всем. Если Discord предложит на него перейти, соглашайся.</value></data>
-  <data name="Client_Loose" xml:space="preserve"><value>Это старый клиент Discord. Его скрипты может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу. В новом клиенте, Phoenix, таких скриптов нет. Если Discord предложит перейти на него, соглашайся.</value></data>
-  <data name="Client_LooseLeft" xml:space="preserve"><value>Старый клиент ещё лежит на диске. Любая программа может подменить его скрипты, запустить его и через него добраться до этой папки. С Phoenix так не выйдет.</value></data>
+  <data name="Client_LooseUsual" xml:space="preserve"><value>Скрипты Discord я помню и сверяю: с подменёнными к входу не пущу. Но новые модули Discord докачивает сам, их я принимаю без вопросов, и вор может выдать за такой модуль свой. В новом клиенте, Phoenix, скриптов нет, но доступен он пока не всем. Если Discord предложит перейти, соглашайся.</value></data>
+  <data name="Client_Loose" xml:space="preserve"><value>Это старый клиент Discord. Его скрипты я помню и сверяю: с подменёнными к входу не пущу. Но новые модули он докачивает сам, их я принимаю без вопросов, и вор может выдать за такой модуль свой. В новом клиенте, Phoenix, скриптов нет. Если Discord предложит перейти, соглашайся.</value></data>
+  <data name="Client_LooseLeft" xml:space="preserve"><value>Старый клиент ещё лежит на диске. Его скрипты я сверяю, но вор может подложить ему свой модуль под видом нового и через него добраться до этой папки. С Phoenix так не выйдет.</value></data>
   <data name="Problem_RunningAs" xml:space="preserve"><value>Сейчас запущена программа {0}, она держит и эти файлы. Выйди из неё, и я сразу закрою папку.</value></data>
   <data name="Problem_StaleAs" xml:space="preserve"><value>Меня перезапускали, пока была открыта программа {0}. Новые входы и настройки в ней могут не сохраниться. Выйди из неё и открой заново.</value></data>
   <data name="Detail_Loose" xml:space="preserve"><value>Слабое место</value></data>
@@ -1236,7 +1236,7 @@
   <data name="Pin_ReturnNote" xml:space="preserve"><value>Положу файл на диск, но запускать не стану. Полезет к охраняемым файлам, снова заморожу.</value></data>
   <data name="Pin_ReturnNoteCalm" xml:space="preserve"><value>Положу файл на диск, но запускать не стану. Замораживать его больше не буду, только не пускать к охраняемым файлам.</value></data>
   <data name="Pin_ReturnButton" xml:space="preserve"><value>Вернуть</value></data>
-  <data name="Client_LooseScripts" xml:space="preserve"><value>Скрипты этого клиента может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу.</value></data>
+  <data name="Client_LooseScripts" xml:space="preserve"><value>Скрипты этого клиента я помню и сверяю. Но новые модули он докачивает сам, их я принимаю без вопросов, и вор может выдать за такой модуль свой.</value></data>
   <data name="Toast_Code" xml:space="preserve"><value>Код {0} изменился</value></data>
   <data name="Toast_CodeNote" xml:space="preserve"><value>Файлы не те, что я помню, поэтому {0} не пускаю к данным. Если это не твоя правка, переустанови {0} с официального сайта.</value></data>
   <data name="Code_Mine" xml:space="preserve"><value>Это моя правка</value></data>

@@ -16,7 +16,7 @@ public sealed partial class EventText(Func<string, ProtectedProgramState?> findP
     private const int FilesShown = 12;
 
     // Пути приходят с машины под Windows, разделитель всегда обратный слэш.
-    public static string FileName(string path) => path[(path.LastIndexOf('\\') + 1)..];
+    public static string FileName(string path) => path.TrimEnd('\\') is var p ? p[(p.LastIndexOf('\\') + 1)..] : path;
 
     public string Programs(DenialEvent e) =>
         e.Reason == DenialReason.Decoy ? Loc.F("Decoy_Of", string.Join(", ", e.ProgramIds.Select(NameOf)))

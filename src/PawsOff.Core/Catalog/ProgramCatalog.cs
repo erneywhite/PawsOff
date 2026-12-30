@@ -91,6 +91,12 @@ public sealed record CatalogEntry
     /// </summary>
     public IReadOnlyList<string> Scripts { get; init; } = [];
 
+    /// <summary>Папки рядом с exe, куда программа докачивает части кода отдельно от обновлений.</summary>
+    public IReadOnlyList<string> ScriptParts { get; init; } = [];
+
+    /// <summary>С этой версии exe скриптов без подписи у программы нет. Номер берём из самого exe, он под подписью.</summary>
+    public Version? ScriptsUntil { get; init; }
+
     /// <summary>Файлы и папки с данными входа. %EXEDIR% это папка, где лежит сама программа: так хранит данные portable.</summary>
     public required IReadOnlyList<string> Data { get; init; }
 
