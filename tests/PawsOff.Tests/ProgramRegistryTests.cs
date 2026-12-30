@@ -23,6 +23,19 @@ public sealed class ProgramRegistryTests : IDisposable
 
     public void Dispose() => File.Delete(_path);
 
+    [Theory]
+    [InlineData("battlenet", @"C:\Users\demo\AppData\Roaming\Battle.net", NoGuard.Registry)]
+    [InlineData("putty", null, NoGuard.Registry)]
+    [InlineData("winscp", null, NoGuard.Registry)]
+    [InlineData("winscp", @"D:\WinSCP\WinSCP.ini", null)] // portable, реестра не касается
+    [InlineData("epic", @"C:\Users\demo\AppData\Local\EpicGamesLauncher\Saved", null)]
+    public void Card_says_honestly_why_it_cannot_be_guarded(string id, string? place, NoGuard? why)
+    {
+        var entry = ProgramCatalog.Load().Single(p => p.Id == id);
+        var card = Assert.Single(new ProgramRegistry(_guard, _path, _ => new([new FoundProgram(entry, @"C:\p.exe", place is null ? [] : [new FoundData(place, FoundBy.UsualPlace)])], [])).Get("u", true).Programs);
+        Assert.Equal((why, false), (card.Barrier, card.CanChoose));
+    }
+
     [Fact]
     public void Every_copy_is_a_card_of_its_own()
     {

@@ -6,6 +6,16 @@ namespace PawsOff.Core.Catalog;
 /// <summary>Сможет ли охрана уже сейчас защитить программу или это только в планах.</summary>
 public enum SupportState { Planned, Ready }
 
+/// <summary>Почему охраны не будет и потом. Новые дописывать в конец.</summary>
+public enum NoGuard
+{
+    /// <summary>Вход лежит в реестре, а мы закрываем папки.</summary>
+    Registry,
+
+    /// <summary>На этой Windows программа под охраной не открывается, см. <see cref="CatalogEntry.MinBuild"/>.</summary>
+    OldWindows,
+}
+
 /// <summary>Насколько программе нужна охрана. Порядок не менять: по нему сортируется список.</summary>
 public enum ProtectionLevel { Must, Strong, Optional }
 
@@ -118,6 +128,9 @@ public sealed record CatalogEntry
     /// </summary>
     public int MinBuild { get; init; }
 
+    /// <summary>null, если программу охраняем или ещё научимся.</summary>
+    public NoGuard? Barrier { get; init; }
+
     /// <summary>Издатель или пути данных не подтверждены источником.</summary>
     public required bool Unverified { get; init; }
 
@@ -154,7 +167,7 @@ public static class ProgramCatalog
     internal static IReadOnlyList<CatalogEntry> Load(int build)
     {
         var families = LoadFamilies();
-        return [.. Read<List<CatalogEntry>>("programs.json").Select(e => build < e.MinBuild ? e with { Support = SupportState.Planned } : e).Select(e => families.FirstOrDefault(f => f.Id == e.Family) is not { } family ? e : e with
+        return [.. Read<List<CatalogEntry>>("programs.json").Select(e => build < e.MinBuild ? e with { Support = SupportState.Planned, Barrier = NoGuard.OldWindows } : e).Select(e => families.FirstOrDefault(f => f.Id == e.Family) is not { } family ? e : e with
         {
             Forbid = [.. e.Forbid.Union(family.Forbid)], ForbidEnv = [.. e.ForbidEnv.Union(family.ForbidEnv)], Databases = [.. e.Databases.Union(family.Databases)],
         })];

@@ -744,6 +744,7 @@
     ],
     "level": "Optional",
     "support": "planned",
+    "barrier": "Registry",
     "unverified": false,
     "note": "Токен входа лаунчер хранит в реестре (в battle.net.dll 2.54.2: «Deleting registry token»), файловая охрана его не закроет. Издатель и путь exe проверены в виртуалке.",
     "source": "https://feeds.fortinet.com/~/896046242/0/fortinet/blogs~zEus-Stealer-Distributed-via-Crafted-Minecraft-Source-Pack"
@@ -1015,6 +1016,7 @@
     ],
     "level": "Strong",
     "support": "planned",
+    "barrier": "Registry",
     "unverified": false,
     "note": "Установленная версия хранит сеансы в реестре: файловая охрана их не закроет. Защищается только ini.",
     "source": "https://winscp.net/eng/docs/config"
@@ -1032,6 +1034,7 @@
     "data": [],
     "level": "Optional",
     "support": "planned",
+    "barrier": "Registry",
     "unverified": false,
     "note": "Сеансы лежат в реестре, ключи .ppk где угодно. Файловой охраной закрывать нечего, пока пользователь не укажет ключи.",
     "source": "https://samibs.github.io/Registry-Keys-for-Open-Source-Applications-on-Windows/putty/"
@@ -1839,6 +1842,7 @@
     ],
     "level": "Optional",
     "support": "planned",
+    "barrier": "Registry",
     "unverified": false,
     "note": "Пароли и настройки в основном в реестре, их файловая охрана не закроет: в папке лежат журналы подключений.",
     "source": "https://www.teamviewer.com/en-us/global/support/knowledge-base/teamviewer-remote/contact-support/find-your-log-files/"

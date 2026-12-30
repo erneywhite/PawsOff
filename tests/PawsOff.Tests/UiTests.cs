@@ -391,6 +391,11 @@ public class WindowTests
             Render(englishWindow, "main-light-en" + i);
         }
 
+        ((System.Windows.Controls.TabControl)englishWindow.FindName("Tabs")).SelectedIndex = 1;
+        english.Catalog.Toggle("Optional");
+        english.Catalog.Select("battlenet");
+        Render(englishWindow, "main-light-en-registry");
+
         Loc.Use("ru");
         StretchWindow(guard, full);
     });

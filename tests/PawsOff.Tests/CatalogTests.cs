@@ -88,6 +88,15 @@ public class CatalogDataTests
         Assert.All(ProgramCatalog.Load(22000).Where(e => e.Support == SupportState.Ready && e.Exe.Any(x => x.Contains("WindowsApps"))), e => Assert.True(e.MinBuild >= 22000, e.Id));
     }
 
+    /// <summary>Обещать «скоро» можно только тем, кого правда научимся сторожить.</summary>
+    [Fact]
+    public void Barrier_is_only_where_there_is_no_guard()
+    {
+        Assert.Equal(["battlenet", "winscp", "putty", "teamviewer"], ProgramCatalog.Load(22000).Where(e => e.Barrier == NoGuard.Registry).Select(e => e.Id));
+        Assert.All(ProgramCatalog.Load(22000), e => Assert.True(e.Barrier is null || e.Support == SupportState.Planned, e.Id));
+        Assert.Equal(((NoGuard?)NoGuard.OldWindows, (NoGuard?)null), (ProgramCatalog.Load(19045).Single(e => e.Id == "claude-desktop").Barrier, ProgramCatalog.Load(22000).Single(e => e.Id == "claude-desktop").Barrier));
+    }
+
     [Fact]
     public void Closed_files_are_named_without_folders() =>
         Assert.All(Catalog.SelectMany(e => e.Secrets), mask => Assert.True(mask.LastIndexOf('\\') <= 0 && mask.Length > 1, mask));

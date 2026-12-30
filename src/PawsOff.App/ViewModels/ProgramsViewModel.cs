@@ -432,7 +432,7 @@ public sealed class ProgramsViewModel(
             : IsClosed(p) ? "closed" : "open";
     }
 
-    internal static string NoteOf(ProgramCard p) => p.Rivals.Count > 0 ? "Programs_Rivals" : p.NoSignature ? "Programs_NoSignature" : "Programs_Soon";
+    internal static string NoteOf(ProgramCard p) => p.Rivals.Count > 0 ? "Programs_Rivals" : p.NoSignature ? "Programs_NoSignature" : p.Barrier is { } why ? "Programs_" + why : "Programs_Soon";
 
     private bool IsClosed(ProgramCard p) => p.Choice == ProgramChoice.Guard
         && _states.GetValueOrDefault(p.Id)?.Status is null or ProtectionStatus.Protected;
@@ -494,7 +494,7 @@ public sealed class ProgramsViewModel(
             IsBad = bad && !marked,
             Status = card.Rivals.Count > 0 ? Loc.T("Page_Rivals")
                 : card.NoSignature ? Loc.T("Page_NoSignature")
-                : !card.Ready ? Loc.T("Page_Soon")
+                : !card.Ready ? Loc.T(card.Barrier is { } why ? "Page_" + why : "Page_Soon")
                 : !card.CanChoose ? Loc.T("Page_NoLogin")
                 : _busy == card.Id ? Loc.T("Page_Busy")
                 : marked ? Loc.T("Page_Marked")
@@ -521,7 +521,7 @@ public sealed class ProgramsViewModel(
             RestartSay = restarts ? Loc.T(!hidden ? "Restart_Say" : card.Kind == ProgramKind.Discord ? "Restart_SayCall" : "Restart_SayHidden") : "",
             RestartButton = Loc.F("Wiz_RestartOne", card.Name),
             PluginMine = Loc.T(fresh is [{ IsCode: true }] ? "Code_Mine" : fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
-            Tail = card.Ready ? "" : Loc.T(card.Rivals.Count > 0 ? "Page_RivalsTail" : !card.NoSignature ? "Page_SoonTail" : card.ExePath is { } place && ExeMask.IsForAll(place) ? "Page_NoUacTail" : "Page_NoSignatureTail"),
+            Tail = card.Ready ? "" : Loc.T(card.Rivals.Count > 0 ? "Page_RivalsTail" : !card.NoSignature ? card.Barrier is { } wall ? $"Page_{wall}Tail" : "Page_SoonTail" : card.ExePath is { } place && ExeMask.IsForAll(place) ? "Page_NoUacTail" : "Page_NoSignatureTail"),
             HasPaw = guarded && !bad && !marked && !moved && !HasBar && fresh.Count == 0,
         };
     }

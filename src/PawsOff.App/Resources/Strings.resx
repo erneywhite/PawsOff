@@ -698,6 +698,12 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Page_RivalsTail" xml:space="preserve"><value>They're signed differently, and I can't see which one is the real browser. If you didn't install one of them, remove it, and I'll be able to guard the other.</value></data>
   <data name="Detail_Rivals" xml:space="preserve"><value>Who claims it</value></data>
   <data name="Page_NoUacTail" xml:space="preserve"><value>It's in Program Files, but User Account Control (UAC) is off in Windows, so any program can replace files there. I have no way to tell the browser from a fake, and guarding it would be just for show. Turn UAC on and restart the computer, and I'll be able to guard it.</value></data>
+  <data name="Programs_Registry" xml:space="preserve"><value>Can't guard: sign-in is in the registry</value></data>
+  <data name="Page_Registry" xml:space="preserve"><value>Can't guard: the sign-in is kept in the registry</value></data>
+  <data name="Page_RegistryTail" xml:space="preserve"><value>I lock folders, and I can't lock the registry. Guarding it would be just for show: any program could still read the sign-in.</value></data>
+  <data name="Programs_OldWindows" xml:space="preserve"><value>Can't guard: needs Windows 11</value></data>
+  <data name="Page_OldWindows" xml:space="preserve"><value>Works under guard only on Windows 11</value></data>
+  <data name="Page_OldWindowsTail" xml:space="preserve"><value>On Windows 10 it doesn't open under guard. If you move to Windows 11, I'll ask you here.</value></data>
   <data name="Wiz_Cannot" xml:space="preserve"><value>Can't guard</value></data>
   <data name="Settings_Decoys" xml:space="preserve"><value>Decoys</value></data>
   <data name="Settings_DecoysNote" xml:space="preserve"><value>Fake folders of programs you don't have. Ordinary programs have nothing to read there, so they give thieves away: I freeze unsigned programs and scripts that read them. That includes a backup script that walks through all of AppData, so exclude these folders there. Install the real program, and its decoy goes away by itself.</value></data>

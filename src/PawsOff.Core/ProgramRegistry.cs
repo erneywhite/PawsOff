@@ -30,6 +30,9 @@ public sealed record ProgramCard(
 
     /// <summary>Exe разных издателей, которые считают эту папку своей. Кого пускать, не ясно.</summary>
     public IReadOnlyList<string> Rivals { get; init; } = [];
+
+    /// <summary>Почему не сможем сторожить и потом; null, если дело не в этом.</summary>
+    public NoGuard? Barrier { get; init; }
 }
 
 /// <param name="Id">Карточка нового места.</param>
@@ -307,7 +310,12 @@ public sealed class ProgramRegistry(IGuard guard, string choicesPath, Func<strin
             {
                 cards.Add(new(entry.Id, entry.Name, entry.Kind, entry.Level, entry.Support == SupportState.Ready,
                     f.Data.Count > 0 && f.Data.All(d => d.By == FoundBy.DiskSearch), entry.Publisher,
-                    f.ExePath, [.. f.Data.Select(d => d.Path)], f.Unclear, ProgramChoice.Undecided, null) { Rivals = f.Rivals });
+                    f.ExePath, [.. f.Data.Select(d => d.Path)], f.Unclear, ProgramChoice.Undecided, null)
+                {
+                    Rivals = f.Rivals,
+                    // Portable-версия WinSCP держит вход в ini, про реестр ей говорить неправда.
+                    Barrier = entry.Barrier == NoGuard.Registry && f.Data.Any(d => d.Path.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)) ? null : entry.Barrier,
+                });
                 continue;
             }
 

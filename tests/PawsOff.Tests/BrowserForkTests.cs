@@ -183,6 +183,20 @@ public sealed class BrowserForkTests
         Assert.Contains("другая программа", Check("LibreWolf|librewolf.exe").Detail);
     }
 
+    [Theory]
+    [InlineData(NoGuard.Registry, "Registry")]
+    [InlineData(NoGuard.OldWindows, "OldWindows")]
+    [InlineData(null, "Soon")]
+    public void Page_promises_a_guard_only_when_there_will_be_one(NoGuard? why, string key)
+    {
+        var card = new ProgramCard("some", "Some", ProgramKind.Game, ProtectionLevel.Must, false, false, null, Thorium, [ThoriumData], null, ProgramChoice.Undecided, null) { Barrier = why };
+        var model = new ProgramsViewModel(_ => Task.FromResult(GuardActionResult.Ok));
+        model.Load(new([card], [], []), new Dictionary<string, ProtectedProgramState>());
+        model.Select("some");
+        Assert.Equal((Loc.T("Page_" + key), Loc.T($"Page_{key}Tail")), (model.Page!.Status, model.Page.Tail));
+        Assert.Contains(model.Rows.OfType<NoteRow>(), r => r.Title == Loc.T("Programs_" + key));
+    }
+
     [Fact]
     public void Page_says_why_it_cannot_guard()
     {

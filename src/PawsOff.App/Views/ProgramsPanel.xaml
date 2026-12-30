@@ -72,6 +72,18 @@
                 <DataTrigger Binding="{Binding Title}" Value="{app:T Programs_Soon}">
                     <Setter Property="IsEnabled" Value="False" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Title}" Value="{app:T Programs_Registry}">
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Title}" Value="{app:T Programs_OldWindows}">
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Title}" Value="{app:T Programs_NoSignature}">
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Title}" Value="{app:T Programs_Rivals}">
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 

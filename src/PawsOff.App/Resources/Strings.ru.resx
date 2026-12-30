@@ -698,6 +698,12 @@
   <data name="Page_RivalsTail" xml:space="preserve"><value>Они подписаны по-разному, и кто из них настоящий браузер, я не вижу. Если какую-то из них ставил не ты, удали её, и я смогу сторожить оставшуюся.</value></data>
   <data name="Detail_Rivals" xml:space="preserve"><value>Кто претендует</value></data>
   <data name="Page_NoUacTail" xml:space="preserve"><value>Он стоит в Program Files, но контроль учётных записей (UAC) в Windows выключен, и файлы там может подменить любая программа. Отличить браузер от подделки мне нечем, и охрана была бы только для вида. Если включить UAC и перезагрузить компьютер, я смогу его сторожить.</value></data>
+  <data name="Programs_Registry" xml:space="preserve"><value>Не могу охранять: вход в реестре</value></data>
+  <data name="Page_Registry" xml:space="preserve"><value>Не могу охранять: вход лежит в реестре</value></data>
+  <data name="Page_RegistryTail" xml:space="preserve"><value>Я закрываю папки, а реестр закрыть не могу. Охрана была бы только для вида: вход прочитает любая программа.</value></data>
+  <data name="Programs_OldWindows" xml:space="preserve"><value>Не могу охранять: нужна Windows 11</value></data>
+  <data name="Page_OldWindows" xml:space="preserve"><value>Под охраной работает только на Windows 11</value></data>
+  <data name="Page_OldWindowsTail" xml:space="preserve"><value>На Windows 10 она под охраной не открывается. Если перейдёшь на Windows 11, спрошу тебя здесь.</value></data>
   <data name="Wiz_Cannot" xml:space="preserve"><value>Не могу охранять</value></data>
   <data name="Settings_Decoys" xml:space="preserve"><value>Приманки</value></data>
   <data name="Settings_DecoysNote" xml:space="preserve"><value>Поддельные папки программ, которых у тебя нет. Обычным программам в них читать нечего, а воров они выдают: программу без подписи и скрипт, которые там читают, я замораживаю. Скрипт для бэкапа, который обходит AppData целиком, тоже остановлю, поэтому исключи эти папки. Поставишь настоящую программу, приманка уйдёт сама.</value></data>

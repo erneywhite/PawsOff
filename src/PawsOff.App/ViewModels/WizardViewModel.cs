@@ -229,7 +229,9 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
 
     private IReadOnlyList<ProgramCard> Cards => _list?.Programs ?? [];
     private ProgramCard[] CopyCards => [.. Cards.Where(c => c.Copy && c.CanChoose)];
-    private string[] SoonCopies => [.. _found.Copies.Where(c => c.Program.Support != SupportState.Ready).Select(c => c.Path)];
+    private string[] SoonCopies => [.. _found.Copies.Where(IsSoon).Select(c => c.Path)];
+    private static bool IsSoon((CatalogEntry Program, string Path) copy) => copy.Program.Support != SupportState.Ready && copy.Program.Barrier is null;
+    private static bool IsNever(ProgramCard c) => c.NoSignature || c.Rivals.Count > 0 || c.Barrier is not null;
     /// <summary>Что ещё можно решить: программы, которые умею сторожить, и те копии, для которых есть сама программа.</summary>
     private IEnumerable<ProgramCard> Choices => Cards.Where(c => c.CanChoose && (c.ExePath is not null || c.Choice == ProgramChoice.Guard));
 
@@ -270,7 +272,7 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
             foreach (var card in all.Where(c => c.CanChoose))
                 yield return Row(card, names[card.Id]);
             if (all.Any(c => !c.CanChoose))
-                yield return new SoonRow(Loc.T(all.Where(c => !c.CanChoose).All(c => c.NoSignature || c.Rivals.Count > 0) ? "Wiz_Cannot" : "Wiz_Soon"), [.. all.Where(c => !c.CanChoose).Select(c => new SoonItem(names[c.Id], ProgramsViewModel.IconOf(c), Loc.T(c.NoSignature || c.Rivals.Count > 0 ? ProgramsViewModel.NoteOf(c) : "Steal_" + c.Kind)))]);
+                yield return new SoonRow(Loc.T(all.Where(c => !c.CanChoose).All(IsNever) ? "Wiz_Cannot" : "Wiz_Soon"), [.. all.Where(c => !c.CanChoose).Select(c => new SoonItem(names[c.Id], ProgramsViewModel.IconOf(c), Loc.T(IsNever(c) ? ProgramsViewModel.NoteOf(c) : "Steal_" + c.Kind)))]);
         }
 
         foreach (var (key, known) in new[] { (Unknown, false), (Harmless, true) })
@@ -292,7 +294,7 @@ public sealed class WizardViewModel(WizardActions actions, TimeProvider? time = 
             yield return new HeadRow(Loc.T("Wiz_OldCopies"), copies.Length.ToString(Loc.Culture));
         foreach (var card in copies)
             yield return Row(card, names[card.Id]);
-        var soon = _found.Copies.Where(c => c.Program.Support != SupportState.Ready).ToArray();
+        var soon = _found.Copies.Where(IsSoon).ToArray();
         if (soon.Length > 0)
             yield return new HeadRow(Loc.T("Wiz_SoonCopies"), soon.Length.ToString(Loc.Culture));
         foreach (var (program, path) in soon)
