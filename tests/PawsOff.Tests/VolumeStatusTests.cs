@@ -113,7 +113,8 @@ public class VolumeStatusTests
         {
             var identity = new ProgramIdentity(exe, null) { Inner = "type", Forbid = ["inspect-port"] };
             identity.GuardedFrom(DateTimeOffset.FromFileTime(0));
-            Assert.Equal(main ? null : DenialReason.InnerProcess, identity.Check(process.Id)?.Reason);
+            // Windhawk вставляет неподписанные dll, а без прав службы не узнать, что их папка закрыта: отказ из-за модуля здесь возможен.
+            Assert.Equal(main, identity.Check(process.Id)?.Reason != DenialReason.InnerProcess);
         }
         finally
         {

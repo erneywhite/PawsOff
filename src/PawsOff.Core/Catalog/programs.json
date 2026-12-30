@@ -745,7 +745,7 @@
     "level": "Optional",
     "support": "planned",
     "unverified": false,
-    "note": "Обновляет и запускает отдельный Agent.exe, версии лежат в подпапках.",
+    "note": "Токен входа лаунчер хранит в реестре (в battle.net.dll 2.54.2: «Deleting registry token»), файловая охрана его не закроет. Издатель и путь exe проверены в виртуалке.",
     "source": "https://feeds.fortinet.com/~/896046242/0/fortinet/blogs~zEus-Stealer-Distributed-via-Crafted-Minecraft-Source-Pack"
   },
   {
