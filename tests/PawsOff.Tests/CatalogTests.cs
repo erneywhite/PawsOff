@@ -94,7 +94,7 @@ public class CatalogDataTests
 
     [Fact]
     public void Only_checked_programs_are_ready() =>
-        Assert.Equal(["telegram", "discord", "discord-phoenix", "discord-ptb", "discord-canary", "chrome", "edge", "firefox", "brave", "opera", "vivaldi", "steam", "signal", "thunderbird", "filezilla", "cursor", "vscode", "vscode-login", "exodus", "obs"], Catalog.Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
+        Assert.Equal(["telegram", "discord", "discord-phoenix", "discord-ptb", "discord-canary", "chrome", "edge", "firefox", "brave", "opera", "vivaldi", "steam", "signal", "thunderbird", "filezilla", "claude-desktop", "cursor", "vscode", "vscode-login", "exodus", "obs"], ProgramCatalog.Load(22000).Where(e => e.Support == SupportState.Ready).Select(e => e.Id));
 }
 
 public class ProgramScannerTests

@@ -1236,10 +1236,10 @@
       "CHROME_LOG_FILE"
     ],
     "level": "Strong",
-    "support": "planned",
+    "support": "ready",
     "minBuild": 22000,
     "unverified": false,
-    "note": "Пакет MSIX, код в WindowsApps, без прав администратора его не подменить. Рядом с данными лежат диски Cowork на гигабайты, поэтому закрыты только файлы входа. Ключи серверов MCP в claude_desktop_config.json открыты: файл правят руками. На Windows 10 под охраной не открывается, см. MinBuild.",
+    "note": "Пакет MSIX, код в WindowsApps, без прав администратора его не подменить. Рядом с данными лежат диски Cowork на гигабайты, поэтому закрыты только файлы входа. Ключи серверов MCP в claude_desktop_config.json открыты: файл правят руками. На Windows 10 под охраной не открывается, см. MinBuild. Проверено в виртуалке с Windows 11 на 20.10192.1.0 без входа в аккаунт.",
     "source": "https://claude.com/download"
   },
   {
