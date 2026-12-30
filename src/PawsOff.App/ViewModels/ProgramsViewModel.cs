@@ -516,11 +516,11 @@ public sealed class ProgramsViewModel(
             SkipNote = moved ? Loc.T(waits ? "Move_BackOpenNote" : "Move_BackNote") : Loc.T(card.Choice == ProgramChoice.Skip ? "Choice_SkipOn" : marked ? "Choice_SkipMarked" : "Choice_SkipOff"),
             Facts = facts,
             ClearSay = marked ? "" : ClearSayOf(card, state, client),
-            PluginSay = fresh.Count == 0 ? "" : Loc.F(fresh.Count == 1 ? "Page_Plugin" : "Page_Plugins", string.Join(", ", fresh.Select(p => EventText.Visible(EventText.FileName(p.Path)))), card.Name),
+            PluginSay = fresh.Count == 0 ? "" : fresh is [{ IsCode: true }] ? Loc.F("Page_Code", card.Name) : Loc.F(fresh.Count == 1 ? "Page_Plugin" : "Page_Plugins", string.Join(", ", fresh.Select(p => EventText.Visible(EventText.FileName(p.Path)))), card.Name),
             IsWaiting = stuck,
             RestartSay = restarts ? Loc.T(!hidden ? "Restart_Say" : card.Kind == ProgramKind.Discord ? "Restart_SayCall" : "Restart_SayHidden") : "",
             RestartButton = Loc.F("Wiz_RestartOne", card.Name),
-            PluginMine = Loc.T(fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
+            PluginMine = Loc.T(fresh is [{ IsCode: true }] ? "Code_Mine" : fresh.Count == 1 ? "Plugin_Mine" : "Plugin_MineMany"),
             Tail = card.Ready ? "" : Loc.T(card.Rivals.Count > 0 ? "Page_RivalsTail" : !card.NoSignature ? "Page_SoonTail" : card.ExePath is { } place && ExeMask.IsForAll(place) ? "Page_NoUacTail" : "Page_NoSignatureTail"),
             HasPaw = guarded && !bad && !marked && !moved && !HasBar && fresh.Count == 0,
         };

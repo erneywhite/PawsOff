@@ -87,6 +87,11 @@ public sealed record ToastView
             Title = t.Names is [var one] ? Loc.F("Toast_Still", one) : Loc.F("Toast_StillMany", string.Join(", ", t.Names)),
             Note = Loc.T("Toast_StillNote"),
         },
+        PluginToast { Plugins: [{ IsCode: true }] } t => new()
+        {
+            IsHot = true, Title = Loc.F("Toast_Code", t.Name), Rows = [ToastRow.For(t.Plugins[0].Path)], Note = Loc.F("Toast_CodeNote", t.Name),
+            Buttons = [new(ToastAction.Trust, Loc.T("Code_Mine")), new(ToastAction.Guard, Loc.T("Toast_Details"))],
+        },
         PluginToast t => new()
         {
             IsHot = true, Title = Loc.F(t.Plugins.Count == 1 ? "Toast_Plugin" : "Toast_Plugins", t.Name),

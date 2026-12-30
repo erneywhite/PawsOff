@@ -1237,4 +1237,14 @@
   <data name="Pin_ReturnNoteCalm" xml:space="preserve"><value>Положу файл на диск, но запускать не стану. Замораживать его больше не буду, только не пускать к охраняемым файлам.</value></data>
   <data name="Pin_ReturnButton" xml:space="preserve"><value>Вернуть</value></data>
   <data name="Client_LooseScripts" xml:space="preserve"><value>Скрипты этого клиента может подменить любая программа. Тогда он сам отдаст твой вход, а я этого не замечу.</value></data>
+  <data name="Toast_Code" xml:space="preserve"><value>Код {0} изменился</value></data>
+  <data name="Toast_CodeNote" xml:space="preserve"><value>Файлы не те, что я помню, поэтому {0} не пускаю к данным. Если это не твоя правка, переустанови {0} с официального сайта.</value></data>
+  <data name="Code_Mine" xml:space="preserve"><value>Это моя правка</value></data>
+  <data name="Pin_CodeTitle" xml:space="preserve"><value>Принять изменённый код {0}?</value></data>
+  <data name="Pin_CodeNote" xml:space="preserve"><value>Изменённый код видит всё, что видит сама программа: и вход, и кошелёк. После этого выйди из {0} и запусти снова.</value></data>
+  <data name="Page_Code" xml:space="preserve"><value>Код {0} не тот, что я помню. Пока ты не скажешь, что правка твоя, не пускаю программу к данным. Если ничего не менять, а переустановить её с официального сайта, всё пройдёт само.</value></data>
+  <data name="Reason_AlteredCode" xml:space="preserve"><value>Код самой программы изменился</value></data>
+  <data name="Self_NewCode" xml:space="preserve"><value>Программа под охраной обновилась, запомнил её новый код</value></data>
+  <data name="Self_NewCodeBy" xml:space="preserve"><value>{0}: программа обновилась, запомнил её новый код</value></data>
+  <data name="SelfAnswer_NewCode" xml:space="preserve"><value>Подпись издателя верная</value></data>
 </root>

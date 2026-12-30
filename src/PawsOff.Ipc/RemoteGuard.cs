@@ -38,6 +38,9 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
     public event Action<DecoyInfo>? DecoysChanged;
     public event Action<SelfEventKind>? Happened;
 
+    /// <summary>Запись для журнала о программе, которую сторожим: путь её exe.</summary>
+    public event Action<SelfEventKind, string>? Noted;
+
     /// <summary>Прошлый страж кончил не по-хорошему: упал или завершили. Номер его процесса и время, раньше которого он не работал.</summary>
     public event Action<SelfEventKind, int, DateTime>? Broken;
 
@@ -265,6 +268,9 @@ public sealed class RemoteGuard(string pipeName = GuardServer.PipeName, bool req
                 var key = new ProcessKey(exited.Pid, exited.StartTime);
                 _frozen.Remove(key);
                 _events.Writer.TryWrite(() => ProcessExited?.Invoke(key));
+                break;
+            case GuardNote { Exe: { } exe } note:
+                _events.Writer.TryWrite(() => Noted?.Invoke(note.Kind, exe));
                 break;
             case GuardNote { Pid: { } old } note:
                 _events.Writer.TryWrite(() => Broken?.Invoke(note.Kind, old, note.Since.UtcDateTime));

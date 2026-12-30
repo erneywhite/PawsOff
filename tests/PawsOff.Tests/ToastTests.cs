@@ -689,6 +689,17 @@ public class ToastTests
     }
 
     [Fact]
+    public void Changed_code_has_its_own_words_and_the_same_question()
+    {
+        const string code = @"C:\u\app-1.2.0\resources\app.asar";
+        _queue.Plugins(Obs(code));
+        _queue.Denied(Denial(@"C:\u\app-1.2.0\Wallet.exe") with { Reason = DenialReason.AlteredCode, Detail = code }, "OBS", true);
+        Assert.IsType<PluginToast>(_queue.Current);
+        var text = ToastView.For(_queue.Current!);
+        Assert.Contains(text.Buttons, b => b.Action == ToastAction.Trust);
+    }
+
+    [Fact]
     public void Foreign_module_from_elsewhere_is_still_an_ordinary_denial()
     {
         _queue.Denied(Denial(@"C:\obs64.exe") with { Reason = DenialReason.ForeignModule, Detail = @"C:\Temp\evil.dll" }, "OBS", true);

@@ -85,10 +85,15 @@ public sealed record ProtectedProgramState(
 
 /// <summary>Плагин без подписи. Узнаём его по содержимому: путь подделать легко.</summary>
 /// <param name="Hash">SHA-256; пусто, если файл не открылся.</param>
-public sealed record KnownModule(string Path, string Hash);
+public sealed record KnownModule(string Path, string Hash)
+{
+    /// <summary>Не плагин, а код самой программы на Electron, и хеш тогда общий на все его файлы.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsCode => Path.EndsWith(".asar", StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>Почему отказали. Порядок не менять: значения лежат в журнале.</summary>
-public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule, WrongStart, KilledGuard, TookPipe, RiskyStart, OwnCopy, Decoy, ChangedCode, InnerProcess }
+public enum DenialReason { OtherProgram, BadSignature, StartedBeforeGuard, ForeignModule, WrongStart, KilledGuard, TookPipe, RiskyStart, OwnCopy, Decoy, ChangedCode, InnerProcess, AlteredCode }
 
 public enum UserDecision { None, Quarantine, ReleaseWithoutAccess, KeepFrozen }
 

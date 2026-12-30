@@ -136,6 +136,7 @@ static async Task ServeAsync(ServiceOptions options, SelfDefense defense, Cancel
             Background.Start(() => inquest.ServiceKilled(previousPid, previousSince.UtcDateTime), log.Write);
         guard.Lost += (pid, since) => Background.Start(() => inquest.GuardLost(pid, since), log.Write);
         guard.Broken += (kind, pid, since) => Background.Start(() => inquest.GuardBroken(kind, pid, since), log.Write);
+        guard.Noted += (kind, exe) => self.Add(kind, new Culprit(exe, null, null));
         guard.Ended += End;
         await RunAsync(guard, options, stop.Token, log.Write, guard, () => ended, self, defense, window => kills.WhoKilled(window.Pid, window.StartTime.UtcDateTime)?.By);
         marker.Clear();

@@ -1237,4 +1237,14 @@ Better not to keep this file on the computer it was made for: malware could stea
   <data name="Pin_ReturnNoteCalm" xml:space="preserve"><value>I will put the file back but won't run it. I won't freeze it anymore, only keep it away from guarded files.</value></data>
   <data name="Pin_ReturnButton" xml:space="preserve"><value>Restore</value></data>
   <data name="Client_LooseScripts" xml:space="preserve"><value>Any program can swap this client's scripts. It would then give your sign-in away by itself, and I wouldn't notice.</value></data>
+  <data name="Toast_Code" xml:space="preserve"><value>The code of {0} has changed</value></data>
+  <data name="Toast_CodeNote" xml:space="preserve"><value>These files are not the ones I remember, so I'm keeping {0} away from its data. If you didn't change them, reinstall {0} from its official site.</value></data>
+  <data name="Code_Mine" xml:space="preserve"><value>I changed it</value></data>
+  <data name="Pin_CodeTitle" xml:space="preserve"><value>Accept the changed code of {0}?</value></data>
+  <data name="Pin_CodeNote" xml:space="preserve"><value>Changed code sees everything the program sees, your sign-in or wallet included. After that, quit {0} and start it again.</value></data>
+  <data name="Page_Code" xml:space="preserve"><value>The code of {0} is not the one I remember. Until you tell me the change is yours, I'm keeping the program away from its data. If you didn't change anything, reinstall it from the official site.</value></data>
+  <data name="Reason_AlteredCode" xml:space="preserve"><value>The program's own code has changed</value></data>
+  <data name="Self_NewCode" xml:space="preserve"><value>A guarded program was updated, and I remembered its new code</value></data>
+  <data name="Self_NewCodeBy" xml:space="preserve"><value>{0} was updated, and I remembered its new code</value></data>
+  <data name="SelfAnswer_NewCode" xml:space="preserve"><value>The publisher's signature is valid</value></data>
 </root>

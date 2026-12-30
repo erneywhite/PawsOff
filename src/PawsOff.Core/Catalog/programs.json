@@ -1517,6 +1517,15 @@
     "marks": [
       "exodus.wallet"
     ],
+    "scripts": [
+      "resources\\app.asar",
+      "resources\\*",
+      "locales\\*",
+      "*.bin",
+      "*.pak",
+      "*.dat",
+      "*.json"
+    ],
     "forbid": [
       "remote-debugging-port",
       "remote-debugging-pipe",
@@ -1543,7 +1552,7 @@
     "level": "Must",
     "support": "ready",
     "unverified": false,
-    "note": "Electron, версии в папках app-<версия>. Пока человек не поставил пароль, фраза к кошельку лежит рядом в passphrase.json. Код в app.asar без проверки целостности и лежит в папке пользователя: подмену самой программы охрана не увидит. Проверено в виртуалке на 26.12.14.",
+    "note": "Electron, версии в папках app-<версия>. Пока человек не поставил пароль, фраза к кошельку лежит рядом в passphrase.json. Код в app.asar без подписи и проверки целостности лежит в папке пользователя, поэтому сверяем его сами. Обновления Squirrel тоже без подписи. Проверено в виртуалке на 26.12.14.",
     "source": "https://www.exodus.com/support/en/articles/8598644"
   },
   {

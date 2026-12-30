@@ -85,6 +85,12 @@ public sealed record CatalogEntry
     /// <summary>Скрипты, которые программа исполняет у себя внутри.</summary>
     public CodeFolder? Code { get; init; }
 
+    /// <summary>
+    /// Файлы без подписи, которые исполняет настоящий exe, а подменить может кто угодно: код программ на Electron. Пути от
+    /// папки exe, первым главный файл. Запоминаем их и сверяем при каждом запуске.
+    /// </summary>
+    public IReadOnlyList<string> Scripts { get; init; } = [];
+
     /// <summary>Файлы и папки с данными входа. %EXEDIR% это папка, где лежит сама программа: так хранит данные portable.</summary>
     public required IReadOnlyList<string> Data { get; init; }
 

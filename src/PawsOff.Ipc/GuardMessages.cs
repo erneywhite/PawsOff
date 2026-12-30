@@ -38,6 +38,10 @@ public sealed record GuardDenied(DenialAttempt Attempt) : IpcMessage;
 public sealed record GuardExited(int Pid, DateTimeOffset StartTime) : IpcMessage;
 /// <param name="Since">Раньше этого времени прошлый страж не работал.</param>
 /// <param name="Pid">Номер прошлого процесса стража, если его завершили: кто это сделал, выяснит служба.</param>
-public sealed record GuardNote(SelfEventKind Kind, int? Pid, DateTimeOffset Since) : IpcMessage;
+public sealed record GuardNote(SelfEventKind Kind, int? Pid, DateTimeOffset Since) : IpcMessage
+{
+    /// <summary>О какой программе запись, если она не о самом стороже.</summary>
+    public string? Exe { get; init; }
+}
 /// <summary>Аварийный выход: папки вернулись на место, службе тоже пора остановиться.</summary>
 public sealed record GuardEnded : IpcMessage;

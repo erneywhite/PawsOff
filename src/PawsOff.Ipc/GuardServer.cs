@@ -108,10 +108,10 @@ public sealed class GuardServer(IVaultGuard guard, AccessGate access, IClientVer
     }
 
     /// <summary>Запись о самом стороже: журнал ведёт служба.</summary>
-    public void Note(SelfEventKind kind, int? pid = null, DateTimeOffset since = default)
+    public void Note(SelfEventKind kind, int? pid = null, DateTimeOffset since = default, string? exe = null)
     {
         lock (_gate)
-            Tell(new GuardNote(kind, pid, since), keep: true);
+            Tell(new GuardNote(kind, pid, since) { Exe = exe }, keep: true);
     }
 
     /// <summary>Аварийный выход: сказать службе и дать ей время остановиться.</summary>

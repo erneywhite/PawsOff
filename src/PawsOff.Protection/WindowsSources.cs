@@ -49,6 +49,8 @@ public sealed partial class WindowsSources(string userSid, ProfileEnvironment pr
         return name?.EndsWith(".mui", StringComparison.OrdinalIgnoreCase) == true ? name[..^4] : name;
     }
 
+    internal static Version? FileVersion(string exe) => VersionOf(exe) is { } v ? new(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart, v.FilePrivatePart) : null;
+
     private static FileVersionInfo? VersionOf(string exe) =>
         Limited.Run("version " + exe, ReadLimit, () => Quiet(() => FileVersionInfo.GetVersionInfo(exe)), out var info) ? info : null;
 

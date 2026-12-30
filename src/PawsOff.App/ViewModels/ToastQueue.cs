@@ -230,7 +230,7 @@ public sealed partial class ToastQueue(Func<bool> isBusy, Func<TimeSpan>? clock 
     }
 
     // Об этом отказе говорит своё уведомление, с кнопкой.
-    private bool IsPlugin(DenialEvent e) => e.Reason == DenialReason.ForeignModule
+    private bool IsPlugin(DenialEvent e) => e.Reason is DenialReason.ForeignModule or DenialReason.AlteredCode
         && (Current is PluginToast shown ? _plugins.Append(shown) : _plugins).Any(t => t.Plugins.Any(p => p.Path.Equals(e.Detail, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Служба присылает это при каждом запуске программы: её опять не пустили, и человек должен знать почему.</summary>

@@ -222,6 +222,7 @@ async Task GuardAsync(string[] arguments, SelfDefense defense, CancellationToken
             server.Note(previous == PreviousRun.Crashed ? SelfEventKind.Crashed : SelfEventKind.Killed, previousPid, previousSince);
         }
 
+        guard.CodeUpdated += exe => server.Note(SelfEventKind.NewCode, exe: exe);
         server.Listen();
         // «Запущен» докладываем после включения охраны: вход в Windows не должен её обогнать. Но зависшая
         // охрана не должна и запереть компьютер, поэтому ждём не дольше 15 секунд: данные при этом закрыты.

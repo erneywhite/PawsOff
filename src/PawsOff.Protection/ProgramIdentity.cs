@@ -44,6 +44,9 @@ internal sealed class ProgramIdentity
     /// <summary>Закрыть папки плагинов, пока программа открыта. Возвращает путь, если поручиться за них нельзя.</summary>
     public Func<string?>? HoldPlugins { get; init; }
 
+    /// <summary>Тот ли у программы код: путь exe и время запуска. Возвращает то, из-за чего не пускаем.</summary>
+    public Func<string, DateTime, KnownModule?>? CheckCode { get; init; }
+
     /// <summary>Программу запустили с незнакомыми плагинами, и к файлам её не пустили; пусто, если теперь всё в порядке.</summary>
     public event Action<IReadOnlyList<KnownModule>>? PluginsChecked;
 
@@ -52,6 +55,7 @@ internal sealed class ProgramIdentity
         public readonly HashSet<string> Seen = [];
         public long CheckedAt = long.MinValue / 2;
         public string? Bad;
+        public bool IsCode;
     }
 
     /// <param name="publisher">null — программа без подписи, проверяется только путь.</param>
@@ -124,7 +128,7 @@ internal sealed class ProgramIdentity
     private Rejection? Refused(string key)
     {
         lock (_modules)
-            return _modules.TryGetValue(key, out var state) && state.Bad is { } bad ? new(DenialReason.ForeignModule, bad) : null;
+            return _modules.TryGetValue(key, out var state) && state.Bad is { } bad ? new(state.IsCode ? DenialReason.AlteredCode : DenialReason.ForeignModule, bad) : null;
     }
 
     /// <summary>С запасом на медленный диск и антивирус сразу после включения компьютера.</summary>
@@ -158,6 +162,22 @@ internal sealed class ProgramIdentity
         if (ForbidEnv.Count > 0 && LaunchRule.ForbiddenVariable(ReadEnvironment(process), ForbidEnv) is { } variable)
             return new Rejection(DenialReason.RiskyStart, variable);
 
+        if (CheckCode is not null && string.Equals(Path.GetFileName(path), Path.GetFileName(_exe), StringComparison.OrdinalIgnoreCase))
+        {
+            // Дочерний процесс делает то, что велит главный, а запустить его можно и после того, как файлы вернули на место.
+            if (FamilyStart(process, path, start) is not { } family)
+                return new Rejection(DenialReason.InnerProcess);
+            var altered = Limited.Run("code " + path, FileLimit, () => CheckCode(path, DateTime.FromFileTimeUtc(family)), out var found, stranger: false) ? found : new KnownModule(path, "");
+            PluginsChecked?.Invoke(altered is null ? [] : [altered]);
+            if (altered is not null)
+            {
+                // До перезапуска: чужой код уже выполняется, даже если файлы вернули на место.
+                lock (_modules)
+                    _modules[key] = new Loaded { Bad = altered.Path, IsCode = true };
+                return new Rejection(DenialReason.AlteredCode, altered.Path);
+            }
+        }
+
         // До первого же файла: плагин загрузится позже, но вытащит прочитанное прямо из памяти программы.
         // Помощники плагинов не грузят.
         if (string.Equals(path, _exe, StringComparison.OrdinalIgnoreCase))
@@ -181,6 +201,24 @@ internal sealed class ProgramIdentity
         }
 
         return null;
+    }
+
+    /// <returns>Когда запустили самый первый процесс этой программы над нашим; null, если наш дочерний, а главного уже нет.</returns>
+    internal static long? FamilyStart(SafeProcessHandle process, string path, long start)
+    {
+        var parents = Processes.Parents();
+        var (pid, found) = (Native.GetProcessId(process), false);
+        // Номер мог достаться другому, поэтому родитель обязан быть старше.
+        for (var i = 0; i < 16 && parents.TryGetValue(pid, out var parent); i++)
+        {
+            using var above = Processes.Open(parent, Native.ProcessQueryLimited);
+            if (above.IsInvalid || Processes.ImagePath(above) is not { } image || !image.Equals(path, StringComparison.OrdinalIgnoreCase)
+                || Processes.StartTime(above) is not { } earlier || earlier > start)
+                break;
+            (pid, start, found) = (parent, earlier, true);
+        }
+
+        return found || LaunchRule.Forbidden(WindowsSources.CommandLine(process), ["type"]) is null ? start : null;
     }
 
     // Программа меняет свои переменные на ходу, и блок может переехать между двумя чтениями.

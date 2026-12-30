@@ -20,6 +20,9 @@ internal static class Native
     public const int ProcessTerminate = 0x1, ProcessVmRead = 0x10, ProcessQuery = 0x400, ProcessQueryLimited = 0x1000,
         ProcessSuspendResume = 0x800, ProcessSynchronize = 0x100000;
 
+    [DllImport("kernel32")]
+    public static extern int GetProcessId(SafeProcessHandle process);
+
     [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "CreateFileW")]
     public static extern SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
 

@@ -5,7 +5,7 @@ public enum SelfEventKind
 {
     // Forged: служба просила снять охрану, а PIN на это никто не вводил.
     WrongPin, PinLocked, WrongKey, Forged, Killed, WindowKilled,
-    Paused, Resumed, PinSet, PinChanged, KeyChanged, Emergency, Crashed, WindowCrashed, HelloOn, HelloOff,
+    Paused, Resumed, PinSet, PinChanged, KeyChanged, Emergency, Crashed, WindowCrashed, HelloOn, HelloOff, NewCode,
 }
 
 /// <summary>Кто завершил службу или окно: программа, чем она запущена и от чьего имени.</summary>

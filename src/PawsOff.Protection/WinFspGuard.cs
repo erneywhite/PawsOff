@@ -38,6 +38,9 @@ public sealed class WinFspGuard : IVaultGuard
     public event Action<ProcessKey>? ProcessExited;
     public event Action<ProtectedProgramState>? ProgramChanged;
 
+    /// <summary>Программа обновилась, и её новый код запомнен. Путь её exe.</summary>
+    public event Action<string>? CodeUpdated;
+
     private readonly PluginLock _plugins;
 
     private sealed class Vault(VaultConfig config, ProgramIdentity identity)
@@ -137,15 +140,49 @@ public sealed class WinFspGuard : IVaultGuard
 
     private Vault Create(VaultConfig v)
     {
+        Vault? made = null;
+        var code = v.Scripts.Count == 0 ? null : new ProgramCode(v.Scripts, ChangeJournal.Touched);
         var identity = new ProgramIdentity(v.Exe, v.Publisher, Path.Combine(_data, $"known-{v.Id}.txt"), v.Masks, v.Require)
         {
             User = v.UserSid, Product = v.Product, OnlyFrom = v.Kind == ProgramKind.Browser ? v.Publisher ?? "" : null,
             Forbid = v.Forbid, ForbidEnv = v.ForbidEnv, Inner = v.Inner, Plugins = new(v.Plugins, v.Modules), HoldPlugins = v.Plugins.Count == 0 ? null : () => _plugins.Hold(v.Id, v.Plugins),
+            CheckCode = code is null ? null : (exe, start) =>
+            {
+                var verdict = code.Check(exe, start, made!.Config.Modules, WindowsSources.FileVersion(exe));
+                if (verdict.Fresh is { } fresh)
+                    Background.Start(() => Learn(made, exe, fresh), _log);
+                return verdict.Bad;
+            },
         };
-        var vault = new Vault(v, identity) { Loose = v.IsLoose() };
+        var vault = made = new Vault(v, identity) { Loose = v.IsLoose() };
         // Мы внутри запроса файла: ждать здесь блокировку или окно нельзя.
         identity.PluginsChecked += found => Background.Start(() => Tell(vault, found), _log);
         return vault;
+    }
+
+    // Запомнить сразу: пока новая версия не записана, её подмену мы приняли бы за неё саму.
+    private void Learn(Vault vault, string exe, KnownModule fresh)
+    {
+        lock (_gate)
+        {
+            var before = vault.Config;
+            // Процессов у программы несколько, и каждый увидел новую версию.
+            if (_stopped || !_vaults.Contains(vault) || before.Modules.Any(m => m.IsCode && (m.Hash == fresh.Hash || m.Path.Equals(fresh.Path, StringComparison.OrdinalIgnoreCase))))
+                return;
+            vault.Config = before with { Modules = [.. before.Modules, fresh] };
+            if (Save() is not null)
+            {
+                vault.Config = before;
+                return;
+            }
+
+            _log($"{before.Id}: запомнил код {fresh.Path}");
+            // Первый раз это не обновление: сверять было не с чем.
+            if (!before.Modules.Any(m => m.IsCode))
+                return;
+        }
+
+        CodeUpdated?.Invoke(exe);
     }
 
     private void Tell(Vault vault, IReadOnlyList<KnownModule> found)
@@ -154,7 +191,7 @@ public sealed class WinFspGuard : IVaultGuard
             return;
         vault.NewPlugins = found;
         foreach (var plugin in found)
-            _log($"{vault.Config.Id}: незнакомый плагин без подписи {plugin.Path}");
+            _log($"{vault.Config.Id}: {(plugin.IsCode ? "код программы не тот, что запомнен:" : "незнакомый плагин без подписи")} {plugin.Path}");
         Set(vault, vault.Status, vault.Problem, always: true);
     }
 
@@ -169,8 +206,8 @@ public sealed class WinFspGuard : IVaultGuard
             if (known.Length == 0)
                 return new(false, GuardProblem.Unknown);
             var before = vault.Config;
-            // Прошлую версию того же файла забываем: в ней могли найти дыру.
-            vault.Config = before with { Modules = [.. before.Modules.Where(m => !known.Any(k => k.Path.Equals(m.Path, StringComparison.OrdinalIgnoreCase))), .. known] };
+            // Прошлую версию того же файла забываем: в ней могли найти дыру. Код программы помним: правку могут и убрать.
+            vault.Config = before with { Modules = [.. before.Modules.Where(m => m.IsCode || !known.Any(k => k.Path.Equals(m.Path, StringComparison.OrdinalIgnoreCase))), .. known] };
             if (Save() is { } failed)
             {
                 vault.Config = before;
@@ -198,7 +235,7 @@ public sealed class WinFspGuard : IVaultGuard
     private static bool IsWanted(Vault v) => v.Config.Stage != VaultStage.Releasing;
 
     private ProtectedProgramState State(Vault v) =>
-        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Select(m => m.Path)], HasLogin = v.HasLogin, Leftovers = v.Leftovers, Stale = v.Stale, OpenAs = v.Stale || v.Problem == GuardProblem.Running ? v.OpenAs : null, LosesLogins = v.LosesLogins, Loose = v.Loose };
+        new(v.Config.Id, v.Config.Name, v.Config.Kind, _paused ? ProtectionStatus.Off : v.Status, v.Config.ViewPath, v.Config.Publisher, v.Problem) { NewPlugins = v.NewPlugins, Plugins = [.. v.Config.Modules.Where(m => !m.IsCode).Select(m => m.Path)], HasLogin = v.HasLogin, Leftovers = v.Leftovers, Stale = v.Stale, OpenAs = v.Stale || v.Problem == GuardProblem.Running ? v.OpenAs : null, LosesLogins = v.LosesLogins, Loose = v.Loose };
 
     public void Start()
     {
@@ -333,6 +370,9 @@ public sealed class WinFspGuard : IVaultGuard
 
         // Эти плагины уже работали с открытыми данными: отказ им ничего бы не спас, а программу сломал бы.
         rules = rules with { Modules = PawsOff.Protection.Plugins.Unsigned(rules.Plugins) };
+        // С кодом так же. Не прочитался сейчас, запомним при первом запуске.
+        if (rules.Scripts.Count > 0 && new ProgramCode(rules.Scripts, ChangeJournal.Touched).Look(request.Exe) is { Hash.Length: > 0 } code)
+            rules = rules with { Modules = [.. rules.Modules, code] };
         lock (_gate)
         {
             if (_stopped)

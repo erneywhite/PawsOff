@@ -81,11 +81,12 @@ public partial class PinWindow : Window
 
         if (plugins is not null)
         {
-            Heading.Text = Loc.F(plugins.Plugins.Count == 1 ? "Pin_TrustTitle" : "Pin_TrustTitleMany", plugins.Name);
+            var code = plugins.Plugins is [{ IsCode: true }];
+            Heading.Text = Loc.F(code ? "Pin_CodeTitle" : plugins.Plugins.Count == 1 ? "Pin_TrustTitle" : "Pin_TrustTitleMany", plugins.Name);
             var files = plugins.Plugins.Take(MaxNames).Select(p => EventText.Visible(EventText.ShortFolder(p.Path))).ToList();
             if (plugins.Plugins.Count > MaxNames)
                 files.Add(Loc.F("Pin_SkipMore", plugins.Plugins.Count - MaxNames));
-            Note.Text = string.Join('\n', files) + "\n\n" + Loc.F(plugins.Plugins.Count == 1 ? "Pin_TrustNote" : "Pin_TrustNoteMany", plugins.Name);
+            Note.Text = string.Join('\n', files) + "\n\n" + Loc.F(code ? "Pin_CodeNote" : plugins.Plugins.Count == 1 ? "Pin_TrustNote" : "Pin_TrustNoteMany", plugins.Name);
         }
 
         if (back is not null)

@@ -76,6 +76,33 @@ public class VolumeStatusTests
     }
 
     [Theory]
+    [InlineData("rem", false, true)]
+    [InlineData("rem --type=utility", false, false)]
+    [InlineData("rem --type=utility", true, true)]
+    public void Child_process_answers_for_the_main_one(string comment, bool hasParent, bool passes)
+    {
+        var exe = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        var child = $"\"{exe}\" /c \"ping -n 20 127.0.0.1 & {comment}\"";
+        using var process = Process.Start(new ProcessStartInfo(exe, hasParent ? $"/s /c \"{child} & rem\"" : child[(exe.Length + 3)..]) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        try
+        {
+            var pid = process.Id;
+            if (hasParent)
+                Assert.True(SpinWait.SpinUntil(() => (pid = Processes.Parents().FirstOrDefault(p => p.Value == process.Id && Processes.Describe(p.Key)?.ImagePath.EndsWith("cmd.exe", StringComparison.OrdinalIgnoreCase) == true).Key) > 0, 5000));
+            DateTime? asked = null;
+            var identity = new ProgramIdentity(exe, null) { CheckCode = (_, start) => { asked = start; return null; } };
+            identity.GuardedFrom(DateTimeOffset.FromFileTime(0));
+            // Чужие модули (Windhawk и подобные) тест не касаются.
+            Assert.Equal(passes, identity.Check(pid)?.Reason != DenialReason.InnerProcess);
+            Assert.Equal(passes ? process.StartTime.ToUniversalTime() : null, asked);
+        }
+        finally
+        {
+            process.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Theory]
     [InlineData("rem", true)]
     [InlineData("rem --type=utility --inspect-port=0", false)]
     public void Inner_process_does_not_get_the_login(string comment, bool main)

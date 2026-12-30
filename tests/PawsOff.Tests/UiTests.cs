@@ -653,6 +653,7 @@ public class WindowTests
             ("stale", new StaleToast(["firefox"], ["Mozilla Firefox"])),
             ("stale-many", new StaleToast(["firefox", "vivaldi"], ["Mozilla Firefox", "Vivaldi"])),
             ("plugin", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll")])),
+            ("code", new PluginToast("exodus", "Exodus", [new(@"C:\Users\demo\AppData\Local\exodus\app-26.12.14\resources\app.asar", "A1")])),
             ("plugin-many", new PluginToast("obs", "OBS Studio", [Plugin("obs-teleport.dll"), Plugin(new string('w', 60) + ".dll"), Plugin("a.dll"), Plugin("b.dll")])),
         ];
         foreach (var (side, light) in from s in new[] { 16, 20, 24, 32 } from l in new[] { false, true } select (s, l))
