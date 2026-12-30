@@ -65,9 +65,11 @@ public sealed record VaultConfig
     public IReadOnlyList<string> Secrets { get; init; } = [];
     public string? Inner { get; init; }
 
-    /// <summary>Закрыт ли файл с таким именем. Сама папка открыта, когда закрыто не всё.</summary>
-    public bool IsSecret(string file) => Secrets.Count == 0
-        || Secrets.Any(s => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(s, file.AsSpan(file.LastIndexOf('\\') + 1)));
+    /// <summary>Закрыт ли файл с таким путём от корня тома. Сама папка открыта, когда закрыто не всё.</summary>
+    public bool IsSecret(string file) => Secrets.Count == 0 || Secrets.Any(mask =>
+        // Путь длиннее корня не годится: папку переименуют, и файл в ней откроется.
+        (mask[0] != '\\' || file.LastIndexOf('\\') <= 0)
+        && System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(mask.TrimStart('\\'), file.AsSpan(file.LastIndexOf('\\') + 1)));
 
     /// <summary>Базу открывают только на чтение: сама программа так не делает.</summary>
     public bool IsCopying(string file, uint access) => (access & (0x7 | GuardedVolume.Creating)) == 0x1

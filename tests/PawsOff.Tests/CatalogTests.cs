@@ -65,11 +65,32 @@ public class CatalogDataTests
     [InlineData("signal", @"\update-cache\signal-desktop-win-x64-8.39.3.exe", false)]
     [InlineData("thunderbird", @"\a.default\logins.db", true)]
     [InlineData("exodus", @"\exodus.wallet\passphrase.json", true)]
+    [InlineData("claude-desktop", @"\config.json", true)]
+    [InlineData("claude-desktop", @"\CONFIG.JSON.journal", true)]
+    [InlineData("claude-desktop", @"\Local State", true)]
+    [InlineData("claude-desktop", @"\Network\Cookies-journal", true)]
+    // Папку переименовали, чтобы добраться до файла.
+    [InlineData("claude-desktop", @"\Net\Cookies", true)]
+    [InlineData("claude-desktop", @"\scratch-workspaces\a\config.json", false)]
+    [InlineData("claude-desktop", @"\vm_bundles\claudevm.bundle\rootfs.vhdx", false)]
     public void Closed_files_of_messengers_and_wallets(string id, string file, bool closed)
     {
         var entry = Catalog.Single(e => e.Id == id);
         Assert.Equal(closed, new VaultConfig { Id = id, Name = "", Exe = "", RealPath = "", ViewPath = "", UserSid = "", Secrets = entry.Secrets }.IsSecret(file));
     }
+
+    /// <summary>На Windows 10 Claude под охраной не открывается.</summary>
+    [Fact]
+    public void Packaged_program_is_not_taken_on_an_old_windows()
+    {
+        Assert.All(ProgramCatalog.Load(19045), e => Assert.True(e.MinBuild == 0 || e.Support == SupportState.Planned, e.Id));
+        Assert.Equal(22000, ProgramCatalog.Load(22000).Single(e => e.Id == "claude-desktop").MinBuild);
+        Assert.All(ProgramCatalog.Load(22000).Where(e => e.Support == SupportState.Ready && e.Exe.Any(x => x.Contains("WindowsApps"))), e => Assert.True(e.MinBuild >= 22000, e.Id));
+    }
+
+    [Fact]
+    public void Closed_files_are_named_without_folders() =>
+        Assert.All(Catalog.SelectMany(e => e.Secrets), mask => Assert.True(mask.LastIndexOf('\\') <= 0 && mask.Length > 1, mask));
 
     [Fact]
     public void Only_checked_programs_are_ready() =>

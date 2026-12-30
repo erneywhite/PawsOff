@@ -286,6 +286,15 @@ public sealed class ProtectionTests : IDisposable
     [DllImport("advapi32", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool SetFileSecurity(string path, uint what, byte[] descriptor);
 
+    /// <summary>У Claude расширения живут в процессах Node, а куки читает сетевой: он тоже внутренний, но пускать его надо.</summary>
+    [Theory]
+    [InlineData("a.exe --type=utility --utility-sub-type=node.mojom.NodeService --lang=en", "utility-sub-type=node.mojom.NodeService", true)]
+    [InlineData("a.exe --type=utility --utility-sub-type=network.mojom.NetworkService", "utility-sub-type=node.mojom.NodeService", false)]
+    [InlineData("a.exe --type=utility", "type", true)]
+    [InlineData("a.exe", "utility-sub-type=node.mojom.NodeService", false)]
+    [InlineData(null, "utility-sub-type=node.mojom.NodeService", true)]
+    public void Inner_process_may_be_told_by_its_kind(string? line, string inner, bool found) => Assert.Equal(found, LaunchRule.IsInner(line, inner));
+
     [Theory]
     [InlineData("chrome.exe --remote-debugging-port=9222", "remote-debugging-port")]
     [InlineData("chrome.exe /Remote-Debugging-Port 9222", "Remote-Debugging-Port")]

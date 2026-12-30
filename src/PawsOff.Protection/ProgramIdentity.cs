@@ -155,7 +155,7 @@ internal sealed class ProgramIdentity
         if (_require is not null && !LaunchRule.Holds(WindowsSources.CommandLine(process), _require))
             return new Rejection(DenialReason.WrongStart, _require);
         // Раньше запрещённых параметров: VS Code сам запускает расширения с «--inspect-port», и человек искал бы его зря.
-        if (Inner is not null && LaunchRule.Forbidden(WindowsSources.CommandLine(process), [Inner]) is not null)
+        if (Inner is not null && LaunchRule.IsInner(WindowsSources.CommandLine(process), Inner))
             return new Rejection(DenialReason.InnerProcess);
         if (Forbid.Count > 0 && LaunchRule.Forbidden(WindowsSources.CommandLine(process), Forbid) is { } risky)
             return new Rejection(DenialReason.RiskyStart, risky);

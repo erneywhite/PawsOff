@@ -38,6 +38,12 @@ internal static class LaunchRule
             .FirstOrDefault(a => wanted.Contains(a, StringComparer.OrdinalIgnoreCase));
     }
 
+    /// <summary>Внутренний ли это процесс программы, см. <see cref="Core.Catalog.CatalogEntry.Inner"/>.</summary>
+    /// <param name="inner">Имя параметра или имя вместе со значением, если отказать надо не всем внутренним.</param>
+    public static bool IsInner(string? line, string inner) => inner.Contains('=')
+        ? line is null || WindowsSources.Split(line).Skip(1).Any(a => a.TrimStart('-', '/').Equals(inner, StringComparison.OrdinalIgnoreCase))
+        : Forbidden(line, [inner]) is not null;
+
     /// <summary>Chrome запустил свой сетевой процесс в AppContainer.</summary>
     public static bool HasNetworkSandbox(string? line) => line is not null && line.Contains("network.mojom", StringComparison.Ordinal)
         && WindowsSources.Split(line).Contains("--service-sandbox-type=network");

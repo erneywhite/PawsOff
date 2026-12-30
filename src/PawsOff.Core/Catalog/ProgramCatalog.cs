@@ -57,13 +57,13 @@ public sealed record CatalogEntry
 
     /// <summary>
     /// Маски имён файлов со входом, если в папке лежит и чужое: VS Code отдаёт её расширениям, а те запускают оттуда свои
-    /// программы. Закрыты только эти файлы, остальное открыто как раньше. Пусто: закрыта вся папка.
+    /// программы. Закрыты только эти файлы, остальное открыто как раньше. Маска с «\» в начале только про файлы в самой папке, без вложенных. Пусто: закрыта вся папка.
     /// </summary>
     public IReadOnlyList<string> Secrets { get; init; } = [];
 
     /// <summary>
     /// Параметр, по которому узнают внутренний процесс программы. Данные открывает только главный, а во внутренних
-    /// работают чужие расширения, поэтому им отказываем. Имя без черточек.
+    /// работают чужие расширения, поэтому им отказываем. Имя без черточек, можно со значением: «имя=значение».
     /// </summary>
     public string? Inner { get; init; }
 
@@ -112,6 +112,12 @@ public sealed record CatalogEntry
     public required ProtectionLevel Level { get; init; }
     public required SupportState Support { get; init; }
 
+    /// <summary>
+    /// С какой сборки Windows программу можно взять под охрану. Пакетам MSIX до Windows 11 система подменяет пути в AppData, и до
+    /// нашего тома они не доходят: программа перестала бы открываться.
+    /// </summary>
+    public int MinBuild { get; init; }
+
     /// <summary>Издатель или пути данных не подтверждены источником.</summary>
     public required bool Unverified { get; init; }
 
@@ -143,10 +149,12 @@ public static class ProgramCatalog
         return owners is [{ } owner] && owner.Id != id && catalog.FirstOrDefault(e => e.Id == id) is { } own && owner.Exe.All(own.Exe.Contains) ? owner.Name : null;
     }
 
-    public static IReadOnlyList<CatalogEntry> Load()
+    public static IReadOnlyList<CatalogEntry> Load() => Load(Environment.OSVersion.Version.Build);
+
+    internal static IReadOnlyList<CatalogEntry> Load(int build)
     {
         var families = LoadFamilies();
-        return [.. Read<List<CatalogEntry>>("programs.json").Select(e => families.FirstOrDefault(f => f.Id == e.Family) is not { } family ? e : e with
+        return [.. Read<List<CatalogEntry>>("programs.json").Select(e => build < e.MinBuild ? e with { Support = SupportState.Planned } : e).Select(e => families.FirstOrDefault(f => f.Id == e.Family) is not { } family ? e : e with
         {
             Forbid = [.. e.Forbid.Union(family.Forbid)], ForbidEnv = [.. e.ForbidEnv.Union(family.ForbidEnv)], Databases = [.. e.Databases.Union(family.Databases)],
         })];
